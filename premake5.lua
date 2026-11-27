@@ -288,7 +288,8 @@ workspace "iw3sp_dev"
 		language "C++"
 
 		linkoptions {
-			"/PDBCompress"
+			"/PDBCompress",
+			"/PDBALTPATH:%_PDB%" -- only the PDB's file name in the dll, not the build folder (no local path in shared builds)
 		}
 
         pchheader "STDInc.hpp"
