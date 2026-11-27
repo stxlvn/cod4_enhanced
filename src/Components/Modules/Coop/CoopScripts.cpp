@@ -4,6 +4,9 @@
 // Load-time patches of the game's own scripts (no game script is shipped): the text of a rawfile is changed when the script
 // compiler asks for it. Scr_ReadFile_FastFile 0x54A620 looks the script up with DB_FindXAssetHeader(ASSET_TYPE_RAWFILE 0x1F, name)
 // at 0x54A653 and parses rawfile->buffer in place; the hook returns a patched copy instead.
+// Only for a level with two players (Coop::LoadingTwoPlayers): alone the game runs its own scripts, so its saves keep the
+// stock script checksum (a save made with other scripts is refused: "Save game saved with different script files"; the
+// owner's plain-game save did not load under the mod, 2026-11-27).
 
 namespace Components
 {
@@ -387,6 +390,16 @@ namespace Components
 
 		Game::XAssetHeader __cdecl FindScriptRawfile(Game::XAssetType type, const char* name)
 		{
+			if (!Coop::LoadingTwoPlayers())
+			{
+				static int logged = -1;
+				if (logged != 0)
+				{
+					logged = 0;
+					Coop::Log("scripts: one player: the game's own scripts (no co-op patches)");
+				}
+				return Game::DB_FindXAssetHeader(type, name);
+			}
 			if (name)
 			{
 				if (const RawFile* own = OwnScript(name))

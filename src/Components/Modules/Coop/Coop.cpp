@@ -773,6 +773,12 @@ namespace Components
 		return players;
 	}
 
+	bool Coop::LoadingTwoPlayers()
+	{
+		// the same rule as DecidePlayers (G_InitGame)
+		return CoopNet::Active() || (coop_players && coop_players->current.integer >= 2);
+	}
+
 	std::uint8_t* Coop::Entity(int num)
 	{
 		return reinterpret_cast<std::uint8_t*>(G_ENTITIES + num * ENT_SIZE);

@@ -14,6 +14,9 @@ namespace Components
 		static void Log(const char* fmt, ...);
 		// Number of players in the current level (1 = plain single player).
 		static int Players();
+		// Will the level that is loading have two players (a session, or the coop_players 2 test bot)? Known before G_InitGame
+		// decides Players(): the level's scripts load first.
+		static bool LoadingTwoPlayers();
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).
 		static std::uint8_t* Entity(int num);
 		static std::uint8_t* GameClient(int num);
