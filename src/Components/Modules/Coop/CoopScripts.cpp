@@ -242,6 +242,19 @@ namespace Components
 			{ "maps/_c4.gsc", "level.player thread remove_detonator();",
 				"coop_det = maps\\_coop_common::c4_detonator_of( c4_target );\n"
 				"\tcoop_det thread remove_detonator();", true },
+			// radiation for every player (maps/_coop_radiation.gsc; scoutsniper, sniperescape): own dose, shock, Geiger, black-out, death
+			{ "maps/_radiation.gsc", "\tflag_init( \"_radiation_poisoning\" );",
+				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_radiation::main();\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\tflag_init( \"_radiation_poisoning\" );" },
+			{ "maps/scoutsniper.gsc", "array_thread( getentarray( \"fake_radiation\", \"targetname\" ), ::fake_radiation );",
+				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), maps\\_coop_radiation::fake_radiation );\n"
+				"\telse\n"
+				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), ::fake_radiation );" },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"

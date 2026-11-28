@@ -1358,6 +1358,13 @@ namespace Components
 			if (IsLocalPlayer(entref.entnum))
 				Utils::Hook::Call<void()>(0x4C8A10)();
 		}, false);
+		// player coopsetblur( blur, seconds ): setblur on this player's PC only (the level's setblur reaches both screens): the
+		// game's GScr_SetBlur 0x4D1790 on the same script parameters
+		GSC::AddMethod("coopsetblur", [](Game::scr_entref_t entref)
+		{
+			if (IsLocalPlayer(entref.entnum))
+				Utils::Hook::Call<void()>(0x4D1790)();
+		}, false);
 		// player coopvisionlocal( name, seconds ): a naked vision set on this player's PC only (the level's VisionSetNaked is a
 		// configstring, the same on both PCs)
 		GSC::AddMethod("coopvisionlocal", [](Game::scr_entref_t entref)

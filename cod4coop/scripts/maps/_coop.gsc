@@ -1196,6 +1196,21 @@ qa_commands()
 				setdvar( "coop_qa_radio", "no radio line " + w[ 2 ] );
 			continue;
 		}
+		if ( w[ 0 ] == "radzone" && w.size >= 3 )
+		{
+			// player w[ 2 ] put on a free spot inside the level's first radiation volume (_coop_radiation QA)
+			zones = getentarray( "radiation", "targetname" );
+			n = int( w[ 2 ] );
+			if ( zones.size && n < level.players.size )
+			{
+				spot = coopspotnear( zones[ 0 ].origin, 0 );
+				if ( !isdefined( spot ) )
+					spot = zones[ 0 ].origin;
+				level.players[ n ] setorigin( spot );
+				setdvar( "coop_qa_radzone", int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) + " radius " + zones[ 0 ].radius );
+			}
+			continue;
+		}
 		if ( w[ 0 ] == "flagset" && w.size >= 3 )
 		{
 			common_scripts\utility::flag_set( w[ 2 ] ); // a level flag a test start point leaves unset
