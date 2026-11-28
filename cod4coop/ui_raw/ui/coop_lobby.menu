@@ -1,6 +1,43 @@
-// Co-op lobby (both players see it). The host picks the mission and the difficulty, may set a password and starts once both
-// are ready; texts come from dvars ui_coop_* (CoopLobby.cpp).
+// The co-op lobby (both PCs), laid out like MW2 Enhanced's campaign lobby: the rows on the left (Start: <state> and Ready for
+// both; Mission select, Difficulty, Nickname, Access and Password for the host; Nickname for the partner), the mission's name,
+// picture and description under them, the two players on the right, the last event in yellow at the bottom right, Back (Esc)
+// leaves. Texts: dvars ui_coop_* that CoopLobby.cpp fills; actions: uiScript coop_lobby_*.
 #include "ui/coop_style.inc"
+
+#define LOBBY_HOST			( dvarInt( ui_coop_ishost ) == 1 )
+#define LOBBY_PARTNER		( dvarInt( ui_coop_ishost ) != 1 )
+
+// the mission panel under the rows (left aligned like the rows: x 40..300)
+#define MISSION_X			40
+#define MISSION_Y			208
+#define MISSION_W			260
+#define PIC_W				150
+#define PIC_H				145
+#define PANEL_ALIGN			HORIZONTAL_ALIGN_LEFT VERTICAL_ALIGN_TOP
+
+// the players on the right (right aligned: x -300..-20 from the right edge)
+#define PLAYER_X			-300
+#define PLAYER_W			280
+#define PLAYER_H			62
+#define PLAYER1_Y			62
+#define PLAYER2_Y			132
+#define PLAYER_ALIGN		HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_TOP
+#define COLOR_READY			0.55 0.85 0.45 1
+#define COLOR_DIM			0.69 0.69 0.69 1
+
+#define PLAYER_PANEL( py, nameDvar, roleDvar, stateDvar, readyDvar, hereVis ) \
+	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W PLAYER_H PLAYER_ALIGN, 0 0, "white", 0.9 0.9 1 0.07, 0, 0, 0 0 0 0 ) \
+	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W 24 PLAYER_ALIGN, 0 0, "gradient_fadein", 0.9 0.95 1 0.3, 0, 0, 0 0 0 0 ) \
+	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_DEFAULT \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( nameDvar ) ); visible when( hereVis ); decoration } \
+	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( dvarString( nameDvar ) ); visible when( !(hereVis) ); decoration } \
+	itemDef { rect PLAYER_X (py+26) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( dvarString( roleDvar ) ); visible 1 decoration } \
+	itemDef { rect PLAYER_X (py+42) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_READY exp text( dvarString( stateDvar ) ); visible when( dvarInt( readyDvar ) == 1 ); decoration } \
+	itemDef { rect PLAYER_X (py+42) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( dvarString( stateDvar ) ); visible when( dvarInt( readyDvar ) != 1 ); decoration }
 
 {
 	menuDef
@@ -15,23 +52,76 @@
 		onEsc			{ uiScript coop_lobby_leave; close self; }
 
 		#include "ui/blurredbg.inc"
+		#include "ui_mp/navcontrols.inc"
 
-		CHOICE_MENU_TITLE( "@COOP_MENU_LOBBY" )
+		CHOICE_MENU_TITLE( "@COOP_MENU_LOBBY_TITLE" )
 
-		CHOICE_BUTTON_VIS( 1, dvarString( ui_coop_mission_line ), uiScript coop_lobby_mission 1;, when( dvarInt( ui_coop_ishost ) == 1 ) )
-		CHOICE_DBUTTON_VIS( 1, dvarString( ui_coop_mission_line ), when( dvarInt( ui_coop_ishost ) != 1 ) )
-		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_skill_line ), uiScript coop_lobby_skill;, when( dvarInt( ui_coop_ishost ) == 1 ) )
-		CHOICE_DBUTTON_VIS( 2, dvarString( ui_coop_skill_line ), when( dvarInt( ui_coop_ishost ) != 1 ) )
-		CHOICE_DVAREDIT_VIS( 3, "@COOP_MENU_PASSWORD", ui_coop_password, 16, 16, ;, when( dvarInt( ui_coop_ishost ) == 1 ) )
+		// ---- the rows (MW2: Start: <state>, Ready, Change Op, then Nickname / Access / Password) ----
+		CHOICE_BUTTON_VIS( 1, dvarString( ui_coop_start_line ), uiScript coop_lobby_start;, when( LOBBY_HOST && dvarInt( ui_coop_canstart ) == 1 ) )
+		CHOICE_DBUTTON_VIS( 1, dvarString( ui_coop_start_line ), when( dvarInt( ui_coop_ishost ) != 1 || dvarInt( ui_coop_canstart ) != 1 ) )
+		CHOICE_BUTTON( 2, dvarString( ui_coop_ready_line ), uiScript coop_lobby_ready; )
 
-		CHOICE_CAPTION_VIS( 5, dvarString( ui_coop_p1_line ), 1 )
-		CHOICE_CAPTION_VIS( 6, dvarString( ui_coop_p2_line ), 1 )
+		CHOICE_BUTTON_VIS( 3, "@MENU_MISSION_SELECT", open coop_levels;, when( LOBBY_HOST ) )
+		CHOICE_BUTTON_VIS( 4, dvarString( ui_coop_skill_line ), uiScript coop_lobby_skill;, when( LOBBY_HOST ) )
+		CHOICE_BUTTON_VIS( 5, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_HOST ) )
+		CHOICE_BUTTON_VIS( 6, dvarString( ui_coop_access_line ), uiScript coop_lobby_access;, when( LOBBY_HOST ) )
+		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_pw_line ), open coop_setpass;, when( LOBBY_HOST && dvarInt( ui_coop_pwmode ) == 1 ) )
 
-		CHOICE_BUTTON( 8, dvarString( ui_coop_ready_line ), uiScript coop_lobby_ready; )
-		CHOICE_BUTTON_VIS( 9, "@COOP_MENU_START", uiScript coop_lobby_start;, when( dvarInt( ui_coop_ishost ) == 1 && dvarInt( ui_coop_canstart ) == 1 ) )
-		CHOICE_DBUTTON_VIS( 9, "@COOP_MENU_START", when( dvarInt( ui_coop_ishost ) == 1 && dvarInt( ui_coop_canstart ) != 1 ) )
-		CHOICE_BUTTON( 10, "@COOP_MENU_LEAVE", uiScript coop_lobby_leave; close self; )
+		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_PARTNER ) )
 
-		CHOICE_CAPTION_VIS( 12, dvarString( ui_coop_status ), 1 )
+		// ---- the mission: name, picture, difficulty, description ----
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y (-(MISSION_W)) 22 PANEL_ALIGN, 0 0, "gradient_fadein", 0.9 0.95 1 0.4, 0, 0, 0 0 0 0 )
+		PREPROC_SHADER_DRAW_ALIGNED( (MISSION_X+MISSION_W-80) MISSION_Y 80 22 PANEL_ALIGN, 0 0, "ui_perforation", 1 1 1 1, 0, 0, 0 0 0 0 )
+		itemDef { rect MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN origin 8 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL
+			textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_mission_name ) ); visible 1 decoration }
+
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X (MISSION_Y+22) MISSION_W (PIC_H+8) PANEL_ALIGN, 0 0, "white", 0 0 0 0.4, 0, 0, 0 0 0 0 )
+		itemDef
+		{
+			style			WINDOW_STYLE_SHADER
+			rect			(MISSION_X+4) (MISSION_Y+26) PIC_W PIC_H PANEL_ALIGN
+			forecolor		1 1 1 1
+			exp				material( "levelshot_" + dvarString( ui_coop_map ) );
+			visible			1
+			decoration
+		}
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+28) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( locString( "@COOP_MENU_DIFFICULTY" ) ); visible 1
+			decoration }
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+44) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_skill_name ) ); visible 1
+			decoration }
+		itemDef { rect MISSION_X (MISSION_Y+PIC_H+34) MISSION_W 60 PANEL_ALIGN origin 4 0 textalign ITEM_ALIGN_LEFT textaligny 12
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 0.9 0.9 0.9 1 exp text( dvarString( ui_coop_mission_desc ) ); visible 1
+			decoration autowrapped }
+
+		// ---- the players ----
+		PREPROC_TEXT_DRAW_ALIGNED_EXP( PLAYER_X 40 PLAYER_W 20 PLAYER_ALIGN, 0 0, "@COOP_MENU_PLAYERS", TEXTSIZE_SMALL, 10, 0, ITEM_ALIGN_MIDDLE_LEFT, COLOR_TITLE )
+		PLAYER_PANEL( PLAYER1_Y, ui_coop_p1_name, ui_coop_p1_role, ui_coop_p1_state, ui_coop_p1_ready, 1 )
+		PLAYER_PANEL( PLAYER2_Y, ui_coop_p2_name, ui_coop_p2_role, ui_coop_p2_state, ui_coop_p2_ready, dvarInt( ui_coop_p2_here ) == 1 )
+
+		// ---- the last event (MW2's hint corner) ----
+		itemDef { rect -330 -78 310 44 HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_BOTTOM textalign ITEM_ALIGN_RIGHT textaligny 14
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( dvarString( ui_coop_status ) ); visible 1
+			decoration autowrapped }
+
+		// ---- Back (leaves the lobby) ----
+		itemDef
+		{
+			name			back
+			text			"@MENU_BACK"
+			type			1
+			style			WINDOW_STYLE_FILLED
+			textstyle		ITEM_TEXTSTYLE_SHADOWED
+			rect			-250 -26 40 20 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_BOTTOM
+			textfont		UI_FONT_NORMAL
+			textalign		ITEM_ALIGN_LEFT
+			textscale		TEXTSIZE_SMALL
+			textaligny		18
+			visible			1
+			mouseEnter		{ play "mouse_over"; }
+			action			{ play "mouse_click"; uiScript coop_lobby_leave; close self; }
+		}
 	}
 }

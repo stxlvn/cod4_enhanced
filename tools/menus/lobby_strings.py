@@ -1,36 +1,63 @@
-"""Print the co-op lobby text table for src/Components/Modules/Coop/CoopLobbyStrings.inc: python -I tools/menus/lobby_strings.py > that file (then put the header comment back)."""
+"""Print the co-op lobby text table for src/Components/Modules/Coop/CoopLobbyStrings.inc: python -I tools/menus/lobby_strings.py > that file.
+
+Keys COOP_* become localized strings the .menu files use ("@COOP_..."); keys T_* are lines CoopLobby.cpp writes into ui_coop_* dvars
+(printf formats). The wording follows MW2 Enhanced's lobby (content/release/localizedstrings/mw2coop.str there).
+"""
 import sys
 
 S = [
     # key, English, Russian
-    ("COOP_MENU_COOP", "Co-op", "Кооператив"),
-    ("COOP_MENU_HOST", "Host a game", "Создать игру"),
-    ("COOP_MENU_FIND", "Find a game", "Найти игру"),
-    ("COOP_MENU_ADDRESS", "Connect by address", "Подключиться по адресу"),
-    ("COOP_MENU_NAME", "Your name", "Ваше имя"),
-    ("COOP_MENU_LOBBY", "Co-op lobby", "Кооператив: лобби"),
-    ("COOP_MENU_PASSWORD", "Password", "Пароль"),
-    ("COOP_MENU_START", "Start", "Начать"),
-    ("COOP_MENU_LEAVE", "Leave", "Выйти"),
-    ("COOP_MENU_REFRESH", "Search again", "Искать снова"),
-    ("COOP_MENU_ADDRESS_FIELD", "IP[:port]", "IP[:порт]"),
+    ("COOP_MENU_ONLINE", "Two-player online", "Сетевая игра вдвоем"),
+    ("COOP_MENU_LOBBY_TITLE", "Campaign: two-player online", "Кампания: сетевая игра вдвоем"),
+    ("COOP_MENU_NEW_CAMPAIGN", "New campaign", "Новая кампания"),
+    ("COOP_MENU_CANCEL", "Cancel", "Отмена"),
+    ("COOP_MENU_LOBBIES", "Games on the network", "Игры в сети"),
+    ("COOP_MENU_BY_ADDRESS", "Enter an address...", "Ввести адрес вручную..."),
+    ("COOP_MENU_SEARCH_AGAIN", "Search again", "Искать снова"),
+    ("COOP_MENU_ADDRESS_TITLE", "Host address", "Адрес хоста"),
+    ("COOP_MENU_ADDRESS_LABEL", "Address:", "Адрес:"),
     ("COOP_MENU_CONNECT", "Connect", "Подключиться"),
+    ("COOP_MENU_PASSWORD_TITLE", "Session password", "Пароль сессии"),
+    ("COOP_MENU_PASSWORD_LABEL", "Password:", "Пароль:"),
     ("COOP_MENU_JOIN", "Join", "Войти"),
-    ("COOP_MENU_PASSWORD_Q", "This game has a password", "У этой игры есть пароль"),
-    # native lines (printf formats)
-    ("T_MISSION", "Mission: %s", "Миссия: %s"),
+    ("COOP_MENU_SAVE", "Save", "Сохранить"),
+    ("COOP_MENU_NICK_TITLE", "Your nickname", "Ваш ник"),
+    ("COOP_MENU_NICK_LABEL", "Nickname:", "Ник:"),
+    ("COOP_MENU_PLAYERS", "Players", "Игроки"),
+    ("COOP_MENU_DIFFICULTY", "Difficulty:", "Сложность:"),
+    # lines CoopLobby.cpp writes (printf formats)
+    ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
+    ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),
+    ("T_JOIN_NONE", "No games found", "Игр в сети не найдено"),
+    ("T_JOIN_CONNECTING", "Connecting...", "Подключение..."),
+    ("T_CONTINUE", "Continue: %s", "Продолжить: %s"),
+    ("T_START_GO", "Start", "Старт"),
+    ("T_START_NEED_PARTNER", "Start: a second player is needed", "Старт: нужен второй игрок"),
+    ("T_START_WAIT_YOU", "Start: you are not ready", "Старт: вы не готовы"),
+    ("T_START_WAIT_PARTNER", "Start: your partner is not ready", "Старт: напарник не готов"),
+    ("T_START_WAIT_BOTH", "Start: waiting for both players", "Старт: ждём готовности"),
+    ("T_START_NEED_PW", "Start: set the password", "Старт: задайте пароль"),
+    ("T_START_HOST", "Waiting for the host to start", "Ждём старта от хоста"),
+    ("T_READY_SET", "Ready", "Готов"),
+    ("T_READY_UNSET", "Not ready", "Не готов"),
     ("T_SKILL", "Difficulty: %s", "Сложность: %s"),
-    ("T_HOSTMARK", " (host)", " (хост)"),
-    ("T_READYMARK", "  - ready", "  - готов"),
-    ("T_WAITING", "2. waiting for a player...", "2. ожидание игрока..."),
-    ("T_READY", "Ready", "Готов"),
-    ("T_NOTREADY", "Not ready", "Не готов"),
-    ("T_SEARCHING", "Searching...", "Поиск..."),
+    ("T_NICK", "Nickname: %s", "Ник: %s"),
+    ("T_ACCESS_OPEN", "Access: open", "Доступ: свободный"),
+    ("T_ACCESS_PASSWORD", "Access: password", "Доступ: по паролю"),
+    ("T_PW_UNSET", "Password: not set", "Пароль: не задан"),
+    ("T_PW_SET", "Password: set", "Пароль: задан"),
+    ("T_ROLE_HOST", "Host", "Хост"),
+    ("T_ROLE_PARTNER", "Partner", "Напарник"),
+    ("T_STATE_READY", "Ready", "Готов"),
+    ("T_STATE_NOTREADY", "Not ready", "Не готов"),
+    ("T_WAITING", "Waiting for a player...", "Ожидание игрока..."),
+    ("T_LOCK", " (password)", " (пароль)"),
     ("T_FOUND", "Games found: %d", "Найдено игр: %d"),
-    ("T_NONE", "No games found", "Игр не найдено"),
     ("T_CONNECTING", "Connecting to %s...", "Подключение к %s..."),
     ("T_NOANSWER", "No answer from %s", "%s не отвечает"),
     ("T_BADPASS", "Wrong password", "Неверный пароль"),
+    ("T_NEEDPASS", "This game has a password", "У этой игры есть пароль"),
+    ("T_LOCKED", "The host has not set the password yet", "Хост ещё не задал пароль"),
     ("T_FULL", "This game is full", "Эта игра уже занята"),
     ("T_PROTO", "The other player has another version of the mod", "У другого игрока другая версия мода"),
     ("T_HOSTLEFT", "The host left the lobby", "Хост вышел из лобби"),
@@ -38,9 +65,7 @@ S = [
     ("T_JOINED", "%s joined", "%s подключился"),
     ("T_PORTBUSY", "Port %d is busy", "Порт %d занят"),
     ("T_STARTING", "Starting...", "Запуск..."),
-    ("T_BOTHREADY", "Both players press Ready, then the host starts", "Оба игрока нажимают «Готов», затем хост начинает"),
-    ("T_HOSTWAIT", "Waiting for a player to join", "Ждём, когда подключится второй игрок"),
-    ("T_LOCK", " [password]", " [пароль]"),
+    ("T_HOSTWAIT", "Waiting for a second player to join", "Ждём, когда подключится второй игрок"),
     ("T_BADADDR", "Not an address: %s", "Это не адрес: %s"),
 ]
 
@@ -61,5 +86,6 @@ def esc(s):
     return "".join(out)
 
 
+print("// Generated by tools/menus/lobby_strings.py (key, English, Russian as UTF-8): do not edit by hand.")
 for k, en, ru in S:
     print('\t\t\t{ "%s", "%s", "%s" },' % (k, esc(en), esc(ru)))

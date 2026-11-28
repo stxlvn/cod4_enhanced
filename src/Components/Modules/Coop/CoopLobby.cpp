@@ -7,26 +7,34 @@
 
 #pragma comment(lib, "iphlpapi.lib")
 
-// The co-op lobby (design: local/cod4/LOBBY-PLAN.md, after MW2's in-game co-op UI).
+// The co-op lobby (design: local/cod4/LOBBY-PLAN.md), laid out like MW2 Enhanced's campaign lobby (owner 2026-11-28: "Сделай меню
+// также, как на MW2"; MW2's src/menus.c, src/access.c and content/release/menus.menu):
 //
-// Screens (cod4coop/ui_raw/ui/coop_*.menu, loaded by CoopMenus.cpp): main menu -> Co-op (host, find, address, name) -> lobby
-// (mission, difficulty, password for the host; both players' rows; Ready; Start for the host; Leave) / find list / address /
-// password popup. Buttons run "uiScript coop_lobby_<action>"; the console command "coop_lobby <action> [arg]" runs the same
-// (QA). Texts come from dvars ui_coop_* that the tick fills.
+// - Main menu: "Two-player online" and "Join a game" in a group of their own (MW2's Campaign page has them under Mission Select).
+// - Two-player online -> the host's popup coop_host: Continue: <mission> (the host's own campaign progress, mis_01), New campaign,
+//   Mission select (coop_levels: the game's act pages, co-op copies), Cancel -> the lobby.
+// - Join a game: the button's text turns into "Searching the network...", then the list popup coop_lobbies opens (the games
+//   found, "(password)" on a locked one, and always the last rows "Enter an address..." and "Search again"). No auto-join.
+// - The lobby coop_lobby (both PCs): left column Start: <state> / Ready / Mission select / Difficulty / Nickname / Access /
+//   Password (the host's rows only on the host's PC); the mission's name, picture and description under it; the two players on
+//   the right; the last event in yellow at the bottom right; Back (Esc) leaves.
+//   MW2's rules: both players press Ready, the host presses Start; in password mode the lobby is locked until the password is
+//   set (Start asks for it); the nickname row works on both PCs.
+// Buttons run "uiScript coop_lobby_<action>"; the console command "coop_lobby <action> [arg]" runs the same (QA). Texts come from
+// dvars ui_coop_* that the tick fills.
 //
 // The lobby has its own UDP socket: the host's on coop_port, a joining or searching player's on any free port, with
 // SO_BROADCAST. Messages (text after 0xFFFFFFFF, like CoopNet's):
 //   coopQuery <proto>                               searcher -> broadcast (every adapter) and 127.0.0.1, ports 28960 / coop_port
 //   coopInfo <proto> <nonce> <map> <skill> <players> <pass> <nickhex>       host -> searcher
 //   coopJoin <proto> <hash> <nickhex>               joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password)
-//   coopJoinReply ok|full|proto|badpass <nonce>      host -> joiner
+//   coopJoinReply ok|full|proto|locked|badpass <nonce>   host -> joiner
 //   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex>     host -> joined player every 500 ms
-//   coopPing <ready>                                 joined player -> host every second (ready flag)
+//   coopPing <ready> [<nickhex>]                    joined player -> host every second (ready flag, his nickname)
 //   coopLeave                                       either way
 //   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
-// runs coop_connect <host>; CoopNet's handshake does the rest (coopConnect / coopAccept / coopLaunch). The owner's MW2 rule: no
-// auto-join, the searcher picks a game from the list.
+// runs coop_connect <host>; CoopNet's handshake does the rest (coopConnect / coopAccept / coopLaunch).
 
 namespace Components
 {
@@ -34,14 +42,18 @@ namespace Components
 	{
 		constexpr int LOBBY_PROTO = 1;
 		constexpr int DEFAULT_PORT = 28960;
-		constexpr int MAX_FOUND = 6;
+		constexpr int MAX_FOUND = 4; // rows of the list popup (MW2's had three and the address row)
+		constexpr ULONGLONG FIND_MS = 2500;
 
+		// the campaign in the order of the game's mission select (levels.menu: an act page's offset = the mis_01 value that unlocks it)
 		const char* const MISSIONS[] = { "killhouse", "cargoship", "coup", "blackout", "armada", "bog_a", "hunted", "ac130", "bog_b",
 			"airlift", "aftermath", "village_assault", "scoutsniper", "sniperescape", "village_defend", "ambush", "icbm",
 			"launchfacility_a", "launchfacility_b", "jeepride", "airplane" };
 		constexpr int MISSION_COUNT = static_cast<int>(std::size(MISSIONS));
 		const char* const SKILL_KEYS[] = { "MENU_RECRUIT", "MENU_REGULAR", "MENU_HARDENED", "MENU_VETERAN" };
 		const char* const SKILL_COMMANDS[] = { "difficultyEasy", "difficultyMedium", "difficultyHard", "difficultyFu" };
+		const char* const MENUS_TO_CLOSE_ON_JOIN[] = { "coop_lobbies", "coop_address", "coop_password" };
+		const char* const LEVEL_MENUS[] = { "coop_act_pre", "coop_act_one", "coop_act_two", "coop_act_three", "coop_act_ep", "coop_levels" };
 
 		struct Text
 		{
@@ -53,6 +65,11 @@ namespace Components
 #include "CoopLobbyStrings.inc"
 		};
 
+		UINT GameCodePage()
+		{
+			return CoopNet::GameRussian() ? 1251 : 1252;
+		}
+
 		// UTF-8 to the game's code page (1251 in the Russian game, else 1252), any length
 		std::string ToGame(const std::string& u8)
 		{
@@ -63,12 +80,30 @@ namespace Components
 				return u8;
 			std::wstring w(static_cast<size_t>(wn), L'\0');
 			MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), -1, w.data(), wn);
-			const UINT cp = CoopNet::GameRussian() ? 1251 : 1252;
-			const int n = WideCharToMultiByte(cp, 0, w.c_str(), -1, nullptr, 0, "?", nullptr);
+			const int n = WideCharToMultiByte(GameCodePage(), 0, w.c_str(), -1, nullptr, 0, "?", nullptr);
 			if (n <= 0)
 				return u8;
 			std::string out(static_cast<size_t>(n), '\0');
-			WideCharToMultiByte(cp, 0, w.c_str(), -1, out.data(), n, "?", nullptr);
+			WideCharToMultiByte(GameCodePage(), 0, w.c_str(), -1, out.data(), n, "?", nullptr);
+			out.resize(std::strlen(out.c_str()));
+			return out;
+		}
+
+		// the game's code page (what its edit fields hold) to UTF-8
+		std::string FromGame(const std::string& s)
+		{
+			if (s.empty())
+				return s;
+			const int wn = MultiByteToWideChar(GameCodePage(), 0, s.c_str(), -1, nullptr, 0);
+			if (wn <= 0)
+				return s;
+			std::wstring w(static_cast<size_t>(wn), L'\0');
+			MultiByteToWideChar(GameCodePage(), 0, s.c_str(), -1, w.data(), wn);
+			const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
+			if (n <= 0)
+				return s;
+			std::string out(static_cast<size_t>(n), '\0');
+			WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, out.data(), n, nullptr, nullptr);
 			out.resize(std::strlen(out.c_str()));
 			return out;
 		}
@@ -106,6 +141,11 @@ namespace Components
 			return s ? s : key;
 		}
 
+		std::string MissionKey(int index, const char* suffix = "")
+		{
+			return std::string("MENU_SP_") + Utils::String::ToUpper(MISSIONS[(index % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT]) + suffix;
+		}
+
 		std::string Hex(const std::string& s)
 		{
 			static const char* const d = "0123456789abcdef";
@@ -122,7 +162,10 @@ namespace Components
 		{
 			std::string out;
 			for (size_t i = 0; i + 1 < h.size(); i += 2)
-				out += static_cast<char>(std::stoi(h.substr(i, 2), nullptr, 16));
+			{
+				const char pair[3] = { h[i], h[i + 1], 0 };
+				out += static_cast<char>(std::strtol(pair, nullptr, 16));
+			}
 			return out;
 		}
 
@@ -142,19 +185,44 @@ namespace Components
 			return pass.empty() ? 0 : Fnv(std::to_string(nonce) + ":" + pass) | 1;
 		}
 
+		std::string DvarString(const Game::dvar_s* d)
+		{
+			return d && d->current.string ? d->current.string : "";
+		}
+
+		int DvarInt(const char* name, int fallback)
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar(name);
+			if (!d)
+				return fallback;
+			if (d->type == Game::dvar_type::integer || d->type == Game::dvar_type::enumeration)
+				return d->current.integer;
+			if (d->type == Game::dvar_type::string && d->current.string)
+				return std::atoi(d->current.string);
+			if (d->type == Game::dvar_type::value)
+				return static_cast<int>(d->current.value);
+			if (d->type == Game::dvar_type::boolean)
+				return d->current.enabled ? 1 : 0;
+			return fallback;
+		}
+
 		enum class Mode { Off, Host, Client, Find };
 		Mode mode = Mode::Off;
 		SOCKET sock = INVALID_SOCKET;
 
-		Game::dvar_s* ui_coop_password = nullptr;
-		Game::dvar_s* ui_coop_joinpass = nullptr;
-		Game::dvar_s* ui_coop_address = nullptr;
+		Game::dvar_s* ui_coop_password = nullptr;  // the host's session password (ASCII, typed in the game)
+		Game::dvar_s* ui_coop_pwedit = nullptr;    // the password popup's field (Save copies it to ui_coop_password)
+		Game::dvar_s* ui_coop_joinpass = nullptr;  // the password typed to join
+		Game::dvar_s* ui_coop_address = nullptr;   // the address typed to join
+		Game::dvar_s* ui_coop_nick = nullptr;      // the nickname popup's field, in the game's code page
+		Game::dvar_s* ui_coop_pick = nullptr;      // the mission an act page picked
 
 		// host
 		int mapIndex = 0;
 		int skill = 1;
 		std::uint32_t nonce = 0;
 		bool hostReady = false;
+		bool accessPassword = false; // MW2's Access row: open / password
 		struct Partner
 		{
 			bool joined = false;
@@ -195,7 +263,12 @@ namespace Components
 		std::vector<Found> found;
 		ULONGLONG findStart = 0;
 		int queriesSent = 0;
+		bool listShown = false;
 		int pendingJoin = -1;
+
+		// the main menu's Join row: "Join a game", "Searching the network...", "No games found", "Connecting..." (MW2's MW2COOP_JOIN)
+		const char* joinLine = "T_JOIN_IDLE";
+		ULONGLONG joinLineUntil = 0;
 
 		std::string status;
 		ULONGLONG lastUi = 0;
@@ -222,6 +295,10 @@ namespace Components
 				host = text.substr(0, colon);
 				port = std::atoi(text.c_str() + colon + 1);
 			}
+			while (!host.empty() && host.front() == ' ')
+				host.erase(host.begin());
+			while (!host.empty() && host.back() == ' ')
+				host.pop_back();
 			if (host.empty() || port <= 0 || port > 65535)
 				return false;
 			out = {};
@@ -342,36 +419,112 @@ namespace Components
 			queriesSent++;
 		}
 
+		// the UI dvars are refreshed every 100 ms: set one only when its text changes (each set is a log line with developer 1)
+		std::unordered_map<std::string, std::string> uiValues;
 		void SetDvar(const char* name, const std::string& value)
 		{
+			auto it = uiValues.find(name);
+			if (it != uiValues.end() && it->second == value && Dvars::Functions::Dvar_FindVar(name))
+				return;
+			uiValues[name] = value;
 			Dvars::Functions::Dvar_SetStringByName(name, value.c_str());
+		}
+
+		// Start was pressed (host) or arrived (partner): the lobby keeps showing what was agreed until the level replaces it
+		bool launching = false;
+
+		void SetJoinLine(const char* key, ULONGLONG holdMs = 0)
+		{
+			joinLine = key;
+			joinLineUntil = holdMs ? GetTickCount64() + holdMs : 0;
+		}
+
+		std::string HostPassword()
+		{
+			return DvarString(ui_coop_password);
+		}
+
+		// the password a joiner must know: none in open mode; in password mode the set one (empty = locked for everyone)
+		bool Locked()
+		{
+			return accessPassword && HostPassword().empty();
+		}
+
+		// the host's campaign progress: mis_01 = how many missions of the list are open (the game's levels.menu shows a mission
+		// when mis_01 >= its offset); the next one to play is MISSIONS[mis_01], at most the last
+		int ContinueIndex()
+		{
+			const int m = DvarInt("mis_01", 0);
+			if (m <= 0)
+				return -1;
+			return m >= MISSION_COUNT ? MISSION_COUNT - 1 : m;
 		}
 
 		void UpdateUi()
 		{
+			if (launching)
+			{
+				SetDvar("ui_coop_status", status);
+				return;
+			}
 			const bool isHost = mode == Mode::Host;
-			const int map = isHost ? mapIndex : mapIndex;
-			const std::string mission = Translate((std::string("MENU_SP_") + Utils::String::ToUpper(MISSIONS[map % MISSION_COUNT])).c_str());
-			SetDvar("ui_coop_mission_line", Format("T_MISSION", mission));
+			const bool inLobby = isHost || (mode == Mode::Client && joined);
+			const int map = (mapIndex % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
+
+			// main menu and the host popup
+			SetDvar("ui_coop_join_line", T(joinLine));
+			const int cont = ContinueIndex();
+			SetDvar("ui_coop_cancontinue", cont >= 0 ? "1" : "0");
+			SetDvar("ui_coop_continue_line", cont >= 0 ? Format("T_CONTINUE", Translate(MissionKey(cont).c_str())) : "");
+
+			// the mission panel
+			SetDvar("ui_coop_map", MISSIONS[map]);
+			SetDvar("ui_coop_mission_name", Translate(MissionKey(map).c_str()));
+			SetDvar("ui_coop_mission_desc", Translate(MissionKey(map, "_DESC").c_str()));
 			SetDvar("ui_coop_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
+			SetDvar("ui_coop_skill_name", Translate(SKILL_KEYS[skill & 3]));
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
 
-			const std::string me = ToGame(CoopNet::OwnNickUtf8());
-			const std::string readyMark = T("T_READYMARK");
-			if (isHost)
-			{
-				SetDvar("ui_coop_p1_line", "1. " + me + T("T_HOSTMARK") + (hostReady ? readyMark : ""));
-				SetDvar("ui_coop_p2_line", partner.joined ? "2. " + ToGame(partner.nick) + (partner.ready ? readyMark : "") : T("T_WAITING"));
-				SetDvar("ui_coop_ready_line", T(hostReady ? "T_NOTREADY" : "T_READY"));
-				SetDvar("ui_coop_canstart", partner.joined && partner.ready && hostReady && !going ? "1" : "0");
-			}
+			// the left column
+			const bool myR = isHost ? hostReady : myReady;
+			const bool otherHere = isHost ? partner.joined : inLobby;
+			const bool otherR = isHost ? partner.ready : remoteHostReady;
+			const char* start;
+			if (!otherHere)
+				start = "T_START_NEED_PARTNER";
+			else if (myR && otherR)
+				start = isHost ? (Locked() ? "T_START_NEED_PW" : "T_START_GO") : "T_START_HOST";
+			else if (myR)
+				start = "T_START_WAIT_PARTNER";
+			else if (otherR)
+				start = "T_START_WAIT_YOU";
 			else
-			{
-				SetDvar("ui_coop_p1_line", "1. " + ToGame(hostNick) + T("T_HOSTMARK") + (remoteHostReady ? readyMark : ""));
-				SetDvar("ui_coop_p2_line", "2. " + me + (myReady ? readyMark : ""));
-				SetDvar("ui_coop_ready_line", T(myReady ? "T_NOTREADY" : "T_READY"));
-				SetDvar("ui_coop_canstart", "0");
-			}
+				start = "T_START_WAIT_BOTH";
+			SetDvar("ui_coop_start_line", going ? T("T_STARTING") : T(start));
+			SetDvar("ui_coop_canstart", isHost && !going && !std::strcmp(start, "T_START_GO") ? "1" : "0");
+			SetDvar("ui_coop_ready_line", T(myR ? "T_READY_UNSET" : "T_READY_SET"));
+			const std::string me = ToGame(CoopNet::OwnNickUtf8());
+			SetDvar("ui_coop_nick_line", Format("T_NICK", me));
+			SetDvar("ui_coop_access_line", T(accessPassword ? "T_ACCESS_PASSWORD" : "T_ACCESS_OPEN"));
+			SetDvar("ui_coop_pwmode", accessPassword ? "1" : "0");
+			SetDvar("ui_coop_pw_line", T(HostPassword().empty() ? "T_PW_UNSET" : "T_PW_SET"));
+
+			// the players on the right: player 1 is the host on both PCs
+			const std::string p1 = isHost ? me : ToGame(hostNick);
+			const bool p1Ready = isHost ? hostReady : remoteHostReady;
+			const bool p2Here = isHost ? partner.joined : inLobby;
+			const std::string p2 = isHost ? ToGame(partner.nick) : me;
+			const bool p2Ready = isHost ? partner.ready : myReady;
+			SetDvar("ui_coop_p1_name", p1);
+			SetDvar("ui_coop_p1_role", T("T_ROLE_HOST"));
+			SetDvar("ui_coop_p1_state", T(p1Ready ? "T_STATE_READY" : "T_STATE_NOTREADY"));
+			SetDvar("ui_coop_p1_ready", p1Ready ? "1" : "0");
+			SetDvar("ui_coop_p2_here", p2Here ? "1" : "0");
+			SetDvar("ui_coop_p2_name", p2Here ? p2 : T("T_WAITING"));
+			SetDvar("ui_coop_p2_role", p2Here ? T("T_ROLE_PARTNER") : "");
+			SetDvar("ui_coop_p2_state", p2Here ? T(p2Ready ? "T_STATE_READY" : "T_STATE_NOTREADY") : "");
+			SetDvar("ui_coop_p2_ready", p2Here && p2Ready ? "1" : "0");
+
 			SetDvar("ui_coop_status", status);
 			for (int i = 0; i < MAX_FOUND; i++)
 			{
@@ -379,8 +532,7 @@ namespace Components
 				if (i < static_cast<int>(found.size()))
 				{
 					const Found& f = found[i];
-					line = ToGame(f.nick) + " - " + Translate((std::string("MENU_SP_") + Utils::String::ToUpper(MISSIONS[f.map % MISSION_COUNT])).c_str()) +
-						(f.pass ? T("T_LOCK") : "");
+					line = ToGame(f.nick) + " - " + Translate(MissionKey(f.map).c_str()) + (f.pass ? T("T_LOCK") : "");
 				}
 				SetDvar(Utils::String::VA("ui_coop_found%d", i), line);
 			}
@@ -412,6 +564,11 @@ namespace Components
 				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str()));
 		}
 
+		void SendPing()
+		{
+			SendTo(hostAddr, Utils::String::VA("coopPing %d %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
+		}
+
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
 		{
 			if (!OpenSocket(0))
@@ -424,6 +581,7 @@ namespace Components
 			joinTries = 0;
 			lastJoinSend = 0;
 			myReady = false;
+			SetJoinLine("T_JOIN_CONNECTING");
 			SetStatus(Format("T_CONNECTING", Addr(addr)));
 		}
 
@@ -441,9 +599,8 @@ namespace Components
 		{
 			if (cmd == "coopQuery")
 			{
-				const bool pass = ui_coop_password && ui_coop_password->current.string && *ui_coop_password->current.string;
 				SendTo(from, Utils::String::VA("coopInfo %d %u %d %d %d %d %s", LOBBY_PROTO, nonce, mapIndex, skill, partner.joined ? 2 : 1,
-					pass ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
+					accessPassword ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
 				return;
 			}
 			if (cmd == "coopJoin")
@@ -462,8 +619,12 @@ namespace Components
 					SendTo(from, "coopJoinReply full");
 					return;
 				}
-				const std::string pass = ui_coop_password && ui_coop_password->current.string ? ui_coop_password->current.string : "";
-				if (hash != PassHash(nonce, pass))
+				if (!partner.joined && Locked())
+				{
+					SendTo(from, "coopJoinReply locked");
+					return;
+				}
+				if (accessPassword && hash != PassHash(nonce, HostPassword()))
 				{
 					SendTo(from, Utils::String::VA("coopJoinReply badpass %u", nonce));
 					return;
@@ -488,8 +649,15 @@ namespace Components
 			if (cmd == "coopPing" || cmd == "coopReady")
 			{
 				int r = 0;
-				in >> r;
+				std::string nickHex;
+				in >> r >> nickHex;
 				partner.ready = r != 0;
+				if (!nickHex.empty() && nickHex != "-")
+				{
+					const std::string n = CoopNet::CleanNick(Unhex(nickHex));
+					if (!n.empty())
+						partner.nick = n;
+				}
 			}
 			else if (cmd == "coopLeave")
 			{
@@ -512,10 +680,10 @@ namespace Components
 					{
 						joined = true;
 						lastLobbyRecv = GetTickCount64();
-						SetStatus(T("T_BOTHREADY"));
-						CloseMenu("coop_find");
-						CloseMenu("coop_address");
-						CloseMenu("coop_password");
+						SetJoinLine("T_JOIN_IDLE");
+						SetStatus("");
+						for (const char* m : MENUS_TO_CLOSE_ON_JOIN)
+							CloseMenu(m);
 						OpenMenu("coop_lobby");
 					}
 				}
@@ -523,18 +691,20 @@ namespace Components
 				{
 					std::uint32_t n = 0;
 					in >> n;
-					hostNonce = n;
-					if (joinPass.empty())
-						OpenMenu("coop_password");
-					SetStatus(T("T_BADPASS"));
+					const sockaddr_in a = hostAddr;
+					const bool hadPass = !joinPass.empty();
 					Stop();
-					mode = Mode::Off;
-					// keep where to join with a password
-					pendingJoin = -2;
+					hostAddr = a;
+					hostNonce = n;
+					pendingJoin = -2; // join hostAddr with the password typed next
+					SetJoinLine("T_JOIN_IDLE");
+					SetStatus(T(hadPass ? "T_BADPASS" : "T_NEEDPASS"));
+					OpenMenu("coop_password");
 				}
 				else
 				{
-					SetStatus(T(what == "full" ? "T_FULL" : "T_PROTO"));
+					SetStatus(T(what == "full" ? "T_FULL" : what == "locked" ? "T_LOCKED" : "T_PROTO"));
+					SetJoinLine("T_JOIN_IDLE");
 					Stop();
 				}
 				return;
@@ -561,9 +731,11 @@ namespace Components
 				int m = 0, s = 1;
 				in >> m >> s;
 				SetStatus(T("T_STARTING"));
+				SetDvar("ui_coop_start_line", T("T_STARTING"));
+				launching = true;
 				const std::string target = Addr(hostAddr);
 				Stop();
-				Coop::Log("lobby: start: connecting to %s for %s", target.c_str(), MISSIONS[m % MISSION_COUNT]);
+				Coop::Log("lobby: start: connecting to %s for %s", target.c_str(), MISSIONS[(m % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT]);
 				Command::Execute(Utils::String::VA("coop_connect %s", target.c_str()), false);
 			}
 		}
@@ -640,8 +812,10 @@ namespace Components
 					}
 					if (now >= goUntil)
 					{
-						const std::string map = MISSIONS[mapIndex % MISSION_COUNT];
+						const std::string map = MISSIONS[(mapIndex % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT];
 						const int s = skill & 3;
+						UpdateUi(); // the last look of the lobby ("Starting...") stays until the level loads
+						launching = true;
 						Stop();
 						Coop::Log("lobby: start: hosting %s at difficulty %d", map.c_str(), s);
 						Command::Execute(SKILL_COMMANDS[s], true);
@@ -658,6 +832,7 @@ namespace Components
 						if (joinTries >= 10)
 						{
 							SetStatus(Format("T_NOANSWER", Addr(hostAddr)));
+							SetJoinLine("T_JOIN_IDLE");
 							Stop();
 						}
 						else
@@ -674,7 +849,7 @@ namespace Components
 					if (now - lastPingSend > 1000)
 					{
 						lastPingSend = now;
-						SendTo(hostAddr, Utils::String::VA("coopPing %d", myReady ? 1 : 0));
+						SendPing();
 					}
 					if (now - lastLobbyRecv > 6000)
 					{
@@ -688,16 +863,28 @@ namespace Components
 			{
 				if (queriesSent < 4 && now - findStart >= static_cast<ULONGLONG>(queriesSent) * 500)
 					SendQueries();
-				if (now - findStart > 2500)
+				if (now - findStart > FIND_MS && !listShown)
 				{
-					SetStatus(found.empty() ? T("T_NONE") : FormatInt("T_FOUND", static_cast<int>(found.size())));
-					// keep the socket a little longer for late answers; the list stays
-					if (now - findStart > 6000)
-					{
-						CloseSocket();
-						mode = Mode::Off;
-					}
+					// MW2: the list opens even when nothing answered; its rows below the games enter an address or search again
+					listShown = true;
+					SetStatus(found.empty() ? T("T_JOIN_NONE") : FormatInt("T_FOUND", static_cast<int>(found.size())));
+					SetJoinLine(found.empty() ? "T_JOIN_NONE" : "T_JOIN_IDLE", found.empty() ? 4000 : 0);
+					Coop::Log("lobby: %d game(s) answered", static_cast<int>(found.size()));
+					OpenMenu("coop_lobbies");
 				}
+				// keep the socket a little longer for late answers; the list stays
+				if (now - findStart > 6000)
+				{
+					if (listShown && !found.empty())
+						SetStatus(FormatInt("T_FOUND", static_cast<int>(found.size())));
+					CloseSocket();
+					mode = Mode::Off;
+				}
+			}
+			if (joinLineUntil && now >= joinLineUntil)
+			{
+				joinLineUntil = 0;
+				joinLine = "T_JOIN_IDLE";
 			}
 
 			if (now - lastUi > 100)
@@ -707,48 +894,127 @@ namespace Components
 			}
 		}
 
+		bool StartHosting()
+		{
+			if (mode == Mode::Host)
+				return true;
+			Stop();
+			if (!OpenSocket(CoopPort()))
+			{
+				SetStatus(FormatInt("T_PORTBUSY", CoopPort()));
+				return false;
+			}
+			mode = Mode::Host;
+			nonce = static_cast<std::uint32_t>(timeGetTime()) * 2654435761u | 1;
+			const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
+			skill = gs ? (gs->current.integer & 3) : 1;
+			hostReady = false;
+			SetStatus(T("T_HOSTWAIT"));
+			return true;
+		}
+
+		int MissionIndex(const std::string& map)
+		{
+			for (int i = 0; i < MISSION_COUNT; i++)
+			{
+				if (!_stricmp(map.c_str(), MISSIONS[i]))
+					return i;
+			}
+			return -1;
+		}
+
+		// a mission picked in the host popup or on a co-op act page: the lobby opens (or stays) on it
+		void Pick(int index)
+		{
+			if (index < 0)
+				return;
+			const bool wasHosting = mode == Mode::Host;
+			if (!StartHosting())
+				return;
+			mapIndex = index;
+			if (wasHosting)
+				hostReady = false; // MW2: a new operation needs everyone ready again
+			for (const char* m : LEVEL_MENUS)
+				CloseMenu(m);
+			CloseMenu("coop_host");
+			if (!wasHosting)
+				OpenMenu("coop_lobby");
+		}
+
 		// ---- actions (uiScript coop_lobby_<name> and console coop_lobby <name> [arg]) ----
 		void Action(const std::string& name, const std::string& arg)
 		{
 			Coop::Log("lobby: action %s %s", name.c_str(), arg.c_str());
-			if (name == "menu")
+			launching = false;
+			if (name == "hostmenu")
 			{
-				if (mode == Mode::Off)
-					status.clear();
+				// the main menu's "Two-player online": the host's popup (Continue / New campaign / Mission select)
+				if (mode == Mode::Find)
+					Stop();
+				status.clear();
+				UpdateUi();
+				OpenMenu("coop_host");
 			}
 			else if (name == "host")
 			{
-				if (mode == Mode::Host)
-					return;
-				Stop();
-				if (!OpenSocket(CoopPort()))
-				{
-					SetStatus(FormatInt("T_PORTBUSY", CoopPort()));
-					return;
-				}
-				mode = Mode::Host;
-				nonce = static_cast<std::uint32_t>(timeGetTime()) * 2654435761u | 1;
-				const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
-				skill = gs ? (gs->current.integer & 3) : 1;
-				hostReady = false;
-				SetStatus(T("T_HOSTWAIT"));
+				StartHosting();
+			}
+			else if (name == "continue")
+			{
+				Pick(ContinueIndex());
+			}
+			else if (name == "new")
+			{
+				Pick(0);
+			}
+			else if (name == "pick")
+			{
+				Pick(MissionIndex(arg.empty() ? DvarString(ui_coop_pick) : arg));
 			}
 			else if (name == "mission" && mode == Mode::Host)
 			{
 				const int d = arg.empty() ? 1 : std::atoi(arg.c_str());
 				mapIndex = ((mapIndex + d) % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
+				hostReady = false;
 			}
 			else if (name == "map" && mode == Mode::Host)
 			{
-				for (int i = 0; i < MISSION_COUNT; i++)
-				{
-					if (arg == MISSIONS[i])
-						mapIndex = i;
-				}
+				const int i = MissionIndex(arg);
+				if (i >= 0)
+					mapIndex = i;
 			}
 			else if (name == "skill" && mode == Mode::Host)
 			{
 				skill = (skill + 1) & 3;
+			}
+			else if (name == "access" && mode == Mode::Host)
+			{
+				// open -> password -> open (MW2's Access row without its Steam friends step: IW3SP-MOD runs without Steam)
+				accessPassword = !accessPassword;
+			}
+			else if (name == "pwedit")
+			{
+				Dvars::Functions::Dvar_SetStringByName("ui_coop_pwedit", HostPassword().c_str()); // (not cached: the field may hold an unsaved edit)
+			}
+			else if (name == "pwsave")
+			{
+				Dvars::Functions::Dvar_SetStringByName("ui_coop_password", (arg.empty() ? DvarString(ui_coop_pwedit) : arg).c_str());
+				CloseMenu("coop_setpass");
+			}
+			else if (name == "nickedit")
+			{
+				const auto* n = Dvars::Functions::Dvar_FindVar("coop_name");
+				Dvars::Functions::Dvar_SetStringByName("ui_coop_nick", ToGame(DvarString(n)).c_str());
+			}
+			else if (name == "nicksave")
+			{
+				const std::string typed = arg.empty() ? DvarString(ui_coop_nick) : arg;
+				Dvars::Functions::Dvar_SetStringByName("coop_name", CoopNet::CleanNick(FromGame(typed)).c_str());
+				CloseMenu("coop_nick");
+				if (mode == Mode::Host)
+					SendLobby();
+				else if (mode == Mode::Client && joined)
+					SendPing();
 			}
 			else if (name == "ready")
 			{
@@ -757,21 +1023,17 @@ namespace Components
 				else if (mode == Mode::Client && joined)
 				{
 					myReady = !myReady;
-					SendTo(hostAddr, Utils::String::VA("coopReady %d", myReady ? 1 : 0));
+					SendTo(hostAddr, Utils::String::VA("coopReady %d %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
 				}
 			}
 			else if (name == "start" && mode == Mode::Host)
 			{
-				if (partner.joined && partner.ready && hostReady && !going)
+				if (partner.joined && partner.ready && hostReady && !going && !Locked())
 				{
 					going = true;
 					goUntil = GetTickCount64() + 1500;
 					lastGoSend = 0;
 					SetStatus(T("T_STARTING"));
-				}
-				else
-				{
-					SetStatus(T(partner.joined ? "T_BOTHREADY" : "T_HOSTWAIT"));
 				}
 			}
 			else if (name == "leave")
@@ -792,12 +1054,19 @@ namespace Components
 				found.clear();
 				findStart = GetTickCount64();
 				queriesSent = 0;
-				SetStatus(T("T_SEARCHING"));
+				listShown = false;
+				pendingJoin = -1;
+				SetJoinLine("T_JOIN_SEARCHING");
+				SetStatus(T("T_JOIN_SEARCHING"));
+				CloseMenu("coop_lobbies");
 			}
 			else if (name == "findstop")
 			{
-				if (mode == Mode::Find)
+				if (mode == Mode::Find || (mode == Mode::Client && !joined))
 					Stop();
+				SetJoinLine("T_JOIN_IDLE");
+				if (mode == Mode::Off)
+					status.clear(); // the next popup (address, password) starts without the search's line
 			}
 			else if (name == "join")
 			{
@@ -809,6 +1078,7 @@ namespace Components
 				{
 					hostAddr = found[k].addr;
 					hostNonce = found[k].nonce;
+					SetStatus(T("T_NEEDPASS"));
 					OpenMenu("coop_password");
 					return;
 				}
@@ -816,7 +1086,7 @@ namespace Components
 			}
 			else if (name == "joinpass")
 			{
-				const std::string pass = ui_coop_joinpass && ui_coop_joinpass->current.string ? ui_coop_joinpass->current.string : "";
+				const std::string pass = arg.empty() ? DvarString(ui_coop_joinpass) : arg;
 				if (pendingJoin >= 0 && pendingJoin < static_cast<int>(found.size()))
 					Join(found[pendingJoin].addr, found[pendingJoin].nonce, pass);
 				else
@@ -824,7 +1094,7 @@ namespace Components
 			}
 			else if (name == "address")
 			{
-				const std::string text = arg.empty() ? (ui_coop_address && ui_coop_address->current.string ? ui_coop_address->current.string : "") : arg;
+				const std::string text = arg.empty() ? DvarString(ui_coop_address) : arg;
 				sockaddr_in a{};
 				if (!ParseAddr(text, a))
 				{
@@ -851,13 +1121,16 @@ namespace Components
 	{
 		Scheduler::Once([]
 		{
-			ui_coop_password = Dvars::Register::Dvar_RegisterString("ui_coop_password", "Co-op lobby: the host's password (empty: open)", "", Game::none);
+			ui_coop_password = Dvars::Register::Dvar_RegisterString("ui_coop_password", "Co-op lobby: the host's session password", "", Game::none);
+			ui_coop_pwedit = Dvars::Register::Dvar_RegisterString("ui_coop_pwedit", "Co-op lobby: the password popup's field", "", Game::none);
 			ui_coop_joinpass = Dvars::Register::Dvar_RegisterString("ui_coop_joinpass", "Co-op lobby: the password typed to join", "", Game::none);
 			ui_coop_address = Dvars::Register::Dvar_RegisterString("ui_coop_address", "Co-op lobby: the address typed to join (ip[:port])", "", Game::none);
+			ui_coop_nick = Dvars::Register::Dvar_RegisterString("ui_coop_nick", "Co-op lobby: the nickname popup's field", "", Game::none);
+			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "menu", "host", "mission", "map", "skill", "ready", "start", "leave", "find", "findstop",
-			"join", "joinpass", "address" };
+		static const char* const actions[] = { "hostmenu", "host", "continue", "new", "pick", "mission", "map", "skill", "access", "pwedit",
+			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address" };
 		for (const char* a : actions)
 		{
 			const std::string name = a;
@@ -873,7 +1146,8 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_lobby <menu|host|mission|map|skill|ready|start|leave|find|findstop|join|joinpass|address> [arg]");
+				Coop::Log("usage: coop_lobby <hostmenu|host|continue|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
+					"leave|find|findstop|join|joinpass|address> [arg]");
 				return;
 			}
 			Action(params->get(1), params->size() > 2 ? params->get(2) : "");
