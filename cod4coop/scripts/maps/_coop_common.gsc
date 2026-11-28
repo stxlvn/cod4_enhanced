@@ -14,6 +14,14 @@ local_sound_partners( alias )
 		level.players[ i ] playlocalsound( alias );
 }
 
+// _c4.gsc: the player holding the detonator of a C4 target (who planted its last charge), else level.player
+c4_detonator_of( c4_target )
+{
+	if ( isdefined( c4_target ) && isdefined( c4_target.coop_detonator ) )
+		return c4_target.coop_detonator;
+	return level.player;
+}
+
 // _utility radio_dialogue plays the line with play_sound_on_tag on level.player_radio_emitter (linked to level.player), and
 // play_sound_on_tag plays it on a new script_origin it spawns for the line: the partner's PC heard that one too (twice with his
 // own copy, run radio3). radio_line replaces that call in a session: player 1's line is play_sound_on_tag( alias, undefined,

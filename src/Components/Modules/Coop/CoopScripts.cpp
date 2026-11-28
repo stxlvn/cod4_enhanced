@@ -223,6 +223,25 @@ namespace Components
 			{ "maps/airplane.gsc", "level.player playLocalSound( \"airplane_final_explosion\" );",
 				"maps\\_coop_common::local_sound_partners( \"airplane_final_explosion\" );\n"
 				"\tlevel.player playLocalSound( \"airplane_final_explosion\" );" },
+			// C4 (_c4.gsc: killhouse, bog_a, icbm, launchfacility_a/b, village_assault): the player who plants the last charge of a
+			// target gets the detonator, and the charges go off on his "detonate" (was level.player's whoever planted)
+			{ "maps/_c4.gsc", "self.trigger waittill( \"trigger\" );",
+				"self.trigger waittill( \"trigger\", coop_planter );\n"
+				"\tif ( !isdefined( coop_planter ) || !isplayer( coop_planter ) )\n"
+				"\t\tcoop_planter = level.player;\n"
+				"\tc4_target.coop_planter = coop_planter;" },
+			{ "maps/_c4.gsc", "level.player switch_to_detonator();",
+				"{\n"
+				"\t\tc4_target.coop_detonator = c4_target.coop_planter;\n"
+				"\t\tc4_target.coop_detonator switch_to_detonator();\n"
+				"\t}" },
+			{ "maps/_c4.gsc", "level.player waittill( \"detonate\" );",
+				"while ( !isdefined( c4_target.coop_detonator ) )\n"
+				"\t\twait 0.05;\n"
+				"\tc4_target.coop_detonator waittill( \"detonate\" );" },
+			{ "maps/_c4.gsc", "level.player thread remove_detonator();",
+				"coop_det = maps\\_coop_common::c4_detonator_of( c4_target );\n"
+				"\tcoop_det thread remove_detonator();", true },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"
