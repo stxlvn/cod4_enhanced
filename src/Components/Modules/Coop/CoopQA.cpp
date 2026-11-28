@@ -5,6 +5,7 @@
 //   wait <ms>        real time
 //   waitlevel <ms>   until a level runs and level.time >= ms
 //   waitdvar <name> <value> [timeout ms]   until the dvar has that value (default timeout 120 s; the log says if it timed out)
+//   logdvar <name>   the dvar's value into coop.log
 //   anything else    a console command (e.g. "screenshotJPEG", "quit")
 // Lines starting with '#' are comments. Every step is written to cod4coop\coop.log.
 
@@ -82,6 +83,21 @@ namespace Components
 				waitMenu = std::atoi(line.c_str() + 9);
 				waitMenuUntil = GetTickCount64() + 120000;
 				Coop::Log("qa: wait for menu type %d", waitMenu);
+				return;
+			}
+			if (line.rfind("logdvar ", 0) == 0)
+			{
+				// the value of a dvar into coop.log (a script's first setdvar of a new dvar is not in the console log)
+				const std::string name = line.substr(8);
+				const auto* d = Dvars::Functions::Dvar_FindVar(name.c_str());
+				std::string value = "(none)";
+				if (d && d->type == Game::dvar_type::string && d->current.string)
+					value = d->current.string;
+				else if (d && d->type == Game::dvar_type::integer)
+					value = std::to_string(d->current.integer);
+				else if (d && d->type == Game::dvar_type::boolean)
+					value = d->current.enabled ? "1" : "0";
+				Coop::Log("qa: dvar %s is \"%s\"", name.c_str(), value.c_str());
 				return;
 			}
 			if (line.rfind("wait ", 0) == 0)

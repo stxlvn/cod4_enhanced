@@ -27,6 +27,13 @@ main()
 	}
 	thread loadout_mirror();
 	thread qa_commands();
+	// a level that put player 1 in a threat bias group before level.players existed: the others join it
+	group = level.player getthreatbiasgroup();
+	if ( isdefined( group ) && group != "" )
+	{
+		for ( i = 1; i < level.players.size; i++ )
+			level.players[ i ] setthreatbiasgroup( group );
+	}
 }
 
 // ---- Phase 4: start of level ----
@@ -1168,6 +1175,14 @@ qa_keep_health()
 //   "flagset <n> <flag>"          set a level flag
 //   "heroes3tp <n> <key> <x> <y> <z>"  move level.heroes3[ key ] there
 //   "trigon <n> <script_noteworthy>"   turn those triggers on
+//   "killaxis <n>"                every enemy AI dies
+//   "tpprice <n> <targetname>"    level.price put at that entity (a trigger he must reach)
+//   "tpent <n> <targetname> [dx]" player n on the ground under that entity (a use trigger), dx units along x
+//   "tpflag <n> <flag> [dx]"      player n on the ground in the trigger that sets that level flag
+//   "aimtarget <n>"               player n looks at the first lock-on target (coop_qa_aimtarget = how many)
+//   "countclass <n> <classname>"  how many entities of that class (coop_qa_count_<classname>)
+//   "countnear <n> <class> <targetname> <radius>"  how many of that class near that entity (coop_qa_near_<class>)
+//   "touchwho <n> <volume>"       who is not inside that volume (players p0 p1, friendly AI by animname) -> coop_qa_touchwho
 qa_commands()
 {
 	setdvar( "coop_qa_cmd", "" );
@@ -1351,6 +1366,125 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "switch" && w.size >= 3 )
 			p switchtoweapon( w[ 2 ] );
+		else if ( w[ 0 ] == "killaxis" )
+		{
+			// every enemy AI dies (moves a level past a fight the test does not play)
+			axis = getaiarray( "axis" );
+			for ( k = 0; k < axis.size; k++ )
+			{
+				if ( isalive( axis[ k ] ) )
+					axis[ k ] dodamage( axis[ k ].health + 1000, axis[ k ].origin );
+			}
+			setdvar( "coop_qa_killaxis", axis.size );
+		}
+		else if ( w[ 0 ] == "tpent" && w.size >= 3 )
+		{
+			// player n on the ground under the entity with that targetname (e.g. a use trigger), side offset <w[ 3 ]> units
+			e = getent( w[ 2 ], "targetname" );
+			if ( isdefined( e ) )
+			{
+				side = 0;
+				if ( w.size >= 4 )
+					side = int( w[ 3 ] );
+				spot = e.origin + ( side, 0, 0 );
+				ground = bullettrace( spot + ( 0, 0, 32 ), spot + ( 0, 0, -200 ), false, undefined );
+				p setorigin( ground[ "position" ] );
+				if ( side != 0 )
+					p setplayerangles( vectortoangles( e.origin - ( ground[ "position" ] + ( 0, 0, 60 ) ) ) ); // looking at it
+				setdvar( "coop_qa_tpent", w[ 2 ] + " " + int( ground[ "position" ][ 0 ] ) + " " + int( ground[ "position" ][ 1 ] ) + " " + int( ground[ "position" ][ 2 ] ) );
+			}
+			else
+				setdvar( "coop_qa_tpent", w[ 2 ] + " not found" );
+		}
+		else if ( w[ 0 ] == "tpflag" && w.size >= 3 )
+		{
+			// player n on the ground in the trigger that sets that level flag (script_flag), dx units along x
+			trig = undefined;
+			triggers = getentarray( "trigger_multiple", "classname" );
+			for ( k = 0; k < triggers.size; k++ )
+			{
+				if ( isdefined( triggers[ k ].script_flag ) && triggers[ k ].script_flag == w[ 2 ] )
+					trig = triggers[ k ];
+			}
+			if ( isdefined( trig ) )
+			{
+				side = 0;
+				if ( w.size >= 4 )
+					side = int( w[ 3 ] );
+				spot = trig.origin + ( side, 0, 0 );
+				ground = bullettrace( spot + ( 0, 0, 32 ), spot + ( 0, 0, -200 ), false, undefined );
+				p setorigin( ground[ "position" ] );
+				setdvar( "coop_qa_tpflag", w[ 2 ] );
+			}
+			else
+				setdvar( "coop_qa_tpflag", "none" );
+		}
+		else if ( w[ 0 ] == "aimtarget" )
+		{
+			// player n looks at the first lock-on target (Javelin / Stinger tests)
+			targets = target_getarray();
+			if ( targets.size )
+			{
+				p setplayerangles( vectortoangles( targets[ 0 ].origin - p geteye() ) );
+				setdvar( "coop_qa_aimtarget", targets.size );
+			}
+			else
+				setdvar( "coop_qa_aimtarget", "none" );
+		}
+		else if ( w[ 0 ] == "countnear" && w.size >= 5 )
+		{
+			// entities of class w[ 2 ] within w[ 4 ] units of the entity named w[ 3 ] -> coop_qa_near_<class>
+			e = getent( w[ 3 ], "targetname" );
+			n2 = 0;
+			if ( isdefined( e ) )
+			{
+				list = getentarray( w[ 2 ], "classname" );
+				for ( k = 0; k < list.size; k++ )
+				{
+					if ( distance( list[ k ].origin, e.origin ) < int( w[ 4 ] ) )
+						n2++;
+				}
+			}
+			setdvar( "coop_qa_near_" + w[ 2 ], n2 );
+		}
+		else if ( w[ 0 ] == "touchwho" && w.size >= 3 )
+		{
+			// who is not inside the volume w[ 2 ]: players by number, friendly AI by animname (or entity number)
+			v = getent( w[ 2 ], "targetname" );
+			out = "";
+			if ( isdefined( v ) )
+			{
+				for ( k = 0; k < level.players.size; k++ )
+				{
+					if ( !level.players[ k ] istouching( v ) )
+						out = out + " p" + k;
+				}
+				allies = getaiarray( "allies" );
+				for ( k = 0; k < allies.size; k++ )
+				{
+					if ( allies[ k ] istouching( v ) )
+						continue;
+					if ( isdefined( allies[ k ].animname ) )
+						out = out + " " + allies[ k ].animname;
+					else
+						out = out + " ai" + allies[ k ] getentitynumber();
+				}
+			}
+			else
+				out = " no volume";
+			if ( out == "" )
+				out = " all";
+			setdvar( "coop_qa_touchwho", getsubstr( out, 1, out.size ) );
+		}
+		else if ( w[ 0 ] == "countclass" && w.size >= 3 )
+			setdvar( "coop_qa_count_" + w[ 2 ], getentarray( w[ 2 ], "classname" ).size );
+		else if ( w[ 0 ] == "tpprice" && w.size >= 3 )
+		{
+			// level.price into the entity with that targetname (a trigger he must reach)
+			e = getent( w[ 2 ], "targetname" );
+			if ( isdefined( e ) && isdefined( level.price ) )
+				level.price teleport( e.origin );
+		}
 		else if ( w[ 0 ] == "notify" && w.size >= 3 )
 		{
 			// a script notify on player n (the rest of the words), e.g. what his key's notifyOnCommand would send

@@ -163,6 +163,21 @@ namespace Components
 			return n;
 		}
 
+		// level.player setthreatbiasgroup( g ) -> every player (maps/_coop_common.gsc players_setthreatbiasgroup): the threat
+		// relations a level sets for "the player" (bog_a, hunted, ambush's "oblivious", village_defend, ...) hold for player 2 too
+		int PatchThreatBiasGroups(std::string& text)
+		{
+			static const char* const from = "level.player setthreatbiasgroup(";
+			static const char* const to = "maps\\_coop_common::players_setthreatbiasgroup(";
+			int n = 0;
+			for (size_t pos = 0; (pos = text.find(from, pos)) != std::string::npos; pos += std::strlen(to))
+			{
+				text.replace(pos, std::strlen(from), to);
+				n++;
+			}
+			return n;
+		}
+
 		// Text patches of one script: the anchor must occur exactly once (else the patch is not applied and the log says so);
 		// with all = true every occurrence is replaced (at least one).
 		struct TextPatch
@@ -267,6 +282,108 @@ namespace Components
 				"flag_wait( \"all_real_friendlies_on_board\" );\n"
 				"\t\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
 				"\t\t\tmaps\\_coop_board::heat_wait_all_boarded();" },
+			// The Bog's Javelin for two (maps/_coop_bog.gsc): a second Javelin beside the first, "has / fires the Javelin" for any
+			// player, the objective on the roof while anyone carries one, each player hands his in at the shanty run
+			{ "maps/bog_a.gsc", "jav thread add_jav_glow( \"overpass_baddies_flee\" );",
+				"jav thread add_jav_glow( \"overpass_baddies_flee\" );\n"
+				"\tif ( maps\\_coop_bog::coop_on() )\n"
+				"\t\tjav maps\\_coop_bog::second_javelin();" },
+			// (QA steps of the Javelin scene, maps/_coop_bog.gsc qa_bog: idle unless a test sets coop_qa_bog)
+			{ "maps/bog_a.gsc", "maps\\_javelin::init();",
+				"maps\\_javelin::init();\n"
+				"\tlevel thread maps\\_coop_bog::qa_bog();" },
+			{ "maps/bog_a.gsc", "shanty_run_trigger thread shanty_run_drop_weapon();",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\tshanty_run_trigger thread maps\\_coop_bog::shanty_run_drop_weapons();\n"
+				"\telse\n"
+				"\t\tshanty_run_trigger thread shanty_run_drop_weapon();" },
+			{ "maps/bog_a.gsc", "level.player.threatbias = -450;",
+				"level.player.threatbias = -450;\n"
+				"\tif ( isdefined( level.player2 ) )\n"
+				"\t\tlevel.player2.threatbias = -450;" },
+			{ "maps/bog_a_code.gsc", "weaponList = level.player GetWeaponsListPrimaries();",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\treturn maps\\_coop_bog::any_player_has_javelin();\n"
+				"\tweaponList = level.player GetWeaponsListPrimaries();" },
+			{ "maps/bog_a_code.gsc", "return level.player isFiring() && issubstr( level.player getcurrentweapon(), \"avelin\" );",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\treturn maps\\_coop_bog::any_player_fires_javelin();\n"
+				"\treturn level.player isFiring() && issubstr( level.player getcurrentweapon(), \"avelin\" );" },
+			{ "maps/bog_a_code.gsc", "assertex( weapons.size < 2, \"Somehow level had 2 javelins\" );",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\t{\n"
+				"\t\t\tmaps\\_coop_bog::dropped_javelin_objective( org );\n"
+				"\t\t\treturn;\n"
+				"\t\t}" },
+			// the Javelin's lock-on for every player (maps/_coop_javelin.gsc; bog_a, launchfacility_a, village_assault, village_defend)
+			{ "maps/_javelin.gsc", "thread JavelinToggleLoop();",
+				"thread maps\\_coop_javelin::start_players();" },
+			// the Stinger's lock-on and "stinger_fired" for every player (maps/_coop_stinger.gsc; hunted, scoutsniper): Hunted's
+			// endless Stinger comes back after anyone's shot, the helicopters react to anyone's
+			{ "maps/_stinger.gsc", "thread StingerToggleLoop();",
+				"thread maps\\_coop_stinger::start_players();\n"
+				"\treturn;" },
+			{ "maps/hunted.gsc", "level.player waittill( \"stinger_fired\" );",
+				"maps\\_coop_stinger::any_fired();", true },
+			{ "maps/hunted.gsc", "stinger = spawn( \"weapon_stinger\", stinger_origin );",
+				"stinger = spawn( \"weapon_stinger\", stinger_origin );\n"
+				"\t\tsetdvar( \"coop_qa_infspawn\", gettime() ); // (QA: the endless Stinger lies there again)" },
+			{ "maps/hunted.gsc", "stinger waittill( \"trigger\", dude, oldweapon );",
+				"stinger waittill( \"trigger\", dude, oldweapon );\n"
+				"\t\tsetdvar( \"coop_qa_infstinger\", \"taken\" ); // (QA: the endless Stinger was taken)" },
+			{ "maps/hunted.gsc", "level.player endon( \"stinger_fired\" );",
+				"level endon( \"coop_stinger_fired\" );" },
+			{ "maps/scoutsniper_code.gsc", "level.player waittill( \"stinger_fired\" );",
+				"maps\\_coop_stinger::any_fired();", true },
+			// All In's rope at the end for two (maps/_coop_allin.gsc): each player hooks up himself (the second on a second rope
+			// beside the first), the fade waits for both, a late one is hooked up after 20 s
+			{ "maps/launchfacility_a.gsc", "trigRappel waittill(\"trigger\");",
+				"if ( maps\\_coop_allin::coop_on() )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_allin::rappel_all( trigRappel, rappelObjModel, player_node, eRope );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\ttrigRappel waittill(\"trigger\");" },
+			// Blackout's rope down the cliff for two (maps/_coop_blackout.gsc): each player hooks up himself (the second on a second
+			// rope along the cliff), nobody is stranded on top (hooked up 30 s after the first landed)
+			{ "maps/blackout_code.gsc", "rappel_trigger waittill( \"trigger\" );",
+				"if ( maps\\_coop_blackout::coop_on() )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_blackout::rappel_all( rappel_trigger, node, rope, rope_glow, model );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\trappel_trigger waittill( \"trigger\" );" },
+			// Blackout's evac Blackhawk for two (maps/_coop_blackout.gsc): each player jumps in on his own (second rig beside the
+			// first), the take-off waits for both (at most 30 s, then the late one is seated)
+			{ "maps/blackout.gsc", "thread player_jumps_into_heli();",
+				"if ( maps\\_coop_blackout::coop_on() )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_blackout::evac( blackhawk, model, heli_rescue_trigger, blackhawk_node );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\tthread player_jumps_into_heli();" },
+			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
+			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
+			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
+			{ "maps/hunted.gsc", "while ( level.player istouching( volume ) )",
+				"while ( maps\\_coop_hunted::cellar_door_wait( volume ) )" },
+			{ "maps/hunted.gsc", "if ( !level.player istouching( volume ) )",
+				"if ( !maps\\_coop_hunted::any_player_touching( volume ) )" },
+			{ "maps/hunted.gsc", "tmp_array = array_add( tmp_array, level.player );",
+				"tmp_array = array_combine( tmp_array, level.players );" },
+			{ "maps/hunted.gsc", "if ( loop_count > ( 12 / 0.05 ) && !level.player istouching(volume) && !level.player istouching(volume2) )",
+				"if ( loop_count > ( 12 / 0.05 ) && maps\\_coop_hunted::any_player_outside( volume, volume2 ) )" },
+			{ "maps/hunted.gsc", "base_speed = 190;",
+				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_hunted::set_players_speed( player_speed, transition_time );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\tbase_speed = 190;" },
+			{ "maps/hunted.gsc", "level thread ac130_kill_player();",
+				"level thread maps\\_coop_hunted::ac130_kill_players();" },
+			{ "maps/hunted.gsc", "while( distance2d( level.player.origin, self.origin ) > 350 )",
+				"while( maps\\_coop_hunted::nearest_player_dist2d( self.origin ) > 350 )" },
 			// War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player; the tubes kill any player
 			{ "maps/launchfacility_b.gsc", "if ( count == allies.size )",
 				"if ( count == allies.size && maps\\_coop_common::players_in_or_brought( trigger, level.price, 30 ) )" },
@@ -599,8 +716,9 @@ namespace Components
 			const int n = PatchGetEntPlayer(text);
 			// before the text patches: their replacements may hold player-1-only checks on purpose (killhouse station one)
 			const int a = PatchAttackerChecks(name, text);
+			const int b = PatchThreatBiasGroups(text);
 			const int t = ApplyTextPatches(name, text);
-			if (!n && !a && !t)
+			if (!n && !a && !b && !t)
 			{
 				cache.emplace(name, nullptr);
 				return header;
@@ -609,8 +727,8 @@ namespace Components
 			p->name = name;
 			p->text = std::move(text);
 			p->raw = RawFile{ p->name.c_str(), static_cast<int>(p->text.size()), p->text.c_str() };
-			Coop::Log("script patch %s: %d getent(player) -> getentarray(player)[0], %d attacker check(s) -> isplayer, %d text patch(es)",
-				name, n, a, t);
+			Coop::Log("script patch %s: %d getent(player) -> getentarray(player)[0], %d attacker check(s) -> isplayer, %d threat bias "
+				"group(s) for every player, %d text patch(es)", name, n, a, b, t);
 			// QA: the patched text in cod4coop/patched/<name> when COD4COOP_DUMP is set
 			char dump[8] = {};
 			if (GetEnvironmentVariableA("COD4COOP_DUMP", dump, sizeof(dump)) && dump[0] == '1')

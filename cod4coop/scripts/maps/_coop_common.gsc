@@ -207,3 +207,17 @@ radio_partners_stop()
 	}
 	level.coop_radio_emitters = undefined;
 }
+
+// level.player setthreatbiasgroup( group ) in the game's scripts (11 levels: "player", "oblivious", "allies", ...) for every
+// player (CoopScripts.cpp PatchThreatBiasGroups): the threat relations a level sets between AI groups and "the player" hold for
+// player 2 too (he was in no group: AI that ignore or hunt the player group treated him like any ally)
+players_setthreatbiasgroup( group )
+{
+	if ( !isdefined( level.players ) )
+	{
+		level.player setthreatbiasgroup( group );
+		return;
+	}
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] setthreatbiasgroup( group );
+}
