@@ -98,6 +98,50 @@ player_feet_from_view( player )
 	return tagorigin + ( player_eye - player_eye_fake );
 }
 
+// A gate that closes once the level's AI are inside (War Room blast door, elevator): it also waits for every living player
+// inside the trigger. Safety net after wait_s seconds of waiting: a player still outside is put on a free spot beside
+// near_ent, so nobody is shut out (MW2 rule: waits for both always have a timeout). Called in the gate's own loop.
+players_in_or_brought( trigger, near_ent, wait_s )
+{
+	if ( !isdefined( level.players ) || level.players.size < 2 )
+		return true;
+	if ( all_players_touching( trigger ) )
+	{
+		trigger.coop_wait_start = undefined;
+		return true;
+	}
+	if ( !isdefined( trigger.coop_wait_start ) )
+		trigger.coop_wait_start = gettime();
+	if ( gettime() - trigger.coop_wait_start < wait_s * 1000 )
+		return false;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !isalive( p ) || p istouching( trigger ) )
+			continue;
+		spot = undefined;
+		if ( isdefined( near_ent ) )
+			spot = coopspotnear( near_ent.origin, near_ent.angles[ 1 ] );
+		if ( isdefined( spot ) )
+		{
+			p setorigin( spot );
+			setdvar( "coop_gate_brought" + i, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
+		}
+	}
+	trigger.coop_wait_start = undefined;
+	return true;
+}
+
+all_players_touching( trigger )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && !( level.players[ i ] istouching( trigger ) ) )
+			return false;
+	}
+	return true;
+}
+
 // _c4.gsc: the player holding the detonator of a C4 target (who planted its last charge), else level.player
 c4_detonator_of( c4_target )
 {

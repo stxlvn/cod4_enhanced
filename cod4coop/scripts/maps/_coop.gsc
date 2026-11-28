@@ -1196,6 +1196,47 @@ qa_commands()
 				setdvar( "coop_qa_radio", "no radio line " + w[ 2 ] );
 			continue;
 		}
+		if ( w[ 0 ] == "aitoai" && w.size >= 4 )
+		{
+			// the allied AI with animname w[ 2 ] teleported beside the one with animname w[ 3 ] (a dev start that leaves him behind)
+			ai = getaiarray( "allies" );
+			mover = undefined;
+			target = undefined;
+			for ( k = 0; k < ai.size; k++ )
+			{
+				if ( isdefined( ai[ k ].animname ) && ai[ k ].animname == w[ 2 ] )
+					mover = ai[ k ];
+				if ( isdefined( ai[ k ].animname ) && ai[ k ].animname == w[ 3 ] )
+					target = ai[ k ];
+			}
+			if ( isdefined( mover ) && isdefined( target ) )
+				mover teleport( target.origin + vector_multiply( anglestoright( target.angles ), 40 ), target.angles );
+			continue;
+		}
+		if ( w[ 0 ] == "touchwatch" && w.size >= 3 )
+		{
+			// who touches the trigger w[ 2 ] (targetname): dvar coop_touch "p0 1 p1 0 price 1 ..." every 0.5 s
+			thread qa_touch_watch( w[ 2 ] );
+			continue;
+		}
+		if ( w[ 0 ] == "tpai" && w.size >= 4 )
+		{
+			// player w[ 2 ] put on a free spot beside the allied AI whose animname is w[ 3 ] (price, grigsby, gaz, ...)
+			n = int( w[ 2 ] );
+			ai = getaiarray( "allies" );
+			for ( k = 0; k < ai.size; k++ )
+			{
+				if ( isdefined( ai[ k ].animname ) && ai[ k ].animname == w[ 3 ] && n < level.players.size )
+				{
+					spot = coopspotnear( ai[ k ].origin, ai[ k ].angles[ 1 ] );
+					if ( isdefined( spot ) )
+						level.players[ n ] setorigin( spot );
+					setdvar( "coop_qa_tpai", w[ 3 ] + " " + isdefined( spot ) );
+					break;
+				}
+			}
+			continue;
+		}
 		if ( w[ 0 ] == "seaknightdoor" && w.size >= 3 )
 		{
 			// player w[ 2 ] put on the rear ramp of the level's rescue Sea Knight (level.seaknight1 / level.seaknight)
@@ -1409,6 +1450,30 @@ qa_anim_probe( key, frac )
 			break;
 	}
 	setdvar( "coop_qa_notes", key + " len " + getanimlength( a ) + ": " + notes );
+}
+
+qa_touch_watch( name )
+{
+	trigger = getent( name, "targetname" );
+	if ( !isdefined( trigger ) )
+	{
+		setdvar( "coop_touch", "no trigger " + name );
+		return;
+	}
+	while ( isdefined( trigger ) )
+	{
+		s = "";
+		for ( i = 0; i < level.players.size; i++ )
+			s = s + "p" + i + " " + ( level.players[ i ] istouching( trigger ) ) + " ";
+		ai = getaiarray( "allies" );
+		for ( k = 0; k < ai.size; k++ )
+		{
+			if ( isdefined( ai[ k ].animname ) )
+				s = s + ai[ k ].animname + " " + ( ai[ k ] istouching( trigger ) ) + " ";
+		}
+		setdvar( "coop_touch", s );
+		wait 0.5;
+	}
 }
 
 qa_flag_mirror( name )

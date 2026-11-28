@@ -267,6 +267,18 @@ namespace Components
 				"flag_wait( \"all_real_friendlies_on_board\" );\n"
 				"\t\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
 				"\t\t\tmaps\\_coop_board::heat_wait_all_boarded();" },
+			// War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player; the tubes kill any player
+			{ "maps/launchfacility_b.gsc", "if ( count == allies.size )",
+				"if ( count == allies.size && maps\\_coop_common::players_in_or_brought( trigger, level.price, 30 ) )" },
+			{ "maps/launchfacility_b.gsc", "if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) )",
+				"if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) && maps\\_coop_common::players_in_or_brought( trigger, level.price, 60 ) )" },
+			{ "maps/launchfacility_b.gsc", "if ( level.player istouching( volume ) )",
+				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_warroom::tubes_kill( volume );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\tif ( level.player istouching( volume ) )" },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"

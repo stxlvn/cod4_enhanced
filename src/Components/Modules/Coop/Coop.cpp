@@ -861,7 +861,32 @@ namespace Components
 			o[0], o[1], o[2], p[0], p[1], p[2], *reinterpret_cast<int*>(cl + GC_CLIENTNUM), Entity(1)[ENT_INUSE]);
 	}
 
-	// A free spot for a standing player near center: rings of candidates, hull test, ground below, line of sight from center.
+	// An actor spawner (or actor) within 64 units of c: an actor_* spawner refuses to spawn while a player stands on its point
+	// ("couldn't spawn from ... because spawnpoint would telefrag"; War Room: player 2 spawned on Griggs' point, Griggs never
+	// came and the level's start scripts hit undefined level.grigsby).
+	static bool NearActorSpawn(const float* c)
+	{
+		for (int i = 0; i < 1022; i++)
+		{
+			std::uint8_t* e = Coop::Entity(i);
+			if (!e || !e[ENT_INUSE])
+				continue;
+			const auto* g = reinterpret_cast<const Game::gentity_s*>(e);
+			if (!g->classname)
+				continue;
+			const char* cn = Game::SL_ConvertToString(g->classname);
+			if (!cn || std::strncmp(cn, "actor_", 6))
+				continue;
+			const float* o = reinterpret_cast<const float*>(e + ENT_ORIGIN);
+			const float dx = o[0] - c[0], dy = o[1] - c[1], dz = o[2] - c[2];
+			if (dx * dx + dy * dy < 64.0f * 64.0f && std::fabs(dz) < 96.0f)
+				return true;
+		}
+		return false;
+	}
+
+	// A free spot for a standing player near center: rings of candidates, hull test, ground below, line of sight from center,
+	// not on an actor spawner's point.
 	bool Coop::FindSpotNear(const float* center, float yawDeg, float* out)
 	{
 		const float* mins = reinterpret_cast<float*>(PLAYER_MINS);
@@ -890,9 +915,15 @@ namespace Components
 				SV_Trace(&tr, c, mins, maxs, down, &ignore, MASK_PLAYER);
 				if (tr.startsolid || tr.fraction >= 1.0f || tr.normal[2] < 0.7f)
 					continue;
-				out[0] = c[0];
-				out[1] = c[1];
-				out[2] = c[2] + (down[2] - c[2]) * tr.fraction + 1.0f;
+				const float spot[3] = { c[0], c[1], c[2] + (down[2] - c[2]) * tr.fraction + 1.0f };
+				if (NearActorSpawn(spot))
+				{
+					Log("spot (%.0f %.0f %.0f) skipped: an actor spawner's point", spot[0], spot[1], spot[2]);
+					continue;
+				}
+				out[0] = spot[0];
+				out[1] = spot[1];
+				out[2] = spot[2];
 				return true;
 			}
 		}
