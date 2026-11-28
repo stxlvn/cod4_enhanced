@@ -590,6 +590,19 @@ namespace Components
 			Command::Execute(Utils::String::VA("openmenu %s", name), false);
 		}
 
+		// a join picked from the list popup (which closes on the pick, as MW2's does): when it fails, the list opens again with the
+		// reason in its status line; a join from the address or password popup shows the reason in that popup, which stays open
+		bool joinFromList = false;
+		void JoinFailed(const std::string& why)
+		{
+			SetStatus(why);
+			SetJoinLine("T_JOIN_IDLE");
+			Stop();
+			if (joinFromList)
+				OpenMenu("coop_lobbies");
+			joinFromList = false;
+		}
+
 		void CloseMenu(const char* name)
 		{
 			Command::Execute(Utils::String::VA("closemenu %s", name), false);
@@ -679,6 +692,7 @@ namespace Components
 					if (!joined)
 					{
 						joined = true;
+						joinFromList = false;
 						lastLobbyRecv = GetTickCount64();
 						SetJoinLine("T_JOIN_IDLE");
 						SetStatus("");
@@ -697,15 +711,14 @@ namespace Components
 					hostAddr = a;
 					hostNonce = n;
 					pendingJoin = -2; // join hostAddr with the password typed next
+					joinFromList = false;
 					SetJoinLine("T_JOIN_IDLE");
 					SetStatus(T(hadPass ? "T_BADPASS" : "T_NEEDPASS"));
 					OpenMenu("coop_password");
 				}
 				else
 				{
-					SetStatus(T(what == "full" ? "T_FULL" : what == "locked" ? "T_LOCKED" : "T_PROTO"));
-					SetJoinLine("T_JOIN_IDLE");
-					Stop();
+					JoinFailed(T(what == "full" ? "T_FULL" : what == "locked" ? "T_LOCKED" : "T_PROTO"));
 				}
 				return;
 			}
@@ -830,11 +843,7 @@ namespace Components
 					if (now - lastJoinSend > 500)
 					{
 						if (joinTries >= 10)
-						{
-							SetStatus(Format("T_NOANSWER", Addr(hostAddr)));
-							SetJoinLine("T_JOIN_IDLE");
-							Stop();
-						}
+							JoinFailed(Format("T_NOANSWER", Addr(hostAddr)));
 						else
 						{
 							lastJoinSend = now;
@@ -1074,6 +1083,8 @@ namespace Components
 				if (k < 0 || k >= static_cast<int>(found.size()))
 					return;
 				pendingJoin = k;
+				joinFromList = false;
+				CloseMenu("coop_lobbies"); // (the row closes it too; the console command must look the same)
 				if (found[k].pass)
 				{
 					hostAddr = found[k].addr;
@@ -1083,6 +1094,7 @@ namespace Components
 					return;
 				}
 				Join(found[k].addr, found[k].nonce, "");
+				joinFromList = true;
 			}
 			else if (name == "joinpass")
 			{
