@@ -255,6 +255,18 @@ namespace Components
 				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), maps\\_coop_radiation::fake_radiation );\n"
 				"\telse\n"
 				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), ::fake_radiation );" },
+			// Heat's rescue Sea Knight for two (maps/_coop_board.gsc): each boards on his own, the take-off waits for both
+			{ "maps/village_defend.gsc", "trigger.radius = 27.731134;",
+				"trigger.radius = 27.731134;\n"
+				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_board::heat_rescue( trigger );\n"
+				"\t\treturn;\n"
+				"\t}" },
+			{ "maps/village_defend_code.gsc", "flag_wait( \"all_real_friendlies_on_board\" );",
+				"flag_wait( \"all_real_friendlies_on_board\" );\n"
+				"\t\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t\t\tmaps\\_coop_board::heat_wait_all_boarded();" },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"

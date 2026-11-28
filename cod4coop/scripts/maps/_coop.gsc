@@ -1196,6 +1196,17 @@ qa_commands()
 				setdvar( "coop_qa_radio", "no radio line " + w[ 2 ] );
 			continue;
 		}
+		if ( w[ 0 ] == "seaknightdoor" && w.size >= 3 )
+		{
+			// player w[ 2 ] put on the rear ramp of the level's rescue Sea Knight (level.seaknight1 / level.seaknight)
+			heli = level.seaknight1;
+			if ( !isdefined( heli ) )
+				heli = level.seaknight;
+			n = int( w[ 2 ] );
+			if ( isdefined( heli ) && n < level.players.size )
+				level.players[ n ] setorigin( heli gettagorigin( "tag_door_rear" ) );
+			continue;
+		}
 		if ( w[ 0 ] == "radzone" && w.size >= 3 )
 		{
 			// player w[ 2 ] put on a free spot inside the level's first radiation volume (_coop_radiation QA)
