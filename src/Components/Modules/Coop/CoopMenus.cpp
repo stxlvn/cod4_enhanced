@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopMenus.hpp"
+#include "CoopLobby.hpp"
 
 // Our own menus (the co-op lobby) as text .menu files, parsed at run time by the game's own menu parser.
 //
@@ -41,6 +42,7 @@ namespace Components
 				Coop::Log("menus: %s not found (cod4coop\\ui_raw missing?)", MENU_LIST);
 				return;
 			}
+			CoopLobby::RegisterStrings(); // COOP_MENU_* in this game's language, before the menus parse them
 			void* list = Utils::Hook::Call<void*(const char*, int)>(0x575340)(MENU_LIST, 3); // UI_LoadMenus_LoadObj
 			if (!list)
 				return;
@@ -55,12 +57,32 @@ namespace Components
 			// what UI_AddMenuList 0x571B20 does, minus its DB_FindXAssetHeader(ASSET_TYPE_MENU, name) per menu in a fastfile
 			// game (0x45AD10: a 0.7 s wait and "Could not load menu" for a menu that only exists as text):
 			// dc->Menus[dc->menuCount++] = menu, Menus at dc + 0x30, menuCount at dc + 0xA30, at most 640
+			// a menu of ours with the name of a loaded one takes its place (coop_main_text.menu: IW3SP-MOD's main_text with a Co-op
+			// button); the others are appended
 			char* dc = reinterpret_cast<char*>(0x1290F50); // uiInfo.uiDC
 			int& menuCount = *reinterpret_cast<int*>(dc + 0xA30);
 			void** dcMenus = reinterpret_cast<void**>(dc + 0x30);
-			int added = 0;
+			int added = 0, replaced = 0;
 			for (int i = 0; i < count && menus; ++i)
 			{
+				const char* name = menus[i] ? *reinterpret_cast<const char**>(menus[i]) : nullptr;
+				int same = -1;
+				for (int k = 0; name && k < menuCount; ++k)
+				{
+					const char* other = dcMenus[k] ? *reinterpret_cast<const char**>(dcMenus[k]) : nullptr;
+					if (other && !_stricmp(other, name))
+					{
+						same = k;
+						break;
+					}
+				}
+				if (same >= 0)
+				{
+					dcMenus[same] = menus[i];
+					++replaced;
+					Coop::Log("menus: %s replaces the game's", name);
+					continue;
+				}
 				if (menuCount >= 640)
 				{
 					Coop::Log("menus: the UI's menu list is full (640)");
@@ -69,7 +91,7 @@ namespace Components
 				dcMenus[menuCount++] = menus[i];
 				++added;
 			}
-			Coop::Log("menus: %d menu(s) from %s added (UI now has %d)", added, MENU_LIST, menuCount);
+			Coop::Log("menus: %d menu(s) from %s added, %d replaced (UI now has %d)", added, MENU_LIST, replaced, menuCount);
 		}
 
 		// replaces the call at 0x567BD6: the game's UI_AddMenuList( dc in ESI, list on the stack ), then ours

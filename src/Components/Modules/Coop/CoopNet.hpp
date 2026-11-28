@@ -24,6 +24,11 @@ namespace Components
 		static void SetPeerNick(const std::string& utf8);
 		// player n's nickname in the game's code page (1251 in the Russian game, else 1252), for drawing
 		static std::string NickForDraw(int player);
+		// any UTF-8 text in the game's code page (for menus and HUD text); whether the game runs in Russian
+		static std::string TextForGame(const std::string& utf8);
+		static bool GameRussian();
+		// a nickname as the session accepts it (printable, length limited); empty if nothing is left
+		static std::string CleanNick(const std::string& utf8);
 		// a lockstep session drives the running level
 		static bool Active();
 		// session seed for G_InitGame's holdrand (valid when Active)

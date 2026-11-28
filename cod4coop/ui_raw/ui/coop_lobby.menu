@@ -1,0 +1,37 @@
+// Co-op lobby (both players see it). The host picks the mission and the difficulty, may set a password and starts once both
+// are ready; texts come from dvars ui_coop_* (CoopLobby.cpp).
+#include "ui/coop_style.inc"
+
+{
+	menuDef
+	{
+		name			coop_lobby
+		fullScreen		1
+		rect			0 0 640 480
+		focusColor		COLOR_FOCUSED
+		style			WINDOW_STYLE_FILLED
+		soundloop		"music_mainmenu_mp"
+		onOpen			{ focusfirst; }
+		onEsc			{ uiScript coop_lobby_leave; close self; }
+
+		#include "ui/blurredbg.inc"
+
+		CHOICE_MENU_TITLE( "@COOP_MENU_LOBBY" )
+
+		CHOICE_BUTTON_VIS( 1, dvarString( ui_coop_mission_line ), uiScript coop_lobby_mission 1;, when( dvarInt( ui_coop_ishost ) == 1 ) )
+		CHOICE_DBUTTON_VIS( 1, dvarString( ui_coop_mission_line ), when( dvarInt( ui_coop_ishost ) != 1 ) )
+		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_skill_line ), uiScript coop_lobby_skill;, when( dvarInt( ui_coop_ishost ) == 1 ) )
+		CHOICE_DBUTTON_VIS( 2, dvarString( ui_coop_skill_line ), when( dvarInt( ui_coop_ishost ) != 1 ) )
+		CHOICE_DVAREDIT_VIS( 3, "@COOP_MENU_PASSWORD", ui_coop_password, 16, 16, ;, when( dvarInt( ui_coop_ishost ) == 1 ) )
+
+		CHOICE_CAPTION_VIS( 5, dvarString( ui_coop_p1_line ), 1 )
+		CHOICE_CAPTION_VIS( 6, dvarString( ui_coop_p2_line ), 1 )
+
+		CHOICE_BUTTON( 8, dvarString( ui_coop_ready_line ), uiScript coop_lobby_ready; )
+		CHOICE_BUTTON_VIS( 9, "@COOP_MENU_START", uiScript coop_lobby_start;, when( dvarInt( ui_coop_ishost ) == 1 && dvarInt( ui_coop_canstart ) == 1 ) )
+		CHOICE_DBUTTON_VIS( 9, "@COOP_MENU_START", when( dvarInt( ui_coop_ishost ) == 1 && dvarInt( ui_coop_canstart ) != 1 ) )
+		CHOICE_BUTTON( 10, "@COOP_MENU_LEAVE", uiScript coop_lobby_leave; close self; )
+
+		CHOICE_CAPTION_VIS( 12, dvarString( ui_coop_status ), 1 )
+	}
+}

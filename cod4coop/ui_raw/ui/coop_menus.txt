@@ -1,3 +1,8 @@
 {
+	loadMenu { "ui/coop_main_text.menu" }
 	loadMenu { "ui/coop_main.menu" }
+	loadMenu { "ui/coop_lobby.menu" }
+	loadMenu { "ui/coop_find.menu" }
+	loadMenu { "ui/coop_address.menu" }
+	loadMenu { "ui/coop_password.menu" }
 }

@@ -1882,6 +1882,21 @@ namespace Components
 		return s;
 	}
 
+	std::string CoopNet::TextForGame(const std::string& utf8)
+	{
+		return Utf8ToGame(utf8);
+	}
+
+	bool CoopNet::GameRussian()
+	{
+		return GameIsRussian();
+	}
+
+	std::string CoopNet::CleanNick(const std::string& utf8)
+	{
+		return SanitizeNick(utf8);
+	}
+
 	void CoopNet::SetPeerNick(const std::string& utf8)
 	{
 		const std::string s = SanitizeNick(utf8);
