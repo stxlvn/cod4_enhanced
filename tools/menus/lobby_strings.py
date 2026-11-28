@@ -25,6 +25,7 @@ S = [
     ("COOP_MENU_NICK_LABEL", "Nickname:", "Ник:"),
     ("COOP_MENU_PLAYERS", "Players", "Игроки"),
     ("COOP_MENU_DIFFICULTY", "Difficulty:", "Сложность:"),
+    ("COOP_MENU_OK", "OK", "ОК"),
     # lines CoopLobby.cpp writes (printf formats)
     ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
     ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),
@@ -67,6 +68,16 @@ S = [
     ("T_STARTING", "Starting...", "Запуск..."),
     ("T_HOSTWAIT", "Waiting for a second player to join", "Ждём, когда подключится второй игрок"),
     ("T_BADADDR", "Not an address: %s", "Это не адрес: %s"),
+    # the note after a session (back to the lobby)
+    ("T_END_LOST", "The connection with the other player was lost", "Связь со вторым игроком потеряна"),
+    ("T_END_PARTNER_LEFT", "The other player left the mission", "Второй игрок вышел из миссии"),
+    ("T_END_PARTNER_QUIT", "The other player closed the game", "Второй игрок закрыл игру"),
+    ("T_END_HOST_LOST", "The connection with the host was lost", "Связь с хостом потеряна"),
+    ("T_END_HOST_LEFT", "The host went back to the lobby", "Хост вернулся в лобби"),
+    ("T_END_HOST_QUIT", "The host closed the game", "Хост закрыл игру"),
+    ("T_END_HOST_STOPPED", "The host ended the session", "Хост завершил сессию"),
+    ("T_REJOINING", "Returning to the host's lobby...", "Возвращаемся в лобби хоста..."),
+    ("T_REJOIN_FAILED", "The host does not answer", "Хост не отвечает"),
 ]
 
 

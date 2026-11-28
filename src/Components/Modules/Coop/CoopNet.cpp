@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopNet.hpp"
+#include "CoopLobby.hpp"
 
 #include <unordered_set>
 
@@ -19,9 +20,12 @@
 //           too far behind, IW4's 10/5 frames), else it is skipped like SV_Frame's cl_paused path. sv_framerate_smoothing is
 //           forced off so a frame runs whole inside its 50 ms step.
 // View:     the partner's client gets snapshots of client 1 (the 3 calls of SV_BuildAndSendClientSnapshot 0x5C8A50, ECX + 0xD728).
+// End:      coopDis <reason> (left the level, game closed, coop_stop) or 10 s of silence; the lobby takes over (EndSession ->
+//           CoopLobby::OnSessionEnd: both PCs back in the host's lobby where it makes sense, see CoopLobby.cpp).
 //
 // Not yet (TODO, see NOTES): reliable client commands in frames (host runs its own locally, the partner's are dropped), delta usercmds,
-// determinism guards beyond the seed (getdvar filter, FX visibility, buttonpressed, real-time death delay), restart/save sync, drops.
+// determinism guards beyond the seed (getdvar filter, FX visibility, buttonpressed, real-time death delay), restart/save sync,
+// continuing a mission after a drop (needs co-op saves; now the mission starts again from the lobby).
 
 namespace Components
 {
@@ -192,12 +196,15 @@ namespace Components
 		Game::dvar_s* coop_droptest = nullptr;
 		std::uint32_t dropRng = 12345;
 		int droppedPackets = 0, sentPackets = 0;
+		ULONGLONG cutUntil = 0; // QA coop_qa_cut: all co-op traffic of this PC (session and lobby, both ways) is lost until then
 
 		void SendRaw(const void* data, int len)
 		{
 			if (sock == INVALID_SOCKET || !havePeer)
 				return;
 			sentPackets++;
+			if (CoopNet::LinkCut())
+				return;
 			// test: lose this share of the outgoing game packets (not OOB handshake text), own RNG (never the game's)
 			if (coop_droptest && coop_droptest->current.integer > 0 && static_cast<const std::uint8_t*>(data)[0] == PROTOCOL)
 			{
@@ -1207,12 +1214,20 @@ namespace Components
 			partnerOwnSkill = -1;
 		}
 
-		// End of the session: tell the other PC, stop. message: shown as an ERR_DROP error (back to the main menu) when a level runs.
-		void EndSession(const char* reason, const char* message)
+		// End of the session: tell the other PC, stop. reason: this PC's (sent as coopDis), or null when the other PC ended it
+		// (remoteReason: the reason of its coopDis). The lobby decides what follows (CoopLobby::OnSessionEnd, LOBBY-PLAN "Back to the
+		// lobby"): when it takes over, a level still running here is left with "disconnect" (the game's own Quit, no error box) and
+		// the lobby or its note opens on the main menu; otherwise message is shown as an ERR_DROP error (back to the main menu).
+		void EndSession(const char* reason, const char* message, const std::string& remoteReason = "")
 		{
 			if (reason && havePeer)
 				SendOOB(Utils::String::VA("coopDis %s", reason));
-			Coop::Log("net: session over (%s)%s%s", reason ? reason : "ended by the other player", message ? ": " : "", message ? message : "");
+			Coop::Log("net: session over (%s%s)%s%s", reason ? reason : "ended by the other player: ", reason ? "" : remoteReason.c_str(),
+				message ? ": " : "", message ? message : "");
+			const int endedRole = role;
+			const sockaddr_in endedPeer = peer;
+			const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
+			const std::string map = mapname && mapname->current.string && *mapname->current.string ? mapname->current.string : mapName;
 			role = CoopNet::ROLE_OFF;
 			launched = false;
 			sessionActive = 0;
@@ -1222,8 +1237,18 @@ namespace Components
 			snapshotOffset = 0;
 			frames.clear();
 			Close();
-			if (message && LevelRunning())
-				strncpy_s(dropMessage, message, _TRUNCATE);
+			const bool lobby = CoopLobby::OnSessionEnd(endedRole, reason ? reason : remoteReason, !reason, map, endedPeer.sin_addr.s_addr,
+				endedPeer.sin_port);
+			if (LevelRunning())
+			{
+				if (lobby)
+				{
+					Coop::Log("net: leaving the level for the lobby");
+					Command::Execute("disconnect", false);
+				}
+				else if (message)
+					strncpy_s(dropMessage, message, _TRUNCATE);
+			}
 		}
 
 		// UI_PlayerStart: the pregame menu (level film) closes on this PC: film over, skipped by a click/key, or no film.
@@ -1367,7 +1392,7 @@ namespace Components
 				in >> reason;
 				Coop::Log("net: %s %s from %s", cmd.c_str(), reason.c_str(), Addr(from));
 				if (cmd == "coopDis" && CoopNet::Active())
-					EndSession(nullptr, "The other player left the co-op game.");
+					EndSession(nullptr, "The other player left the co-op game.", reason.empty() ? "COOP_LEFT" : reason);
 				return;
 			}
 		}
@@ -1461,6 +1486,8 @@ namespace Components
 				const int len = recvfrom(sock, reinterpret_cast<char*>(buf), sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fl);
 				if (len <= 0)
 					break;
+				if (CoopNet::LinkCut())
+					continue;
 				lastRecv = GetTickCount64();
 				if (len >= 4 && *reinterpret_cast<std::uint32_t*>(buf) == 0xFFFFFFFF)
 					HandleOOB(from, std::string(reinterpret_cast<char*>(buf) + 4, len - 4));
@@ -2015,6 +2042,11 @@ namespace Components
 		return role != ROLE_OFF && launched;
 	}
 
+	bool CoopNet::LinkCut()
+	{
+		return cutUntil && GetTickCount64() < cutUntil;
+	}
+
 	int CoopNet::Seed()
 	{
 		return seed;
@@ -2048,6 +2080,7 @@ namespace Components
 				Coop::Log("usage: coop_host <map>");
 				return;
 			}
+			CoopLobby::OnSessionSetup(); // (a lobby left open would hold coop_port)
 			if (!Open(coop_port ? coop_port->current.integer : 28960))
 				return;
 			role = ROLE_HOST;
@@ -2066,6 +2099,7 @@ namespace Components
 				Coop::Log("usage: coop_connect <ip>[:port]");
 				return;
 			}
+			CoopLobby::OnSessionSetup();
 			if (!Open(coop_port ? coop_port->current.integer : 0))
 				return;
 			role = ROLE_PARTNER;
@@ -2088,6 +2122,14 @@ namespace Components
 		Command::Add("coop_stop", []
 		{
 			EndSession("COOP_STOPPED", nullptr);
+		});
+
+		// QA: a pulled cable on this PC for <ms> (session and lobby packets lost both ways), e.g. for the drop back to the lobby
+		Command::Add("coop_qa_cut", [](Command::Params* params)
+		{
+			const int ms = params->size() > 1 ? std::atoi(params->get(1)) : 15000;
+			cutUntil = GetTickCount64() + static_cast<ULONGLONG>(ms > 0 ? ms : 0);
+			Coop::Log("net: QA: co-op link cut for %d ms", ms);
 		});
 
 		Utils::Hook(0x4A3F6A, HandOver1, HOOK_CALL).install()->quick();     // G_RunFrame state 1 input hand-over

@@ -5,6 +5,10 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12) // (mstcpip.h)
+#endif
+
 #pragma comment(lib, "iphlpapi.lib")
 
 // The co-op lobby (design: local/cod4/LOBBY-PLAN.md), laid out like MW2 Enhanced's campaign lobby (owner 2026-11-28: "Сделай меню
@@ -35,6 +39,13 @@
 //   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
 // runs coop_connect <host>; CoopNet's handshake does the rest (coopConnect / coopAccept / coopLaunch).
+//
+// Back to the lobby (LOBBY-PLAN "Back to the lobby"; MW2 Spec Ops: a mission that ends puts the party back in the lobby): when a
+// session ends, CoopNet calls OnSessionEnd. The host's PC hosts the lobby again on the mission of the session (a note says why,
+// unless the host quit the mission himself); the partner's PC joins the host's lobby again by itself (for 60 s, the note shows how
+// it goes), except when the partner quit the mission himself (main menu: he left the pair) or the host closed the game (a note on
+// the main menu). The host lets the last session's partner (his IP) back in without the password until a player joins. Menus wait
+// until this PC is out of the level and the game's main menu is up.
 
 namespace Components
 {
@@ -52,7 +63,10 @@ namespace Components
 		constexpr int MISSION_COUNT = static_cast<int>(std::size(MISSIONS));
 		const char* const SKILL_KEYS[] = { "MENU_RECRUIT", "MENU_REGULAR", "MENU_HARDENED", "MENU_VETERAN" };
 		const char* const SKILL_COMMANDS[] = { "difficultyEasy", "difficultyMedium", "difficultyHard", "difficultyFu" };
-		const char* const MENUS_TO_CLOSE_ON_JOIN[] = { "coop_lobbies", "coop_address", "coop_password" };
+		const char* const MENUS_TO_CLOSE_ON_JOIN[] = { "coop_lobbies", "coop_address", "coop_password", "coop_notice" };
+		constexpr int JOIN_TRIES = 10;     // 5 s (a join request every 500 ms)
+		constexpr int REJOIN_TRIES = 120;  // 60 s: the partner's way back into the host's lobby after a session
+		constexpr DWORD UI_MENU_TYPE = 0x1E209B4; // g_currentMenuType: 1 = UIMENU_MAIN
 		const char* const LEVEL_MENUS[] = { "coop_act_pre", "coop_act_one", "coop_act_two", "coop_act_three", "coop_act_ep", "coop_levels" };
 
 		struct Text
@@ -273,6 +287,21 @@ namespace Components
 		std::string status;
 		ULONGLONG lastUi = 0;
 
+		// back to the lobby after a session
+		bool afterLevel = false;       // the menus wait (pendingMenus) until this PC is out of the level and its main menu is up
+		ULONGLONG afterLevelSince = 0;
+		ULONGLONG outOfLevelSince = 0;
+		std::vector<std::string> pendingMenus;
+		std::string notice;            // the note popup's line (ui_coop_notice): why the session ended
+		std::uint32_t rejoinIp = 0;    // host: the last session's partner (his IP) may come back without the password, until a player joins
+		bool rejoining = false;        // partner: joining the host's lobby again after a session
+
+		bool LevelRunning()
+		{
+			const auto* running = Dvars::Functions::Dvar_FindVar("sv_running");
+			return running && running->current.enabled;
+		}
+
 		const char* Addr(const sockaddr_in& a)
 		{
 			static char buf[64];
@@ -341,6 +370,11 @@ namespace Components
 			ioctlsocket(sock, FIONBIO, &nb);
 			BOOL on = TRUE;
 			setsockopt(sock, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof(on));
+			// a request to a port nobody holds yet (the host's lobby while the partner comes back) must not turn the next recvfrom
+			// into WSAECONNRESET
+			BOOL reset = FALSE;
+			DWORD bytes = 0;
+			WSAIoctl(sock, SIO_UDP_CONNRESET, &reset, sizeof(reset), nullptr, 0, &bytes, nullptr, nullptr);
 			sockaddr_in a{};
 			a.sin_family = AF_INET;
 			a.sin_addr.s_addr = htonl(INADDR_ANY);
@@ -360,7 +394,7 @@ namespace Components
 
 		void SendTo(const sockaddr_in& to, const std::string& text)
 		{
-			if (sock == INVALID_SOCKET)
+			if (sock == INVALID_SOCKET || CoopNet::LinkCut())
 				return;
 			const std::string p = "\xff\xff\xff\xff" + text;
 			sendto(sock, p.data(), static_cast<int>(p.size()), 0, reinterpret_cast<const sockaddr*>(&to), sizeof(to));
@@ -462,6 +496,9 @@ namespace Components
 
 		void UpdateUi()
 		{
+			// what this PC's lobby is doing (QA waits for it: waitdvar ui_coop_state host / lobby)
+			SetDvar("ui_coop_state", mode == Mode::Host ? "host" : mode == Mode::Find ? "find"
+				: mode == Mode::Client ? (joined ? "lobby" : rejoining ? "rejoining" : "joining") : "off");
 			if (launching)
 			{
 				SetDvar("ui_coop_status", status);
@@ -526,6 +563,8 @@ namespace Components
 			SetDvar("ui_coop_p2_ready", p2Here && p2Ready ? "1" : "0");
 
 			SetDvar("ui_coop_status", status);
+			SetDvar("ui_coop_notice", notice);
+			SetDvar("ui_coop_rejoining", rejoining && mode == Mode::Client && !joined ? "1" : "0");
 			for (int i = 0; i < MAX_FOUND; i++)
 			{
 				std::string line;
@@ -554,6 +593,8 @@ namespace Components
 			joined = false;
 			going = false;
 			hostReady = myReady = remoteHostReady = false;
+			rejoinIp = 0;
+			rejoining = false;
 		}
 
 		void SendLobby()
@@ -585,8 +626,16 @@ namespace Components
 			SetStatus(Format("T_CONNECTING", Addr(addr)));
 		}
 
+		// right after a session the menus wait until this PC is out of the level (Tick opens them), else the main menu that the
+		// game opens on leaving it would close them
 		void OpenMenu(const char* name)
 		{
+			if (afterLevel)
+			{
+				pendingMenus.erase(std::remove(pendingMenus.begin(), pendingMenus.end(), name), pendingMenus.end());
+				pendingMenus.emplace_back(name);
+				return;
+			}
 			Command::Execute(Utils::String::VA("openmenu %s", name), false);
 		}
 
@@ -605,7 +654,16 @@ namespace Components
 
 		void CloseMenu(const char* name)
 		{
+			pendingMenus.erase(std::remove(pendingMenus.begin(), pendingMenus.end(), name), pendingMenus.end());
 			Command::Execute(Utils::String::VA("closemenu %s", name), false);
+		}
+
+		// a note popup (coop_notice) with why something ended; the state line (ui_coop_status) shows under it
+		void ShowNotice(const std::string& text)
+		{
+			notice = text;
+			Coop::Log("lobby: note: %s", text.c_str());
+			OpenMenu("coop_notice");
 		}
 
 		void HandleHost(const sockaddr_in& from, const std::string& cmd, std::istringstream& in)
@@ -632,12 +690,13 @@ namespace Components
 					SendTo(from, "coopJoinReply full");
 					return;
 				}
-				if (!partner.joined && Locked())
+				const bool back = rejoinIp && from.sin_addr.s_addr == rejoinIp; // the last session's partner, coming back
+				if (!partner.joined && Locked() && !back)
 				{
 					SendTo(from, "coopJoinReply locked");
 					return;
 				}
-				if (accessPassword && hash != PassHash(nonce, HostPassword()))
+				if (accessPassword && !back && hash != PassHash(nonce, HostPassword()))
 				{
 					SendTo(from, Utils::String::VA("coopJoinReply badpass %u", nonce));
 					return;
@@ -650,7 +709,14 @@ namespace Components
 				if (fresh)
 				{
 					partner.ready = false;
+					rejoinIp = 0;
 					SetStatus(Format("T_JOINED", ToGame(partner.nick)));
+					if (!notice.empty())
+					{
+						// the note said the partner was gone: a player is here again
+						notice.clear();
+						CloseMenu("coop_notice");
+					}
 				}
 				SendTo(from, "coopJoinReply ok");
 				SendLobby();
@@ -691,7 +757,11 @@ namespace Components
 				{
 					if (!joined)
 					{
+						if (rejoining)
+							Coop::Log("lobby: back in the host's lobby after %d request(s)", joinTries);
 						joined = true;
+						rejoining = false;
+						notice.clear();
 						joinFromList = false;
 						lastLobbyRecv = GetTickCount64();
 						SetJoinLine("T_JOIN_IDLE");
@@ -735,9 +805,10 @@ namespace Components
 			}
 			else if (cmd == "coopLeave")
 			{
-				SetStatus(T("T_HOSTLEFT"));
+				SetStatus("");
 				Stop();
 				CloseMenu("coop_lobby");
+				ShowNotice(T("T_HOSTLEFT"));
 			}
 			else if (cmd == "coopGo")
 			{
@@ -789,7 +860,7 @@ namespace Components
 					const int len = recvfrom(sock, buf, sizeof(buf) - 1, 0, reinterpret_cast<sockaddr*>(&from), &fl);
 					if (len <= 0)
 						break;
-					if (len < 5 || *reinterpret_cast<std::uint32_t*>(buf) != 0xFFFFFFFF)
+					if (len < 5 || *reinterpret_cast<std::uint32_t*>(buf) != 0xFFFFFFFF || CoopNet::LinkCut())
 						continue;
 					buf[len] = 0;
 					std::istringstream in(std::string(buf + 4, len - 4));
@@ -842,8 +913,12 @@ namespace Components
 				{
 					if (now - lastJoinSend > 500)
 					{
-						if (joinTries >= 10)
-							JoinFailed(Format("T_NOANSWER", Addr(hostAddr)));
+						if (joinTries >= (rejoining ? REJOIN_TRIES : JOIN_TRIES))
+						{
+							if (rejoining)
+								Coop::Log("lobby: the host's lobby did not answer for %d s", REJOIN_TRIES / 2);
+							JoinFailed(rejoining ? T("T_REJOIN_FAILED") : Format("T_NOANSWER", Addr(hostAddr)));
+						}
 						else
 						{
 							lastJoinSend = now;
@@ -862,9 +937,10 @@ namespace Components
 					}
 					if (now - lastLobbyRecv > 6000)
 					{
-						SetStatus(T("T_HOSTLEFT"));
+						SetStatus("");
 						Stop();
 						CloseMenu("coop_lobby");
+						ShowNotice(T("T_HOSTLEFT"));
 					}
 				}
 			}
@@ -894,6 +970,37 @@ namespace Components
 			{
 				joinLineUntil = 0;
 				joinLine = "T_JOIN_IDLE";
+			}
+
+			// after a session: open the waiting menus once the level is gone and the game's main menu is up (UIMENU_MAIN; 3 s
+			// without a level if the menu type says something else); given up after 30 s (another level was loaded instead)
+			if (afterLevel)
+			{
+				const int menuType = *reinterpret_cast<int*>(UI_MENU_TYPE);
+				if (LevelRunning())
+					outOfLevelSince = 0;
+				else if (!outOfLevelSince)
+					outOfLevelSince = now;
+				const bool ready = outOfLevelSince && now - outOfLevelSince >= (menuType == 1 ? 200u : 3000u);
+				if (ready || now - afterLevelSince > 30000)
+				{
+					afterLevel = false;
+					std::string names;
+					for (const std::string& m : pendingMenus)
+						names += " " + m;
+					Coop::Log("lobby: %s (menu type %d):%s", ready ? "out of the level" : "still in a level after 30 s, dropped", menuType,
+						names.empty() ? " no menus" : names.c_str());
+					if (ready && !pendingMenus.empty())
+					{
+						UpdateUi(); // the texts before the menus draw
+						// the game left the level to its title screen ("Press START"): the main menu goes under ours, so Back
+						// and OK land in it
+						OpenMenu("main_text");
+						for (const std::string& m : pendingMenus)
+							OpenMenu(m.c_str());
+					}
+					pendingMenus.clear();
+				}
 			}
 
 			if (now - lastUi > 100)
@@ -948,6 +1055,68 @@ namespace Components
 			CloseMenu("coop_host");
 			if (!wasHosting)
 				OpenMenu("coop_lobby");
+		}
+
+		// a network session ended (see the top of the file and CoopLobby.hpp)
+		bool SessionEnded(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp, std::uint16_t peerPort)
+		{
+			const bool host = role == CoopNet::ROLE_HOST;
+			Coop::Log("lobby: session over: %s, %s by %s, map %s", host ? "host" : "partner", reason.c_str(), remote ? "the other PC" : "this PC",
+				map.c_str());
+			launching = false;
+			if (!remote && (reason == "COOP_QUIT" || reason == "COOP_STOPPED"))
+				return false; // this game closes, or the console's coop_stop (the level goes on here alone)
+			const bool lost = reason == "COOP_TIMEOUT";
+			afterLevel = true;
+			afterLevelSince = GetTickCount64();
+			outOfLevelSince = 0;
+			pendingMenus.clear();
+			notice.clear();
+			if (host)
+			{
+				// the lobby again, on the mission of the session; the partner may come back (or another player join)
+				Stop();
+				if (!StartHosting())
+				{
+					ShowNotice(status); // the port is busy
+					return true;
+				}
+				const int i = MissionIndex(map);
+				if (i >= 0)
+					mapIndex = i;
+				rejoinIp = peerIp;
+				OpenMenu("coop_lobby");
+				if (remote || reason != "COOP_LEFT") // (the host quit the mission himself: just the lobby)
+					ShowNotice(T(lost ? "T_END_LOST" : reason == "COOP_QUIT" ? "T_END_PARTNER_QUIT" : "T_END_PARTNER_LEFT"));
+				return true;
+			}
+			if (!remote && reason == "COOP_LEFT")
+			{
+				// the partner quit the mission himself: he left the pair (MW2: a partner who leaves goes to the main menu)
+				Stop();
+				afterLevel = false;
+				return true;
+			}
+			if (remote && (reason == "COOP_QUIT" || reason == "COOP_STOPPED"))
+			{
+				Stop();
+				SetStatus("");
+				ShowNotice(T(reason == "COOP_QUIT" ? "T_END_HOST_QUIT" : "T_END_HOST_STOPPED"));
+				return true;
+			}
+			// the host is back in his lobby (he quit the mission) or the link was lost: join his lobby again (its port is the one
+			// the session used; he lets this IP in without the password)
+			sockaddr_in a{};
+			a.sin_family = AF_INET;
+			a.sin_addr.s_addr = peerIp;
+			a.sin_port = peerPort;
+			const bool sameHost = hostAddr.sin_addr.s_addr == peerIp;
+			Stop();
+			Join(a, sameHost ? hostNonce : 0, sameHost ? joinPass : "");
+			rejoining = true;
+			SetStatus(T("T_REJOINING"));
+			ShowNotice(T(lost ? "T_END_HOST_LOST" : "T_END_HOST_LEFT"));
+			return true;
 		}
 
 		// ---- actions (uiScript coop_lobby_<name> and console coop_lobby <name> [arg]) ----
@@ -1069,6 +1238,19 @@ namespace Components
 				SetStatus(T("T_JOIN_SEARCHING"));
 				CloseMenu("coop_lobbies");
 			}
+			else if (name == "noticeclose")
+			{
+				// the note's OK, or Cancel while the partner is still on his way back (then he stays on the main menu)
+				if (rejoining && mode == Mode::Client && !joined)
+				{
+					Coop::Log("lobby: way back to the host's lobby cancelled");
+					Stop();
+					SetJoinLine("T_JOIN_IDLE");
+					status.clear();
+				}
+				notice.clear();
+				CloseMenu("coop_notice");
+			}
 			else if (name == "findstop")
 			{
 				if (mode == Mode::Find || (mode == Mode::Client && !joined))
@@ -1120,6 +1302,26 @@ namespace Components
 		}
 	}
 
+	bool CoopLobby::OnSessionEnd(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp,
+		std::uint16_t peerPort)
+	{
+		return SessionEnded(role, reason, remote, map, peerIp, peerPort);
+	}
+
+	void CoopLobby::OnSessionSetup()
+	{
+		afterLevel = false;
+		pendingMenus.clear();
+		if (mode == Mode::Off)
+			return;
+		Coop::Log("lobby: closed for a session set up from the console");
+		if (mode == Mode::Host && partner.joined)
+			SendTo(partner.addr, "coopLeave");
+		else if (mode == Mode::Client && joined)
+			SendTo(hostAddr, "coopLeave");
+		Stop();
+	}
+
 	void CoopLobby::RegisterStrings()
 	{
 		for (const Text& t : TEXTS)
@@ -1142,7 +1344,7 @@ namespace Components
 		}, Scheduler::Pipeline::MAIN);
 
 		static const char* const actions[] = { "hostmenu", "host", "continue", "new", "pick", "mission", "map", "skill", "access", "pwedit",
-			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address" };
+			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
 		for (const char* a : actions)
 		{
 			const std::string name = a;
@@ -1159,7 +1361,7 @@ namespace Components
 			if (params->size() < 2)
 			{
 				Coop::Log("usage: coop_lobby <hostmenu|host|continue|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
-					"leave|find|findstop|join|joinpass|address> [arg]");
+					"leave|find|findstop|join|joinpass|address|noticeclose> [arg]");
 				return;
 			}
 			Action(params->get(1), params->size() > 2 ? params->get(2) : "");

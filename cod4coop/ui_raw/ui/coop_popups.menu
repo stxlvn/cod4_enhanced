@@ -118,4 +118,36 @@
 		CHOICE_BUTTON( 3, "@COOP_MENU_SAVE", uiScript coop_lobby_nicksave; )
 		CHOICE_BUTTON( 4, "@COOP_MENU_CANCEL", close self; )
 	}
+
+	#undef CHOICE_SIZE_X
+	#define CHOICE_SIZE_X			400
+
+	// a centred line of the note (CHOICE_CAPTION_VIS aligns right, like the buttons)
+	#define COOP_NOTE_ROW( itemIndex, textArg, colorArg ) \
+			itemDef \
+			{ \
+				type			ITEM_TYPE_BUTTON \
+				rect			CHOICE_RECT( itemIndex ) \
+				exp				text( textArg ); \
+				textfont		UI_FONT_NORMAL \
+				textscale		CHOICE_TEXTSIZE \
+				textstyle		CHOICE_TEXTSTYLE \
+				textAlign		ITEM_ALIGN_MIDDLE_CENTER \
+				forecolor		colorArg \
+				visible			1 \
+				decoration \
+			}
+
+	// a note after a session (MW2 shows the game's error box over its lobby): why it ended (ui_coop_notice), the lobby's state
+	// line under it (the partner's way back to the host's lobby: Cancel stops it)
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_notice, 4, uiScript coop_lobby_noticeclose;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_MENU_LOBBY_TITLE" )
+		COOP_NOTE_ROW( 2, dvarString( ui_coop_notice ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_status ), CHOICE_TEXTCOLOR_CAPT )
+		CHOICE_BUTTON_VIS( 4, "@COOP_MENU_CANCEL", uiScript coop_lobby_noticeclose;, when( dvarInt( ui_coop_rejoining ) == 1 ) )
+		CHOICE_BUTTON_VIS( 4, "@COOP_MENU_OK", uiScript coop_lobby_noticeclose;, when( dvarInt( ui_coop_rejoining ) != 1 ) )
+	}
 }

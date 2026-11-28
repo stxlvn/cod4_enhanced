@@ -60,6 +60,8 @@ namespace Components
 					value = d->current.string;
 				else if (d && d->type == Game::dvar_type::integer)
 					value = std::to_string(d->current.integer);
+				else if (d && d->type == Game::dvar_type::boolean)
+					value = d->current.enabled ? "1" : "0";
 				if (value != waitDvarValue && GetTickCount64() < waitDvarUntil)
 					return;
 				Coop::Log("qa: dvar %s = \"%s\" %s", waitDvar.c_str(), value.c_str(), value == waitDvarValue ? "reached" : "NOT reached (timeout)");
