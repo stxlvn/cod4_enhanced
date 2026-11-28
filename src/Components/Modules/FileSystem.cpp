@@ -61,6 +61,11 @@ namespace Components
 		FileSystem::FS_Folders.push_back(path);
 	}
 
+	void FileSystem::FS_AddReadOnlyFolder(const std::string& path)
+	{
+		FileSystem::FS_Folders.insert(FileSystem::FS_Folders.begin(), path);
+	}
+
 	void FileSystem::FS_DisplayPath_Stub()
 	{
 		std::string fs_basepath = Dvars::Functions::Dvar_FindVar("fs_basepath")->current.string;

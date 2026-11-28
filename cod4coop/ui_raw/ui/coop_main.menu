@@ -1,0 +1,68 @@
+// Co-op main page (first spike: proves that a text .menu from cod4coop/ui_raw loads at run time).
+// No #include on purpose: menudef.h is not a loose file in the game, so numbers are written out
+// (style 1 = WINDOW_STYLE_FILLED, type 0 = ITEM_TYPE_TEXT, type 1 = ITEM_TYPE_BUTTON, textfont 1/2 = UI_FONT_NORMAL/BIG,
+// textalign 1 = ITEM_ALIGN_CENTER).
+{
+	menuDef
+	{
+		name			"coop_main"
+		fullscreen		1
+		rect			0 0 640 480
+		focuscolor		1 0.85 0.45 1
+		style			1
+		backcolor		0 0 0 0
+		onEsc			{ close self; }
+
+		itemDef
+		{
+			name			"backdrop"
+			style			1
+			rect			0 0 640 480
+			backcolor		0.02 0.03 0.02 0.88
+			visible			1
+			decoration
+		}
+		itemDef
+		{
+			name			"title"
+			type			0
+			rect			0 110 640 40
+			text			"CO-OP"
+			textfont		2
+			textscale		0.7
+			textalign		1
+			textaligny		34
+			forecolor		0.85 0.95 0.8 1
+			visible			1
+			decoration
+		}
+		itemDef
+		{
+			name			"subtitle"
+			type			0
+			rect			0 170 640 24
+			text			"Lobby menus load from cod4coop/ui_raw"
+			textfont		1
+			textscale		0.35
+			textalign		1
+			textaligny		18
+			forecolor		0.7 0.75 0.7 1
+			visible			1
+			decoration
+		}
+		itemDef
+		{
+			name			"back"
+			type			1
+			rect			220 360 200 26
+			text			"Back"
+			textfont		1
+			textscale		0.4
+			textalign		1
+			textaligny		20
+			forecolor		1 1 1 1
+			visible			1
+			action			{ close self; }
+		}
+	}
+}

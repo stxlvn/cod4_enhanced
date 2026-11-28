@@ -1,0 +1,3 @@
+{
+	loadMenu { "ui/coop_main.menu" }
+}

@@ -9,6 +9,9 @@ namespace Components
 
 		static void FS_AddSearchPath(Game::searchpath_s* search);
 		static void FS_AddFolder(const std::string& path);
+		// a folder the game only reads from: added before the others, because the game writes (screenshots, console.log,
+		// configs) into the last game directory added (fs_gamedir), which must stay iw3sp_data
+		static void FS_AddReadOnlyFolder(const std::string& path);
 		static void FS_LoadedIwds(const char** names);
 
 		FileSystem();
