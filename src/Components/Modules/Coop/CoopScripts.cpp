@@ -105,6 +105,12 @@ namespace Components
 				"\tif ( level.players.size > 1 )\n"
 				"\t\tthread maps\\_coop::main();" },
 
+			// the slam-zoom intro (killhouse, blackout, bog_a, bog_b, village_assault, icbm, launchfacility_a) for every player
+			// (maps/_coop_intro.gsc): the partner drops onto a spot beside player 1 at the same time
+			{ "maps/_introscreen.gsc", "\tlevel.player linkto( ent );",
+				"\tlevel.player linkto( ent );\n"
+				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t\tthread maps\\_coop_intro::flying_partners( origin, zoomHeight, extra_delay, ent.angles );" },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"

@@ -899,6 +899,29 @@ namespace Components
 		return false;
 	}
 
+	// script function coopspotnear( center, yaw ) (registered in the constructor; inline asm cannot live in a lambda)
+	void Coop::GScr_SpotNear()
+	{
+		float center[3] = {};
+		__asm
+		{
+			lea ecx, center
+			xor eax, eax
+			mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
+			call edx
+		}
+		const float yaw = Game::Scr_GetNumParam() > 1 ? Game::Scr_GetFloat(1) : 0.0f;
+		float spot[3] = {};
+		if (!FindSpotNear(center, yaw, spot))
+			return;
+		__asm
+		{
+			lea esi, spot
+			mov edx, 0x558E20 // Scr_AddVector( vector in ESI )
+			call edx
+		}
+	}
+
 	int __cdecl Coop::SelectSpawnPoint_Hook(float* origin, float* angles)
 	{
 		const int spot = Utils::Hook::Call<int(float*, float*)>(SelectSpawnPoint_f)(origin, angles);
@@ -1319,6 +1342,10 @@ namespace Components
 			const int n = Game::Scr_GetNumParam() > 0 ? Game::Scr_GetInt(0) : -1;
 			CoopNet::Spectate(static_cast<int>(entref.entnum), n);
 		}, false);
+		// coopspotnear( center, yaw ): a free spot for a standing player near center (FindSpotNear: rings of 56-160 units around
+		// yaw, line of sight from center, hull fits, floor below), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
+		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
+		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
 		// player coophudnext(): the next newHudElem() is this player's only
 		GSC::AddMethod("coophudnext", [](Game::scr_entref_t entref)
 		{

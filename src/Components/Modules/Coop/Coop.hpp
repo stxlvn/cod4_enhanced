@@ -44,5 +44,6 @@ namespace Components
 		static void __cdecl PlayerTrail_Hook(std::uint8_t* ent);
 		static void BotThink();
 		static bool FindSpotNear(const float* center, float yawDeg, float* out);
+		static void GScr_SpotNear();
 	};
 }
