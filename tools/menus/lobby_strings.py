@@ -8,7 +8,7 @@ import sys
 S = [
     # key, English, Russian
     ("COOP_MENU_ONLINE", "Two-player online", "Сетевая игра вдвоем"),
-    ("COOP_MENU_LOBBY_TITLE", "Campaign: two-player online", "Кампания: сетевая игра вдвоем"),
+    ("COOP_MENU_LOBBY_TITLE", "Online game", "Сетевая игра"),
     ("COOP_MENU_NEW_CAMPAIGN", "New campaign", "Новая кампания"),
     ("COOP_MENU_CANCEL", "Cancel", "Отмена"),
     ("COOP_MENU_LOBBIES", "Games on the network", "Игры в сети"),
