@@ -80,6 +80,89 @@ namespace Components
 			return n;
 		}
 
+		// The GSC function around pos: the last line before it that starts (column 0) with an identifier followed by "(".
+		std::string EnclosingFunction(const std::string& text, size_t pos)
+		{
+			size_t ls = text.rfind('\n', pos);
+			while (ls != std::string::npos)
+			{
+				const size_t b = ls + 1;
+				if (b < text.size() && (std::isalpha(static_cast<unsigned char>(text[b])) || text[b] == '_'))
+				{
+					size_t e = b;
+					while (e < text.size() && (std::isalnum(static_cast<unsigned char>(text[e])) || text[e] == '_'))
+						e++;
+					size_t q = e;
+					while (q < text.size() && (text[q] == ' ' || text[q] == '\t'))
+						q++;
+					if (q < text.size() && text[q] == '(')
+						return text.substr(b, e - b);
+				}
+				if (ls == 0)
+					break;
+				ls = text.rfind('\n', ls - 1);
+			}
+			return "";
+		}
+
+		bool IsIdentChar(char c)
+		{
+			return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.';
+		}
+
+		// attacker == level.player / attacker != level.player -> isplayer( attacker ) (isplayer is 0 for anything but a player
+		// entity, undefined included): player 2's damage counts like player 1's for progress counters (launchfacility_a's kills),
+		// friendly-fire and hostage fails (killhouse, icbm Griggs, airplane VIP, village_assault air support), vehicles and parts
+		// that take only the player's damage (launchfacility_a BMPs and truck, bog_a bridge BMP, destructibles, jeepride tires),
+		// AI reactions to "the player" (_gameskill, _spawner, _vehicle_aianim). Left as player 1's: achievements and the arcade
+		// score (the game's and IW3SP-MOD's stats are player 1's), and the files whose checks text patches handle already.
+		int PatchAttackerChecks(const char* name, std::string& text)
+		{
+			static const char* const skipFiles[] = { "maps/_ac130.gsc", "maps/ac130_code.gsc", "maps/_friendlyfire.gsc",
+				"maps/_damagefeedback.gsc" /* the hit marker HUD element is player 1's */,
+				"scripts/_player_stats.gsc" /* IW3SP-MOD's career stats (kills, accuracy) are player 1's profile */ };
+			for (const char* f : skipFiles)
+			{
+				if (!_stricmp(name, f))
+					return 0;
+			}
+			static const char* const keepFunctions[] = { "achieve_three_of_kind", "achieve_four_of_kind",
+				"achieve_enemy_killed_by_flash_banged", "achieve_carkilled_by_player", "player_score_think", "helicopter_crash",
+				"achievement", "macmillan_proud_hook" };
+			static const std::pair<const char*, const char*> patterns[] = {
+				{ "attacker == level.player", "isplayer( attacker )" },
+				{ "attacker != level.player", "!isplayer( attacker )" },
+			};
+			int n = 0;
+			for (const auto& pattern : patterns)
+			{
+				const size_t len = std::strlen(pattern.first);
+				size_t pos = 0;
+				while ((pos = text.find(pattern.first, pos)) != std::string::npos)
+				{
+					// whole words only: not eAttacker / self.attacker, not level.player.foo / level.player_radio_emitter
+					if ((pos > 0 && IsIdentChar(text[pos - 1])) || (pos + len < text.size() && IsIdentChar(text[pos + len])))
+					{
+						pos += len;
+						continue;
+					}
+					const std::string fn = EnclosingFunction(text, pos);
+					bool keep = false;
+					for (const char* k : keepFunctions)
+						keep = keep || fn == k;
+					if (keep)
+					{
+						pos += len;
+						continue;
+					}
+					text.replace(pos, len, pattern.second);
+					pos += std::strlen(pattern.second);
+					n++;
+				}
+			}
+			return n;
+		}
+
 		// Text patches of one script: the anchor must occur exactly once (else the patch is not applied and the log says so);
 		// with all = true every occurrence is replaced (at least one).
 		struct TextPatch
@@ -458,8 +541,10 @@ namespace Components
 			const auto* raw = static_cast<const RawFile*>(header.data);
 			std::string text(raw->buffer ? raw->buffer : "");
 			const int n = PatchGetEntPlayer(text);
+			// before the text patches: their replacements may hold player-1-only checks on purpose (killhouse station one)
+			const int a = PatchAttackerChecks(name, text);
 			const int t = ApplyTextPatches(name, text);
-			if (!n && !t)
+			if (!n && !a && !t)
 			{
 				cache.emplace(name, nullptr);
 				return header;
@@ -468,7 +553,8 @@ namespace Components
 			p->name = name;
 			p->text = std::move(text);
 			p->raw = RawFile{ p->name.c_str(), static_cast<int>(p->text.size()), p->text.c_str() };
-			Coop::Log("script patch %s: %d getent(player) -> getentarray(player)[0], %d text patch(es)", name, n, t);
+			Coop::Log("script patch %s: %d getent(player) -> getentarray(player)[0], %d attacker check(s) -> isplayer, %d text patch(es)",
+				name, n, a, t);
 			// QA: the patched text in cod4coop/patched/<name> when COD4COOP_DUMP is set
 			char dump[8] = {};
 			if (GetEnvironmentVariableA("COD4COOP_DUMP", dump, sizeof(dump)) && dump[0] == '1')
