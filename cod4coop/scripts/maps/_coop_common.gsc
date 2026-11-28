@@ -14,6 +14,90 @@ local_sound_partners( alias )
 		level.players[ i ] playlocalsound( alias );
 }
 
+// _utility's view lerps (lerp_player_view_to_tag / _position, their _oldstyle and _and_hit_geo forms) for any player: the
+// same steps with "player" in place of level.player. The scene modules use them to put player 2 on his own rig the way the
+// level puts player 1 on his. self = the entity whose tag is used.
+lerp_view_to_tag( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc )
+{
+	self lerp_view_to_tag_internal( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, false );
+}
+
+lerp_view_to_tag_and_hit_geo( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc )
+{
+	self lerp_view_to_tag_internal( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, true );
+}
+
+lerp_view_to_tag_internal( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo )
+{
+	if ( isdefined( self.first_frame_time ) && self.first_frame_time == gettime() )
+		wait( 0.10 ); // a model put in its first frame this frame has its tags in place one server frame later
+	origin = self gettagorigin( tag );
+	angles = self gettagangles( tag );
+	lerp_view_to_position( player, origin, angles, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo );
+	if ( hit_geo )
+		return;
+	player playerlinkto( self, tag, fraction, right_arc, left_arc, top_arc, bottom_arc, false );
+}
+
+lerp_view_to_position( player, origin, angles, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo )
+{
+	linker = spawn( "script_origin", ( 0, 0, 0 ) );
+	linker.origin = player.origin;
+	linker.angles = player getplayerangles();
+	if ( isdefined( hit_geo ) )
+		player playerlinkto( linker, "", fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo );
+	else if ( isdefined( right_arc ) )
+		player playerlinkto( linker, "", fraction, right_arc, left_arc, top_arc, bottom_arc );
+	else if ( isdefined( fraction ) )
+		player playerlinkto( linker, "", fraction );
+	else
+		player playerlinkto( linker );
+	linker moveto( origin, lerptime, lerptime * 0.25 );
+	linker rotateto( angles, lerptime, lerptime * 0.25 );
+	wait( lerptime );
+	linker delete();
+}
+
+lerp_view_to_tag_oldstyle( player, tag, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc )
+{
+	if ( isdefined( self.first_frame_time ) && self.first_frame_time == gettime() )
+		wait( 0.10 );
+	origin = self gettagorigin( tag );
+	angles = self gettagangles( tag );
+	lerp_view_to_position_oldstyle( player, origin, angles, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, true );
+	player playerlinktodelta( self, tag, fraction, right_arc, left_arc, top_arc, bottom_arc, false );
+}
+
+lerp_view_to_position_oldstyle( player, origin, angles, lerptime, fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo )
+{
+	linker = spawn( "script_origin", ( 0, 0, 0 ) );
+	linker.origin = player_feet_from_view( player );
+	linker.angles = player getplayerangles();
+	if ( isdefined( hit_geo ) )
+		player playerlinktodelta( linker, "", fraction, right_arc, left_arc, top_arc, bottom_arc, hit_geo );
+	else if ( isdefined( right_arc ) )
+		player playerlinktodelta( linker, "", fraction, right_arc, left_arc, top_arc, bottom_arc );
+	else if ( isdefined( fraction ) )
+		player playerlinktodelta( linker, "", fraction );
+	else
+		player playerlinktodelta( linker );
+	linker moveto( origin, lerptime, lerptime * 0.25 );
+	linker rotateto( angles, lerptime, lerptime * 0.25 );
+	wait( lerptime );
+	linker delete();
+}
+
+// _utility get_player_feet_from_view for any player
+player_feet_from_view( player )
+{
+	tagorigin = player.origin;
+	upvec = anglestoup( player getplayerangles() );
+	height = player getplayerviewheight();
+	player_eye = tagorigin + ( 0, 0, height );
+	player_eye_fake = tagorigin + vector_multiply( upvec, height );
+	return tagorigin + ( player_eye - player_eye_fake );
+}
+
 // _c4.gsc: the player holding the detonator of a C4 target (who planted its last charge), else level.player
 c4_detonator_of( c4_target )
 {
