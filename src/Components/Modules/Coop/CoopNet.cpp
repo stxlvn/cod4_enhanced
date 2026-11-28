@@ -27,7 +27,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x1D;
+		constexpr int PROTOCOL = 0x1E; // 0x1E: coopLaunch carries the host's loc_language
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1013,6 +1013,33 @@ namespace Components
 		// Script getdvar / getdvarint / getdvarfloat: a player's saved settings (archive / userinfo flags: cg_fov, takecoverwarnings,
 		// input_invertpitch, profile progress mis_*) differ per PC; in a session scripts see their default value on both PCs (IW4 gives
 		// the script default for every dvar that is not read-only / gameplay / script-saved / cheat).
+		// This PC's settings that steer script branches but are not saved dvars, or that the flag test above would miss
+		// (audit 2026-11-28 of every getdvar in the game's and IW3SP-MOD's scripts): the gamepad (IW3SP-MOD override_vars.gsc sets
+		// level.console / xenon / ps3 from gpad_in_use, which has no flags; village_defend's minigun spins up on ADS or on fire by
+		// it), graphics options read for gameplay (ragdoll_enable picks death paths in ambush, bog_b, hunted, jeepride,
+		// _vehicle_aianim, _deadbody; ai_corpseCount is the stealth corpse limit; animated_trees_enabled, sm_enable, r_texturebits,
+		// r_dof_enable), hint and HUD options. Lower case.
+		bool IsPerPcDvar(const std::string& lower)
+		{
+			static const std::unordered_set<std::string> names = {
+				"gpad_in_use", "gpad_style", "gpad_buttonsconfig", "gpad_aimassist", "input_autoaim", "widescreen",
+				"ragdoll_enable", "ai_corpsecount", "animated_trees_enabled", "sm_enable", "r_texturebits", "r_dof_enable",
+				"snd_hitsounddisabled", "compass",
+			};
+			return names.count(lower) != 0;
+		}
+
+		// loc_language: both PCs use the host's. IW3SP-MOD's _names.gsc picks AI names with randomint over a list per language
+		// (lists of different lengths = the random stream splits); bog_a's three_coming_out picks a line by it. The host sends
+		// its value in coopLaunch.
+		int hostLanguage = -1;
+
+		int OwnLanguage()
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar("loc_language");
+			return d ? d->current.integer : 0;
+		}
+
 		template <DWORD Original>
 		void __cdecl GetDvarGuard()
 		{
@@ -1023,7 +1050,26 @@ namespace Components
 			}
 			const char* name = Game::Scr_GetString(0);
 			Game::dvar_s* dv = name ? Dvars::Functions::Dvar_FindVar(name) : nullptr;
-			if (!dv || !(dv->flags & (Game::saved | Game::user_info)))
+			if (!dv)
+			{
+				Utils::Hook::Call<void()>(Original)();
+				return;
+			}
+			const std::string lower = Utils::String::ToLower(name);
+			if (lower == "loc_language")
+			{
+				if (hostLanguage < 0 || role != CoopNet::ROLE_PARTNER || dv->type != Game::dvar_type::integer || dv->current.integer == hostLanguage)
+				{
+					Utils::Hook::Call<void()>(Original)();
+					return;
+				}
+				const Game::DvarValue keepLang = dv->current;
+				dv->current.integer = hostLanguage;
+				Utils::Hook::Call<void()>(Original)();
+				dv->current = keepLang;
+				return;
+			}
+			if (!(dv->flags & (Game::saved | Game::user_info)) && !IsPerPcDvar(lower))
 			{
 				Utils::Hook::Call<void()>(Original)();
 				return;
@@ -1171,6 +1217,7 @@ namespace Components
 			launched = false;
 			sessionActive = 0;
 			RestoreOwnSkill();
+			hostLanguage = -1;
 			havePeer = false;
 			snapshotOffset = 0;
 			frames.clear();
@@ -1234,7 +1281,7 @@ namespace Components
 				havePeer = true;
 				Coop::Log("net: coopConnect from %s", Addr(from));
 				SendOOB(Utils::String::VA("coopAccept 1 %s %u", mapName.c_str(), serverId));
-				SendOOB(Utils::String::VA("coopLaunch %s %u %d %d", mapName.c_str(), serverId, seed, HostSkill()));
+				SendOOB(Utils::String::VA("coopLaunch %s %u %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage()));
 				if (!launched)
 					Launch();
 				return;
@@ -1263,9 +1310,16 @@ namespace Components
 				std::uint32_t id = 0;
 				int s = 0;
 				int skill = -1;
-				in >> map >> id >> s >> skill;
+				int lang = -1;
+				in >> map >> id >> s >> skill >> lang;
 				accepted = true;
 				UseHostSkill(skill);
+				if (lang >= 0 && lang != hostLanguage)
+				{
+					hostLanguage = lang;
+					if (lang != OwnLanguage())
+						Coop::Log("net: scripts read the host's language %d (this PC has %d)", lang, OwnLanguage());
+				}
 				if (launched && id == serverId)
 					return;
 				mapName = map;
@@ -1516,7 +1570,7 @@ namespace Components
 				if (!partnerLoaded && now - lastLaunchSend > 1000)
 				{
 					lastLaunchSend = now;
-					SendOOB(Utils::String::VA("coopLaunch %s %u %d %d", mapName.c_str(), serverId, seed, HostSkill()));
+					SendOOB(Utils::String::VA("coopLaunch %s %u %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage()));
 				}
 				if (!frames.empty() && now - lastResend >= 30)
 				{
