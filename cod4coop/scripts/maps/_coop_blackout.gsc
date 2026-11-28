@@ -11,9 +11,10 @@
 //
 // The evac Blackhawk (plan: blackout 7, "vehicle ride: second seat"): the game boarded level.player when he jumped by the door
 // (vertical speed over 8 inside the player_near_heli trigger) and took off 10.5 s later, leaving player 2 at the LZ. A text
-// patch where the level starts its jump check runs evac instead: each player near the door who presses jump boards on his own (the
-// first on the level's rig and the level's steps: player_gets_on_heli, Gaz and the informant 2.5 s later), the second on a rig
-// of his own 36 units along the cabin; the take-off waits until every living player is aboard, at most 30 s after the first
+// patch where the level starts its jump check runs evac instead: each player near the door who presses jump (the key, routed
+// per player; player 2's vertical speed was not seen) boards on his own: the first on the level's rig with the level's steps
+// (player_gets_on_heli, Gaz and the informant 2.5 s later), the second on a rig of his own 36 units to the left of the first
+// (the best of four seats in QA frames). The take-off waits until every living player is aboard, at most 30 s after the first
 // (the late one is then seated), and comes at least the game's 10.5 s after the first boarding.
 
 #include common_scripts\utility;
@@ -266,7 +267,7 @@ evac_hint( near )
 	level.hud_mantle[ "icon" ].alpha = 0;
 }
 
-// a player boards: the first on the level's rig (linked to tag_detach), the next on his own rig 36 units along the cabin
+// a player boards: the first on the level's rig (linked to tag_detach), the next on his own rig 36 units to its left
 evac_board( heli, rig1 )
 {
 	if ( isdefined( self.coop_evac ) )
@@ -286,7 +287,16 @@ evac_board( heli, rig1 )
 	else
 	{
 		angles = heli gettagangles( "tag_detach" );
-		anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + anglestoright( angles ) * 36 );
+		// left of the first: QA frames of four seats (right 36: his view in Gaz; behind 36: in Price's hat; ahead 36: the seat
+		// backs; left 36: Price and the informant in view)
+		offset = anglestoright( angles ) * -36;
+		if ( getdvar( "coop_qa_evacoff" ) != "" )
+		{
+			// QA: "<forward> <right>" units from tag_detach, to try seats
+			w = strtok( getdvar( "coop_qa_evacoff" ), " " );
+			offset = anglestoforward( angles ) * int( w[ 0 ] ) + anglestoright( angles ) * int( w[ 1 ] );
+		}
+		anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + offset );
 		anchor setmodel( "tag_origin" );
 		anchor.angles = angles;
 		anchor linkto( heli, "tag_detach" );

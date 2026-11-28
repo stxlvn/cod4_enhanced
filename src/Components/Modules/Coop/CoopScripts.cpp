@@ -362,6 +362,23 @@ namespace Components
 				"\t\treturn;\n"
 				"\t}\n"
 				"\tthread player_jumps_into_heli();" },
+			// Shock and Awe for two (maps/_coop_airlift.gsc): the other player rides in the cabin while the gunner is on the
+			// Mark 19, stands on the floor when he dismounts, the helicopter leaves only when both are out, the LZ gun and the
+			// last take-off wait for both (30 s)
+			{ "maps/airlift.gsc", "level.seaknight thread seaknight_fire_turret();",
+				"level.seaknight thread seaknight_fire_turret();\n"
+				"\tmaps\\_coop_airlift::ride_start();" },
+			{ "maps/airlift.gsc", "level notify ( \"player_dismounted_from_gun\" );",
+				"maps\\_coop_airlift::ride_end();\n"
+				"\tlevel notify ( \"player_dismounted_from_gun\" );" },
+			{ "maps/airlift.gsc", "while ( level.playerInSeaknight == true )",
+				"while ( maps\\_coop_airlift::anyone_in_seaknight() )", true },
+			{ "maps/airlift.gsc", "flag_set ( \"obj_get_on_mark_19_given\" );",
+				"flag_set ( \"obj_get_on_mark_19_given\" );\n"
+				"\tmaps\\_coop_airlift::wait_all_near( 400, 30 );" },
+			{ "maps/airlift.gsc", "flag_set( \"pilot_put_down_in_seaknight\" );",
+				"flag_set( \"pilot_put_down_in_seaknight\" );\n"
+				"\tmaps\\_coop_airlift::final_boarding();" },
 			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
 			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
 			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
