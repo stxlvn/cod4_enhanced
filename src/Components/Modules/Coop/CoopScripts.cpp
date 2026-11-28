@@ -111,6 +111,35 @@ namespace Components
 				"\tlevel.player linkto( ent );\n"
 				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
 				"\t\tthread maps\\_coop_intro::flying_partners( origin, zoomHeight, extra_delay, ent.angles );" },
+			// radio for every player (maps/_coop_common.gsc): radio_dialogue's emitter is linked to level.player; each player gets
+			// his own, each seen by its own PC only (one line, one subtitle per PC)
+			{ "maps/_utility.gsc", "level.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );",
+				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
+				"\t{\n"
+				"\t\tlevel.player_radio_emitter maps\\_coop_common::radio_line( level.scr_radio[ msg ] );\n"
+				"\t\treturn;\n"
+				"\t}\n"
+				"\tlevel.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );" },
+			{ "maps/_utility.gsc", "level.player_radio_emitter delete();",
+				"level.player_radio_emitter delete();\n"
+				"\tmaps\\_coop_common::radio_partners_stop();" },
+			// local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
+			{ "maps/_ac130.gsc", "level.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );",
+				"maps\\_coop_common::local_sound_partners( soundAlias );\n"
+				"\tlevel.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );" },
+			{ "maps/bog_b.gsc", "level.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );",
+				"maps\\_coop_common::local_sound_partners( soundAlias );\n"
+				"\tlevel.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );" },
+			{ "maps/airlift.gsc", "level.player playlocalsound( \"airlift_nuke_impact\" );",
+				"maps\\_coop_common::local_sound_partners( \"airlift_nuke_impact\" );\n"
+				"\tmaps\\_coop_common::local_sound_partners( \"airlift_nuke\" );\n"
+				"\tlevel.player playlocalsound( \"airlift_nuke_impact\" );" },
+			{ "maps/airplane.gsc", "level.player playLocalSound( \"airplane_seatbelt\", \"airplane_seatbelt_done\" );",
+				"maps\\_coop_common::local_sound_partners( \"airplane_seatbelt\" );\n"
+				"\tlevel.player playLocalSound( \"airplane_seatbelt\", \"airplane_seatbelt_done\" );" },
+			{ "maps/airplane.gsc", "level.player playLocalSound( \"airplane_final_explosion\" );",
+				"maps\\_coop_common::local_sound_partners( \"airplane_final_explosion\" );\n"
+				"\tlevel.player playLocalSound( \"airplane_final_explosion\" );" },
 			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
 			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
 				"level notify ( \"rifleTraining_start\" );\n"

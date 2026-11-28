@@ -1187,6 +1187,15 @@ qa_commands()
 			thread qa_flag_mirror( w[ 2 ] );
 			continue;
 		}
+		if ( w[ 0 ] == "radio" && w.size >= 3 )
+		{
+			// the level's radio line w[ 2 ] through _utility radio_dialogue (each player's own emitter, _coop_common)
+			if ( isdefined( level.scr_radio ) && isdefined( level.scr_radio[ w[ 2 ] ] ) )
+				level thread maps\_utility::radio_dialogue( w[ 2 ] );
+			else
+				setdvar( "coop_qa_radio", "no radio line " + w[ 2 ] );
+			continue;
+		}
 		if ( w[ 0 ] == "flagset" && w.size >= 3 )
 		{
 			common_scripts\utility::flag_set( w[ 2 ] ); // a level flag a test start point leaves unset
