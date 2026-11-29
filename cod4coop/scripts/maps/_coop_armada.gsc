@@ -45,17 +45,27 @@ ride_partners()
 		self thread probe( self );
 	if ( !coop_on() )
 		return;
+	level.player.coop_scene_hide = true;
+	self thread double_of( level.player, 0 );
+	for ( i = 1; i < level.players.size; i++ )
+		level.players[ i ] thread partner_ride( self, i );
+	self thread qa_unloaded();
+}
+
+// (QA) at the level's start, whatever the start point (a text patch after "thread flag_on_flash();")
+level_qa()
+{
+	if ( !coop_on() )
+		return;
+	// (created here: a dvar's first set is not in the console log, later ones are)
 	setdvar( "coop_qa_armunload", "" );
 	setdvar( "coop_qa_armunstack", "" );
 	setdvar( "coop_qa_armrope", "" );
 	setdvar( "coop_qa_armstance", "" );
 	setdvar( "coop_qa_armland", "" );
 	setdvar( "coop_qa_armsave", "" );
-	level.player.coop_scene_hide = true;
-	self thread double_of( level.player, 0 );
-	for ( i = 1; i < level.players.size; i++ )
-		level.players[ i ] thread partner_ride( self, i );
-	self thread qa_unloaded();
+	setdvar( "coop_qa_armkey", "" );
+	setdvar( "coop_qa_armtv", "" );
 	level thread qa_look();
 }
 
@@ -81,6 +91,15 @@ qa_look()
 				level.players[ i ] disableinvulnerability();
 				level.players[ i ] dodamage( level.players[ i ].health + 1000, level.players[ i ].origin );
 			}
+			continue;
+		}
+		if ( v == "tptv" && level.players.size > 1 )
+		{
+			// (QA: player 2 on the floor of the first near_tv trigger, facing its centre)
+			trigs = getentarray( "near_tv", "targetname" );
+			ground = bullettrace( trigs[ 0 ].origin + ( 0, 0, 32 ), trigs[ 0 ].origin - ( 0, 0, 300 ), false, undefined );
+			level.players[ 1 ] setorigin( ground[ "position" ] );
+			setdvar( "coop_qa_armtv", trigs.size + " " + int( ground[ "position" ][ 0 ] ) + " " + int( ground[ "position" ][ 1 ] ) + " " + int( ground[ "position" ][ 2 ] ) + " p1 " + int( distance( level.player.origin, ground[ "position" ] ) ) );
 			continue;
 		}
 		p = level.players[ n ];
@@ -407,6 +426,42 @@ keep_shown_to( n )
 double_shift()
 {
 	return 1.0;
+}
+
+// ---- the rest of the level ----
+
+// near_tv keeps Al-Asad's broadcast on the TV while level.player touches the trigger: while any player does (the one who walked
+// up to it may be player 2)
+any_touching( volume )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && level.players[ i ] istouching( volume ) )
+			return true;
+	}
+	return false;
+}
+
+// keyHint (the flashbang hint) and flag_on_flash register a key on level.player and wait for it there: the key of any player
+// (his PC's key notify on him) is passed on to level.player, so a flashbang thrown by player 2 counts too
+players_notifyoncommand( name, command )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		p notifyoncommand( name, command );
+		if ( p != level.player )
+			p thread pass_key( name );
+	}
+}
+
+pass_key( name )
+{
+	self endon( "death" );
+	level.player endon( name );
+	self waittill( name );
+	setdvar( "coop_qa_armkey", name + " " + self getentitynumber() ); // (QA)
+	level.player notify( name );
 }
 
 // ---- QA ----

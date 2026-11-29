@@ -446,6 +446,19 @@ namespace Components
 			// the checkpoint after the drop once every player is down (the second match is in a commented-out block)
 			{ "maps/armada.gsc", "autosave_by_name( \"on_the_ground\" );",
 				"thread maps\\_coop_armada::autosave_on_ground();", true },
+			// the TV's broadcast while any player is near it; the trigger that ends the enemies' ignoring takes any player; the
+			// flashbang hint and its flag take any player's throw
+			{ "maps/armada_code.gsc", "while ( level.player istouching ( self ) )",
+				"while ( maps\\_coop_armada::any_touching( self ) )" },
+			{ "maps/armada.gsc", "thread flag_on_flash();",
+				"thread flag_on_flash();\n"
+				"\tlevel thread maps\\_coop_armada::level_qa();" },
+			{ "maps/armada.gsc", "if( other == level.player )",
+				"if( isplayer( other ) )" },
+			{ "maps/armada.gsc", "level.player notifyOnCommand( notifyName, command );",
+				"maps\\_coop_armada::players_notifyoncommand( notifyName, command );" },
+			{ "maps/armada_code.gsc", "level.player notifyOnCommand( \"player_flash\", \"-smoke\" );",
+				"maps\\_coop_armada::players_notifyoncommand( \"player_flash\", \"-smoke\" );" },
 			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
 			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
 			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
