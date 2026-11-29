@@ -289,6 +289,14 @@ qa_bog()
 			if ( !done )
 				setdvar( "coop_qa_bogstep", w[ 0 ] + w[ 1 ] + "none" );
 		}
+		else if ( w[ 0 ] == "priceanim" )
+		{
+			// dev start "cobras" leaves Price without his animname: his "LZ is secure" (anim_single_queue) is a script error and
+			// cobra_success never comes (run bog7, alone the same: a quirk of the dev start); the level's own way set it earlier
+			if ( isdefined( level.price ) )
+				level.price.animname = "price";
+			setdvar( "coop_qa_bogstep", "priceanim" );
+		}
 		else if ( w[ 0 ] == "teamprobe" )
 		{
 			// the tank team's distances to the tank (Price, Mark, the first other ally) and how many allies there are
