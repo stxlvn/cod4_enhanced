@@ -2091,6 +2091,7 @@ namespace Components
 		lastBriefSend = 0;
 		lastLocalCmd = *reinterpret_cast<int*>(CL_CMDNUMBER);
 		lastRecv = GetTickCount64();
+		firstBad = -1; // (each level life reports its own first desync: a resync, a reload; the counters stay for the session)
 		Coop::Log("net: level life %u starts (%s)", levelEpoch, role == ROLE_HOST ? "host" : "partner");
 	}
 
