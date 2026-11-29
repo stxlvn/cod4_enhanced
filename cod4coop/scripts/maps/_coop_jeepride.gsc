@@ -76,7 +76,7 @@ partner_link( influence, delta )
 	}
 }
 
-// bridge_transition, under the black fade: the others beside player 1's start spot on the bridge
+// bridge_transition, under the black fade: the others beside player 1's start spot on the bridge (on ground, bridge_spot)
 partner_to_bridge( spot )
 {
 	if ( !coop_on() )
@@ -87,11 +87,49 @@ partner_to_bridge( spot )
 	{
 		p = list[ i ];
 		p unlink();
-		place = spot.origin + anglestoright( spot.angles ) * ( 48 * ( i + 1 ) );
-		ground = bullettrace( place + ( 0, 0, 48 ), place - ( 0, 0, 200 ), false, p );
-		p setorigin( ground[ "position" ] );
+		p thread fudge_move( bridge_spot( spot, i + 1, p ), 280 );
 		p setplayerangles( spot.angles );
 		p shellshock( "jeepride_bridgebang", 15 );
 		setdvar( "coop_jeep" + p getentitynumber(), "bridge" );
 	}
+}
+
+// a spot beside player 1's on the bridge with ground under it near his height (QA: 48 units to the right was over the void and
+// player 2 fell under the bridge): right, left, behind, ahead at 48 * k units; else player 1's spot itself
+bridge_spot( spot, k, p )
+{
+	right = anglestoright( spot.angles );
+	forward = anglestoforward( spot.angles );
+	dirs = [];
+	dirs[ 0 ] = right;
+	dirs[ 1 ] = right * -1;
+	dirs[ 2 ] = forward * -1;
+	dirs[ 3 ] = forward;
+	for ( i = 0; i < dirs.size; i++ )
+	{
+		place = spot.origin + dirs[ i ] * ( 48 * k );
+		trace = bullettrace( place + ( 0, 0, 48 ), place - ( 0, 0, 96 ), false, p );
+		if ( trace[ "fraction" ] < 1 && abs( trace[ "position" ][ 2 ] - spot.origin[ 2 ] ) < 64 )
+		{
+			setdvar( "coop_qa_jeepbridge", "dir" + i ); // (QA)
+			return trace[ "position" ];
+		}
+	}
+	setdvar( "coop_qa_jeepbridge", "spot" ); // (QA)
+	return spot.origin;
+}
+
+// _utility's player_fudge_moveto for this player (what bridge_transition does to player 1): carried to the spot on a mover and
+// let go there (put there at once, player 2 fell through the bridge: QA n14 / n15)
+fudge_move( dest, rate )
+{
+	org = spawn( "script_origin", self.origin );
+	self linkto( org );
+	movetime = distance( self.origin, dest ) / rate;
+	if ( movetime < 0.1 )
+		movetime = 0.1;
+	org moveto( dest, movetime, 0.05, 0.05 );
+	wait movetime;
+	self unlink();
+	org delete();
 }
