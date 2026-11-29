@@ -24,6 +24,12 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).
 - **Last stand and revive** in the IW4 Spec Ops style (pistol on the ground, bleed-out timer, hold Use next to the partner).
+- **Checkpoints and saves for two** (the MW2 Enhanced way): the game's own checkpoints, taken on both PCs in the same frame, only
+  when it is safe for both players (health, ammo, nobody under fire, nobody down). Co-op saves live apart from your own
+  (`players/profiles/<you>/save/coop`): a session never overwrites a single-player save, and the main menu's Resume keeps
+  loading your own game. "Two-player online" offers "From the checkpoint: <mission>": both PCs load their own copy of the last
+  co-op checkpoint when it is the same on both. A death or mission failure reloads the checkpoint on both PCs; a desync makes
+  both load the last common checkpoint by themselves.
 - **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while his head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:
@@ -37,7 +43,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   - The attack-dog takedown for both players (each his own first-person scene and melee window).
   - Charlie Don't Surf: the partner rides player 1's Blackhawk in the intro and ropes down the same rope after him.
   - The Bog: a second Javelin, each player locks on with his own (Javelin and Stinger lock-on per player; tested in The Bog
-    and Hunted).
+    and Hunted); the rush punishment hits the player who ran ahead; the ZPU's C4 detonator belongs to the player who planted
+    it and does nothing while the other player is in the blast; the final building's guns pick the nearer player; the tank
+    briefing waits for both (30 s, then the late one is brought).
   - Blackout and All In: each player ropes down on his own rope; both jump into Blackout's evac helicopter, which waits for both.
   - Hunted: the cellar door waits for both, the AC-130 strike zones follow each player.
   - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
@@ -58,7 +66,8 @@ The other missions run in co-op but their scripted scenes still follow player 1 
    next to it.
 3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
    the host's game or type his address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
-   map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session.
+   map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
+  last co-op checkpoint.
 
 ## Building
 
