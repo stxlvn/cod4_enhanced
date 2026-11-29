@@ -437,6 +437,15 @@ namespace Components
 			{ "maps/jeepride.gsc", "clear_all_vehicles_but_heros_and_hind();",
 				"clear_all_vehicles_but_heros_and_hind();\n"
 				"\tmaps\\_coop_jeepride::partner_to_bridge( bridge_startspot );" },
+			// Charlie Don't Surf's ride in (maps/_coop_armada.gsc): the other players ride the same Blackhawk and rope down
+			{ "maps/armada.gsc", "level.player_heli thread loadplayer( 3 );",
+				"level.player_heli thread loadplayer( 3 );\n"
+				"\tlevel.player_heli thread maps\\_coop_armada::ride_partners();" },
+			{ "maps/armada_anim.gsc", "rope unlink();",
+				"thread maps\\_coop_armada::rope_release( rope, tag, idleanim );" },
+			// the checkpoint after the drop once every player is down (the second match is in a commented-out block)
+			{ "maps/armada.gsc", "autosave_by_name( \"on_the_ground\" );",
+				"thread maps\\_coop_armada::autosave_on_ground();", true },
 			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
 			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
 			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
