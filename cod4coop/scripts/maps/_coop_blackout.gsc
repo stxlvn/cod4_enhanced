@@ -333,3 +333,131 @@ qa_evac( rig, heli )
 		setdvar( "coop_qa_bkostep", "door" + w[ 1 ] );
 	}
 }
+
+// ---- the farmhouse and the overlook (plan stage 3 row 4) ----
+
+// the lights go out when a player reaches the house's door (the trigger flag player_at_blackout_door, which either player sets):
+// a text patch after that flag_wait waits until every living player is at the door (within 300 units of Price's door spot) so
+// both see the house go dark and go in together, at most 60 s (the late one then finds the house dark)
+door_wait()
+{
+	if ( !coop_on() )
+		return;
+	door = getent( "blackout_door", "targetname" );
+	start = gettime();
+	for ( t = 0; t < 600; t++ )
+	{
+		all = true;
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			p = level.players[ i ];
+			if ( isalive( p ) && distance( p.origin, door.origin ) > 300 )
+				all = false;
+		}
+		if ( all )
+		{
+			setdvar( "coop_qa_bkodoor", "both " + ( gettime() - start ) + door_dists( door ) );
+			return;
+		}
+		wait 0.1;
+	}
+	setdvar( "coop_qa_bkodoor", "timeout" + door_dists( door ) );
+}
+
+door_dists( door )
+{
+	t = " door " + int( door.origin[ 0 ] ) + " " + int( door.origin[ 1 ] ) + " " + int( door.origin[ 2 ] );
+	for ( i = 0; i < level.players.size; i++ )
+		t = t + " p" + i + " " + int( distance( level.players[ i ].origin, door.origin ) );
+	return t;
+}
+
+// the flashlight guy in the dark house fires at level.player's eye whenever a trace from his gun reaches it: at the nearest
+// player whose eye it reaches (undefined: nobody in his line of fire)
+flashlight_target( guy )
+{
+	from = guy gettagorigin( "tag_flash" );
+	best = undefined;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !isalive( p ) || !bullettracepassed( from, p geteye(), false, undefined ) )
+			continue;
+		if ( !isdefined( best ) || distance( from, p geteye() ) < distance( from, best geteye() ) )
+			best = p;
+	}
+	if ( isdefined( best ) && ( !isdefined( level.coop_qa_flashtarget ) || level.coop_qa_flashtarget != best ) )
+	{
+		level.coop_qa_flashtarget = best;
+		setdvar( "coop_qa_bkoflash", best getentitynumber() ); // (QA: who he fires at)
+	}
+	return best;
+}
+
+// the overlook's mortars (overlook_player_mortarvision) land near the enemies level.player looks at through his scope: any
+// player's scope; the one aiming (ads_viewer) is the one whose view picks the spot
+any_player_ads()
+{
+	if ( isdefined( level.coop_ads_viewer ) && isalive( level.coop_ads_viewer ) && level.coop_ads_viewer playerads() > 0.5 )
+		return true;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isalive( p ) && p playerads() > 0.5 )
+		{
+			level.coop_ads_viewer = p;
+			setdvar( "coop_qa_bkoads", p getentitynumber() ); // (QA)
+			return true;
+		}
+	}
+	return false;
+}
+
+ads_viewer()
+{
+	if ( isdefined( level.coop_ads_viewer ) && isalive( level.coop_ads_viewer ) )
+		return level.coop_ads_viewer;
+	return level.player;
+}
+
+any_touching( volume )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && level.players[ i ] istouching( volume ) )
+			return true;
+	}
+	return false;
+}
+
+nearest_player_dist( org )
+{
+	return distance( nearest_player_origin( org ), org );
+}
+
+// the origin of the living player nearest to org (the enemies sent at "the player" go for the nearer one)
+nearest_player_origin( org )
+{
+	best = level.player;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isalive( p ) && ( !isalive( best ) || distance( p.origin, org ) < distance( best.origin, org ) ) )
+			best = p;
+	}
+	return best.origin;
+}
+
+// the overlook lowers level.player's threat bias (-350) while the squad attacks and resets it at the breach, then gives him the
+// open-field visible distance: every player
+players_threatbias( v )
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ].threatbias = v;
+}
+
+players_maxvisibledist( v )
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ].maxvisibledist = v;
+}

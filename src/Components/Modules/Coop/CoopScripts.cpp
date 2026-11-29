@@ -403,6 +403,41 @@ namespace Components
 				"\t\treturn;\n"
 				"\t}\n"
 				"\tthread player_jumps_into_heli();" },
+			// Blackout's farmhouse and overlook for two (maps/_coop_blackout.gsc): the lights go out when both are at the door
+			// (at most 60 s), the flashlight guy fires at the nearest player he can hit, the overlook's mortars follow any
+			// player's scope, the chess guys notice the nearer player, the sleeping guy's light check and the damage flag take
+			// any player, the enemies sent at the player go for the nearer one
+			{ "maps/blackout.gsc", "flag_wait( \"player_at_blackout_door\" );",
+				"flag_wait( \"player_at_blackout_door\" );\n"
+				"\tmaps\\_coop_blackout::door_wait();" },
+			{ "maps/blackout_code.gsc", "if ( !BulletTracePassed( self gettagorigin( \"tag_flash\" ), level.player geteye(), false, undefined ) )",
+				"coop_target = maps\\_coop_blackout::flashlight_target( self );\n"
+				"\t\tif ( !isdefined( coop_target ) )" },
+			{ "maps/blackout_code.gsc", "magicbullet( self.weapon, self gettagorigin( \"tag_flash\" ), level.player geteye() );",
+				"magicbullet( self.weapon, self gettagorigin( \"tag_flash\" ), coop_target geteye() );" },
+			{ "maps/blackout_code.gsc", "return level.player PlayerAds() > 0.5;",
+				"return maps\\_coop_blackout::any_player_ads();" },
+			{ "maps/blackout_code.gsc", "eye = level.player geteye();",
+				"coop_viewer = maps\\_coop_blackout::ads_viewer();\n"
+				"\t\t\teye = coop_viewer geteye();" },
+			{ "maps/blackout_code.gsc", "angles = level.player getplayerangles();",
+				"angles = coop_viewer getplayerangles();" },
+			{ "maps/blackout_code.gsc", "trace = bullettrace( eye, end, true, level.player );",
+				"trace = bullettrace( eye, end, true, coop_viewer );" },
+			{ "maps/blackout_code.gsc", "if ( level.player istouching( sleep_alert_trigger ) )",
+				"if ( maps\\_coop_blackout::any_touching( sleep_alert_trigger ) )" },
+			{ "maps/blackout_code.gsc", "if ( distance( level.player.origin, self.origin ) < 46 )",
+				"if ( maps\\_coop_blackout::nearest_player_dist( self.origin ) < 46 )" },
+			{ "maps/blackout_code.gsc", "if ( entity != level.player )",
+				"if ( !isplayer( entity ) )" },
+			{ "maps/blackout.gsc", "level.player.threatbias = -350;",
+				"maps\\_coop_blackout::players_threatbias( -350 );" },
+			{ "maps/blackout.gsc", "level.player.threatbias = 0;",
+				"maps\\_coop_blackout::players_threatbias( 0 );" },
+			{ "maps/blackout.gsc", "level.player.maxvisibledist = 2048;",
+				"maps\\_coop_blackout::players_maxvisibledist( 2048 );" },
+			{ "maps/blackout_code.gsc", "self setgoalpos( level.player.origin );",
+				"self setgoalpos( maps\\_coop_blackout::nearest_player_origin( self.origin ) );", true },
 			// Shock and Awe for two (maps/_coop_airlift.gsc): the other player rides in the cabin while the gunner is on the
 			// Mark 19, stands on the floor when he dismounts, the helicopter leaves only when both are out, the LZ gun and the
 			// last take-off wait for both (30 s)
