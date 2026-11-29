@@ -2081,6 +2081,11 @@ namespace Components
 		partnerQueuedTime = INT_MIN;
 		partnerRelQueue.clear();
 		partnerRelQueued = INT_MIN;
+		// the client's reliable command numbers start again with each level (a load reconnects the client): with the old
+		// newest-executed numbers kept, every client command of both PCs after a death reload, a resync or the next mission was
+		// skipped until its number passed the old one (run cmds reload_cmds: none of 4 + 4 commands in 16 s after a death reload;
+		// weapon switches, grenades, key notifications included)
+		execRelSeq[0] = execRelSeq[1] = INT_MIN;
 		partnerAck = 0;
 		hostHolding = false;
 		partnerLoaded = false;
