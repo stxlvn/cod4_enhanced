@@ -17,6 +17,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 
 - **Two players in one campaign**: host and partner, lockstep with a state hash check every tick, a load barrier per level,
   "waiting for the other player" when one PC stalls, the next level for both.
+- **Co-op menus** in MW2 Enhanced's layout: "Two-player online" (host: pick the act and mission, optional password) and "Join
+  a game" (games found on the network, or an address) on the main menu; a lobby with both players, Ready and Start. When a
+  session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
+  saying why, and the partner rejoins the host's lobby by himself.
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).
 - **Last stand and revive** in the IW4 Spec Ops style (pistol on the ground, bleed-out timer, hold Use next to the partner).
@@ -31,10 +35,18 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     thermal.
   - Stealth (Blackout, All Ghillied Up, Ultimatum): the enemies detect each player by his own stance, movement and distance.
   - The attack-dog takedown for both players (each his own first-person scene and melee window).
+  - Charlie Don't Surf: the partner rides player 1's Blackhawk in the intro and ropes down the same rope after him.
+  - The Bog: a second Javelin, each player locks on with his own (Javelin and Stinger lock-on per player; tested in The Bog
+    and Hunted).
+  - Blackout and All In: each player ropes down on his own rope; both jump into Blackout's evac helicopter, which waits for both.
+  - Hunted: the cellar door waits for both, the AC-130 strike zones follow each player.
+  - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
+  - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
+  - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
 - **Engine fixes for two players**: player 2 fires triggers, the actor pool keeps room for the second player's sentient,
-  per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only.
-- **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module; not checked in
-  game yet).
+  per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
+  for both players, player 2 never spawns inside player 1.
+- **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module).
 - Screenshots (`screenshotJPEG`) are taken from the game's own frame, not from the screen.
 
 The other missions run in co-op but their scripted scenes still follow player 1 only.
@@ -44,8 +56,9 @@ The other missions run in co-op but their scripted scenes still follow player 1 
 1. A copy of CoD4 1.0 (Steam). Install [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod/releases) into it.
 2. Build this repository (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop` folder
    next to it.
-3. Start `iw3sp_mod.exe` on both PCs. Host: open the console and type `coop_host killhouse` (or any campaign map). Partner:
-   `coop_connect <host IP>` (UDP port 28960, `coop_port` changes it). `coop_stop` ends the session.
+3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
+   the host's game or type his address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
+   map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session.
 
 ## Building
 
