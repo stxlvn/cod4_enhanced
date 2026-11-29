@@ -888,13 +888,15 @@ namespace Components
 
 	// A free spot for a standing player near center: rings of candidates, hull test, ground below, line of sight from center,
 	// not on an actor spawner's point.
-	bool Coop::FindSpotNear(const float* center, float yawDeg, float* out)
+	bool Coop::FindSpotNear(const float* center, float yawDeg, float* out, bool overSpawners)
 	{
 		const float* mins = reinterpret_cast<float*>(PLAYER_MINS);
 		const float* maxs = reinterpret_cast<float*>(PLAYER_MAXS);
 		IgnoreEnt ignore{ 0x87F, -1, true, false, true, true };
 		const float zero[3] = { 0, 0, 0 };
-		const float radii[] = { 56.0f, 80.0f, 112.0f, 160.0f };
+		// (40 and 34 last: a narrow place such as the bottom of War Room's vent shaft has nothing at 56-160, and two player hulls
+		// of 32 units still do not overlap at 34; the survey found both players spawned on one spot there)
+		const float radii[] = { 56.0f, 80.0f, 112.0f, 160.0f, 40.0f, 34.0f };
 		const float dirs[] = { -90, 90, 180, -45, 45, -135, 135, 0 };
 		for (float r : radii)
 		{
@@ -917,7 +919,7 @@ namespace Components
 				if (tr.startsolid || tr.fraction >= 1.0f || tr.normal[2] < 0.7f)
 					continue;
 				const float spot[3] = { c[0], c[1], c[2] + (down[2] - c[2]) * tr.fraction + 1.0f };
-				if (NearActorSpawn(spot))
+				if (!overSpawners && NearActorSpawn(spot))
 				{
 					Log("spot (%.0f %.0f %.0f) skipped: an actor spawner's point", spot[0], spot[1], spot[2]);
 					continue;
@@ -943,8 +945,10 @@ namespace Components
 			call edx
 		}
 		const float yaw = Game::Scr_GetNumParam() > 1 ? Game::Scr_GetFloat(1) : 0.0f;
+		// third argument true: spots on actor spawners' points allowed (after those actors spawned)
+		const bool overSpawners = Game::Scr_GetNumParam() > 2 && Game::Scr_GetInt(2) != 0;
 		float spot[3] = {};
-		if (!FindSpotNear(center, yaw, spot))
+		if (!FindSpotNear(center, yaw, spot, overSpawners))
 			return;
 		__asm
 		{
@@ -1374,8 +1378,9 @@ namespace Components
 			const int n = Game::Scr_GetNumParam() > 0 ? Game::Scr_GetInt(0) : -1;
 			CoopNet::Spectate(static_cast<int>(entref.entnum), n);
 		}, false);
-		// coopspotnear( center, yaw ): a free spot for a standing player near center (FindSpotNear: rings of 56-160 units around
-		// yaw, line of sight from center, hull fits, floor below), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
+		// coopspotnear( center, yaw [, overSpawners] ): a free spot for a standing player near center (FindSpotNear: rings of
+		// 56-160 units around yaw, then 40 and 34, line of sight from center, hull fits, floor below, not on an actor spawner's
+		// point unless overSpawners), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
 		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
 		// player coophudnext(): the next newHudElem() is this player's only

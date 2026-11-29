@@ -27,12 +27,35 @@ main()
 	}
 	thread loadout_mirror();
 	thread qa_commands();
+	thread unstack_spawn();
 	// a level that put player 1 in a threat bias group before level.players existed: the others join it
 	group = level.player getthreatbiasgroup();
 	if ( isdefined( group ) && group != "" )
 	{
 		for ( i = 1; i < level.players.size; i++ )
 			level.players[ i ] setthreatbiasgroup( group );
+	}
+}
+
+// ---- start of level: player 2 on player 1's spot ----
+// The spawn of player 2 avoids actor spawners' points (a player there kept Griggs from spawning, War Room); where every free spot
+// near player 1 is one (the bottom of War Room's vent shaft: Price and Griggs come down around player 1) he spawned on player
+// 1's own spot, inside him (mission survey). 3 s in, those actors have spawned: such a player moves to a free spot then.
+unstack_spawn()
+{
+	wait 3;
+	if ( isdefined( level.coop_hide_bodies ) )
+		return; // (ac130: both at the gunship's tag on purpose)
+	for ( i = 1; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isdefined( p.coop_scene_hide ) || distance( p.origin, level.player.origin ) > 24 )
+			continue; // (coup: linked to player 1's rig on purpose)
+		spot = coopspotnear( level.player.origin, level.player getplayerangles()[ 1 ], 1 );
+		if ( !isdefined( spot ) )
+			continue;
+		p setorigin( spot );
+		setdvar( "coop_qa_unstack" + i, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
 	}
 }
 
