@@ -5,8 +5,8 @@
 // polySurface1) and links him again whenever the ride changes (player_link_update / _delta, the swap to a dummy truck). Text
 // patches of jeepride.gsc / jeepride_code.gsc call this module in a session: the other player gets a seat of his own beside
 // player 1's (a tag_origin model linked to the same seat model, so it follows every swap) and is linked whenever player 1 is,
-// with the same view influence; at the bridge (the black fade of bridge_transition) he is put beside player 1's start spot with
-// the same shell shock.
+// with the same view influence; at the bridge (the black fade of bridge_transition) he is carried beside player 1's start spot
+// on a mover, as the game carries player 1 (put there at once, he fell through the bridge in QA), with the same shell shock.
 
 #include common_scripts\utility;
 #include maps\_utility;
