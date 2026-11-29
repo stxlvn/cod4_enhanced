@@ -1818,6 +1818,11 @@ namespace Components
 		{
 			if (Coop::Players() < 2 || !LevelRunning() || !Game::cgs)
 				return;
+			// a level change (the next mission, a reload) frees level.clients while sv_running stays on and the loading screen is
+			// drawn: GameClient() is then an offset from null (QA: both PCs crashed at the end of Blackout, the partner's head in
+			// sight, reading his ps.origin for the log line below)
+			if (!Coop::GameClient(0))
+				return;
 			if (*reinterpret_cast<int*>(0xE19904)) // the mission failed screen is up
 				return;
 			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
