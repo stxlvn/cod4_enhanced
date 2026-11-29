@@ -1344,6 +1344,8 @@ qa_commands()
 		p = level.players[ n ];
 		if ( w[ 0 ] == "tp" && w.size >= 6 )
 		{
+			// (a player still linked, e.g. to an intro rig a dev start skipped, would not move)
+			p unlink();
 			p setorigin( ( int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ) ) );
 			p setplayerangles( ( 0, int( w[ 5 ] ), 0 ) );
 		}
@@ -1356,6 +1358,7 @@ qa_commands()
 			// player n put <dist> units from player m in direction <yaw>, looking at him (15 degrees down)
 			m = level.players[ int( w[ 2 ] ) ];
 			yaw = int( w[ 4 ] );
+			p unlink();
 			p setorigin( m.origin + vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), int( w[ 3 ] ) ) + ( 0, 0, 8 ) );
 			p setplayerangles( ( 15, yaw + 180, 0 ) );
 		}
