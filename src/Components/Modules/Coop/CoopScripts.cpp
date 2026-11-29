@@ -178,6 +178,47 @@ namespace Components
 			return n;
 		}
 
+		// maps\_debug / _createfxmenu / _arcademode -> maps\_coop_stub_<name> (calls and #include, any case): two players push a
+		// level's script compile over the VM's child-variable limit (65536 entries; sniperescape alone peaks within ~2500 of it, the
+		// co-op scripts add more: "exceeded maximum number of script variables" while loading, QA 2026-11-29). These developer
+		// scripts (debug drawing, the createfx editor's menu, arcade scoring) are not needed in co-op; their stubs
+		// (tools/scripts/gen_stubs.py: same functions, empty bodies) cost far less to compile.
+		int PatchDevScripts(std::string& text)
+		{
+			static const char* const names[] = { "_debug", "_createfxmenu", "_arcademode" };
+			int n = 0;
+			for (const char* nm : names)
+			{
+				const std::string from = std::string("maps\\") + nm;
+				const std::string to = std::string("maps\\_coop_stub") + nm;
+				size_t pos = 0;
+				while (pos < text.size())
+				{
+					// case-insensitive find (the game writes maps\_arcadeMode:: too)
+					auto it = std::search(text.begin() + pos, text.end(), from.begin(), from.end(),
+						[](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b)); });
+					if (it == text.end())
+						break;
+					const size_t at = static_cast<size_t>(it - text.begin());
+					const size_t end = at + from.size();
+					// whole name only: followed by "::" or ";" (an include), after spaces
+					size_t k = end;
+					while (k < text.size() && (text[k] == ' ' || text[k] == '\t'))
+						k++;
+					const bool ok = k < text.size() && (text[k] == ';' || (text[k] == ':' && k + 1 < text.size() && text[k + 1] == ':'));
+					if (!ok || (at > 0 && IsIdentChar(text[at - 1])))
+					{
+						pos = end;
+						continue;
+					}
+					text.replace(at, from.size(), to);
+					pos = at + to.size();
+					n++;
+				}
+			}
+			return n;
+		}
+
 		// Text patches of one script: the anchor must occur exactly once (else the patch is not applied and the log says so);
 		// with all = true every occurrence is replaced (at least one).
 		struct TextPatch
@@ -379,6 +420,23 @@ namespace Components
 			{ "maps/airlift.gsc", "flag_set( \"pilot_put_down_in_seaknight\" );",
 				"flag_set( \"pilot_put_down_in_seaknight\" );\n"
 				"\tmaps\\_coop_airlift::final_boarding();" },
+			// Game Over's ride for two (maps/_coop_jeepride.gsc): the other player rides on a seat beside player 1's, linked
+			// whenever player 1 is, and is put beside player 1 on the bridge
+			{ "maps/jeepride_code.gsc", "level.playerlinkmodel = model;",
+				"level.playerlinkmodel = model;\n"
+				"\t\tmaps\\_coop_jeepride::partner_seat( model );" },
+			{ "maps/jeepride_code.gsc", "level.player playerlinkto( level.playerlinkmodel, \"polySurface1\", influence );",
+				"level.player playerlinkto( level.playerlinkmodel, \"polySurface1\", influence );\n"
+				"\tmaps\\_coop_jeepride::partner_link( influence, false );" },
+			{ "maps/jeepride_code.gsc", "level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", influence );",
+				"level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", influence );\n"
+				"\tmaps\\_coop_jeepride::partner_link( influence, true );" },
+			{ "maps/jeepride_code.gsc", "level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", level.playerlinkinfluence );",
+				"level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", level.playerlinkinfluence );\n"
+				"\t\tmaps\\_coop_jeepride::partner_link( level.playerlinkinfluence, true );" },
+			{ "maps/jeepride.gsc", "clear_all_vehicles_but_heros_and_hind();",
+				"clear_all_vehicles_but_heros_and_hind();\n"
+				"\tmaps\\_coop_jeepride::partner_to_bridge( bridge_startspot );" },
 			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
 			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
 			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
@@ -696,8 +754,16 @@ namespace Components
 			return n;
 		}
 
+		int CountFreeVars(DWORD base);
+
 		Game::XAssetHeader __cdecl FindScriptRawfile(Game::XAssetType type, const char* name)
 		{
+			// QA: COD4COOP_SCRVARS=1 logs the script VM's free variables at each script load (the compile's peak use)
+			{
+				char on[4] = {};
+				if (name && GetEnvironmentVariableA("COD4COOP_SCRVARS", on, sizeof(on)) && on[0] == '1')
+					Coop::Log("scrvars at %s: parent %d child %d", name, CountFreeVars(0x10E4990), CountFreeVars(0x11649A0));
+			}
 			if (!Coop::LoadingTwoPlayers())
 			{
 				static int logged = -1;
@@ -720,6 +786,22 @@ namespace Components
 			Game::XAssetHeader header = Game::DB_FindXAssetHeader(type, name);
 			if (!header.data || !name)
 				return header;
+			// QA bisection: COD4COOP_NOPATCH=<part>[,<part>...]: the scripts whose names contain a part get only the getent(player)
+			// patch (without it two players stop every level at the first getent)
+			bool onlyGetEnt = false;
+			{
+				char skip[512] = {};
+				if (GetEnvironmentVariableA("COD4COOP_NOPATCH", skip, sizeof(skip)) && skip[0])
+				{
+					std::istringstream parts(skip);
+					std::string part;
+					while (std::getline(parts, part, ','))
+					{
+						if (!part.empty() && std::strstr(name, part.c_str()))
+							onlyGetEnt = true;
+					}
+				}
+			}
 			auto it = cache.find(name);
 			if (it != cache.end())
 			{
@@ -732,10 +814,13 @@ namespace Components
 			std::string text(raw->buffer ? raw->buffer : "");
 			const int n = PatchGetEntPlayer(text);
 			// before the text patches: their replacements may hold player-1-only checks on purpose (killhouse station one)
-			const int a = PatchAttackerChecks(name, text);
-			const int b = PatchThreatBiasGroups(text);
-			const int t = ApplyTextPatches(name, text);
-			if (!n && !a && !b && !t)
+			const int a = onlyGetEnt ? 0 : PatchAttackerChecks(name, text);
+			const int b = onlyGetEnt ? 0 : PatchThreatBiasGroups(text);
+			const int d = onlyGetEnt ? 0 : PatchDevScripts(text);
+			const int t = onlyGetEnt ? 0 : ApplyTextPatches(name, text);
+			if (onlyGetEnt)
+				Coop::Log("script %s: only the getent(player) patch (COD4COOP_NOPATCH)", name);
+			if (!n && !a && !b && !d && !t)
 			{
 				cache.emplace(name, nullptr);
 				return header;
@@ -745,7 +830,7 @@ namespace Components
 			p->text = std::move(text);
 			p->raw = RawFile{ p->name.c_str(), static_cast<int>(p->text.size()), p->text.c_str() };
 			Coop::Log("script patch %s: %d getent(player) -> getentarray(player)[0], %d attacker check(s) -> isplayer, %d threat bias "
-				"group(s) for every player, %d text patch(es)", name, n, a, b, t);
+				"group(s) for every player, %d developer script(s) -> stub, %d text patch(es)", name, n, a, b, d, t);
 			// QA: the patched text in cod4coop/patched/<name> when COD4COOP_DUMP is set
 			char dump[8] = {};
 			if (GetEnvironmentVariableA("COD4COOP_DUMP", dump, sizeof(dump)) && dump[0] == '1')
@@ -760,8 +845,44 @@ namespace Components
 		}
 	}
 
+	// Free entries of the script VM's two variable pools ("exceeded maximum number of script variables": the allocators at
+	// 0x54E940 for the parent pool, entries of 16 bytes at 0x10E4990, and 0x54EA10 for the child pool at 0x11649A0). Each pool
+	// keeps a free list: the head is the next-free field (+4) of entry 0; an entry's first ushort maps it to the entry that holds
+	// its next-free field; 0 ends the list (the allocator fails when the head is 0).
+	namespace
+	{
+		int CountFreeVars(DWORD base);
+	}
+
+	static int CountFree(DWORD base)
+	{
+		int n = 0;
+		std::uint16_t idx = *reinterpret_cast<std::uint16_t*>(base + 4);
+		while (idx && n < 70000)
+		{
+			n++;
+			const std::uint16_t map = *reinterpret_cast<std::uint16_t*>(base + idx * 16);
+			idx = *reinterpret_cast<std::uint16_t*>(base + 4 + map * 16);
+		}
+		return n;
+	}
+
 	void CoopScripts::Install()
 	{
 		Utils::Hook(0x54A653, FindScriptRawfile, HOOK_CALL).install()->quick();
+
+		// QA: how close a level is to the script VM's variable limits (sniperescape in co-op stopped loading on them)
+		Command::Add("coop_scrvars", []
+		{
+			Coop::Log("script variables free: parent %d of 32767, child %d of 65535", CountFree(0x10E4990), CountFree(0x11649A0));
+		});
+	}
+
+	namespace
+	{
+		int CountFreeVars(DWORD base)
+		{
+			return CountFree(base);
+		}
 	}
 }

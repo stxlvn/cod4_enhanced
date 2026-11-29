@@ -5,7 +5,7 @@
 // while the helicopter flew off across the city (QA airlift_look: 26000 units apart after 45 s). Text patches of airlift.gsc
 // call this module in a session:
 // - every time the gunner mounts the gun (the start, the Smoketown LZ), the other player rides in the cabin behind him on a spot
-//   of his own (linked to the helicopter at tag_turret_exit, standing, free to look and shoot out of the door): carried in with a
+//   of his own (linked to the helicopter near tag_turret_exit, standing behind the pilots, free to look around): carried in with a
 //   view lerp when he is near, put there when he is not (the first ride starts with him at his spawn);
 // - when the gunner dismounts (Smoketown, Cobra streets) the other player stands on the cabin floor and walks out himself;
 // - the helicopter leaves only when every living player is out: each one is aboard after a dismount until he touches the rear
@@ -37,7 +37,9 @@ others()
 // the cabin spot: behind the gunner's exit spot, in the helicopter's frame (QA: coop_qa_cabinoff "<forward> <right> <up>")
 cabin_offset()
 {
-	off = ( -90, -30, 0 ); // (QA frames of five spots: this one is in the cabin by the open door; -48 0 was in a marine, three others outside)
+	// QA frames of five spots: this one stands in the cabin behind the pilots (-48 0 0 was inside a marine, three others outside
+	// the hull)
+	off = ( -90, -30, 0 );
 	if ( getdvar( "coop_qa_cabinoff" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_cabinoff" ), " " );
@@ -66,8 +68,8 @@ cabin_ride()
 	spot = heli gettagorigin( "tag_turret_exit" ) + anglestoforward( angles ) * off[ 0 ] + anglestoright( angles ) * off[ 1 ] + ( 0, 0, off[ 2 ] );
 	anchor = spawn( "script_model", spot );
 	anchor setmodel( "tag_origin" );
-	// facing the helicopter's front, toward the open side door (the tag faces the tail: the view after the lerp went into the
-	// dark cabin, QA n10)
+	// facing the helicopter's front (the tag faces the tail: after the lerp his view went into the dark cabin, QA n10; now he
+	// looks out of the windshield)
 	anchor.angles = heli.angles;
 	anchor linkto( heli, "tag_turret_exit" );
 	self.coop_cabin = anchor;
@@ -147,7 +149,7 @@ watch_out()
 			break;
 		}
 	}
-	setdvar( "coop_qa_airwhy" + self getentitynumber(), why + " at " + self.origin + " door " + door.origin ); // (QA)
+	setdvar( "coop_qa_airwhy" + self getentitynumber(), why + " at " + self.origin ); // (QA)
 	self.coop_air_aboard = false;
 	setdvar( "coop_air" + self getentitynumber(), "out" );
 }
