@@ -150,6 +150,35 @@ c4_detonator_of( c4_target )
 	return level.player;
 }
 
+// _c4.gsc handle_detonation in a session (self = the player holding the detonator): his "detonate". Where a level module gave
+// the target a safe radius (c4_target.coop_safe_radius: The Bog's ZPU, whose own blast kills), a press while another living
+// player is inside it does nothing (press again once he is out); his own risk stays as in the game.
+c4_wait_detonate( c4_target )
+{
+	setdvar( "coop_qa_c4armed", self getentitynumber() ); // (QA)
+	for ( ;; )
+	{
+		self waittill( "detonate" );
+		if ( !isdefined( c4_target.coop_safe_radius ) || !c4_partner_inside( c4_target, self ) )
+			return;
+		if ( !isdefined( level.coop_c4_blocked ) )
+			level.coop_c4_blocked = 0;
+		level.coop_c4_blocked++;
+		setdvar( "coop_qa_c4blocked", level.coop_c4_blocked ); // (QA)
+	}
+}
+
+c4_partner_inside( c4_target, detonator )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( p != detonator && isalive( p ) && distance( p.origin, c4_target.origin ) <= c4_target.coop_safe_radius )
+			return true;
+	}
+	return false;
+}
+
 // _utility radio_dialogue plays the line with play_sound_on_tag on level.player_radio_emitter (linked to level.player), and
 // play_sound_on_tag plays it on a new script_origin it spawns for the line: the partner's PC heard that one too (twice with his
 // own copy, run radio3). radio_line replaces that call in a session: player 1's line is play_sound_on_tag( alias, undefined,

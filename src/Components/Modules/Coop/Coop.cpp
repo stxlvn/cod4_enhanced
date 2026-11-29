@@ -781,6 +781,130 @@ namespace Components
 		return CoopNet::Active() || (coop_players && coop_players->current.integer >= 2);
 	}
 
+	// G_WriteGame (0x4C4FD0) -> 0x4FAD70 builds the save's file name with "save\%s.svg" (pushed at 0x4FAE0D) under the profile
+	// ("profiles/<name>/", 0x532A40). In a session that format is "save\coop\%s.svg": co-op checkpoints, level-start saves and the
+	// pause menu's save never overwrite the player's own (MW2 Enhanced lesson: they did, and single player's Resume loaded them,
+	// "Save game saved with different script files" in CoD4). The loader takes the name stored in the save (in memory or on
+	// disk), so loads follow. The game's rename from save\temp.svg does not make folders: they are made here.
+	char Coop::saveFormat[32] = "save\\%s.svg";
+
+	namespace
+	{
+		// <fs_homepath>\players\profiles\<profile>\save\coop ("" without a profile)
+		std::string CoopSaveDir()
+		{
+			const auto* home = Dvars::Functions::Dvar_FindVar("fs_homepath");
+			const auto* profile = Dvars::Functions::Dvar_FindVar("com_playerProfile");
+			if (!home || !profile || !home->current.string || !profile->current.string || !profile->current.string[0])
+				return "";
+			return std::string(home->current.string) + "\\players\\profiles\\" + profile->current.string + "\\save\\coop";
+		}
+
+		bool IsCoopSavePath(const char* s)
+		{
+			return s && (std::strstr(s, "save\\coop\\") || std::strstr(s, "save/coop/"));
+		}
+	}
+
+	void Coop::SetSaveFolder(bool coop)
+	{
+		static int state = -1;
+		if (state == static_cast<int>(coop))
+			return;
+		state = coop;
+		std::strcpy(saveFormat, coop ? "save\\coop\\%s.svg" : "save\\%s.svg");
+		Log("saves: %s", coop ? "co-op folder save\\coop" : "the profile's own save folder");
+		const std::string dir = CoopSaveDir();
+		if (!coop)
+		{
+			KeepSoloLastSave();
+			return;
+		}
+		if (dir.empty())
+		{
+			Log("saves: no fs_homepath / com_playerProfile, folders not made");
+			return;
+		}
+		CreateDirectoryA(dir.c_str(), nullptr);
+		CreateDirectoryA((dir + "\\autosave").c_str(), nullptr);
+		Log("saves: folder %s", (dir + "\\autosave").c_str());
+		// single player's last save (sv_lastSaveGame, archived in the profile's config: the main menu's Resume / loadgame_continue
+		// load it) is kept in save\coop\solo_lastsave.txt: a co-op commit sets it to the co-op save, KeepSoloLastSave puts it back
+		const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+		if (last && last->current.string && !IsCoopSavePath(last->current.string))
+		{
+			std::ofstream f(dir + "\\solo_lastsave.txt", std::ios::binary | std::ios::trunc);
+			f << last->current.string;
+			Log("saves: single player's last save kept: \"%s\"", last->current.string);
+		}
+	}
+
+	bool Coop::ReadProgress(Progress& out)
+	{
+		out = {};
+		const std::string dir = CoopSaveDir();
+		if (dir.empty())
+			return false;
+		std::ifstream f(dir + "\\progress.txt", std::ios::binary);
+		std::string line;
+		while (std::getline(f, line))
+		{
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+			const size_t sp = line.find(' ');
+			if (sp == std::string::npos)
+				continue;
+			const std::string key = line.substr(0, sp);
+			const std::string value = line.substr(sp + 1);
+			if (key == "map")
+				out.map = value;
+			else if (key == "save")
+				out.save = value;
+			else if (key == "tag")
+				out.tag = value;
+			else if (key == "skill")
+				out.skill = std::atoi(value.c_str());
+			else if (key == "peer")
+				out.peer = value;
+		}
+		// the save must still be there (and the names safe for a console command)
+		if (out.map.empty() || out.save.empty() || out.tag.empty())
+			return false;
+		for (const char c : out.save + out.tag + out.map)
+		{
+			if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-' && c != '/')
+				return false;
+		}
+		std::string file = dir + "\\" + out.save + ".svg";
+		for (char& c : file)
+		{
+			if (c == '/')
+				c = '\\';
+		}
+		return GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
+	}
+
+	// Outside a session: sv_lastSaveGame naming a co-op save (set by a co-op commit; also after a crash or quit in a session, as the
+	// value is archived) goes back to single player's own (MW2 Enhanced lesson: the game made the co-op save the profile's last save
+	// and single player's Resume loaded it). Called by SetSaveFolder(false) and by the lobby's tick while no level runs.
+	void Coop::KeepSoloLastSave()
+	{
+		const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+		if (!last || !IsCoopSavePath(last->current.string))
+			return;
+		std::string solo;
+		const std::string dir = CoopSaveDir();
+		if (!dir.empty())
+		{
+			std::ifstream f(dir + "\\solo_lastsave.txt", std::ios::binary);
+			std::getline(f, solo);
+		}
+		if (IsCoopSavePath(solo.c_str()))
+			solo.clear();
+		Log("saves: sv_lastSaveGame \"%s\" (co-op) -> \"%s\" (single player's)", last->current.string, solo.c_str());
+		Dvars::Functions::Dvar_SetStringByName("sv_lastSaveGame", solo.c_str());
+	}
+
 	std::uint8_t* Coop::Entity(int num)
 	{
 		return reinterpret_cast<std::uint8_t*>(G_ENTITIES + num * ENT_SIZE);
@@ -1278,6 +1402,8 @@ namespace Components
 		Utils::Hook::Set<BYTE>(0x4C327C, 2);   // WriteField1: client index <= 1 -> <= 2 ("client out of range")
 		Utils::Hook::Set<BYTE>(0x4C36B6, 2);   // ReadField: same
 		Utils::Hook::Set<BYTE>(0x4C4BC6, 2);   // G_SaveMainState: for (i = 0; i < 1 -> 2; i++) write connected clients
+		// G_WriteGame's filename (0x4FAD70: "save\%s.svg" into the profile path 0x532A40): our own format, switched by SetSaveFolder
+		Utils::Hook::Set<DWORD>(0x4FAE0E, reinterpret_cast<DWORD>(saveFormat));
 
 		Utils::Hook(0x4B9967, G_InitActors_Stub, HOOK_CALL).install()->quick();     // level.maxclients before the client links
 		Utils::Hook(0x4B99D2, G_InitGameTail_Stub, HOOK_CALL).install()->quick();   // level/sv.num_entities after them
@@ -1383,6 +1509,48 @@ namespace Components
 		// point unless overSpawners), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
 		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
+
+		// coopcheckpoint( tag ): a co-op checkpoint was committed (maps/_coop_saves.gsc committed(), after the autosave's commitSave
+		// on both PCs at the same tick): this PC's save\coop\progress.txt names it (the save from sv_lastSaveGame, which the commit
+		// set), with the tag <map>_<level time> that is the same on both PCs. The lobby's "continue from the checkpoint" reads it:
+		// both PCs load their own copy when the tags match (MW2 Enhanced's snapshot tags; no file crosses the network).
+		GSC::AddFunction("coopcheckpoint", []()
+		{
+			const char* tag = Game::Scr_GetString(0);
+			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+			const std::string dir = CoopSaveDir();
+			if (!tag || !last || !last->current.string || dir.empty() || !CoopNet::Active())
+				return;
+			std::string save = last->current.string;
+			const size_t at = save.find("save\\coop\\");
+			if (at == std::string::npos)
+			{
+				Log("checkpoint %s: sv_lastSaveGame \"%s\" is not a co-op save, not recorded", tag, save.c_str());
+				return;
+			}
+			save = save.substr(at + 10);
+			if (save.size() > 4 && save.compare(save.size() - 4, 4, ".svg") == 0)
+				save.resize(save.size() - 4);
+			for (char& c : save)
+			{
+				if (c == '\\')
+					c = '/';
+			}
+			const auto* skill = Dvars::Functions::Dvar_FindVar("g_gameskill");
+			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
+			const std::string tmp = dir + "\\progress.tmp";
+			{
+				std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+				f << "map " << (map && map->current.string ? map->current.string : "") << "\n";
+				f << "save " << save << "\n";
+				f << "tag " << tag << "\n";
+				f << "skill " << (skill ? skill->current.integer : 1) << "\n";
+				f << "role " << (CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
+				f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
+			}
+			MoveFileExA(tmp.c_str(), (dir + "\\progress.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+			Log("checkpoint %s: save\\coop\\%s recorded", tag, save.c_str());
+		}, false);
 		// player coophudnext(): the next newHudElem() is this player's only
 		GSC::AddMethod("coophudnext", [](Game::scr_entref_t entref)
 		{

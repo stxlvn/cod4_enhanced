@@ -31,7 +31,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x1E; // 0x1E: coopLaunch carries the host's loc_language
+		constexpr int PROTOCOL = 0x1F; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -95,6 +95,10 @@ namespace Components
 		}
 		ULONGLONG notRunningSince = 0;
 		std::string mapName;
+		// continue from a co-op checkpoint (save\coop\progress.txt, Coop.cpp coopcheckpoint; MW2 Enhanced's snapshot tags): the save
+		// both PCs load instead of the map's start ("" = the start) and its tag <map>_<level time>; coopLaunch carries both
+		std::string loadSave;
+		std::string loadTag;
 		ULONGLONG lastRecv = 0, lastConnectSend = 0, lastLaunchSend = 0, lastInputSend = 0, lastResend = 0, lastStatus = 0;
 
 		std::map<int, Frame> frames;  // host: sent, unacked; partner: received, not executed
@@ -512,6 +516,61 @@ namespace Components
 			ExecuteInputs(f);
 		}
 
+		// Resync after a desync (MW2 Enhanced's netwatch + saves_resync): the partner reports the first differing tick and its last
+		// checkpoint's tag (coopDesync); the host, when its own last checkpoint has the same tag and was taken before that tick, at
+		// most twice per checkpoint and 15 s apart, sends the client command "coopresync <tag>": the frames run it on both PCs at
+		// one tick, each arms the reload of its own copy 1 s later (the death reload's way: held until the partner has the tick).
+		// Both copies hold the same state (committed at the same tick of the same session), so the pair is equal again.
+		ULONGLONG lastResync = 0;
+		std::map<std::string, int> resyncCount;
+
+		int TagTime(const std::string& tag)
+		{
+			const size_t us = tag.rfind('_');
+			return us == std::string::npos ? -1 : std::atoi(tag.c_str() + us + 1);
+		}
+
+		void ArmResync(const std::string& tag, int tick)
+		{
+			Coop::Progress own;
+			if (!Coop::ReadProgress(own) || own.tag != tag)
+			{
+				Coop::Log("net: resync %s at tick %d: this PC's last checkpoint is %s, not loaded", tag.c_str(), tick, own.tag.c_str());
+				return;
+			}
+			if (reloadTick || reloadPending)
+				return;
+			reloadTick = tick + 1000;
+			pendingCmd = std::string("loadgame coop/") + own.save + "\n";
+			Coop::Log("net: resync: both PCs load the checkpoint %s (save\\coop\\%s) at tick %d", tag.c_str(), own.save.c_str(), reloadTick);
+		}
+
+		void HostDesync(int tick, const std::string& partnerTag)
+		{
+			Coop::Progress own;
+			const ULONGLONG now = GetTickCount64();
+			const char* why = nullptr;
+			if (!Coop::ReadProgress(own))
+				why = "no checkpoint on the host";
+			else if (own.tag != partnerTag)
+				why = "the partner's last checkpoint differs";
+			else if (TagTime(own.tag) < 0 || TagTime(own.tag) >= tick)
+				why = "the checkpoint is not older than the desync";
+			else if (lastResync && now - lastResync < 15000)
+				why = "a resync ran less than 15 s ago";
+			else if (resyncCount[own.tag] >= 2)
+				why = "this checkpoint was loaded twice already";
+			if (why)
+			{
+				Coop::Log("net: desync at tick %d (partner's checkpoint %s): no resync, %s", tick, partnerTag.c_str(), why);
+				return;
+			}
+			lastResync = now;
+			resyncCount[own.tag]++;
+			Coop::Log("net: desync at tick %d: resync from the checkpoint %s (%d. time)", tick, own.tag.c_str(), resyncCount[own.tag]);
+			Command::Execute(Utils::String::VA("coopresync %s", own.tag.c_str()), false);
+		}
+
 		void ExecuteInputs(const Frame& f)
 		{
 			for (int p = 0; p < 2; p++)
@@ -538,6 +597,9 @@ namespace Components
 					// a key command notification of this player (CommandNotify_Hook)
 					if (text.rfind("coopcmdn ", 0) == 0)
 						Coop::CommandNotify(p, text.c_str() + 9);
+					// the host's resync (HandleOOB coopDesync): both PCs load the checkpoint <tag> 1 s from this tick, as the death reload
+					else if (text.rfind("coopresync ", 0) == 0 && p == 0)
+						ArmResync(text.substr(11), f.time);
 					// QA (cheats only): "coophurt <damage>" = damage this player through G_Damage, on both PCs at this tick
 					else if (text.rfind("coophurt ", 0) == 0 && cheats && cheats->current.enabled)
 						Coop::Hurt(p, std::atoi(text.c_str() + 9));
@@ -624,6 +686,12 @@ namespace Components
 				{
 					firstBad = t;
 					Coop::Log("net: STATE HASH DIFFERS first at tick %d (host %08x, partner %08x)", t, it->second.hash, mine);
+					// resync (MW2 Enhanced's saves_resync): the host decides whether both PCs load the last common checkpoint
+					Coop::Progress own;
+					const std::string tag = Coop::ReadProgress(own) ? own.tag : "-";
+					for (int k = 0; k < 3; k++)
+						SendOOB(Utils::String::VA("coopDesync %u %d %s", LifeId(), t, tag.c_str()));
+					Coop::Log("net: desync reported to the host (this PC's last checkpoint %s)", tag.c_str());
 				}
 			}
 			Execute(it->second);
@@ -1263,6 +1331,12 @@ namespace Components
 			}
 		}
 
+		std::string LaunchMessage()
+		{
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
+				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str());
+		}
+
 		void Launch()
 		{
 			launched = true;
@@ -1274,6 +1348,18 @@ namespace Components
 			lastRecv = GetTickCount64();
 			Coop::Log("net: launching %s (serverId %08x, seed %d) as %s", mapName.c_str(), serverId, seed,
 				role == CoopNet::ROLE_HOST ? "host" : "partner");
+			if (!loadSave.empty())
+			{
+				// both PCs load their own copy of the checkpoint (the same frame of the same session: the same state); the lobby
+				// starts it only when both have it (the same tag), the console path is told when this PC's progress differs
+				Coop::Progress own;
+				if (!Coop::ReadProgress(own) || own.tag != loadTag)
+					Coop::Log("net: WARNING: this PC's last co-op checkpoint is \"%s\", the session loads \"%s\" (%s)", own.tag.c_str(),
+						loadTag.c_str(), loadSave.c_str());
+				Coop::Log("net: continuing from the checkpoint %s (save\\coop\\%s)", loadTag.c_str(), loadSave.c_str());
+				Command::Execute(Utils::String::VA("loadgame coop/%s", loadSave.c_str()), false);
+				return;
+			}
 			Command::Execute(Utils::String::VA("devmap %s", mapName.c_str()), false);
 		}
 
@@ -1306,9 +1392,25 @@ namespace Components
 				havePeer = true;
 				Coop::Log("net: coopConnect from %s", Addr(from));
 				SendOOB(Utils::String::VA("coopAccept 1 %s %u", mapName.c_str(), serverId));
-				SendOOB(Utils::String::VA("coopLaunch %s %u %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage()));
+				SendOOB(LaunchMessage());
 				if (!launched)
 					Launch();
+				return;
+			}
+			if (role == CoopNet::ROLE_HOST && cmd == "coopDesync")
+			{
+				// (the partner sends it three times: one desync, one decision)
+				std::uint32_t life = 0;
+				int tick = 0;
+				std::string tag;
+				in >> life >> tick >> tag;
+				static int seenTick = -1;
+				static std::uint32_t seenLife = 0;
+				if (life != LifeId() || (life == seenLife && tick == seenTick))
+					return;
+				seenLife = life;
+				seenTick = tick;
+				HostDesync(tick, tag == "-" ? "" : tag);
 				return;
 			}
 			if (role == CoopNet::ROLE_HOST && cmd == "coopLoaded")
@@ -1336,7 +1438,9 @@ namespace Components
 				int s = 0;
 				int skill = -1;
 				int lang = -1;
-				in >> map >> id >> s >> skill >> lang;
+				std::string save;
+				std::string tag;
+				in >> map >> id >> s >> skill >> lang >> save >> tag;
 				accepted = true;
 				UseHostSkill(skill);
 				if (lang >= 0 && lang != hostLanguage)
@@ -1350,6 +1454,8 @@ namespace Components
 				mapName = map;
 				serverId = id;
 				seed = s;
+				loadSave = save == "-" ? "" : save;
+				loadTag = tag == "-" ? "" : tag;
 				Launch();
 				return;
 			}
@@ -1597,7 +1703,7 @@ namespace Components
 				if (!partnerLoaded && now - lastLaunchSend > 1000)
 				{
 					lastLaunchSend = now;
-					SendOOB(Utils::String::VA("coopLaunch %s %u %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage()));
+					SendOOB(LaunchMessage());
 				}
 				if (!frames.empty() && now - lastResend >= 30)
 				{
@@ -2082,7 +2188,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_host <map>");
+				Coop::Log("usage: coop_host <map> [<checkpoint save> <tag>]");
 				return;
 			}
 			CoopLobby::OnSessionSetup(); // (a lobby left open would hold coop_port)
@@ -2090,11 +2196,37 @@ namespace Components
 				return;
 			role = ROLE_HOST;
 			mapName = params->get(1);
+			loadSave = params->size() > 3 ? params->get(2) : "";
+			loadTag = params->size() > 3 ? params->get(3) : "";
 			seed = static_cast<int>(timeGetTime());
 			serverId = static_cast<std::uint32_t>(seed) * 2654435761u | 1;
 			launched = false;
 			havePeer = false;
 			Coop::Log("net: hosting %s, waiting for a partner (seed %d)", mapName.c_str(), seed);
+		});
+
+		// QA (cheats only): coop_qa_desync <player>: this PC alone takes 10 health off that player, outside the frames: a desync on
+		// purpose (the resync test)
+		Command::Add("coop_qa_desync", [](Command::Params* params)
+		{
+			const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
+			if (!Active() || !cheats || !cheats->current.enabled || params->size() < 2)
+				return;
+			const int n = std::atoi(params->get(1)) & 1;
+			*reinterpret_cast<int*>(Coop::Entity(n) + 0x144) -= 10;
+			Coop::Log("net: QA desync: player %d's health changed on this PC only", n + 1);
+		});
+
+		// coop_resume: host a session that continues from this PC's last co-op checkpoint (save\coop\progress.txt)
+		Command::Add("coop_resume", []
+		{
+			Coop::Progress p;
+			if (!Coop::ReadProgress(p))
+			{
+				Coop::Log("net: coop_resume: no co-op checkpoint on this PC");
+				return;
+			}
+			Command::Execute(Utils::String::VA("coop_host %s %s %s", p.map.c_str(), p.save.c_str(), p.tag.c_str()), true);
 		});
 
 		Command::Add("coop_connect", [](Command::Params* params)

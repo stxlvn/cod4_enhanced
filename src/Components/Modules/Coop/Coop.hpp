@@ -17,6 +17,22 @@ namespace Components
 		// Will the level that is loading have two players (a session, or the coop_players 2 test bot)? Known before G_InitGame
 		// decides Players(): the level's scripts load first.
 		static bool LoadingTwoPlayers();
+		// Co-op saves live apart from the player's own: save/coop of his profile (autosaves in save/coop/autosave). Set at each
+		// level's script load (two players or one); the game's loader reads the name stored with the save, so only the writer
+		// (G_WriteGame's filename) is redirected.
+		static void SetSaveFolder(bool coop);
+		// outside a session: sv_lastSaveGame back to single player's own last save if a co-op commit left a co-op one in it
+		static void KeepSoloLastSave();
+		// this PC's last co-op checkpoint (save\coop\progress.txt, written by the GSC builtin coopcheckpoint)
+		struct Progress
+		{
+			std::string map;
+			std::string save; // relative to save\coop, '/' separators, no .svg
+			std::string tag;  // <map>_<level time>, the same on both PCs of the session
+			int skill = 1;
+			std::string peer;
+		};
+		static bool ReadProgress(Progress& out);
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).
 		static std::uint8_t* Entity(int num);
 		static std::uint8_t* GameClient(int num);
@@ -37,6 +53,7 @@ namespace Components
 		static void FillBotCmd(int self, int other, std::uint8_t* cmd, const char* mode, bool fire);
 
 	private:
+		static char saveFormat[32];
 		static int __cdecl ClientConnect_Hook();
 		static void ConnectSecondClient();
 		static void __cdecl ClientSpawn_Hook(std::uint8_t* ent);

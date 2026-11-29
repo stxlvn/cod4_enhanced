@@ -15,8 +15,11 @@
 // также, как на MW2"; MW2's src/menus.c, src/access.c and content/release/menus.menu):
 //
 // - Main menu: "Two-player online" and "Join a game" in a group of their own (MW2's Campaign page has them under Mission Select).
-// - Two-player online -> the host's popup coop_host: Continue: <mission> (the host's own campaign progress, mis_01), New campaign,
-//   Mission select (coop_levels: the game's act pages, co-op copies), Cancel -> the lobby.
+// - Two-player online -> the host's popup coop_host: From the checkpoint: <mission> (the last co-op checkpoint of this PC,
+//   save\coop\progress.txt; MW2 Enhanced's Continue of a playthrough), Continue: <mission> (the host's own campaign progress,
+//   mis_01), New campaign, Mission select (coop_levels: the game's act pages, co-op copies), Cancel -> the lobby.
+//   From the checkpoint: the partner's coopPing carries the tag of his last checkpoint; Start needs the same tag on both PCs
+//   ("Start: your partner has another checkpoint" otherwise), then coop_host <map> <save> <tag> and both PCs load their own copy.
 // - Join a game: the button's text turns into "Searching the network...", then the list popup coop_lobbies opens (the games
 //   found, "(password)" on a locked one, and always the last rows "Enter an address..." and "Search again"). No auto-join.
 // - The lobby coop_lobby (both PCs): left column Start: <state> / Ready / Mission select / Difficulty / Nickname / Access /
@@ -33,8 +36,8 @@
 //   coopInfo <proto> <nonce> <map> <skill> <players> <pass> <nickhex>       host -> searcher
 //   coopJoin <proto> <hash> <nickhex>               joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password)
 //   coopJoinReply ok|full|proto|locked|badpass <nonce>   host -> joiner
-//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex>     host -> joined player every 500 ms
-//   coopPing <ready> [<nickhex>]                    joined player -> host every second (ready flag, his nickname)
+//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <tag>|-   host -> joined player every 500 ms (tag: from that checkpoint)
+//   coopPing <ready> <nickhex> <tag>|-                joined player -> host every second (ready flag, nickname, last checkpoint)
 //   coopLeave                                       either way
 //   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
@@ -51,7 +54,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int LOBBY_PROTO = 1;
+		constexpr int LOBBY_PROTO = 2; // 2: coopPing / coopLobby carry the co-op checkpoint tags
 		constexpr int DEFAULT_PORT = 28960;
 		constexpr int MAX_FOUND = 4; // rows of the list popup (MW2's had three and the address row)
 		constexpr ULONGLONG FIND_MS = 2500;
@@ -244,7 +247,15 @@ namespace Components
 			std::string nick;
 			bool ready = false;
 			ULONGLONG lastSeen = 0;
+			std::string checkpoint; // the tag of his last co-op checkpoint (coopPing), "" = none
 		} partner;
+		// continue from the last co-op checkpoint (MW2 Enhanced's Continue of a playthrough): this PC's save\coop\progress.txt
+		// (re-read every second), the host's choice, and on the partner's PC the tag the host's lobby continues from
+		Coop::Progress progress;
+		bool haveProgress = false;
+		ULONGLONG lastProgressRead = 0;
+		bool resume = false;
+		std::string hostResumeTag;
 		ULONGLONG lastLobbySend = 0;
 		bool going = false;
 		ULONGLONG goUntil = 0;
@@ -494,6 +505,9 @@ namespace Components
 			return m >= MISSION_COUNT ? MISSION_COUNT - 1 : m;
 		}
 
+		int MissionIndex(const std::string& map);
+		bool ResumeMatches();
+
 		void UpdateUi()
 		{
 			// what this PC's lobby is doing (QA waits for it: waitdvar ui_coop_state host / lobby)
@@ -513,11 +527,17 @@ namespace Components
 			const int cont = ContinueIndex();
 			SetDvar("ui_coop_cancontinue", cont >= 0 ? "1" : "0");
 			SetDvar("ui_coop_continue_line", cont >= 0 ? Format("T_CONTINUE", Translate(MissionKey(cont).c_str())) : "");
+			const int resumeMap = haveProgress ? MissionIndex(progress.map) : -1;
+			SetDvar("ui_coop_canresume", resumeMap >= 0 ? "1" : "0");
+			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format("T_RESUME", Translate(MissionKey(resumeMap).c_str())) : "");
+			// the lobby continues from a checkpoint: the host's choice; on the partner's PC the host says so in coopLobby
+			const bool fromCheckpoint = isHost ? resume && haveProgress : mode == Mode::Client && joined && !hostResumeTag.empty();
+			SetDvar("ui_coop_resume_on", fromCheckpoint ? "1" : "0");
 
 			// the mission panel
 			SetDvar("ui_coop_map", MISSIONS[map]);
 			SetDvar("ui_coop_mission_name", Translate(MissionKey(map).c_str()));
-			SetDvar("ui_coop_mission_desc", Translate(MissionKey(map, "_DESC").c_str()));
+			SetDvar("ui_coop_mission_desc", fromCheckpoint ? T("T_MISSION_CHECKPOINT") : Translate(MissionKey(map, "_DESC").c_str()));
 			SetDvar("ui_coop_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
 			SetDvar("ui_coop_skill_name", Translate(SKILL_KEYS[skill & 3]));
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
@@ -526,9 +546,13 @@ namespace Components
 			const bool myR = isHost ? hostReady : myReady;
 			const bool otherHere = isHost ? partner.joined : inLobby;
 			const bool otherR = isHost ? partner.ready : remoteHostReady;
+			// (continuing from a checkpoint needs the same one on both PCs: MW2 Enhanced blocked the start the same way)
+			const bool checkpointDiffers = fromCheckpoint && (isHost ? !ResumeMatches() : !haveProgress || progress.tag != hostResumeTag);
 			const char* start;
 			if (!otherHere)
 				start = "T_START_NEED_PARTNER";
+			else if (checkpointDiffers)
+				start = "T_START_NO_CHECKPOINT";
 			else if (myR && otherR)
 				start = isHost ? (Locked() ? "T_START_NEED_PW" : "T_START_GO") : "T_START_HOST";
 			else if (myR)
@@ -601,13 +625,31 @@ namespace Components
 		{
 			if (!partner.joined)
 				return;
-			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
-				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str()));
+			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
+				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress ? progress.tag.c_str() : "-"));
 		}
 
 		void SendPing()
 		{
-			SendTo(hostAddr, Utils::String::VA("coopPing %d %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
+			SendTo(hostAddr, Utils::String::VA("coopPing %d %s %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str(),
+				haveProgress ? progress.tag.c_str() : "-"));
+		}
+
+		// this PC's last co-op checkpoint, read again every second (a session in between writes a new one)
+		void RefreshProgress(ULONGLONG now)
+		{
+			if (now - lastProgressRead < 1000)
+				return;
+			lastProgressRead = now;
+			haveProgress = Coop::ReadProgress(progress);
+			if (!haveProgress)
+				resume = false;
+		}
+
+		// the host continues from the checkpoint and the partner has the same one (the tags match): both PCs can load it
+		bool ResumeMatches()
+		{
+			return resume && haveProgress && partner.joined && partner.checkpoint == progress.tag;
 		}
 
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
@@ -729,8 +771,10 @@ namespace Components
 			{
 				int r = 0;
 				std::string nickHex;
-				in >> r >> nickHex;
+				std::string tag;
+				in >> r >> nickHex >> tag;
 				partner.ready = r != 0;
+				partner.checkpoint = tag == "-" ? "" : tag;
 				if (!nickHex.empty() && nickHex != "-")
 				{
 					const std::string n = CoopNet::CleanNick(Unhex(nickHex));
@@ -798,9 +842,10 @@ namespace Components
 			if (cmd == "coopLobby")
 			{
 				int r1 = 0, r2 = 0;
-				std::string h1, h2;
-				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2;
+				std::string h1, h2, tag;
+				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag;
 				remoteHostReady = r1 != 0;
+				hostResumeTag = tag == "-" ? "" : tag;
 				hostNick = CoopNet::CleanNick(Unhex(h1));
 			}
 			else if (cmd == "coopLeave")
@@ -850,6 +895,16 @@ namespace Components
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
+			RefreshProgress(now);
+			// single player's last save back in sv_lastSaveGame once no session and no level runs (Coop::KeepSoloLastSave)
+			static ULONGLONG lastKeep = 0;
+			if (now - lastKeep > 1000)
+			{
+				lastKeep = now;
+				const auto* running = Dvars::Functions::Dvar_FindVar("sv_running");
+				if (!CoopNet::Active() && (!running || !running->current.enabled))
+					Coop::KeepSoloLastSave();
+			}
 			if (sock != INVALID_SOCKET)
 			{
 				char buf[2048];
@@ -899,11 +954,16 @@ namespace Components
 						const std::string map = MISSIONS[(mapIndex % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT];
 						const int s = skill & 3;
 						UpdateUi(); // the last look of the lobby ("Starting...") stays until the level loads
+						// (decided before Stop: it forgets the partner, run bog4 lobby_resume started the mission from its start)
+						const bool fromCheckpoint = ResumeMatches();
 						launching = true;
 						Stop();
-						Coop::Log("lobby: start: hosting %s at difficulty %d", map.c_str(), s);
+						Coop::Log("lobby: start: hosting %s at difficulty %d%s", map.c_str(), s, fromCheckpoint ? ", from the checkpoint" : "");
 						Command::Execute(SKILL_COMMANDS[s], true);
-						Command::Execute(Utils::String::VA("coop_host %s", map.c_str()), true);
+						if (fromCheckpoint)
+							Command::Execute(Utils::String::VA("coop_host %s %s %s", progress.map.c_str(), progress.save.c_str(), progress.tag.c_str()), true);
+						else
+							Command::Execute(Utils::String::VA("coop_host %s", map.c_str()), true);
 					}
 				}
 			}
@@ -1048,6 +1108,7 @@ namespace Components
 			if (!StartHosting())
 				return;
 			mapIndex = index;
+			resume = false; // (the "resume" action sets it again right after)
 			if (wasHosting)
 				hostReady = false; // MW2: a new operation needs everyone ready again
 			for (const char* m : LEVEL_MENUS)
@@ -1141,6 +1202,23 @@ namespace Components
 			{
 				Pick(ContinueIndex());
 			}
+			else if (name == "resume")
+			{
+				// continue from the last co-op checkpoint: its mission and difficulty; Start loads it on both PCs
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
+				const int i = haveProgress ? MissionIndex(progress.map) : -1;
+				if (i >= 0)
+				{
+					Pick(i);
+					resume = true;
+					skill = progress.skill & 3;
+					hostReady = false;
+					Coop::Log("lobby: continuing from the checkpoint %s (save\\coop\\%s)", progress.tag.c_str(), progress.save.c_str());
+				}
+				else
+					Coop::Log("lobby: resume: no co-op checkpoint on this PC");
+			}
 			else if (name == "new")
 			{
 				Pick(0);
@@ -1154,16 +1232,21 @@ namespace Components
 				const int d = arg.empty() ? 1 : std::atoi(arg.c_str());
 				mapIndex = ((mapIndex + d) % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
 				hostReady = false;
+				resume = false;
 			}
 			else if (name == "map" && mode == Mode::Host)
 			{
 				const int i = MissionIndex(arg);
 				if (i >= 0)
+				{
 					mapIndex = i;
+					resume = false;
+				}
 			}
 			else if (name == "skill" && mode == Mode::Host)
 			{
 				skill = (skill + 1) & 3;
+				resume = false; // (the checkpoint keeps its own difficulty)
 			}
 			else if (name == "access" && mode == Mode::Host)
 			{
@@ -1343,7 +1426,7 @@ namespace Components
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "hostmenu", "host", "continue", "new", "pick", "mission", "map", "skill", "access", "pwedit",
+		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "new", "pick", "mission", "map", "skill", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
 		for (const char* a : actions)
 		{
@@ -1360,7 +1443,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_lobby <hostmenu|host|continue|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
+				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
 					"leave|find|findstop|join|joinpass|address|noticeclose> [arg]");
 				return;
 			}

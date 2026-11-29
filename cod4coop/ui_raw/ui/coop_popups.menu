@@ -48,13 +48,15 @@
 	// "Two-player online": where the session starts (the host's own progress, the first mission, or a mission picked by act)
 	menuDef
 	{
-		CENTER_POPUP_SETUP( coop_host, 5, ;, 1 )
+		CENTER_POPUP_SETUP( coop_host, 6, ;, 1 )
 
 		CHOICE_POPMENU_TITLE( "@COOP_MENU_ONLINE" )
-		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_continue_line ), uiScript coop_lobby_continue;, when( dvarInt( ui_coop_cancontinue ) == 1 ) )
-		CHOICE_BUTTON( 3, "@COOP_MENU_NEW_CAMPAIGN", uiScript coop_lobby_new; )
-		CHOICE_BUTTON( 4, "@MENU_MISSION_SELECT", open coop_levels; )
-		CHOICE_BUTTON( 5, "@COOP_MENU_CANCEL", close self; )
+		// (the last co-op checkpoint, save\coop\progress.txt: both PCs load their own copy when the tags match)
+		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_resume_line ), uiScript coop_lobby_resume;, when( dvarInt( ui_coop_canresume ) == 1 ) )
+		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_continue_line ), uiScript coop_lobby_continue;, when( dvarInt( ui_coop_cancontinue ) == 1 ) )
+		CHOICE_BUTTON( 4, "@COOP_MENU_NEW_CAMPAIGN", uiScript coop_lobby_new; )
+		CHOICE_BUTTON( 5, "@MENU_MISSION_SELECT", open coop_levels; )
+		CHOICE_BUTTON( 6, "@COOP_MENU_CANCEL", close self; )
 	}
 
 	// "Join a game": the games that answered (no auto-join: the player picks one), then an address or another search

@@ -1511,6 +1511,14 @@ qa_commands()
 			if ( isdefined( e ) && isdefined( level.price ) )
 				level.price teleport( e.origin );
 		}
+		else if ( w[ 0 ] == "autosave" && w.size >= 3 )
+		{
+			// the game's autosave_by_name (its checks for both players, maps/_coop_saves.gsc); coop_qa_lastsave = level.lastSaveTime
+			// whenever a checkpoint is committed from now on (savewatch)
+			level thread maps\_coop_saves::qa_savewatch();
+			maps\_utility::autosave_by_name( w[ 2 ] );
+			setdvar( "coop_qa_autosave", w[ 2 ] );
+		}
 		else if ( w[ 0 ] == "notify" && w.size >= 3 )
 		{
 			// a script notify on player n (the rest of the words), e.g. what his key's notifyOnCommand would send

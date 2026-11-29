@@ -291,13 +291,50 @@ namespace Components
 				"\t\tc4_target.coop_detonator = c4_target.coop_planter;\n"
 				"\t\tc4_target.coop_detonator switch_to_detonator();\n"
 				"\t}" },
+			// (a target with a safe radius, The Bog's ZPU: no blast while the other player is inside it, maps/_coop_common.gsc)
 			{ "maps/_c4.gsc", "level.player waittill( \"detonate\" );",
 				"while ( !isdefined( c4_target.coop_detonator ) )\n"
 				"\t\twait 0.05;\n"
-				"\tc4_target.coop_detonator waittill( \"detonate\" );" },
+				"\tc4_target.coop_detonator maps\\_coop_common::c4_wait_detonate( c4_target );" },
 			{ "maps/_c4.gsc", "level.player thread remove_detonator();",
 				"coop_det = maps\\_coop_common::c4_detonator_of( c4_target );\n"
 				"\tcoop_det thread remove_detonator();", true },
+			// ambient sound triggers (_ambient.gsc, three loops): player 2 touching one ran the loop for level.player, who was not in
+			// it: "progress" stayed undefined, "progress > cap" was a script error (run bog3 bog_tank: with developer 1 every script
+			// stopped). In a session they follow player 1 alone, as before for player 1 (each PC's own ambience: TODO).
+			// (the game's _ambient.gsc has no assertEx after the waittill, unlike the dumped dev copy: anchor on the waittill; and
+			// "progress" undefined, a player who left the trigger in the frame it fired (a teleport), takes the outer ambience)
+			{ "maps/_ambient.gsc", "self waittill( \"trigger\", other );",
+				"self waittill( \"trigger\", other ); if ( isdefined( level.players ) && level.players.size > 1 && other != level.player ) continue;", true },
+			{ "maps/_ambient.gsc", "if ( progress > cap )",
+				"if ( isdefined( progress ) && progress > cap )" },
+			// checkpoints for two (maps/_coop_saves.gsc, as IW4's _autosave): the autosave's health, ammo, threat and player-state
+			// checks run for every player, and nobody may be down (the game looked at level.player only)
+			{ "maps/_autosave.gsc", "healthFraction = level.player.health / level.player.maxhealth;",
+				"if ( maps\\_coop_saves::coop_split() )\n"
+				"\t\treturn maps\\_coop_saves::all_players0( ::autoSaveHealthCheck, \"health\" );\n"
+				"\thealthFraction = level.player.health / level.player.maxhealth;" },
+			{ "maps/_autosave.gsc", "weapons = level.player GetWeaponsListPrimaries();",
+				"if ( maps\\_coop_saves::coop_split() )\n"
+				"\t\treturn maps\\_coop_saves::all_players0( ::autoSaveAmmoCheck, \"ammo\" );\n"
+				"\tweapons = level.player GetWeaponsListPrimaries();" },
+			{ "maps/_autosave.gsc", "enemies = getaispeciesarray( \"axis\", \"all\" );",
+				"if ( maps\\_coop_saves::coop_split() )\n"
+				"\t\treturn maps\\_coop_saves::all_players1( ::autoSaveThreatCheck, doPickyChecks, \"threat\" );\n"
+				"\tenemies = getaispeciesarray( \"axis\", \"all\" );" },
+			// a committed checkpoint (and the level-start save) names itself in save\coop\progress.txt (maps/_coop_saves.gsc
+			// committed, Coop.cpp coopcheckpoint): the lobby continues from it
+			// (every commitSave( saveId ), on its own line: _autosave_game_now's, tryAutoSave's and a commented one, which stays a
+			// comment; the game's script text has CRLF line ends, so an anchor over two lines never matched, run bog2 resume1)
+			{ "maps/_autosave.gsc", "commitSave( saveId );",
+				"commitSave( saveId ); maps\\_coop_saves::committed();", true },
+			{ "maps/_autosave.gsc", "saveGame( \"levelstart\", &\"AUTOSAVE_LEVELSTART\", imagename, true );",
+				"saveGame( \"levelstart\", &\"AUTOSAVE_LEVELSTART\", imagename, true );\n"
+				"\tmaps\\_coop_saves::committed();" },
+			{ "maps/_autosave.gsc", "if ( level.player isMeleeing() && doPickyChecks )",
+				"if ( maps\\_coop_saves::coop_split() )\n"
+				"\t\treturn maps\\_coop_saves::all_players1( ::autoSavePlayerCheck, doPickyChecks, \"player\" );\n"
+				"\tif ( level.player isMeleeing() && doPickyChecks )" },
 			// radiation for every player (maps/_coop_radiation.gsc; scoutsniper, sniperescape): own dose, shock, Geiger, black-out, death
 			{ "maps/_radiation.gsc", "\tflag_init( \"_radiation_poisoning\" );",
 				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
@@ -356,6 +393,30 @@ namespace Components
 				"\t\t\tmaps\\_coop_bog::dropped_javelin_objective( org );\n"
 				"\t\t\treturn;\n"
 				"\t\t}" },
+			// The Bog's other scenes for two (maps/_coop_bog.gsc): the rush punishment kills the player who rushed, the ZPU's
+			// detonator does nothing while the other player is inside its blast and "do it" waits for both out, the C4 hint follows
+			// the detonator's holder, the final building's MGs aim at the nearest standing player, the tank briefing waits for both
+			{ "maps/bog_a.gsc", "flag_wait( \"ambush_player\" );",
+				"flag_wait( \"ambush_player\" );\n"
+				"\tif ( maps\\_coop_bog::coop_on() )\n"
+				"\t{\n"
+				"\t\tmaps\\_coop_bog::player_gets_ambushed();\n"
+				"\t\treturn;\n"
+				"\t}" },
+			{ "maps/bog_a_backhalf.gsc", "zpu maps\\_c4::c4_location( \"tag_c4\", (0,0,0), (0,0,0) );",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\tzpu maps\\_coop_bog::zpu_safe_radius();\n"
+				"\tzpu maps\\_c4::c4_location( \"tag_c4\", (0,0,0), (0,0,0) );" },
+			{ "maps/bog_a_backhalf.gsc", "while ( dist <= ( level.zpuBlastRadius * 1.05 ) )",
+				"while ( maps\\_coop_bog::zpu_unsafe( zpu, dist ) )" },
+			{ "maps/bog_a_backhalf.gsc", "return ( weapon == \"c4\" );",
+				"if ( maps\\_coop_bog::coop_on() )\n"
+				"\t\treturn maps\\_coop_bog::detonator_in_hand();\n"
+				"\treturn ( weapon == \"c4\" );" },
+			{ "maps/bog_a_backhalf.gsc", "self settargetentity( level.player );",
+				"self settargetentity( maps\\_coop_bog::mg_target_player( self ) );" },
+			{ "maps/bog_a_backhalf.gsc", "while ( distance( level.player.origin, org.origin ) > 220 )",
+				"while ( maps\\_coop_bog::ending_wait( org ) )" },
 			// the Javelin's lock-on for every player (maps/_coop_javelin.gsc; bog_a, launchfacility_a, village_assault, village_defend)
 			{ "maps/_javelin.gsc", "thread JavelinToggleLoop();",
 				"thread maps\\_coop_javelin::start_players();" },
@@ -821,6 +882,8 @@ namespace Components
 				if (name && GetEnvironmentVariableA("COD4COOP_SCRVARS", on, sizeof(on)) && on[0] == '1')
 					Coop::Log("scrvars at %s: parent %d child %d", name, CountFreeVars(0x10E4990), CountFreeVars(0x11649A0));
 			}
+			// co-op saves apart from the profile's own (Coop::SetSaveFolder), decided with the scripts, before the level's first save
+			Coop::SetSaveFolder(Coop::LoadingTwoPlayers());
 			if (!Coop::LoadingTwoPlayers())
 			{
 				static int logged = -1;

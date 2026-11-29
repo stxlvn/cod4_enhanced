@@ -11,6 +11,12 @@
 //   on the ground, and asserted that there is only one);
 // - at the shanty run each player hands in his own Javelin when he runs through (the game took only player 1's), and gets the
 //   M4 with grenade launcher as in the game.
+// The rest of the level for two (stage 3):
+// - the rush punishment (player_gets_ambushed): the apartment MGs kill the player who ran into the ambush trigger, not player 1;
+// - the ZPU: the player who plants the C4 holds the detonator (_c4.gsc patch); it does nothing while the other player is inside
+//   the gun's blast (radiusDamage 1000 over 384 units), and "do it" comes once both are out;
+// - the final building's MGs, which now and then aim at the player until the IR beacon is planted: the nearest standing player;
+// - the tank briefing at the end starts once every player is at the tank; 30 s after the first, the others are put beside him.
 
 #include common_scripts\utility;
 #include maps\_utility;
@@ -157,6 +163,14 @@ qa_bog()
 	setdvar( "coop_qa_bog", "" );
 	setdvar( "coop_qa_bogstep", "" );
 	setdvar( "coop_qa_bmpkills", "0" );
+	setdvar( "coop_qa_ambushed", "" );
+	setdvar( "coop_qa_ambushsave", "" );
+	setdvar( "coop_qa_c4armed", "" );
+	setdvar( "coop_qa_c4blocked", "" );
+	setdvar( "coop_qa_zpuclear", "" );
+	setdvar( "coop_qa_bldgmg", "" );
+	setdvar( "coop_qa_tank", "" );
+	setdvar( "coop_qa_bogdist", "" );
 	kills = 0;
 	for ( ;; )
 	{
@@ -220,6 +234,83 @@ qa_bog()
 			level thread qa_has_javelin_wait();
 			level thread maps\bog_a_code::set_flag_when_bmps_are_dead();
 			setdvar( "coop_qa_bogstep", "scene" );
+		}
+		else if ( w[ 0 ] == "tpc4" )
+		{
+			// player n 40 units from the ZPU's C4 spot (tag_c4), on the ground, looking at it (the use trigger wants a look)
+			zpu = getent( "zpu", "targetname" );
+			org = zpu gettagorigin( "tag_c4" );
+			spot = org + ( 40, 0, 0 );
+			for ( yaw = 0; yaw < 360; yaw += 45 )
+			{
+				s = org + anglestoforward( ( 0, yaw, 0 ) ) * 40;
+				if ( bullettracepassed( org, s, false, zpu ) )
+				{
+					spot = s;
+					break;
+				}
+			}
+			ground = bullettrace( spot + ( 0, 0, 40 ), spot + ( 0, 0, -120 ), false, zpu );
+			p setorigin( ground[ "position" ] );
+			p setplayerangles( vectortoangles( org - ( ground[ "position" ] + ( 0, 0, 60 ) ) ) );
+			setdvar( "coop_qa_bogdist", int( distance( ground[ "position" ], zpu.origin ) ) );
+			setdvar( "coop_qa_bogstep", "c4" + w[ 1 ] );
+		}
+		else if ( w[ 0 ] == "zpuaway" || w[ 0 ] == "tankaway" )
+		{
+			// player n on a path node 550-900 units from the ZPU / the tank (out of the ZPU's 403-unit blast, out of the tank
+			// briefing's 220-unit ring)
+			from = level.abrams.origin;
+			if ( w[ 0 ] == "zpuaway" )
+			{
+				zpu = getent( "zpu", "targetname" );
+				from = zpu.origin;
+			}
+			// (player n takes the n-th such node: the two do not stand in each other)
+			nodes = getallnodes();
+			done = false;
+			skip = int( w[ 1 ] );
+			for ( k = 0; k < nodes.size && !done; k++ )
+			{
+				d = distance( nodes[ k ].origin, from );
+				if ( d < 550 || d > 900 )
+					continue;
+				if ( skip > 0 )
+				{
+					skip--;
+					continue;
+				}
+				p unlink();
+				p setorigin( nodes[ k ].origin );
+				setdvar( "coop_qa_bogdist", int( d ) );
+				setdvar( "coop_qa_bogstep", w[ 0 ] + w[ 1 ] );
+				done = true;
+			}
+			if ( !done )
+				setdvar( "coop_qa_bogstep", w[ 0 ] + w[ 1 ] + "none" );
+		}
+		else if ( w[ 0 ] == "teamprobe" )
+		{
+			// the tank team's distances to the tank (Price, Mark, the first other ally) and how many allies there are
+			allies = getaiarray( "allies" );
+			line = "allies" + allies.size;
+			if ( isdefined( level.price ) && isalive( level.price ) )
+				line = line + " price" + int( distance( level.price.origin, level.abrams.origin ) );
+			if ( isdefined( level.mark ) && isalive( level.mark ) )
+				line = line + " mark" + int( distance( level.mark.origin, level.abrams.origin ) );
+			for ( k = 0; k < allies.size && k < 4; k++ )
+				line = line + " a" + k + "_" + int( distance( allies[ k ].origin, level.abrams.origin ) );
+			setdvar( "coop_qa_team", line );
+		}
+		else if ( w[ 0 ] == "tptank" )
+		{
+			// player n 150 units from the tank (inside the briefing's ring), on the ground
+			spot = level.abrams.origin + anglestoright( level.abrams.angles ) * -150;
+			ground = bullettrace( spot + ( 0, 0, 60 ), spot + ( 0, 0, -200 ), false, level.abrams );
+			p unlink();
+			p setorigin( ground[ "position" ] );
+			setdvar( "coop_qa_bogdist", int( distance( ground[ "position" ], level.abrams.origin ) ) );
+			setdvar( "coop_qa_bogstep", "tank" + w[ 1 ] );
 		}
 		else if ( w[ 0 ] == "aimbmp" )
 		{
@@ -367,4 +458,182 @@ qa_keep_aim( target, seconds )
 		self setplayerangles( vectortoangles( target.origin + ( 0, 0, 60 ) - self geteye() ) );
 		wait 0.05;
 	}
+}
+
+// ---- stage 3: the rest of The Bog ----
+
+standing( p )
+{
+	return isalive( p ) && !isdefined( p.coop_isdown );
+}
+
+// the rush punishment (bog_a.gsc player_gets_ambushed, after its flag_wait( "ambush_player" )): the player who ran ahead into the
+// ambush trigger is the one the two MGs kill (the game: always level.player, so player 2's rush killed player 1)
+player_gets_ambushed()
+{
+	level endon( "friendlies_take_fire" );
+	mgs = getentarray( "apartment_manual_mg", "targetname" );
+	gun1 = mgs[ 0 ];
+	gun2 = mgs[ 1 ];
+	victim = ambush_victim( gun1 );
+	setdvar( "coop_qa_ambushed", victim getentitynumber() ); // (QA)
+
+	// the player has moved ahead too far too fast
+	level.canSave = false;
+	victim endon( "death" );
+	gun1 settargetentity( victim );
+	gun2 settargetentity( victim );
+	gun1 thread maps\bog_a_code::manual_mg_fire();
+	wait( 0.15 );
+	gun2 thread maps\bog_a_code::manual_mg_fire();
+	wait( 1.0 );
+	victim thread cansave_after_revive();
+	victim enableHealthShield( false );
+	victim dodamage( victim.health + 500, ( 0, 0, 0 ) );
+}
+
+// the game turned saves off for good before the kill (the reload resets it); in a session the victim can be downed and revived
+// instead: saves come back then, else no checkpoint would be written for the rest of the level
+cansave_after_revive()
+{
+	self endon( "death" );
+	wait 0.5;
+	while ( isdefined( self.coop_isdown ) )
+		wait 0.25;
+	level.canSave = true;
+	setdvar( "coop_qa_ambushsave", 1 ); // (QA)
+}
+
+// the player in the trigger that set ambush_player (a trigger_multiple with script_flag), else the one nearest to the guns
+ambush_victim( gun )
+{
+	triggers = getentarray( "trigger_multiple", "classname" );
+	for ( k = 0; k < triggers.size; k++ )
+	{
+		if ( !isdefined( triggers[ k ].script_flag ) || triggers[ k ].script_flag != "ambush_player" )
+			continue;
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			if ( isalive( level.players[ i ] ) && level.players[ i ] istouching( triggers[ k ] ) )
+				return level.players[ i ];
+		}
+	}
+	return nearest_standing( gun.origin );
+}
+
+nearest_standing( org )
+{
+	best = level.player;
+	bestDist = undefined;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !standing( p ) )
+			continue;
+		d = distancesquared( p.origin, org );
+		if ( !isdefined( bestDist ) || d < bestDist )
+		{
+			best = p;
+			bestDist = d;
+		}
+	}
+	return best;
+}
+
+// self = the ZPU, before its c4_location (bog_a_backhalf zpu_c4): the detonator's press counts only while no other living player
+// is inside the gun's blast (radiusDamage( ..., level.zpuBlastRadius, 1000, 50 ) would kill him), with the 5 % the game gives
+// player 1 before "do it" (maps\_coop_common::c4_wait_detonate)
+zpu_safe_radius()
+{
+	self.coop_safe_radius = level.zpuBlastRadius * 1.05;
+}
+
+// zpu_dialogue's wait before "We're good to go! Jackson - do it!": every living player out of the blast (the game: level.player)
+zpu_unsafe( zpu, dist )
+{
+	if ( !coop_on() )
+		return dist <= ( level.zpuBlastRadius * 1.05 );
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isalive( p ) && distance( p.origin, zpu.origin ) <= level.zpuBlastRadius * 1.05 )
+			return true;
+	}
+	setdvar( "coop_qa_zpuclear", 1 ); // (QA)
+	return false;
+}
+
+// dont_show_C4_hint: the "detonate" hint goes away once the detonator is in the hands of the player who holds it (the game read
+// level.player's weapon: if player 2 planted, the hint stayed until the ZPU blew)
+detonator_in_hand()
+{
+	zpu = getent( "zpu", "targetname" );
+	holder = maps\_coop_common::c4_detonator_of( zpu );
+	return isdefined( holder ) && holder getcurrentweapon() == "c4";
+}
+
+// the final building's MGs (cobra_bldg_mg_targeting): the game turns one on level.player now and then until the beacon is
+// planted; in a session on the standing player nearest to that gun
+mg_target_player( mg )
+{
+	if ( !coop_on() )
+		return level.player;
+	p = nearest_standing( mg.origin );
+	d = "";
+	for ( i = 0; i < level.players.size; i++ )
+		d = d + " " + int( distance( level.players[ i ].origin, mg.origin ) );
+	setdvar( "coop_qa_bldgmg", p getentitynumber() + d ); // (QA: the target, then each player's distance to that gun)
+	return p;
+}
+
+// the tank briefing (bog_a_backhalf ending_sequence, its "while ( distance( level.player.origin, org.origin ) > 220 )"): true
+// while it must wait. In a session every living player must be within 220 units of the team's spot; 30 s after the first came,
+// the others are put beside him (facing the tank team) and the briefing starts.
+ending_wait( org )
+{
+	if ( !coop_on() )
+		return distance( level.player.origin, org.origin ) > 220;
+	if ( !isdefined( level.coop_tank_wait ) )
+	{
+		// (QA: the tank team stands in its idle now, after anim_reach_and_idle; a player standing on their spots keeps them away)
+		level.coop_tank_wait = true;
+		setdvar( "coop_qa_tank", "wait" );
+	}
+	near = undefined;
+	far = [];
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !isalive( p ) )
+			continue;
+		if ( distance( p.origin, org.origin ) <= 220 )
+			near = p;
+		else
+			far[ far.size ] = p;
+	}
+	if ( !far.size )
+	{
+		setdvar( "coop_qa_tank", "all" ); // (QA)
+		return false;
+	}
+	if ( !isdefined( near ) )
+		return true;
+	if ( !isdefined( level.coop_tank_first ) )
+	{
+		level.coop_tank_first = gettime();
+		setdvar( "coop_qa_tank", "first" + near getentitynumber() ); // (QA)
+	}
+	if ( gettime() - level.coop_tank_first < 30000 )
+		return true;
+	for ( i = 0; i < far.size; i++ )
+	{
+		spot = coopspotnear( near.origin, near getplayerangles()[ 1 ] );
+		if ( !isdefined( spot ) )
+			spot = near.origin;
+		far[ i ] unlink();
+		far[ i ] setorigin( spot );
+		far[ i ] setplayerangles( ( 0, vectortoangles( org.origin - spot )[ 1 ], 0 ) );
+	}
+	setdvar( "coop_qa_tank", "late" ); // (QA)
+	return false;
 }
