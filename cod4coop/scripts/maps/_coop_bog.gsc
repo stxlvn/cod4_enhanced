@@ -295,7 +295,26 @@ qa_bog()
 			// cobra_success never comes (run bog7, alone the same: a quirk of the dev start); the level's own way set it earlier
 			if ( isdefined( level.price ) )
 				level.price.animname = "price";
+			// (and Mark: ending_sequence names him "left_guy"; the level's own way sets both in bog_a.gsc, run bog8 had none)
+			if ( !isdefined( level.mark ) )
+				level.mark = getent( "friendly3", "script_noteworthy" );
+			if ( !isdefined( level.mark ) || !isalive( level.mark ) )
+			{
+				allies = getaiarray( "allies" );
+				for ( k = 0; k < allies.size; k++ )
+				{
+					if ( allies[ k ] != level.price )
+					{
+						level.mark = allies[ k ];
+						break;
+					}
+				}
+			}
+			mark = "none";
+			if ( isdefined( level.mark ) && isalive( level.mark ) )
+				mark = "set";
 			setdvar( "coop_qa_bogstep", "priceanim" );
+			setdvar( "coop_qa_bogmark", mark );
 		}
 		else if ( w[ 0 ] == "teamprobe" )
 		{
