@@ -45,8 +45,13 @@ jobs:
       run:
         shell: bash
     steps:
+      # the files go into the archives as they are in the repo (LF), as the bot tests ran them: Git for Windows on the
+      # runner would otherwise check text files out with CRLF
+      - name: Keep the repo's line ends
+        run: git config --global core.autocrlf false
+
       - name: Check out main
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           ref: main
@@ -124,7 +129,7 @@ jobs:
 
       - name: Keep the archives as a workflow artifact too
         if: steps.moved.outputs.build == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: ${{ env.VERSION }}
           path: |
