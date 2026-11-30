@@ -786,14 +786,17 @@ namespace Components
 	}
 
 	// G_WriteGame (0x4C4FD0) -> 0x4FAD70 builds the save's file name with "save\%s.svg" (pushed at 0x4FAE0D) under the profile
-	// ("profiles/<name>/", 0x532A40). In a session that format is "save\coop\%s.svg": co-op checkpoints, level-start saves and the
-	// pause menu's save never overwrite the player's own (MW2 Enhanced lesson: they did, and single player's Resume loaded them,
-	// "Save game saved with different script files" in CoD4). The loader takes the name stored in the save (in memory or on
-	// disk), so loads follow. The game's rename from save\temp.svg does not make folders: they are made here.
-	char Coop::saveFormat[32] = "save\\%s.svg";
+	// ("profiles/<name>/", 0x532A40). In a session that format is "save\coop\<playthrough>\%s.svg": co-op checkpoints, level-start
+	// saves and the pause menu's save never overwrite the player's own (MW2 Enhanced lesson: they did, and single player's Resume
+	// loaded them, "Save game saved with different script files" in CoD4), nor another playthrough's. The loader takes the name
+	// stored in the save (in memory or on disk), so loads follow. The game's rename from save\temp.svg does not make folders: they
+	// are made here.
+	char Coop::saveFormat[64] = "save\\%s.svg";
 
 	namespace
 	{
+		std::string playthrough; // the session's playthrough key ("" = save\coop itself)
+
 		// <fs_homepath>\players\profiles\<profile>\save\coop ("" without a profile)
 		std::string CoopSaveDir()
 		{
@@ -804,21 +807,109 @@ namespace Components
 			return std::string(home->current.string) + "\\players\\profiles\\" + profile->current.string + "\\save\\coop";
 		}
 
+		// a playthrough's folder ("" without a profile)
+		std::string PlaythroughDir(const std::string& key)
+		{
+			const std::string dir = CoopSaveDir();
+			return dir.empty() || key.empty() ? dir : dir + "\\" + key;
+		}
+
 		bool IsCoopSavePath(const char* s)
 		{
 			return s && (std::strstr(s, "save\\coop\\") || std::strstr(s, "save/coop/"));
 		}
+
+		// sv_lastSaveGame relative to the session's playthrough folder ('/' separators, lower case, no .svg); "" when it is not a
+		// save of that playthrough. A loaded save's name has '/' only, a written one '\' (run cp4).
+		std::string SessionSaveName(const char* last)
+		{
+			std::string save = last ? last : "";
+			for (char& c : save)
+				c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			const size_t at = save.find("save/coop/");
+			if (at == std::string::npos)
+				return "";
+			save = save.substr(at + 10);
+			if (save.size() > 4 && save.compare(save.size() - 4, 4, ".svg") == 0)
+				save.resize(save.size() - 4);
+			if (Coop::PlaythroughOfPath(save) != playthrough)
+				return "";
+			return playthrough.empty() ? save : save.substr(playthrough.size() + 1);
+		}
+	}
+
+	bool Coop::ValidPlaythroughKey(const std::string& key)
+	{
+		if (key.empty())
+			return true;
+		if (key.size() != 8)
+			return false;
+		for (const char c : key)
+		{
+			if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+				return false;
+		}
+		return true;
+	}
+
+	std::string Coop::PlaythroughOfPath(const std::string& path)
+	{
+		const size_t slash = path.find('/');
+		if (slash == std::string::npos)
+			return "";
+		const std::string first = path.substr(0, slash);
+		return !first.empty() && ValidPlaythroughKey(first) ? first : "";
+	}
+
+	void Coop::SetPlaythrough(const std::string& key)
+	{
+		const std::string k = ValidPlaythroughKey(key) ? key : "";
+		if (k != playthrough)
+			Log("saves: the session's playthrough is %s", k.empty() ? "save\\coop itself" : k.c_str());
+		playthrough = k;
+	}
+
+	std::string Coop::Playthrough()
+	{
+		return playthrough;
+	}
+
+	std::string Coop::NewPlaythroughKey()
+	{
+		const std::string dir = CoopSaveDir();
+		LARGE_INTEGER t{};
+		QueryPerformanceCounter(&t);
+		std::uint32_t x = static_cast<std::uint32_t>(t.QuadPart) ^ static_cast<std::uint32_t>(t.QuadPart >> 32) ^ GetCurrentProcessId() * 2654435761u;
+		for (int i = 0; i < 64; i++)
+		{
+			x ^= x << 13;
+			x ^= x >> 17;
+			x ^= x << 5;
+			char key[9];
+			snprintf(key, sizeof(key), "%08x", x);
+			if (dir.empty() || GetFileAttributesA((dir + "\\" + key).c_str()) == INVALID_FILE_ATTRIBUTES)
+				return key;
+		}
+		return "";
 	}
 
 	void Coop::SetSaveFolder(bool coop)
 	{
-		static int state = -1;
-		if (state == static_cast<int>(coop))
+		static std::string state = "-";
+		const std::string want = coop ? "coop:" + playthrough : "solo";
+		if (state == want)
 			return;
-		state = coop;
-		std::strcpy(saveFormat, coop ? "save\\coop\\%s.svg" : "save\\%s.svg");
-		Log("saves: %s", coop ? "co-op folder save\\coop" : "the profile's own save folder");
-		const std::string dir = CoopSaveDir();
+		state = want;
+		if (!coop)
+			std::strcpy(saveFormat, "save\\%s.svg");
+		else if (playthrough.empty())
+			std::strcpy(saveFormat, "save\\coop\\%s.svg");
+		else
+			snprintf(saveFormat, sizeof(saveFormat), "save\\coop\\%s\\%%s.svg", playthrough.c_str());
+		Log("saves: %s", coop ? (playthrough.empty() ? "co-op folder save\\coop" : ("co-op folder save\\coop\\" + playthrough).c_str())
+			: "the profile's own save folder");
+		const std::string root = CoopSaveDir();
+		const std::string dir = PlaythroughDir(playthrough);
 		if (!coop)
 		{
 			KeepSoloLastSave();
@@ -829,6 +920,7 @@ namespace Components
 			Log("saves: no fs_homepath / com_playerProfile, folders not made");
 			return;
 		}
+		CreateDirectoryA(root.c_str(), nullptr);
 		CreateDirectoryA(dir.c_str(), nullptr);
 		CreateDirectoryA((dir + "\\autosave").c_str(), nullptr);
 		Log("saves: folder %s", (dir + "\\autosave").c_str());
@@ -837,7 +929,7 @@ namespace Components
 		const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
 		if (last && last->current.string && !IsCoopSavePath(last->current.string))
 		{
-			std::ofstream f(dir + "\\solo_lastsave.txt", std::ios::binary | std::ios::trunc);
+			std::ofstream f(root + "\\solo_lastsave.txt", std::ios::binary | std::ios::trunc);
 			f << last->current.string;
 			Log("saves: single player's last save kept: \"%s\"", last->current.string);
 		}
@@ -845,11 +937,22 @@ namespace Components
 
 	bool Coop::ReadProgress(Progress& out)
 	{
+		return ReadProgress(playthrough, out);
+	}
+
+	bool Coop::ReadProgress(const std::string& key, Progress& out)
+	{
 		out = {};
-		const std::string dir = CoopSaveDir();
-		if (dir.empty())
+		const std::string dir = PlaythroughDir(key);
+		if (dir.empty() || !ValidPlaythroughKey(key))
 			return false;
-		std::ifstream f(dir + "\\progress.txt", std::ios::binary);
+		out.key = key;
+		const std::string name = dir + "\\progress.txt";
+		WIN32_FILE_ATTRIBUTE_DATA fa{};
+		if (!GetFileAttributesExA(name.c_str(), GetFileExInfoStandard, &fa))
+			return false;
+		out.time = fa.ftLastWriteTime;
+		std::ifstream f(name, std::ios::binary);
 		std::string line;
 		while (std::getline(f, line))
 		{
@@ -858,20 +961,22 @@ namespace Components
 			const size_t sp = line.find(' ');
 			if (sp == std::string::npos)
 				continue;
-			const std::string key = line.substr(0, sp);
+			const std::string k = line.substr(0, sp);
 			const std::string value = line.substr(sp + 1);
-			if (key == "map")
+			if (k == "map")
 				out.map = value;
-			else if (key == "save")
+			else if (k == "save")
 				out.save = value;
-			else if (key == "tag")
+			else if (k == "tag")
 				out.tag = value;
-			else if (key == "skill")
+			else if (k == "skill")
 				out.skill = std::atoi(value.c_str());
-			else if (key == "peer")
+			else if (k == "peer")
 				out.peer = value;
-			else if (key == "scripts")
+			else if (k == "scripts")
 				out.scripts = value;
+			else if (k == "member" && !value.empty() && out.members.size() < 8)
+				out.members.push_back(value);
 		}
 		out.current = !out.scripts.empty() && out.scripts == CoopScripts::FilesHash();
 		// the save must still be there (and the names safe for a console command)
@@ -889,6 +994,36 @@ namespace Components
 				c = '\\';
 		}
 		return GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
+	}
+
+	std::vector<Coop::Progress> Coop::ListProgress(size_t max)
+	{
+		std::vector<Progress> all;
+		const std::string dir = CoopSaveDir();
+		if (dir.empty())
+			return all;
+		Progress p;
+		if (ReadProgress("", p))
+			all.push_back(p);
+		WIN32_FIND_DATAA fd;
+		const HANDLE h = FindFirstFileA((dir + "\\*").c_str(), &fd);
+		if (h != INVALID_HANDLE_VALUE)
+		{
+			do
+			{
+				const std::string key = fd.cFileName;
+				if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !key.empty() && ValidPlaythroughKey(key) && ReadProgress(key, p))
+					all.push_back(p);
+			} while (FindNextFileA(h, &fd));
+			FindClose(h);
+		}
+		std::stable_sort(all.begin(), all.end(), [](const Progress& a, const Progress& b)
+		{
+			return CompareFileTime(&a.time, &b.time) > 0;
+		});
+		if (all.size() > max)
+			all.resize(max);
+		return all;
 	}
 
 	// Outside a session: sv_lastSaveGame naming a co-op save (set by a co-op commit; also after a crash or quit in a session, as the
@@ -1518,32 +1653,27 @@ namespace Components
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
 
 		// coopcheckpoint( tag ): a co-op checkpoint was committed (maps/_coop_saves.gsc committed(), after the autosave's commitSave
-		// on both PCs at the same tick): this PC's save\coop\progress.txt names it (the save from sv_lastSaveGame, which the commit
-		// set), with the tag <map>_<level time> that is the same on both PCs. The lobby's "continue from the checkpoint" reads it:
-		// both PCs load their own copy when the tags match (MW2 Enhanced's snapshot tags; no file crosses the network).
+		// on both PCs at the same tick): this PC's progress.txt of the session's playthrough (save\coop\<key>) names it (the save from
+		// sv_lastSaveGame, which the commit set), with the tag <map>_<level time> that is the same on both PCs, and the partners who
+		// played the playthrough (member lines). The lobby's "continue from the checkpoint" reads it: both PCs load their own copy
+		// when the playthrough and the tag match (MW2 Enhanced's snapshot tags; no file crosses the network).
 		// coopstartsave(): this PC's last save when it is one of this level's start saves, the engine's (sv_saveOnStartMap, "Start
-		// Level Save": save\coop\<map>.svg) or the "levelstart" autosave (save\coop\autosave\<map>.svg), as "<map>" or
+		// Level Save": <playthrough>\<map>.svg) or the "levelstart" autosave (<playthrough>\autosave\<map>.svg), as "<map>" or
 		// "autosave/<map>"; "" otherwise. maps/_coop_saves.gsc start_checkpoint records them (sv_lastSaveGame is archived, so the
 		// scripts' getdvar sees only its default in a session).
 		GSC::AddFunction("coopstartsave", []()
 		{
 			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
 			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
-			std::string save = last && last->current.string ? last->current.string : "";
+			std::string rest = SessionSaveName(last ? last->current.string : nullptr);
 			const std::string name = map && map->current.string ? map->current.string : "";
-			for (char& c : save)
-				c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-			const size_t at = save.find("save/coop/");
-			std::string rest = at == std::string::npos ? "" : save.substr(at + 10);
-			if (rest.size() > 4 && rest.compare(rest.size() - 4, 4, ".svg") == 0)
-				rest.resize(rest.size() - 4);
 			if (!CoopNet::Active() || name.empty() || (rest != name && rest != "autosave/" + name))
 				rest.clear();
 			// only a save written in this level life: a level loaded from a save brings back start_checkpoint's thread too (run cp4
 			// resume_view: it tried to record the loaded start save once more)
 			if (!rest.empty())
 			{
-				std::string file = CoopSaveDir() + "\\" + rest + ".svg";
+				std::string file = PlaythroughDir(playthrough) + "\\" + rest + ".svg";
 				for (char& c : file)
 				{
 					if (c == '/')
@@ -1560,28 +1690,31 @@ namespace Components
 		{
 			const char* tag = Game::Scr_GetString(0);
 			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
-			const std::string dir = CoopSaveDir();
+			const std::string dir = PlaythroughDir(playthrough);
 			if (!tag || !last || !last->current.string || dir.empty() || !CoopNet::Active())
 			{
 				Log("checkpoint %s: not recorded (%s)", tag ? tag : "?", !last || !last->current.string ? "no sv_lastSaveGame" :
 					dir.empty() ? "no co-op save folder" : "no session");
 				return;
 			}
-			std::string save = last->current.string;
-			for (char& c : save)
+			const std::string save = SessionSaveName(last->current.string);
+			if (save.empty())
 			{
-				if (c == '\\')
-					c = '/'; // (after a loadgame the name has '/' only: run cp4)
-			}
-			const size_t at = save.find("save/coop/");
-			if (at == std::string::npos)
-			{
-				Log("checkpoint %s: sv_lastSaveGame \"%s\" is not a co-op save, not recorded", tag, save.c_str());
+				Log("checkpoint %s: sv_lastSaveGame \"%s\" is not a save of this playthrough (%s), not recorded", tag, last->current.string,
+					playthrough.empty() ? "save\\coop" : playthrough.c_str());
 				return;
 			}
-			save = save.substr(at + 10);
-			if (save.size() > 4 && save.compare(save.size() - 4, 4, ".svg") == 0)
-				save.resize(save.size() - 4);
+			// the partners who played this playthrough: the ones before, and this session's when it is new
+			Progress before;
+			ReadProgress(playthrough, before);
+			std::vector<std::string> members = before.members;
+			const std::string peerNick = CoopNet::PeerNickUtf8();
+			if (!peerNick.empty() && std::find(members.begin(), members.end(), peerNick) == members.end())
+			{
+				if (members.size() >= 8)
+					members.erase(members.begin());
+				members.push_back(peerNick);
+			}
 			const auto* skill = Dvars::Functions::Dvar_FindVar("g_gameskill");
 			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
 			const std::string tmp = dir + "\\progress.tmp";
@@ -1594,9 +1727,11 @@ namespace Components
 				f << "role " << (CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
 				f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
 				f << "scripts " << CoopScripts::FilesHash() << "\n";
+				for (const std::string& m : members)
+					f << "member " << m << "\n";
 			}
 			MoveFileExA(tmp.c_str(), (dir + "\\progress.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
-			Log("checkpoint %s: save\\coop\\%s recorded", tag, save.c_str());
+			Log("checkpoint %s: save\\coop\\%s recorded", tag, (playthrough.empty() ? save : playthrough + "/" + save).c_str());
 		}, false);
 		// player coophudnext(): the next newHudElem() is this player's only
 		GSC::AddMethod("coophudnext", [](Game::scr_entref_t entref)

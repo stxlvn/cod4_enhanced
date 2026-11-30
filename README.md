@@ -29,10 +29,16 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Checkpoints and saves for two** (the MW2 Enhanced way): the game's own checkpoints, taken on both PCs in the same frame, only
   when it is safe for both players (health, ammo, nobody under fire, nobody down). Co-op saves live apart from your own
   (`players/profiles/<you>/save/coop`): a session never overwrites a single-player save, and the main menu's Resume keeps
-  loading your own game. "Two-player online" offers "From the checkpoint: <mission>": both PCs load their own copy of the last
-  co-op checkpoint when it is the same on both. A death or mission failure reloads the checkpoint on both PCs; a desync makes
-  both load the last common checkpoint by themselves. The game loads a save only with the scripts it was taken with: after an
-  update that changes the co-op scripts, the row reads "Mission from the start: <mission>" and starts that mission again.
+  loading your own game. A death or mission failure reloads the checkpoint on both PCs; a desync makes both load the last
+  common checkpoint by themselves. The game loads a save only with the scripts it was taken with: after an update that changes
+  the co-op scripts, a checkpoint reads "Mission from the start: <mission>" and starts that mission again.
+- **A save for each playthrough** (the MW2 Enhanced way): each playthrough keeps its own saves (`save/coop/<key>`) and the
+  names of the partners who played it, so playing with someone else never overwrites it. "Two-player online" offers "From the
+  checkpoint: <mission>" (the newest playthrough; when a partner who never played it joins, the lobby moves to the newest one
+  you played together) and "Pick a save..." (the newest four, "<mission> - <partners>"). Both PCs load their own copy of the checkpoint,
+  so a playthrough continues only with a partner who played it; anyone else gets "your partner did not play this save" and
+  you start a new campaign or a mission. New campaign, Continue and Mission select start a new playthrough. After a session
+  ends (a lost connection, a player who left), the host's lobby stays on its playthrough, from its last checkpoint.
 - **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while the partner's head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:
@@ -71,7 +77,7 @@ The other missions run in co-op but their scripted scenes still follow player 1 
 3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
    the host's game or type the host's address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
    map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
-  last co-op checkpoint.
+  newest playthrough's last co-op checkpoint (console sessions without a playthrough save into `save/coop` itself).
 
 ## Building
 

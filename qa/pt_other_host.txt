@@ -1,0 +1,40 @@
+# Playthroughs, pair, host side (partner: pt_other_partner.txt): another partner. Run it after pt_new with the partner's whole
+# save\coop moved away (a player who never played with this host) and his nickname Other. From the checkpoint is on the newest
+# playthrough; the partner holds none of this PC's ("lobby: the partner holds none"), so Start says "your partner did not play
+# this save" and cannot start. New campaign in the lobby, mission Cargoship: a second playthrough with Other as its member; the
+# first one's files stay as they were. Frames: the lobby with Start blocked, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby resume
+wait 500
+coop_lobby ready
+waitdvar ui_coop_p2_here 1 60000
+wait 3000
+logdvar ui_coop_map
+logdvar ui_coop_start_line
+logdvar ui_coop_canstart
+logdvar ui_coop_mission_desc
+screenshotJPEG
+coop_lobby new
+wait 300
+coop_lobby map cargoship
+wait 300
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+coop_lobby start
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 25000
+coop_status
+screenshotJPEG
+wait 2000
+quit

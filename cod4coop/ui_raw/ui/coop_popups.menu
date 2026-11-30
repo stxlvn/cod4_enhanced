@@ -48,14 +48,29 @@
 	// "Two-player online": where the session starts (the host's own progress, the first mission, or a mission picked by act)
 	menuDef
 	{
-		CENTER_POPUP_SETUP( coop_host, 6, ;, 1 )
+		CENTER_POPUP_SETUP( coop_host, 7, ;, 1 )
 
 		CHOICE_POPMENU_TITLE( "@COOP_MENU_ONLINE" )
-		// (the last co-op checkpoint, save\coop\progress.txt: both PCs load their own copy when the tags match)
+		// (the newest playthrough's last co-op checkpoint, save\coop\<playthrough>\progress.txt: both PCs load their own copy when
+		// the tags match; the lobby moves to the newest one the partner who joins has played)
 		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_resume_line ), uiScript coop_lobby_resume;, when( dvarInt( ui_coop_canresume ) == 1 ) )
-		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_continue_line ), uiScript coop_lobby_continue;, when( dvarInt( ui_coop_cancontinue ) == 1 ) )
-		CHOICE_BUTTON( 4, "@COOP_MENU_NEW_CAMPAIGN", uiScript coop_lobby_new; )
-		CHOICE_BUTTON( 5, "@MENU_MISSION_SELECT", open coop_levels; )
+		CHOICE_BUTTON_VIS( 3, "@COOP_MENU_PICK_SAVE", uiScript coop_lobby_savesmenu;, when( dvarInt( ui_coop_canresume ) == 1 ) )
+		CHOICE_BUTTON_VIS( 4, dvarString( ui_coop_continue_line ), uiScript coop_lobby_continue;, when( dvarInt( ui_coop_cancontinue ) == 1 ) )
+		CHOICE_BUTTON( 5, "@COOP_MENU_NEW_CAMPAIGN", uiScript coop_lobby_new; )
+		CHOICE_BUTTON( 6, "@MENU_MISSION_SELECT", open coop_levels; )
+		CHOICE_BUTTON( 7, "@COOP_MENU_CANCEL", close self; )
+	}
+
+	// "Pick a save": the newest four playthroughs, "<mission> - <the partners who played it>" (MW2's mw2coop_saves)
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_saves, 6, ;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_MENU_SAVES" )
+		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_save0 ), uiScript coop_lobby_save 0; close self;, when( dvarString( ui_coop_save0 ) != "" ) )
+		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_save1 ), uiScript coop_lobby_save 1; close self;, when( dvarString( ui_coop_save1 ) != "" ) )
+		CHOICE_BUTTON_VIS( 4, dvarString( ui_coop_save2 ), uiScript coop_lobby_save 2; close self;, when( dvarString( ui_coop_save2 ) != "" ) )
+		CHOICE_BUTTON_VIS( 5, dvarString( ui_coop_save3 ), uiScript coop_lobby_save 3; close self;, when( dvarString( ui_coop_save3 ) != "" ) )
 		CHOICE_BUTTON( 6, "@COOP_MENU_CANCEL", close self; )
 	}
 

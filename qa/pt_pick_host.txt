@@ -1,0 +1,41 @@
+# Playthroughs, pair, host side (partner: pt_pick_partner.txt): Pick a save. Run it after pt_back with both playthroughs on both
+# copies. The list shows the newest four playthroughs, "<mission> - <who played it>"; row 3 is an older one both copies hold
+# (in the first run save\coop itself: the checkpoint from before playthroughs, The Bog). The pick stays when the partner joins
+# (no move to his newest), the lobby says who played it, and Start loads that checkpoint on both PCs. Frames: the list, the
+# lobby, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby savesmenu
+wait 1500
+logdvar ui_coop_save0
+logdvar ui_coop_save1
+logdvar ui_coop_save2
+logdvar ui_coop_save3
+screenshotJPEG
+coop_lobby save 2
+wait 500
+logdvar ui_coop_map
+waitdvar ui_coop_p2_here 1 60000
+wait 3000
+logdvar ui_coop_map
+logdvar ui_coop_mission_desc
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+screenshotJPEG
+coop_lobby start
+waitdvar sv_running 1 60000
+waitlevel 25000
+coop_status
+screenshotJPEG
+wait 6000
+coop_status
+wait 2000
+quit

@@ -1,0 +1,19 @@
+# Playthroughs, pair, partner side (see pt_pick_host.txt): Tester, who holds every playthrough of the host's list.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitdvar sv_running 1 90000
+waitlevel 25000
+coop_status
+screenshotJPEG
+wait 12000
+quit

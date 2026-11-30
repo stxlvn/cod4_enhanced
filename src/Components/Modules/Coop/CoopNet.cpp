@@ -32,8 +32,9 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x20; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
-		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash)
+		constexpr int PROTOCOL = 0x21; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
+		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -97,8 +98,9 @@ namespace Components
 		}
 		ULONGLONG notRunningSince = 0;
 		std::string mapName;
-		// continue from a co-op checkpoint (save\coop\progress.txt, Coop.cpp coopcheckpoint; MW2 Enhanced's snapshot tags): the save
-		// both PCs load instead of the map's start ("" = the start) and its tag <map>_<level time>; coopLaunch carries both
+		// continue from a co-op checkpoint (save\coop\<playthrough>\progress.txt, Coop.cpp coopcheckpoint; MW2 Enhanced's snapshot
+		// tags): the save both PCs load instead of the map's start ("" = the start), relative to save\coop ("<key>/<save>"), and its
+		// tag <map>_<level time>; coopLaunch carries both, and the playthrough the session saves into (Coop::Playthrough)
 		std::string loadSave;
 		std::string loadTag;
 		ULONGLONG lastRecv = 0, lastConnectSend = 0, lastLaunchSend = 0, lastInputSend = 0, lastResend = 0, lastStatus = 0;
@@ -543,8 +545,8 @@ namespace Components
 			if (reloadTick || reloadPending)
 				return;
 			reloadTick = tick + 1000;
-			pendingCmd = std::string("loadgame coop/") + own.save + "\n";
-			Coop::Log("net: resync: both PCs load the checkpoint %s (save\\coop\\%s) at tick %d", tag.c_str(), own.save.c_str(), reloadTick);
+			pendingCmd = std::string("loadgame coop/") + own.LoadPath() + "\n";
+			Coop::Log("net: resync: both PCs load the checkpoint %s (save\\coop\\%s) at tick %d", tag.c_str(), own.LoadPath().c_str(), reloadTick);
 		}
 
 		void HostDesync(int tick, const std::string& partnerTag)
@@ -1335,8 +1337,9 @@ namespace Components
 
 		std::string LaunchMessage()
 		{
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
-				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str());
+			const std::string key = Coop::Playthrough();
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
+				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str());
 		}
 
 		void Launch()
@@ -1355,9 +1358,9 @@ namespace Components
 				// both PCs load their own copy of the checkpoint (the same frame of the same session: the same state); the lobby
 				// starts it only when both have it (the same tag), the console path is told when this PC's progress differs
 				Coop::Progress own;
-				if (!Coop::ReadProgress(own) || own.tag != loadTag)
-					Coop::Log("net: WARNING: this PC's last co-op checkpoint is \"%s\", the session loads \"%s\" (%s)", own.tag.c_str(),
-						loadTag.c_str(), loadSave.c_str());
+				if (!Coop::ReadProgress(Coop::PlaythroughOfPath(loadSave), own) || own.tag != loadTag || own.LoadPath() != loadSave)
+					Coop::Log("net: WARNING: this PC's checkpoint of that playthrough is \"%s\" (%s), the session loads \"%s\" (%s)",
+						own.tag.c_str(), own.LoadPath().c_str(), loadTag.c_str(), loadSave.c_str());
 				else if (!own.current)
 					Coop::Log("net: WARNING: the checkpoint %s is from other co-op script files (%s, here %s): the game may refuse it",
 						loadTag.c_str(), own.scripts.empty() ? "unknown" : own.scripts.c_str(), CoopScripts::FilesHash().c_str());
@@ -1458,7 +1461,8 @@ namespace Components
 				int lang = -1;
 				std::string save;
 				std::string tag;
-				in >> map >> id >> s >> skill >> lang >> save >> tag;
+				std::string key;
+				in >> map >> id >> s >> skill >> lang >> save >> tag >> key;
 				accepted = true;
 				UseHostSkill(skill);
 				if (lang >= 0 && lang != hostLanguage)
@@ -1474,6 +1478,15 @@ namespace Components
 				seed = s;
 				loadSave = save == "-" ? "" : save;
 				loadTag = tag == "-" ? "" : tag;
+				// (the save's name goes into a console command: letters, digits, '_', '-' and '/' only)
+				if (loadSave.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-/") != std::string::npos)
+				{
+					Coop::Log("net: coopLaunch names the save \"%s\": not a save name, the mission starts from its start", loadSave.c_str());
+					loadSave.clear();
+					loadTag.clear();
+				}
+				// both PCs keep this session's saves under the same playthrough (before the level's scripts load: SetSaveFolder)
+				Coop::SetPlaythrough(key == "-" ? "" : key);
 				Launch();
 				return;
 			}
@@ -2068,6 +2081,11 @@ namespace Components
 		Coop::Log("net: the other player's nickname: %s", s.c_str());
 	}
 
+	std::string CoopNet::PeerNickUtf8()
+	{
+		return peerNick;
+	}
+
 	std::string CoopNet::NickForDraw(int player)
 	{
 		const int me = Active() ? LocalClient() : 0;
@@ -2218,7 +2236,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_host <map> [<checkpoint save> <tag>]");
+				Coop::Log("usage: coop_host <map> [<checkpoint save>|- <tag>|- [<playthrough>]]");
 				return;
 			}
 			CoopLobby::OnSessionSetup(); // (a lobby left open would hold coop_port)
@@ -2226,8 +2244,11 @@ namespace Components
 				return;
 			role = ROLE_HOST;
 			mapName = params->get(1);
-			loadSave = params->size() > 3 ? params->get(2) : "";
-			loadTag = params->size() > 3 ? params->get(3) : "";
+			loadSave = params->size() > 3 && std::strcmp(params->get(2), "-") ? params->get(2) : "";
+			loadTag = params->size() > 3 && !loadSave.empty() ? params->get(3) : "";
+			// the playthrough the session saves into: the one named (the lobby's), else the checkpoint's, else save\coop itself
+			Coop::SetPlaythrough(params->size() > 4 ? params->get(4) : Coop::PlaythroughOfPath(loadSave));
+			peerNick.clear();
 			seed = static_cast<int>(timeGetTime());
 			serverId = static_cast<std::uint32_t>(seed) * 2654435761u | 1;
 			launched = false;
@@ -2247,23 +2268,26 @@ namespace Components
 			Coop::Log("net: QA desync: player %d's health changed on this PC only", n + 1);
 		});
 
-		// coop_resume: host a session that continues from this PC's last co-op checkpoint (save\coop\progress.txt)
+		// coop_resume: host a session that continues this PC's newest playthrough from its last co-op checkpoint
+		// (save\coop\<playthrough>\progress.txt)
 		Command::Add("coop_resume", []
 		{
-			Coop::Progress p;
-			if (!Coop::ReadProgress(p))
+			const std::vector<Coop::Progress> all = Coop::ListProgress(1);
+			if (all.empty())
 			{
 				Coop::Log("net: coop_resume: no co-op checkpoint on this PC");
 				return;
 			}
+			const Coop::Progress& p = all[0];
+			const std::string key = p.key.empty() ? "-" : p.key;
 			if (!p.current)
 			{
 				Coop::Log("net: coop_resume: the checkpoint %s is from other co-op script files (%s, here %s): %s from its start", p.tag.c_str(),
 					p.scripts.empty() ? "unknown" : p.scripts.c_str(), CoopScripts::FilesHash().c_str(), p.map.c_str());
-				Command::Execute(Utils::String::VA("coop_host %s", p.map.c_str()), true);
+				Command::Execute(Utils::String::VA("coop_host %s - - %s", p.map.c_str(), key.c_str()), true);
 				return;
 			}
-			Command::Execute(Utils::String::VA("coop_host %s %s %s", p.map.c_str(), p.save.c_str(), p.tag.c_str()), true);
+			Command::Execute(Utils::String::VA("coop_host %s %s %s %s", p.map.c_str(), p.LoadPath().c_str(), p.tag.c_str(), key.c_str()), true);
 		});
 
 		Command::Add("coop_connect", [](Command::Params* params)
@@ -2281,6 +2305,7 @@ namespace Components
 			accepted = false;
 			launched = false;
 			lastConnectSend = 0;
+			peerNick.clear();
 			Coop::Log("net: connecting to %s", Addr(peer));
 		});
 

@@ -26,6 +26,9 @@ S = [
     ("COOP_MENU_PLAYERS", "Players", "Игроки"),
     ("COOP_MENU_DIFFICULTY", "Difficulty:", "Сложность:"),
     ("COOP_MENU_OK", "OK", "ОК"),
+    # the host's saves: each playthrough (its own saves, the partners who played it), MW2 Enhanced's "Pick a save"
+    ("COOP_MENU_PICK_SAVE", "Pick a save...", "Выбрать сохранение..."),
+    ("COOP_MENU_SAVES", "Saves", "Сохранения"),
     # lines CoopLobby.cpp writes (printf formats)
     ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
     ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),
@@ -39,6 +42,11 @@ S = [
     ("T_RESUME_OLD", "Mission from the start: %s", "Миссия с начала: %s"),
     ("T_MISSION_CHECKPOINT_OLD", "The checkpoint is from another version of the mod: the mission starts from the beginning",
      "Контрольная точка от другой версии мода: миссия начнётся сначала"),
+    # a save's row in the list: "<mission> - <the partners who played it>"; a checkpoint from another version of the mod
+    ("T_SAVE_NOBODY", "no partner yet", "без напарника"),
+    ("T_SAVE_OLD", " (from the start)", " (с начала)"),
+    ("T_PLAYED_WITH", "Played with: %s", "Играли с: %s"),
+    ("T_START_NOT_HELD", "Start: your partner did not play this save", "Старт: напарник не играл это сохранение"),
     ("T_START_GO", "Start", "Старт"),
     ("T_START_NEED_PARTNER", "Start: a second player is needed", "Старт: нужен второй игрок"),
     ("T_START_WAIT_YOU", "Start: you are not ready", "Старт: вы не готовы"),

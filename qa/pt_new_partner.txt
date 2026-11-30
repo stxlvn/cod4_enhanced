@@ -1,0 +1,19 @@
+# Playthroughs, pair, partner side (see pt_new_host.txt): finds the host, joins, Ready; the session's playthrough comes in
+# coopLaunch ("saves: the session's playthrough is <key>").
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 24000
+quit

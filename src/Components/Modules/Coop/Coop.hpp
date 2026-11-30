@@ -17,17 +17,30 @@ namespace Components
 		// Will the level that is loading have two players (a session, or the coop_players 2 test bot)? Known before G_InitGame
 		// decides Players(): the level's scripts load first.
 		static bool LoadingTwoPlayers();
-		// Co-op saves live apart from the player's own: save/coop of his profile (autosaves in save/coop/autosave). Set at each
-		// level's script load (two players or one); the game's loader reads the name stored with the save, so only the writer
-		// (G_WriteGame's filename) is redirected.
+		// Co-op saves live apart from the player's own: save/coop of the profile. Each playthrough has a folder of its own there,
+		// save/coop/<key> (its saves, autosaves in <key>/autosave, and its progress.txt), so a session with another partner never
+		// overwrites one; the key is 8 hex digits the host makes for a new playthrough and sends to the partner (coopLaunch), so
+		// both PCs keep their copies under the same name. The key "" is save/coop itself: console sessions without a key and
+		// checkpoints from before playthroughs (2026-11-30). Set at each level's script load (two players or one); the game's
+		// loader reads the name stored with the save, so only the writer (G_WriteGame's filename) is redirected.
 		static void SetSaveFolder(bool coop);
+		// the playthrough the session saves into (set by coop_host and by the host's coopLaunch, before the level loads)
+		static void SetPlaythrough(const std::string& key);
+		static std::string Playthrough();
+		// a key no playthrough folder of this PC has yet
+		static std::string NewPlaythroughKey();
+		// 8 hex digits, or "" (save/coop itself)
+		static bool ValidPlaythroughKey(const std::string& key);
+		// the playthrough of a save path relative to save/coop ("<key>/autosave/x" -> "<key>", "autosave/x" -> "")
+		static std::string PlaythroughOfPath(const std::string& path);
 		// outside a session: sv_lastSaveGame back to single player's own last save if a co-op commit left a co-op one in it
 		static void KeepSoloLastSave();
-		// this PC's last co-op checkpoint (save\coop\progress.txt, written by the GSC builtin coopcheckpoint)
+		// a playthrough's last co-op checkpoint (save\coop\<key>\progress.txt, written by the GSC builtin coopcheckpoint)
 		struct Progress
 		{
+			std::string key;  // the playthrough ("" = save\coop itself)
 			std::string map;
-			std::string save; // relative to save\coop, '/' separators, no .svg
+			std::string save; // relative to the playthrough's folder, '/' separators, no .svg
 			std::string tag;  // <map>_<level time>, the same on both PCs of the session
 			int skill = 1;
 			std::string peer;
@@ -35,8 +48,16 @@ namespace Components
 			// the game loads a save only with the script files it was taken with ("Save game saved with different script files"):
 			// a checkpoint from another version of the mod's scripts starts its mission from the beginning instead
 			bool current = false;
+			std::vector<std::string> members; // the partners who played it, UTF-8 nicknames, the first first
+			FILETIME time{};                  // progress.txt's last write
+			// the save relative to save\coop, as loadgame coop/<it> takes it
+			std::string LoadPath() const { return key.empty() ? save : key + "/" + save; }
 		};
+		// the session's playthrough (Playthrough()), or the one named
 		static bool ReadProgress(Progress& out);
+		static bool ReadProgress(const std::string& key, Progress& out);
+		// every playthrough with a checkpoint that is still there, the newest first, at most max
+		static std::vector<Progress> ListProgress(size_t max);
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).
 		static std::uint8_t* Entity(int num);
 		static std::uint8_t* GameClient(int num);
@@ -57,7 +78,7 @@ namespace Components
 		static void FillBotCmd(int self, int other, std::uint8_t* cmd, const char* mode, bool fire);
 
 	private:
-		static char saveFormat[32];
+		static char saveFormat[64];
 		static int __cdecl ClientConnect_Hook();
 		static void ConnectSecondClient();
 		static void __cdecl ClientSpawn_Hook(std::uint8_t* ent);

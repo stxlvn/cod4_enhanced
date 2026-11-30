@@ -16,11 +16,17 @@
 // также, как на MW2"; MW2's src/menus.c, src/access.c and content/release/menus.menu):
 //
 // - Main menu: "Two-player online" and "Join a game" in a group of their own (MW2's Campaign page has them under Mission Select).
-// - Two-player online -> the host's popup coop_host: From the checkpoint: <mission> (the last co-op checkpoint of this PC,
-//   save\coop\progress.txt; MW2 Enhanced's Continue of a playthrough), Continue: <mission> (the host's own campaign progress,
-//   mis_01), New campaign, Mission select (coop_levels: the game's act pages, co-op copies), Cancel -> the lobby.
-//   From the checkpoint: the partner's coopPing carries the tag of his last checkpoint; Start needs the same tag on both PCs
-//   ("Start: your partner has another checkpoint" otherwise), then coop_host <map> <save> <tag> and both PCs load their own copy.
+// - Two-player online -> the host's popup coop_host: From the checkpoint: <mission> (the newest playthrough's last co-op
+//   checkpoint on this PC, save\coop\<playthrough>\progress.txt; MW2 Enhanced's Continue of a playthrough), Pick a save... (the
+//   popup coop_saves: the newest four playthroughs, "<mission> - <the partners who played it>"; MW2's Pick a save), Continue:
+//   <mission> (the host's own campaign progress, mis_01), New campaign, Mission select (coop_levels: the game's act pages, co-op
+//   copies), Cancel -> the lobby.
+//   Playthroughs (Coop.hpp SetSaveFolder): each has its own saves, so playing with another partner never overwrites one. The
+//   lobby is on a playthrough (From the checkpoint, a picked save, or the last session's after it ended) or on a new one (New
+//   campaign, Continue, Mission select: Start makes its key). The partner's coopPing lists the playthroughs it holds (key and
+//   checkpoint tag); From the checkpoint moves the lobby to the newest one the partner holds on joining (not after a pick from the list).
+//   Start from a checkpoint needs the same key and tag on both PCs ("Start: your partner did not play this save" / "... has
+//   another checkpoint" otherwise), then coop_host <map> <key>/<save> <tag> <key> and both PCs load their own copy.
 // - Join a game: the button's text turns into "Searching the network...", then the list popup coop_lobbies opens (the games
 //   found, "(password)" on a locked one, and always the last rows "Enter an address..." and "Search again"). No auto-join.
 // - The lobby coop_lobby (both PCs): left column Start: <state> / Ready / Mission select / Difficulty / Nickname / Access /
@@ -37,8 +43,13 @@
 //   coopInfo <proto> <nonce> <map> <skill> <players> <pass> <nickhex>       host -> searcher
 //   coopJoin <proto> <hash> <nickhex>               joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password)
 //   coopJoinReply ok|full|proto|locked|badpass <nonce>   host -> joiner
-//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <tag>|-   host -> joined player every 500 ms (tag: from that checkpoint)
-//   coopPing <ready> <nickhex> <tag>|-                joined player -> host every second (ready flag, nickname, last checkpoint)
+//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <key>:<tag>|-   host -> joined player every 500 ms
+//                                                   (from that playthrough's checkpoint; key "root" = save\coop itself)
+//   coopPing <ready> <nickhex> <key>:<tag>,...|- <key>:<tag>|-   joined player -> host every second (ready flag, nickname, the
+//                                                   playthroughs that PC holds with a checkpoint of this version of the mod: its
+//                                                   newest 8, and the one the host's lobby is on when it holds that, however old;
+//                                                   last, the host's checkpoint that list was made for: the move to the partner's newest
+//                                                   playthrough waits for a list made for the lobby's current one)
 //   coopLeave                                       either way
 //   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
@@ -55,7 +66,9 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int LOBBY_PROTO = 2; // 2: coopPing / coopLobby carry the co-op checkpoint tags
+		constexpr int LOBBY_PROTO = 3; // 2: coopPing / coopLobby carry the co-op checkpoint tags; 3: with their playthroughs
+		constexpr size_t MAX_SAVES = 8;    // playthroughs read for the lobby and sent in coopPing
+		constexpr int SAVE_ROWS = 4;       // rows of the save list popup (MW2's had four)
 		constexpr int DEFAULT_PORT = 28960;
 		constexpr int MAX_FOUND = 4; // rows of the list popup (MW2's had three and the address row)
 		constexpr ULONGLONG FIND_MS = 2500;
@@ -248,15 +261,26 @@ namespace Components
 			std::string nick;
 			bool ready = false;
 			ULONGLONG lastSeen = 0;
-			std::string checkpoint; // the tag of his last co-op checkpoint (coopPing), "" = none
+			std::vector<std::string> holds; // the playthroughs the partner holds, "<key>:<tag>" (coopPing)
+			bool heard = false;             // a coopPing came since the partner joined
+			std::string checked;            // the checkpoint of this lobby that list was made for ("<key>:<tag>", "" = none)
 		} partner;
-		// continue from the last co-op checkpoint (MW2 Enhanced's Continue of a playthrough): this PC's save\coop\progress.txt
-		// (re-read every second), the host's choice, and on the partner's PC the tag the host's lobby continues from
-		Coop::Progress progress;
+		// continue a playthrough from its last co-op checkpoint (MW2 Enhanced's Continue of a playthrough): this PC's playthroughs
+		// (save\coop\<key>\progress.txt, re-read every second, the newest first), the one the host's lobby is on and whether it
+		// continues from its checkpoint, and on the partner's PC the playthrough and checkpoint the host's lobby continues from
+		std::vector<Coop::Progress> saves;
+		Coop::Progress progress;     // host: the lobby's playthrough's checkpoint
 		bool haveProgress = false;
 		ULONGLONG lastProgressRead = 0;
 		bool resume = false;
-		std::string hostResumeTag;
+		bool onSave = false;         // host: the lobby is on the playthrough saveKey (else Start makes a new one)
+		std::string saveKey;
+		bool savePicked = false;     // host: picked in the list or the last session's: not moved to the partner's newest
+		bool autoMoved = false;      // host: the move to the partner's newest playthrough was decided for this partner
+		std::string hostResumeToken; // partner: "<key>:<tag>" the host's lobby continues from, "" = none
+		bool hostKeyHeld = false;    // partner: this PC has that playthrough (read by itself: it may be older than the newest
+		bool hostTokenHeld = false;  // MAX_SAVES), and with that checkpoint the game can load
+		std::string checkedToken;    // partner: the hostResumeToken those two were read for (coopPing echoes it)
 		ULONGLONG lastLobbySend = 0;
 		bool going = false;
 		ULONGLONG goUntil = 0;
@@ -509,6 +533,58 @@ namespace Components
 		int MissionIndex(const std::string& map);
 		bool ResumeMatches();
 
+		// a playthrough's checkpoint as the lobby messages name it: "<key>:<tag>", key "root" for save\coop itself
+		std::string Token(const Coop::Progress& p)
+		{
+			return (p.key.empty() ? "root" : p.key) + ":" + p.tag;
+		}
+
+		bool Holds(const std::vector<std::string>& holds, const std::string& token)
+		{
+			return !token.empty() && std::find(holds.begin(), holds.end(), token) != holds.end();
+		}
+
+		bool HoldsKey(const std::vector<std::string>& holds, const std::string& key)
+		{
+			const std::string k = (key.empty() ? "root" : key) + ":";
+			return std::any_of(holds.begin(), holds.end(), [&](const std::string& h) { return h.compare(0, k.size(), k) == 0; });
+		}
+
+		// this PC's playthroughs with a checkpoint the game can load (from this version of the mod's scripts), the newest first, and
+		// on the partner's PC the one the host's lobby continues from when this PC holds it (however old)
+		std::vector<std::string> OwnHolds()
+		{
+			std::vector<std::string> out;
+			for (const Coop::Progress& p : saves)
+			{
+				if (p.current)
+					out.push_back(Token(p));
+			}
+			if (hostTokenHeld && !Holds(out, hostResumeToken))
+				out.push_back(hostResumeToken);
+			return out;
+		}
+
+		bool PartnerHoldsKey(const std::string& key)
+		{
+			return HoldsKey(partner.holds, key);
+		}
+
+		bool OwnHoldsKey(const std::string& tokenKey)
+		{
+			return hostKeyHeld || HoldsKey(OwnHolds(), tokenKey == "root" ? "" : tokenKey);
+		}
+
+		// the partners who played a playthrough, in the game's code page: "A, B" (a checkpoint from before member lines: its "peer",
+		// already in the game's code page)
+		std::string MemberNames(const Coop::Progress& p)
+		{
+			std::string out;
+			for (const std::string& m : p.members)
+				out += (out.empty() ? "" : ", ") + ToGame(m);
+			return out.empty() ? p.peer : out;
+		}
+
 		void UpdateUi()
 		{
 			// what this PC's lobby is doing (QA waits for it: waitdvar ui_coop_state host / lobby)
@@ -528,20 +604,36 @@ namespace Components
 			const int cont = ContinueIndex();
 			SetDvar("ui_coop_cancontinue", cont >= 0 ? "1" : "0");
 			SetDvar("ui_coop_continue_line", cont >= 0 ? Format("T_CONTINUE", Translate(MissionKey(cont).c_str())) : "");
-			const int resumeMap = haveProgress ? MissionIndex(progress.map) : -1;
+			// the newest playthrough (From the checkpoint) and the list of the newest four (Pick a save)
+			const int resumeMap = !saves.empty() ? MissionIndex(saves[0].map) : -1;
 			SetDvar("ui_coop_canresume", resumeMap >= 0 ? "1" : "0");
 			// (a checkpoint from other script files cannot be loaded: the row offers its mission from the start)
-			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format(progress.current ? "T_RESUME" : "T_RESUME_OLD",
+			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format(saves[0].current ? "T_RESUME" : "T_RESUME_OLD",
 				Translate(MissionKey(resumeMap).c_str())) : "");
+			for (int i = 0; i < SAVE_ROWS; i++)
+			{
+				std::string line;
+				const int m = i < static_cast<int>(saves.size()) ? MissionIndex(saves[i].map) : -1;
+				if (m >= 0)
+				{
+					const std::string names = MemberNames(saves[i]);
+					line = Translate(MissionKey(m).c_str()) + " - " + (names.empty() ? T("T_SAVE_NOBODY") : names) +
+						(saves[i].current ? "" : T("T_SAVE_OLD"));
+				}
+				SetDvar(Utils::String::VA("ui_coop_save%d", i), line);
+			}
 			// the lobby continues from a checkpoint: the host's choice; on the partner's PC the host says so in coopLobby
-			const bool fromCheckpoint = isHost ? resume && haveProgress : mode == Mode::Client && joined && !hostResumeTag.empty();
+			const bool fromCheckpoint = isHost ? resume && haveProgress : mode == Mode::Client && joined && !hostResumeToken.empty();
 			SetDvar("ui_coop_resume_on", fromCheckpoint ? "1" : "0");
 
-			// the mission panel
+			// the mission panel (from a checkpoint: who played the playthrough)
 			SetDvar("ui_coop_map", MISSIONS[map]);
 			SetDvar("ui_coop_mission_name", Translate(MissionKey(map).c_str()));
-			SetDvar("ui_coop_mission_desc", fromCheckpoint ? T(!isHost || progress.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
-				Translate(MissionKey(map, "_DESC").c_str()));
+			std::string desc = fromCheckpoint ? T(!isHost || progress.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
+				Translate(MissionKey(map, "_DESC").c_str());
+			if (isHost && onSave && haveProgress && !MemberNames(progress).empty())
+				desc += "\n" + Format("T_PLAYED_WITH", MemberNames(progress));
+			SetDvar("ui_coop_mission_desc", desc);
 			SetDvar("ui_coop_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
 			SetDvar("ui_coop_skill_name", Translate(SKILL_KEYS[skill & 3]));
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
@@ -550,13 +642,18 @@ namespace Components
 			const bool myR = isHost ? hostReady : myReady;
 			const bool otherHere = isHost ? partner.joined : inLobby;
 			const bool otherR = isHost ? partner.ready : remoteHostReady;
-			// (continuing from a checkpoint needs the same one on both PCs: MW2 Enhanced blocked the start the same way)
-			const bool checkpointDiffers = fromCheckpoint && (isHost ? progress.current && !ResumeMatches() : !haveProgress || progress.tag != hostResumeTag);
+			// (continuing from a checkpoint needs the same playthrough and checkpoint on both PCs: MW2 Enhanced blocked the start the
+			// same way): "did not play this save" when the other PC has no such playthrough, else "has another checkpoint"
+			const char* differs = nullptr;
+			if (fromCheckpoint && isHost && progress.current && !ResumeMatches())
+				differs = PartnerHoldsKey(progress.key) ? "T_START_NO_CHECKPOINT" : "T_START_NOT_HELD";
+			else if (fromCheckpoint && !isHost && !Holds(OwnHolds(), hostResumeToken))
+				differs = OwnHoldsKey(hostResumeToken.substr(0, hostResumeToken.find(':'))) ? "T_START_NO_CHECKPOINT" : "T_START_NOT_HELD";
 			const char* start;
 			if (!otherHere)
 				start = "T_START_NEED_PARTNER";
-			else if (checkpointDiffers)
-				start = "T_START_NO_CHECKPOINT";
+			else if (differs)
+				start = differs;
 			else if (myR && otherR)
 				start = isHost ? (Locked() ? "T_START_NEED_PW" : "T_START_GO") : "T_START_HOST";
 			else if (myR)
@@ -630,31 +727,97 @@ namespace Components
 			if (!partner.joined)
 				return;
 			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
-				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? progress.tag.c_str() : "-"));
+				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? Token(progress).c_str() : "-"));
 		}
 
 		void SendPing()
 		{
 			// (a checkpoint from other script files is no checkpoint for the lobby: the game would refuse to load it)
-			SendTo(hostAddr, Utils::String::VA("coopPing %d %s %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str(),
-				haveProgress && progress.current ? progress.tag.c_str() : "-"));
+			std::string list;
+			for (const std::string& h : OwnHolds())
+				list += (list.empty() ? "" : ",") + h;
+			SendTo(hostAddr, Utils::String::VA("coopPing %d %s %s %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str(),
+				list.empty() ? "-" : list.c_str(), checkedToken.empty() ? "-" : checkedToken.c_str()));
 		}
 
-		// this PC's last co-op checkpoint, read again every second (a session in between writes a new one)
+		// the lobby's playthrough's checkpoint from the list (it may be gone: the lobby then starts a new playthrough)
+		void FindLobbySave()
+		{
+			haveProgress = false;
+			progress = {};
+			if (!onSave)
+				return;
+			for (const Coop::Progress& p : saves)
+			{
+				if (p.key == saveKey)
+				{
+					progress = p;
+					haveProgress = true;
+					return;
+				}
+			}
+			// (not among the newest MAX_SAVES: read it by itself)
+			haveProgress = Coop::ReadProgress(saveKey, progress);
+		}
+
+		// this PC's playthroughs, read again every second (a session in between writes a new checkpoint)
 		void RefreshProgress(ULONGLONG now)
 		{
 			if (now - lastProgressRead < 1000)
 				return;
 			lastProgressRead = now;
-			haveProgress = Coop::ReadProgress(progress);
+			saves = Coop::ListProgress(MAX_SAVES);
+			FindLobbySave();
 			if (!haveProgress)
 				resume = false;
+			// partner: the host's playthrough, read by itself
+			hostKeyHeld = hostTokenHeld = false;
+			checkedToken = mode == Mode::Client ? hostResumeToken : "";
+			const size_t colon = hostResumeToken.find(':');
+			if (mode == Mode::Client && colon != std::string::npos)
+			{
+				const std::string key = hostResumeToken.substr(0, colon);
+				Coop::Progress p;
+				hostKeyHeld = Coop::ReadProgress(key == "root" ? "" : key, p);
+				hostTokenHeld = hostKeyHeld && p.current && Token(p) == hostResumeToken;
+			}
 		}
 
-		// the host continues from the checkpoint and the partner has the same one (the tags match): both PCs can load it
+		// the lobby goes on with a playthrough: from its checkpoint (its mission and difficulty) when it has one
+		void UseSave(const Coop::Progress& p, bool picked);
+
+		// the host continues from the checkpoint and the partner holds the same playthrough and checkpoint: both PCs can load it
 		bool ResumeMatches()
 		{
-			return resume && haveProgress && progress.current && partner.joined && partner.checkpoint == progress.tag;
+			return resume && haveProgress && progress.current && partner.joined && Holds(partner.holds, Token(progress));
+		}
+
+		// From the checkpoint (not a pick from the list): once the partner's list is known, the lobby moves to the newest
+		// playthrough the partner holds, when the partner does not hold the one it is on (MW2 Enhanced: the lobby moves to the
+		// partner's newest save)
+		void MoveToPartnersSave()
+		{
+			if (autoMoved || !partner.joined || !partner.heard || !onSave || !resume || savePicked)
+				return;
+			// (only a list made after the partner knew which checkpoint this lobby is on: it then holds that one too, however old)
+			if (partner.checked != (haveProgress && progress.current ? Token(progress) : ""))
+				return;
+			autoMoved = true;
+			// (a playthrough the partner has played stays, also with another checkpoint or one from older scripts: run pt7, the
+			// lobby left "Mission from the start" of their shared playthrough for another one)
+			if (ResumeMatches() || PartnerHoldsKey(progress.key))
+				return;
+			for (const Coop::Progress& p : saves)
+			{
+				if (p.current && Holds(partner.holds, Token(p)))
+				{
+					Coop::Log("lobby: the partner holds the playthrough %s (%s): the lobby moves to it", p.key.empty() ? "root" : p.key.c_str(),
+						p.tag.c_str());
+					UseSave(p, false);
+					return;
+				}
+			}
+			Coop::Log("lobby: the partner holds none of this PC's playthroughs");
 		}
 
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
@@ -756,6 +919,9 @@ namespace Components
 				if (fresh)
 				{
 					partner.ready = false;
+					partner.holds.clear();
+					partner.heard = false;
+					autoMoved = false; // (a new partner: From the checkpoint may move to that partner's playthrough)
 					rejoinIp = 0;
 					SetStatus(Format("T_JOINED", ToGame(partner.nick)));
 					if (!notice.empty())
@@ -776,10 +942,30 @@ namespace Components
 			{
 				int r = 0;
 				std::string nickHex;
-				std::string tag;
-				in >> r >> nickHex >> tag;
+				std::string list;
+				std::string checked;
+				in >> r >> nickHex >> list >> checked;
+				partner.checked = checked == "-" ? "" : checked;
 				partner.ready = r != 0;
-				partner.checkpoint = tag == "-" ? "" : tag;
+				// the playthroughs the partner holds: "<key>:<tag>,..." (its newest MAX_SAVES and the one this lobby is on)
+				partner.holds.clear();
+				if (list != "-")
+				{
+					std::istringstream items(list);
+					std::string item;
+					while (std::getline(items, item, ',') && partner.holds.size() < MAX_SAVES + 1) // (+ the one the lobby is on)
+					{
+						if (item.find(':') != std::string::npos)
+							partner.holds.push_back(item);
+					}
+				}
+				if (!partner.heard)
+				{
+					partner.heard = true;
+					Coop::Log("lobby: the partner holds %d playthrough%s%s%s", static_cast<int>(partner.holds.size()),
+						partner.holds.size() == 1 ? "" : "s", partner.holds.empty() ? "" : ": ", list == "-" ? "" : list.c_str());
+					MoveToPartnersSave();
+				}
 				if (!nickHex.empty() && nickHex != "-")
 				{
 					const std::string n = CoopNet::CleanNick(Unhex(nickHex));
@@ -850,7 +1036,7 @@ namespace Components
 				std::string h1, h2, tag;
 				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag;
 				remoteHostReady = r1 != 0;
-				hostResumeTag = tag == "-" ? "" : tag;
+				hostResumeToken = tag == "-" || tag.find(':') == std::string::npos ? "" : tag;
 				hostNick = CoopNet::CleanNick(Unhex(h1));
 			}
 			else if (cmd == "coopLeave")
@@ -900,7 +1086,8 @@ namespace Components
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
-			RefreshProgress(now);
+			if (mode != Mode::Off || !LevelRunning()) // (not in a mission: the folders are not listed every second while one runs)
+				RefreshProgress(now);
 			// single player's last save back in sv_lastSaveGame once no session and no level runs (Coop::KeepSoloLastSave)
 			static ULONGLONG lastKeep = 0;
 			if (now - lastKeep > 1000)
@@ -942,6 +1129,7 @@ namespace Components
 					partner = {};
 					SetStatus(T("T_PLAYERLEFT"));
 				}
+				MoveToPartnersSave(); // (once per partner; also when From the checkpoint comes after the partner's list)
 				if (partner.joined && now - lastLobbySend > 500)
 				{
 					lastLobbySend = now;
@@ -961,14 +1149,20 @@ namespace Components
 						UpdateUi(); // the last look of the lobby ("Starting...") stays until the level loads
 						// (decided before Stop: it forgets the partner, run bog4 lobby_resume started the mission from its start)
 						const bool fromCheckpoint = ResumeMatches();
+						// the playthrough the session saves into: the lobby's, else a new one
+						std::string key = onSave && haveProgress ? progress.key : onSave ? saveKey : Coop::NewPlaythroughKey();
 						launching = true;
 						Stop();
-						Coop::Log("lobby: start: hosting %s at difficulty %d%s", map.c_str(), s, fromCheckpoint ? ", from the checkpoint" : "");
+						Coop::Log("lobby: start: hosting %s at difficulty %d%s, playthrough %s%s", map.c_str(), s, fromCheckpoint ? ", from the checkpoint" : "",
+							key.empty() ? "root" : key.c_str(), onSave ? "" : " (new)");
+						if (key.empty())
+							key = "-";
 						Command::Execute(SKILL_COMMANDS[s], true);
 						if (fromCheckpoint)
-							Command::Execute(Utils::String::VA("coop_host %s %s %s", progress.map.c_str(), progress.save.c_str(), progress.tag.c_str()), true);
+							Command::Execute(Utils::String::VA("coop_host %s %s %s %s", progress.map.c_str(), progress.LoadPath().c_str(), progress.tag.c_str(),
+								key.c_str()), true);
 						else
-							Command::Execute(Utils::String::VA("coop_host %s", map.c_str()), true);
+							Command::Execute(Utils::String::VA("coop_host %s - - %s", map.c_str(), key.c_str()), true);
 					}
 				}
 			}
@@ -1090,6 +1284,12 @@ namespace Components
 			const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
 			skill = gs ? (gs->current.integer & 3) : 1;
 			hostReady = false;
+			// a new lobby is on a new playthrough until a save is picked
+			resume = false;
+			onSave = false;
+			savePicked = false;
+			autoMoved = false;
+			FindLobbySave();
 			SetStatus(T("T_HOSTWAIT"));
 			return true;
 		}
@@ -1119,8 +1319,34 @@ namespace Components
 			for (const char* m : LEVEL_MENUS)
 				CloseMenu(m);
 			CloseMenu("coop_host");
+			CloseMenu("coop_saves");
 			if (!wasHosting)
 				OpenMenu("coop_lobby");
+		}
+
+		void UseSave(const Coop::Progress& p, bool picked)
+		{
+			const int i = MissionIndex(p.map);
+			if (i < 0)
+				return;
+			Pick(i);
+			if (mode != Mode::Host)
+				return;
+			onSave = true;
+			saveKey = p.key;
+			savePicked = picked;
+			progress = p;
+			haveProgress = true;
+			resume = true;
+			skill = p.skill & 3;
+			hostReady = false;
+			const std::string where = p.key.empty() ? std::string("save\\coop") : "save\\coop\\" + p.key;
+			if (p.current)
+				Coop::Log("lobby: continuing the playthrough %s from the checkpoint %s (%s\\%s)", p.key.empty() ? "root" : p.key.c_str(), p.tag.c_str(),
+					where.c_str(), p.save.c_str());
+			else
+				Coop::Log("lobby: the checkpoint %s of the playthrough %s is from other co-op script files (%s, here %s): %s from its start", p.tag.c_str(),
+					p.key.empty() ? "root" : p.key.c_str(), p.scripts.empty() ? "unknown" : p.scripts.c_str(), CoopScripts::FilesHash().c_str(), p.map.c_str());
 		}
 
 		// a network session ended (see the top of the file and CoopLobby.hpp)
@@ -1150,6 +1376,22 @@ namespace Components
 				const int i = MissionIndex(map);
 				if (i >= 0)
 					mapIndex = i;
+				// on the session's playthrough, from its last checkpoint when it has one the game can load (both PCs took it at the
+				// same tick); not moved to another playthrough when the partner comes back
+				onSave = true;
+				savePicked = true;
+				saveKey = Coop::Playthrough();
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
+				const int at = haveProgress && progress.current ? MissionIndex(progress.map) : -1;
+				if (at >= 0)
+				{
+					mapIndex = at;
+					resume = true;
+					skill = progress.skill & 3;
+				}
+				Coop::Log("lobby: the lobby is on the playthrough %s%s", saveKey.empty() ? "root" : saveKey.c_str(),
+					resume ? Utils::String::VA(", from the checkpoint %s", progress.tag.c_str()) : "");
 				rejoinIp = peerIp;
 				OpenMenu("coop_lobby");
 				if (remote || reason != "COOP_LEFT") // (the host quit the mission himself: just the lobby)
@@ -1206,31 +1448,49 @@ namespace Components
 			else if (name == "continue")
 			{
 				Pick(ContinueIndex());
+				onSave = savePicked = false; // (a new playthrough)
+				FindLobbySave();
 			}
 			else if (name == "resume")
 			{
-				// continue from the last co-op checkpoint: its mission and difficulty; Start loads it on both PCs
+				// continue the newest playthrough from its last co-op checkpoint: its mission and difficulty; Start loads it on both
+				// PCs. When the partner joins, the lobby moves to the newest playthrough the partner holds (MoveToPartnersSave).
 				lastProgressRead = 0;
 				RefreshProgress(GetTickCount64());
-				const int i = haveProgress ? MissionIndex(progress.map) : -1;
-				if (i >= 0)
+				if (!saves.empty())
 				{
-					Pick(i);
-					resume = true;
-					skill = progress.skill & 3;
-					hostReady = false;
-					if (progress.current)
-						Coop::Log("lobby: continuing from the checkpoint %s (save\\coop\\%s)", progress.tag.c_str(), progress.save.c_str());
-					else
-						Coop::Log("lobby: the checkpoint %s is from other co-op script files (%s, here %s): %s from its start", progress.tag.c_str(),
-							progress.scripts.empty() ? "unknown" : progress.scripts.c_str(), CoopScripts::FilesHash().c_str(), progress.map.c_str());
+					UseSave(saves[0], false);
+					autoMoved = false; // (the partner's list decides again)
 				}
 				else
 					Coop::Log("lobby: resume: no co-op checkpoint on this PC");
 			}
+			else if (name == "savesmenu")
+			{
+				// Pick a save: the newest playthroughs (rows ui_coop_save0..3)
+				if (mode == Mode::Find)
+					Stop();
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
+				UpdateUi();
+				CloseMenu("coop_host"); // (the list replaces the host's popup: its frame showed under the list)
+				OpenMenu("coop_saves");
+			}
+			else if (name == "save")
+			{
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
+				const int i = std::atoi(arg.c_str());
+				if (!arg.empty() && i >= 0 && i < static_cast<int>(saves.size()) && i < SAVE_ROWS)
+					UseSave(saves[i], true);
+				else
+					Coop::Log("lobby: save: no playthrough %s on this PC", arg.c_str());
+			}
 			else if (name == "new")
 			{
 				Pick(0);
+				onSave = savePicked = false; // (a new playthrough)
+				FindLobbySave();
 			}
 			else if (name == "pick")
 			{
@@ -1435,7 +1695,7 @@ namespace Components
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "new", "pick", "mission", "map", "skill", "access", "pwedit",
+		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
 		for (const char* a : actions)
 		{
@@ -1452,7 +1712,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
+				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|savesmenu|save|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
 					"leave|find|findstop|join|joinpass|address|noticeclose> [arg]");
 				return;
 			}

@@ -1,0 +1,30 @@
+# Playthroughs, pair, host side (partner: pt_new_partner.txt): New campaign from the lobby starts a new playthrough. The session's
+# saves go to save\coop\<key> on both PCs (the same key: coopLaunch), and the level-start checkpoint is recorded there with the
+# other player as its member ("member Tester" here, "member Alpha" on the partner's PC). The key is in "lobby: start: hosting
+# ... playthrough <key> (new)". Frames: the host popup (From the checkpoint, Pick a save...), the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+logdvar ui_coop_canresume
+logdvar ui_coop_resume_line
+screenshotJPEG
+coop_lobby new
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+coop_lobby start
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 20000
+coop_status
+screenshotJPEG
+wait 2000
+quit

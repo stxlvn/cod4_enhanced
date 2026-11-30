@@ -1,6 +1,7 @@
 # Back to the lobby, pair, partner side (see back_hquit_host.txt): join by address with the password, Ready, the level; the host
-# quits the mission: back in the host's lobby by itself (state "lobby"), Ready, the level again; the host closes his game: the note
-# on the main menu. Frames: the lobby after the return, the level again, the note.
+# quits the mission: back in the host's lobby by itself (state "lobby"), Ready, the level again (the lobby continues the session's
+# playthrough from its level-start checkpoint: a loaded save, no briefing); the host closes the game: the note on the main menu.
+# Frames: the lobby after the return, the level again, the note.
 set coop_qa_keephealth 1
 set coop_port 28961
 set coop_name Bravo
@@ -21,9 +22,7 @@ waitdvar ui_coop_state lobby 60000
 wait 1500
 screenshotJPEG
 coop_lobby ready
-waitmenu 5
-wait 2000
-coop_skipbriefing
+waitdvar sv_running 1 90000
 waitlevel 4000
 wait 2000
 screenshotJPEG

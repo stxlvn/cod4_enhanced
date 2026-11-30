@@ -1,0 +1,35 @@
+# Playthroughs, pair, host side (partner: pt_back_partner.txt): the first partner is back. Run it after pt_other with the
+# partner's copy of pt_new's playthrough in place again and the second playthrough moved away from it. From the checkpoint is on
+# the newest playthrough (pt_other's, Cargoship); when the partner's list comes the lobby moves to the newest one he holds
+# (pt_new's, Killhouse: "lobby: the partner holds the playthrough ... the lobby moves to it"), and Start loads it on both PCs
+# ("net: continuing from the checkpoint ... (save\coop\<key>/...)"). Frames: the lobby after the move, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby resume
+wait 500
+logdvar ui_coop_map
+waitdvar ui_coop_p2_here 1 60000
+wait 3000
+logdvar ui_coop_map
+logdvar ui_coop_mission_desc
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+logdvar ui_coop_start_line
+screenshotJPEG
+coop_lobby start
+waitdvar sv_running 1 60000
+waitlevel 4000
+coop_status
+screenshotJPEG
+wait 6000
+coop_status
+wait 2000
+quit

@@ -22,6 +22,8 @@ namespace Components
 		// nicknames: this PC's (dvar coop_name; empty = the Steam name, else "Player 1" / "Player 2") and the other PC's (coopNick)
 		static std::string OwnNickUtf8();
 		static void SetPeerNick(const std::string& utf8);
+		// the other PC's nickname as it sent it (UTF-8), "" before its coopNick
+		static std::string PeerNickUtf8();
 		// player n's nickname in the game's code page (1251 in the Russian game, else 1252), for drawing
 		static std::string NickForDraw(int player);
 		// any UTF-8 text in the game's code page (for menus and HUD text); whether the game runs in Russian
