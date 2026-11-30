@@ -1,0 +1,36 @@
+# Co-op patches of the game's maps/bog_a_backhalf.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# The Bog's other scenes for two (maps/_coop_bog.gsc): the rush punishment kills the player who rushed, the ZPU's
+# detonator does nothing while the other player is inside its blast and "do it" waits for both out, the C4 hint follows
+# the detonator's holder, the final building's MGs aim at the nearest standing player, the tank briefing waits for both
+@find
+zpu maps\_c4::c4_location( "tag_c4", (0,0,0), (0,0,0) );
+@with
+if ( maps\_coop_bog::coop_on() ) zpu maps\_coop_bog::zpu_safe_radius();
+	zpu maps\_c4::c4_location( "tag_c4", (0,0,0), (0,0,0) );
+@end
+
+@find
+while ( dist <= ( level.zpuBlastRadius * 1.05 ) )
+@with
+while ( maps\_coop_bog::zpu_unsafe( zpu, dist ) )
+@end
+
+@find
+return ( weapon == "c4" );
+@with
+if ( maps\_coop_bog::coop_on() ) return maps\_coop_bog::detonator_in_hand();
+	return ( weapon == "c4" );
+@end
+
+@find
+self settargetentity( level.player );
+@with
+self settargetentity( maps\_coop_bog::mg_target_player( self ) );
+@end
+
+@find
+while ( distance( level.player.origin, org.origin ) > 220 )
+@with
+while ( maps\_coop_bog::ending_wait( org ) )
+@end

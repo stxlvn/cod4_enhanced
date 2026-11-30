@@ -1,0 +1,83 @@
+# Co-op patches of the game's maps/blackout_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Blackout's rope down the cliff for two (maps/_coop_blackout.gsc): each player hooks up himself (the second on a second
+# rope along the cliff), nobody is stranded on top (hooked up 30 s after the first landed)
+@find
+rappel_trigger waittill( "trigger" );
+@with
+if ( maps\_coop_blackout::coop_on() ) { maps\_coop_blackout::rappel_all( rappel_trigger, node, rope, rope_glow, model ); return; }
+	rappel_trigger waittill( "trigger" );
+@end
+
+# Blackout's farmhouse and overlook for two (maps/_coop_blackout.gsc): the lights go out when both are at the door
+# (at most 60 s), the flashlight guy fires at the nearest player he can hit, the overlook's mortars follow any
+# player's scope, the chess guys notice the nearer player, the sleeping guy's light check and the damage flag take
+# any player, the enemies sent at the player go for the nearer one
+@find
+if ( !BulletTracePassed( self gettagorigin( "tag_flash" ), level.player geteye(), false, undefined ) )
+@with
+coop_target = maps\_coop_blackout::flashlight_target( self ); if ( !isdefined( coop_target ) )
+@end
+
+@find
+magicbullet( self.weapon, self gettagorigin( "tag_flash" ), level.player geteye() );
+@with
+magicbullet( self.weapon, self gettagorigin( "tag_flash" ), coop_target geteye() );
+@end
+
+@replace player_is_ads maps\_coop_blackout::any_player_ads
+
+@find
+eye = level.player geteye();
+@with
+coop_viewer = maps\_coop_blackout::ads_viewer(); eye = coop_viewer geteye();
+@end
+
+@find
+angles = level.player getplayerangles();
+@with
+angles = coop_viewer getplayerangles();
+@end
+
+@find
+trace = bullettrace( eye, end, true, level.player );
+@with
+trace = bullettrace( eye, end, true, coop_viewer );
+@end
+
+@find
+if ( level.player istouching( sleep_alert_trigger ) )
+@with
+if ( maps\_coop_blackout::any_touching( sleep_alert_trigger ) )
+@end
+
+@find
+if ( distance( level.player.origin, self.origin ) < 46 )
+@with
+if ( maps\_coop_blackout::nearest_player_dist( self.origin ) < 46 )
+@end
+
+@find
+if ( entity != level.player )
+@with
+if ( !isplayer( entity ) )
+@end
+
+@find all
+self setgoalpos( level.player.origin );
+@with
+self setgoalpos( maps\_coop_blackout::nearest_player_origin( self.origin ) );
+@end
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find
+level.player thread stealth_ai();
+@with
+maps\_coop_stealth::coop_stealth_players();
+@end
+
+@find
+level.player._stealth_move_detection_cap = 100;
+@with
+maps\_coop_stealth::coop_detection_cap( 100 );
+@end

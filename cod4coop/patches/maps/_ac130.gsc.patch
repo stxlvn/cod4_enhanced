@@ -1,0 +1,101 @@
+# Co-op patches of the game's maps/_ac130.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
+@find
+level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
+@with
+maps\_coop_common::local_sound_partners( soundAlias );
+	level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
+@end
+
+# Death from Above for two gunners (maps/_coop_ac130.gsc): each _ac130 function that is one player's (the gun, its HUD, FOV,
+# thermal, ammo, fire, impacts) hands over to the co-op version when two players play it (not in the end credits)
+@find
+level.player.ignoreme = true;
+@with
+level.player.ignoreme = true;
+	if ( maps\_coop_ac130::coop_on() ) maps\_coop_ac130::coop_init();
+@end
+
+@find
+level.HUDItem = [];
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_overlay(); return; }
+	level.HUDItem = [];
+@end
+
+@find
+level.player playerLinkToDelta (level.ac130, "tag_player", 1.0, 65, 65, 40, 40 );
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_attach(); return; }
+	level.player playerLinkToDelta (level.ac130, "tag_player", 1.0, 65, 65, 40, 40 );
+@end
+
+@find
+level.ac130_weapon = [];
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_change_weapons(); return; }
+	level.ac130_weapon = [];
+@end
+
+@find
+level.player waittill( "weapon_fired" );
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_weapon_fired(); return; }
+		level.player waittill( "weapon_fired" );
+@end
+
+@find
+level notify( "setting_ammo" );
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_set_ammo(); return; }
+	level notify( "setting_ammo" );
+@end
+
+@find
+level.player notifyOnCommand( "switch thermal", "+usereload" );
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_thermal(); return; }
+	level.player notifyOnCommand( "switch thermal", "+usereload" );
+@end
+
+@find
+level.ac130_nofire = newHudElem();
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_nofire(); return; }
+	level.ac130_nofire = newHudElem();
+@end
+
+@find
+level.player waittill( "projectile_impact", weaponName, position, radius );
+@with
+if ( maps\_coop_ac130::coop_on() ) { maps\_coop_ac130::coop_shot_fired(); return; }
+		level.player waittill( "projectile_impact", weaponName, position, radius );
+@end
+
+@find
+level.player shellshock( "ac130", duration );
+@with
+if ( maps\_coop_ac130::coop_on() ) maps\_coop_ac130::coop_shellshock( duration ); else
+			level.player shellshock( "ac130", duration );
+@end
+
+@find
+thread blink_crosshairs_stop();
+@with
+if ( maps\_coop_ac130::coop_on() ) thread maps\_coop_ac130::coop_crosshairs_stop(); else
+		thread blink_crosshairs_stop();
+@end
+
+# kills, friendly fire, the church and the civilians count for both gunners
+@find all
+attacker != level.player
+@with
+!isplayer( attacker )
+@end
+
+@find all
+attacker == level.player
+@with
+isplayer( attacker )
+@end

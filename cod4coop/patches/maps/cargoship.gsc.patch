@@ -1,0 +1,63 @@
+# Co-op patches of the game's maps/cargoship.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Crew Expendable for two (maps/_coop_cargoship.gsc): the package, the explosion, the run on the sinking ship, the jump
+# the Blackhawk ride and fast-rope: player 2 rides and ropes down with player 1
+@find
+jumptoInit();
+@with
+jumptoInit();
+	maps\_coop_cargoship::coop_cs_init();
+@end
+
+@find
+while( distance( guy.origin, level.player.origin ) > 700 )
+@with
+while( distance( guy.origin, maps\_coop_cargoship::coop_nearest( guy.origin ).origin ) > 700 )
+@end
+
+@find
+array_thread( level.heroes3, ::escape_heroes2 );
+@with
+maps\_coop_cargoship::coop_heroes2();
+@end
+
+@find
+while( distance( level.player.origin, price.origin ) > 490 )
+@with
+while( distance( maps\_coop_cargoship::coop_nearest( price.origin ).origin, price.origin ) > 490 )
+@end
+
+@find
+level.player freezeControls(true);
+@with
+if ( maps\_coop_cargoship::coop_on() ) { maps\_coop_cargoship::coop_end_rescue(); return; }
+	level.player freezeControls(true);
+@end
+
+@find
+if( distance( level.player.origin, price.origin ) < 512 )
+@with
+if( maps\_coop_cargoship::coop_last_quakes( price ) )
+@end
+
+@find
+jump = getent( "escape_player_jump", "targetname" );
+@with
+if ( maps\_coop_cargoship::coop_on() ) { maps\_coop_cargoship::coop_end_jump(); return; }
+	jump = getent( "escape_player_jump", "targetname" );
+@end
+
+@find
+nojump = getent( "escape_player_nojump", "targetname" );
+@with
+if ( maps\_coop_cargoship::coop_on() ) { maps\_coop_cargoship::coop_end_nojump(); return; }
+	nojump = getent( "escape_player_nojump", "targetname" );
+@end
+
+# a hero in the Seaknight (escape_heroes_rescue done): Gaz catches player 2 only once he is aboard
+@find
+heli thread anim_generic_loop(self, idle, "tag_detach", stop );
+@with
+self.coop_boarded = true;
+		heli thread anim_generic_loop(self, idle, "tag_detach", stop );
+@end

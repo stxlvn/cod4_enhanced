@@ -1,0 +1,21 @@
+# Co-op patches of the game's maps/launchfacility_b.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player; the tubes kill any player
+@find
+if ( count == allies.size )
+@with
+if ( count == allies.size && maps\_coop_common::players_in_or_brought( trigger, level.price, 30 ) )
+@end
+
+@find
+if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) )
+@with
+if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) && maps\_coop_common::players_in_or_brought( trigger, level.price, 60 ) )
+@end
+
+@find
+if ( level.player istouching( volume ) )
+@with
+if ( isdefined( level.players ) && level.players.size > 1 ) { maps\_coop_warroom::tubes_kill( volume ); return; }
+	if ( level.player istouching( volume ) )
+@end

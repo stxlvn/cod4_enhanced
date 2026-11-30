@@ -1,0 +1,14 @@
+# Co-op patches of the game's maps/ac130_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# kills, friendly fire, the church and the civilians count for both gunners
+@find all
+attacker != level.player
+@with
+!isplayer( attacker )
+@end
+
+@find all
+attacker == level.player
+@with
+isplayer( attacker )
+@end

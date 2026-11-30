@@ -1,9 +1,14 @@
 #include "STDInc.hpp"
 #include "CoopScripts.hpp"
+#include <map>
+#include <set>
 
 // Load-time patches of the game's own scripts (no game script is shipped): the text of a rawfile is changed when the script
 // compiler asks for it. Scr_ReadFile_FastFile 0x54A620 looks the script up with DB_FindXAssetHeader(ASSET_TYPE_RAWFILE 0x1F, name)
 // at 0x54A653 and parses rawfile->buffer in place; the hook returns a patched copy instead.
+// Two kinds: a few rules for patterns all over the game (getent of the player, attacker == level.player, the player's threat
+// bias group, the developer scripts' stubs) are code below; the text patches of single places are data, in
+// cod4coop/patches/<script>.patch (LoadTextPatches).
 // Only for a level with two players (Coop::LoadingTwoPlayers): alone the game runs its own scripts, so its saves keep the
 // stock script checksum (a save made with other scripts is refused: "Save game saved with different script files"; the
 // owner's plain-game save did not load under the mod, 2026-11-27).
@@ -219,608 +224,211 @@ namespace Components
 			return n;
 		}
 
-		// Text patches of one script: the anchor must occur exactly once (else the patch is not applied and the log says so);
-		// with all = true every occurrence is replaced (at least one).
+		// Text patches of the game's scripts, read from cod4coop/patches/<script>.patch (e.g. maps/bog_a.gsc.patch for
+		// maps/bog_a.gsc; the format is in cod4coop/patches/README.md):
+		//   @find            the anchor must occur exactly once (else the patch is not applied and coop.log says so)
+		//   @find all        every occurrence is replaced (at least one)
+		//   <anchor lines>   a line break in an anchor matches the game's CR LF or a lone LF
+		//   @with
+		//   <replacement lines, joined with LF>
+		//   @end
+		// Lines outside the blocks are comments (#) or empty. The files are read once per process, in path order; the patches
+		// of one script apply in their file order. tools/qa/check_patches.py applies the same patches to the game's scripts
+		// without the game.
 		struct TextPatch
 		{
-			const char* file;
-			const char* anchor;
-			const char* replacement;
+			std::string anchor;
+			std::string replacement;
 			bool all = false;
+			std::string where; // <patch file>:<line of its @find>
 		};
 
-		const TextPatch textPatches[] =
+		std::map<std::string, std::vector<TextPatch>> textPatches;
+		bool textPatchesLoaded = false;
+
+		// Whole functions of the game's scripts replaced by co-op ones: "@replace <function> <maps\module::function>" in the
+		// target script's .patch file (IW3SP-MOD's ReplaceFunc, registered from here by name after every script compile, so
+		// a savegame load, which does not run the level's main, has them too). Only for the scripts this level loaded; after a
+		// savegame load, every one whose game function exists.
+		struct Replacement
 		{
-			// level.players / level.player2 next to level.player (IW4 SP has them natively)
-			{ "maps/_load.gsc", "level.player.a = spawnStruct();",
-				"level.player.a = spawnStruct();\n"
-				"\tlevel.players = getentarray( \"player\", \"classname\" );\n"
-				"\tif ( level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tlevel.player2 = level.players[ 1 ];\n"
-				"\t\tlevel.player2.a = spawnStruct();\n"
-				"\t}\n"
-				"\tsetdvar( \"coop_script_players\", level.players.size );\n"
-				"\tif ( level.players.size > 1 )\n"
-				"\t\tthread maps\\_coop::main();" },
-
-			// the slam-zoom intro (killhouse, blackout, bog_a, bog_b, village_assault, icbm, launchfacility_a) for every player
-			// (maps/_coop_intro.gsc): the partner drops onto a spot beside player 1 at the same time
-			{ "maps/_introscreen.gsc", "\tlevel.player linkto( ent );",
-				"\tlevel.player linkto( ent );\n"
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t\tthread maps\\_coop_intro::flying_partners( origin, zoomHeight, extra_delay, ent.angles );" },
-			// radio for every player (maps/_coop_common.gsc): radio_dialogue's emitter is linked to level.player; each player gets
-			// his own, each seen by its own PC only (one line, one subtitle per PC)
-			{ "maps/_utility.gsc", "level.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );",
-				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tlevel.player_radio_emitter maps\\_coop_common::radio_line( level.scr_radio[ msg ] );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\tlevel.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );" },
-			{ "maps/_utility.gsc", "level.player_radio_emitter delete();",
-				"level.player_radio_emitter delete();\n"
-				"\tmaps\\_coop_common::radio_partners_stop();" },
-			// local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
-			{ "maps/_ac130.gsc", "level.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );",
-				"maps\\_coop_common::local_sound_partners( soundAlias );\n"
-				"\tlevel.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );" },
-			{ "maps/bog_b.gsc", "level.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );",
-				"maps\\_coop_common::local_sound_partners( soundAlias );\n"
-				"\tlevel.player playLocalSound( soundAlias, \"playSoundOverRadio_done\" );" },
-			{ "maps/airlift.gsc", "level.player playlocalsound( \"airlift_nuke_impact\" );",
-				"maps\\_coop_common::local_sound_partners( \"airlift_nuke_impact\" );\n"
-				"\tmaps\\_coop_common::local_sound_partners( \"airlift_nuke\" );\n"
-				"\tlevel.player playlocalsound( \"airlift_nuke_impact\" );" },
-			{ "maps/airplane.gsc", "level.player playLocalSound( \"airplane_seatbelt\", \"airplane_seatbelt_done\" );",
-				"maps\\_coop_common::local_sound_partners( \"airplane_seatbelt\" );\n"
-				"\tlevel.player playLocalSound( \"airplane_seatbelt\", \"airplane_seatbelt_done\" );" },
-			{ "maps/airplane.gsc", "level.player playLocalSound( \"airplane_final_explosion\" );",
-				"maps\\_coop_common::local_sound_partners( \"airplane_final_explosion\" );\n"
-				"\tlevel.player playLocalSound( \"airplane_final_explosion\" );" },
-			// C4 (_c4.gsc: killhouse, bog_a, icbm, launchfacility_a/b, village_assault): the player who plants the last charge of a
-			// target gets the detonator, and the charges go off on his "detonate" (was level.player's whoever planted)
-			{ "maps/_c4.gsc", "self.trigger waittill( \"trigger\" );",
-				"self.trigger waittill( \"trigger\", coop_planter );\n"
-				"\tif ( !isdefined( coop_planter ) || !isplayer( coop_planter ) )\n"
-				"\t\tcoop_planter = level.player;\n"
-				"\tc4_target.coop_planter = coop_planter;" },
-			{ "maps/_c4.gsc", "level.player switch_to_detonator();",
-				"{\n"
-				"\t\tc4_target.coop_detonator = c4_target.coop_planter;\n"
-				"\t\tc4_target.coop_detonator switch_to_detonator();\n"
-				"\t}" },
-			// (a target with a safe radius, The Bog's ZPU: no blast while the other player is inside it, maps/_coop_common.gsc)
-			{ "maps/_c4.gsc", "level.player waittill( \"detonate\" );",
-				"while ( !isdefined( c4_target.coop_detonator ) )\n"
-				"\t\twait 0.05;\n"
-				"\tc4_target.coop_detonator maps\\_coop_common::c4_wait_detonate( c4_target );" },
-			{ "maps/_c4.gsc", "level.player thread remove_detonator();",
-				"coop_det = maps\\_coop_common::c4_detonator_of( c4_target );\n"
-				"\tcoop_det thread remove_detonator();", true },
-			// ambient sound triggers (_ambient.gsc, three loops): player 2 touching one ran the loop for level.player, who was not in
-			// it: "progress" stayed undefined, "progress > cap" was a script error (run bog3 bog_tank: with developer 1 every script
-			// stopped). In a session they follow player 1 alone, as before for player 1 (each PC's own ambience: TODO).
-			// (the game's _ambient.gsc has no assertEx after the waittill, unlike the dumped dev copy: anchor on the waittill; and
-			// "progress" undefined, a player who left the trigger in the frame it fired (a teleport), takes the outer ambience)
-			{ "maps/_ambient.gsc", "self waittill( \"trigger\", other );",
-				"self waittill( \"trigger\", other ); if ( isdefined( level.players ) && level.players.size > 1 && other != level.player ) continue;", true },
-			{ "maps/_ambient.gsc", "if ( progress > cap )",
-				"if ( isdefined( progress ) && progress > cap )" },
-			// checkpoints for two (maps/_coop_saves.gsc, as IW4's _autosave): the autosave's health, ammo, threat and player-state
-			// checks run for every player, and nobody may be down (the game looked at level.player only)
-			{ "maps/_autosave.gsc", "healthFraction = level.player.health / level.player.maxhealth;",
-				"if ( maps\\_coop_saves::coop_split() )\n"
-				"\t\treturn maps\\_coop_saves::all_players0( ::autoSaveHealthCheck, \"health\" );\n"
-				"\thealthFraction = level.player.health / level.player.maxhealth;" },
-			{ "maps/_autosave.gsc", "weapons = level.player GetWeaponsListPrimaries();",
-				"if ( maps\\_coop_saves::coop_split() )\n"
-				"\t\treturn maps\\_coop_saves::all_players0( ::autoSaveAmmoCheck, \"ammo\" );\n"
-				"\tweapons = level.player GetWeaponsListPrimaries();" },
-			{ "maps/_autosave.gsc", "enemies = getaispeciesarray( \"axis\", \"all\" );",
-				"if ( maps\\_coop_saves::coop_split() )\n"
-				"\t\treturn maps\\_coop_saves::all_players1( ::autoSaveThreatCheck, doPickyChecks, \"threat\" );\n"
-				"\tenemies = getaispeciesarray( \"axis\", \"all\" );" },
-			// a committed checkpoint (and the level-start save) names itself in save\coop\progress.txt (maps/_coop_saves.gsc
-			// committed, Coop.cpp coopcheckpoint): the lobby continues from it
-			// (every commitSave( saveId ), on its own line: _autosave_game_now's, tryAutoSave's and a commented one, which stays a
-			// comment; the game's script text has CRLF line ends, so an anchor over two lines never matched, run bog2 resume1)
-			{ "maps/_autosave.gsc", "commitSave( saveId );",
-				"commitSave( saveId ); maps\\_coop_saves::committed();", true },
-			{ "maps/_autosave.gsc", "saveGame( \"levelstart\", &\"AUTOSAVE_LEVELSTART\", imagename, true );",
-				"saveGame( \"levelstart\", &\"AUTOSAVE_LEVELSTART\", imagename, true );\n"
-				"\tmaps\\_coop_saves::committed();" },
-			{ "maps/_autosave.gsc", "if ( level.player isMeleeing() && doPickyChecks )",
-				"if ( maps\\_coop_saves::coop_split() )\n"
-				"\t\treturn maps\\_coop_saves::all_players1( ::autoSavePlayerCheck, doPickyChecks, \"player\" );\n"
-				"\tif ( level.player isMeleeing() && doPickyChecks )" },
-			// radiation for every player (maps/_coop_radiation.gsc; scoutsniper, sniperescape): own dose, shock, Geiger, black-out, death
-			{ "maps/_radiation.gsc", "\tflag_init( \"_radiation_poisoning\" );",
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_radiation::main();\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\tflag_init( \"_radiation_poisoning\" );" },
-			{ "maps/scoutsniper.gsc", "array_thread( getentarray( \"fake_radiation\", \"targetname\" ), ::fake_radiation );",
-				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), maps\\_coop_radiation::fake_radiation );\n"
-				"\telse\n"
-				"\t\tarray_thread( getentarray( \"fake_radiation\", \"targetname\" ), ::fake_radiation );" },
-			// Heat's rescue Sea Knight for two (maps/_coop_board.gsc): each boards on his own, the take-off waits for both
-			{ "maps/village_defend.gsc", "trigger.radius = 27.731134;",
-				"trigger.radius = 27.731134;\n"
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_board::heat_rescue( trigger );\n"
-				"\t\treturn;\n"
-				"\t}" },
-			{ "maps/village_defend_code.gsc", "flag_wait( \"all_real_friendlies_on_board\" );",
-				"flag_wait( \"all_real_friendlies_on_board\" );\n"
-				"\t\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t\t\tmaps\\_coop_board::heat_wait_all_boarded();" },
-			// The Bog's Javelin for two (maps/_coop_bog.gsc): a second Javelin beside the first, "has / fires the Javelin" for any
-			// player, the objective on the roof while anyone carries one, each player hands his in at the shanty run
-			{ "maps/bog_a.gsc", "jav thread add_jav_glow( \"overpass_baddies_flee\" );",
-				"jav thread add_jav_glow( \"overpass_baddies_flee\" );\n"
-				"\tif ( maps\\_coop_bog::coop_on() )\n"
-				"\t\tjav maps\\_coop_bog::second_javelin();" },
-			// (QA steps of the Javelin scene, maps/_coop_bog.gsc qa_bog: idle unless a test sets coop_qa_bog)
-			{ "maps/bog_a.gsc", "maps\\_javelin::init();",
-				"maps\\_javelin::init();\n"
-				"\tlevel thread maps\\_coop_bog::qa_bog();" },
-			{ "maps/bog_a.gsc", "shanty_run_trigger thread shanty_run_drop_weapon();",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\tshanty_run_trigger thread maps\\_coop_bog::shanty_run_drop_weapons();\n"
-				"\telse\n"
-				"\t\tshanty_run_trigger thread shanty_run_drop_weapon();" },
-			{ "maps/bog_a.gsc", "level.player.threatbias = -450;",
-				"level.player.threatbias = -450;\n"
-				"\tif ( isdefined( level.player2 ) )\n"
-				"\t\tlevel.player2.threatbias = -450;" },
-			{ "maps/bog_a_code.gsc", "weaponList = level.player GetWeaponsListPrimaries();",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\treturn maps\\_coop_bog::any_player_has_javelin();\n"
-				"\tweaponList = level.player GetWeaponsListPrimaries();" },
-			{ "maps/bog_a_code.gsc", "return level.player isFiring() && issubstr( level.player getcurrentweapon(), \"avelin\" );",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\treturn maps\\_coop_bog::any_player_fires_javelin();\n"
-				"\treturn level.player isFiring() && issubstr( level.player getcurrentweapon(), \"avelin\" );" },
-			{ "maps/bog_a_code.gsc", "assertex( weapons.size < 2, \"Somehow level had 2 javelins\" );",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\t{\n"
-				"\t\t\tmaps\\_coop_bog::dropped_javelin_objective( org );\n"
-				"\t\t\treturn;\n"
-				"\t\t}" },
-			// The Bog's other scenes for two (maps/_coop_bog.gsc): the rush punishment kills the player who rushed, the ZPU's
-			// detonator does nothing while the other player is inside its blast and "do it" waits for both out, the C4 hint follows
-			// the detonator's holder, the final building's MGs aim at the nearest standing player, the tank briefing waits for both
-			{ "maps/bog_a.gsc", "flag_wait( \"ambush_player\" );",
-				"flag_wait( \"ambush_player\" );\n"
-				"\tif ( maps\\_coop_bog::coop_on() )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_bog::player_gets_ambushed();\n"
-				"\t\treturn;\n"
-				"\t}" },
-			{ "maps/bog_a_backhalf.gsc", "zpu maps\\_c4::c4_location( \"tag_c4\", (0,0,0), (0,0,0) );",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\tzpu maps\\_coop_bog::zpu_safe_radius();\n"
-				"\tzpu maps\\_c4::c4_location( \"tag_c4\", (0,0,0), (0,0,0) );" },
-			{ "maps/bog_a_backhalf.gsc", "while ( dist <= ( level.zpuBlastRadius * 1.05 ) )",
-				"while ( maps\\_coop_bog::zpu_unsafe( zpu, dist ) )" },
-			{ "maps/bog_a_backhalf.gsc", "return ( weapon == \"c4\" );",
-				"if ( maps\\_coop_bog::coop_on() )\n"
-				"\t\treturn maps\\_coop_bog::detonator_in_hand();\n"
-				"\treturn ( weapon == \"c4\" );" },
-			{ "maps/bog_a_backhalf.gsc", "self settargetentity( level.player );",
-				"self settargetentity( maps\\_coop_bog::mg_target_player( self ) );" },
-			{ "maps/bog_a_backhalf.gsc", "while ( distance( level.player.origin, org.origin ) > 220 )",
-				"while ( maps\\_coop_bog::ending_wait( org ) )" },
-			// the Javelin's lock-on for every player (maps/_coop_javelin.gsc; bog_a, launchfacility_a, village_assault, village_defend)
-			{ "maps/_javelin.gsc", "thread JavelinToggleLoop();",
-				"thread maps\\_coop_javelin::start_players();" },
-			// the Stinger's lock-on and "stinger_fired" for every player (maps/_coop_stinger.gsc; hunted, scoutsniper): Hunted's
-			// endless Stinger comes back after anyone's shot, the helicopters react to anyone's
-			{ "maps/_stinger.gsc", "thread StingerToggleLoop();",
-				"thread maps\\_coop_stinger::start_players();\n"
-				"\treturn;" },
-			{ "maps/hunted.gsc", "level.player waittill( \"stinger_fired\" );",
-				"maps\\_coop_stinger::any_fired();", true },
-			{ "maps/hunted.gsc", "stinger = spawn( \"weapon_stinger\", stinger_origin );",
-				"stinger = spawn( \"weapon_stinger\", stinger_origin );\n"
-				"\t\tsetdvar( \"coop_qa_infspawn\", gettime() ); // (QA: the endless Stinger lies there again)" },
-			{ "maps/hunted.gsc", "stinger waittill( \"trigger\", dude, oldweapon );",
-				"stinger waittill( \"trigger\", dude, oldweapon );\n"
-				"\t\tsetdvar( \"coop_qa_infstinger\", \"taken\" ); // (QA: the endless Stinger was taken)" },
-			{ "maps/hunted.gsc", "level.player endon( \"stinger_fired\" );",
-				"level endon( \"coop_stinger_fired\" );" },
-			{ "maps/scoutsniper_code.gsc", "level.player waittill( \"stinger_fired\" );",
-				"maps\\_coop_stinger::any_fired();", true },
-			// All In's rope at the end for two (maps/_coop_allin.gsc): each player hooks up himself (the second on a second rope
-			// beside the first), the fade waits for both, a late one is hooked up after 20 s
-			{ "maps/launchfacility_a.gsc", "trigRappel waittill(\"trigger\");",
-				"if ( maps\\_coop_allin::coop_on() )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_allin::rappel_all( trigRappel, rappelObjModel, player_node, eRope );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\ttrigRappel waittill(\"trigger\");" },
-			// Blackout's rope down the cliff for two (maps/_coop_blackout.gsc): each player hooks up himself (the second on a second
-			// rope along the cliff), nobody is stranded on top (hooked up 30 s after the first landed)
-			{ "maps/blackout_code.gsc", "rappel_trigger waittill( \"trigger\" );",
-				"if ( maps\\_coop_blackout::coop_on() )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_blackout::rappel_all( rappel_trigger, node, rope, rope_glow, model );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\trappel_trigger waittill( \"trigger\" );" },
-			// Blackout's evac Blackhawk for two (maps/_coop_blackout.gsc): each player jumps in on his own (second rig beside the
-			// first), the take-off waits for both (at most 30 s, then the late one is seated)
-			{ "maps/blackout.gsc", "thread player_jumps_into_heli();",
-				"if ( maps\\_coop_blackout::coop_on() )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_blackout::evac( blackhawk, model, heli_rescue_trigger, blackhawk_node );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\tthread player_jumps_into_heli();" },
-			// Blackout's farmhouse and overlook for two (maps/_coop_blackout.gsc): the lights go out when both are at the door
-			// (at most 60 s), the flashlight guy fires at the nearest player he can hit, the overlook's mortars follow any
-			// player's scope, the chess guys notice the nearer player, the sleeping guy's light check and the damage flag take
-			// any player, the enemies sent at the player go for the nearer one
-			{ "maps/blackout.gsc", "flag_wait( \"player_at_blackout_door\" );",
-				"flag_wait( \"player_at_blackout_door\" );\n"
-				"\tmaps\\_coop_blackout::door_wait();" },
-			{ "maps/blackout_code.gsc", "if ( !BulletTracePassed( self gettagorigin( \"tag_flash\" ), level.player geteye(), false, undefined ) )",
-				"coop_target = maps\\_coop_blackout::flashlight_target( self );\n"
-				"\t\tif ( !isdefined( coop_target ) )" },
-			{ "maps/blackout_code.gsc", "magicbullet( self.weapon, self gettagorigin( \"tag_flash\" ), level.player geteye() );",
-				"magicbullet( self.weapon, self gettagorigin( \"tag_flash\" ), coop_target geteye() );" },
-			{ "maps/blackout_code.gsc", "return level.player PlayerAds() > 0.5;",
-				"return maps\\_coop_blackout::any_player_ads();" },
-			{ "maps/blackout_code.gsc", "eye = level.player geteye();",
-				"coop_viewer = maps\\_coop_blackout::ads_viewer();\n"
-				"\t\t\teye = coop_viewer geteye();" },
-			{ "maps/blackout_code.gsc", "angles = level.player getplayerangles();",
-				"angles = coop_viewer getplayerangles();" },
-			{ "maps/blackout_code.gsc", "trace = bullettrace( eye, end, true, level.player );",
-				"trace = bullettrace( eye, end, true, coop_viewer );" },
-			{ "maps/blackout_code.gsc", "if ( level.player istouching( sleep_alert_trigger ) )",
-				"if ( maps\\_coop_blackout::any_touching( sleep_alert_trigger ) )" },
-			{ "maps/blackout_code.gsc", "if ( distance( level.player.origin, self.origin ) < 46 )",
-				"if ( maps\\_coop_blackout::nearest_player_dist( self.origin ) < 46 )" },
-			{ "maps/blackout_code.gsc", "if ( entity != level.player )",
-				"if ( !isplayer( entity ) )" },
-			{ "maps/blackout.gsc", "level.player.threatbias = -350;",
-				"maps\\_coop_blackout::players_threatbias( -350 );" },
-			{ "maps/blackout.gsc", "level.player.threatbias = 0;",
-				"maps\\_coop_blackout::players_threatbias( 0 );" },
-			{ "maps/blackout.gsc", "level.player.maxvisibledist = 2048;",
-				"maps\\_coop_blackout::players_maxvisibledist( 2048 );" },
-			{ "maps/blackout_code.gsc", "self setgoalpos( level.player.origin );",
-				"self setgoalpos( maps\\_coop_blackout::nearest_player_origin( self.origin ) );", true },
-			// Shock and Awe for two (maps/_coop_airlift.gsc): the other player rides in the cabin while the gunner is on the
-			// Mark 19, stands on the floor when he dismounts, the helicopter leaves only when both are out, the LZ gun and the
-			// last take-off wait for both (30 s)
-			{ "maps/airlift.gsc", "level.seaknight thread seaknight_fire_turret();",
-				"level.seaknight thread seaknight_fire_turret();\n"
-				"\tmaps\\_coop_airlift::ride_start();" },
-			{ "maps/airlift.gsc", "level notify ( \"player_dismounted_from_gun\" );",
-				"maps\\_coop_airlift::ride_end();\n"
-				"\tlevel notify ( \"player_dismounted_from_gun\" );" },
-			{ "maps/airlift.gsc", "while ( level.playerInSeaknight == true )",
-				"while ( maps\\_coop_airlift::anyone_in_seaknight() )", true },
-			{ "maps/airlift.gsc", "flag_set ( \"obj_get_on_mark_19_given\" );",
-				"flag_set ( \"obj_get_on_mark_19_given\" );\n"
-				"\tmaps\\_coop_airlift::wait_all_near( 400, 30 );" },
-			{ "maps/airlift.gsc", "flag_set( \"pilot_put_down_in_seaknight\" );",
-				"flag_set( \"pilot_put_down_in_seaknight\" );\n"
-				"\tmaps\\_coop_airlift::final_boarding();" },
-			// Game Over's ride for two (maps/_coop_jeepride.gsc): the other player rides on a seat beside player 1's, linked
-			// whenever player 1 is, and is put beside player 1 on the bridge
-			{ "maps/jeepride_code.gsc", "level.playerlinkmodel = model;",
-				"level.playerlinkmodel = model;\n"
-				"\t\tmaps\\_coop_jeepride::partner_seat( model );" },
-			{ "maps/jeepride_code.gsc", "level.player playerlinkto( level.playerlinkmodel, \"polySurface1\", influence );",
-				"level.player playerlinkto( level.playerlinkmodel, \"polySurface1\", influence );\n"
-				"\tmaps\\_coop_jeepride::partner_link( influence, false );" },
-			{ "maps/jeepride_code.gsc", "level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", influence );",
-				"level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", influence );\n"
-				"\tmaps\\_coop_jeepride::partner_link( influence, true );" },
-			{ "maps/jeepride_code.gsc", "level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", level.playerlinkinfluence );",
-				"level.player playerlinktodelta( level.playerlinkmodel, \"polySurface1\", level.playerlinkinfluence );\n"
-				"\t\tmaps\\_coop_jeepride::partner_link( level.playerlinkinfluence, true );" },
-			{ "maps/jeepride.gsc", "clear_all_vehicles_but_heros_and_hind();",
-				"clear_all_vehicles_but_heros_and_hind();\n"
-				"\tmaps\\_coop_jeepride::partner_to_bridge( bridge_startspot );" },
-			// Charlie Don't Surf's ride in (maps/_coop_armada.gsc): the other players ride the same Blackhawk and rope down
-			{ "maps/armada.gsc", "level.player_heli thread loadplayer( 3 );",
-				"level.player_heli thread loadplayer( 3 );\n"
-				"\tlevel.player_heli thread maps\\_coop_armada::ride_partners();" },
-			{ "maps/armada_anim.gsc", "rope unlink();",
-				"thread maps\\_coop_armada::rope_release( rope, tag, idleanim );" },
-			// the checkpoint after the drop once every player is down (the second match is in a commented-out block)
-			{ "maps/armada.gsc", "autosave_by_name( \"on_the_ground\" );",
-				"thread maps\\_coop_armada::autosave_on_ground();", true },
-			// the TV's broadcast while any player is near it; the trigger that ends the enemies' ignoring takes any player; the
-			// flashbang hint and its flag take any player's throw
-			{ "maps/armada_code.gsc", "while ( level.player istouching ( self ) )",
-				"while ( maps\\_coop_armada::any_touching( self ) )" },
-			{ "maps/armada.gsc", "thread flag_on_flash();",
-				"thread flag_on_flash();\n"
-				"\tlevel thread maps\\_coop_armada::level_qa();" },
-			{ "maps/armada.gsc", "if( other == level.player )",
-				"if( isplayer( other ) )" },
-			{ "maps/armada.gsc", "level.player notifyOnCommand( notifyName, command );",
-				"maps\\_coop_armada::players_notifyoncommand( notifyName, command );" },
-			{ "maps/armada_code.gsc", "level.player notifyOnCommand( \"player_flash\", \"-smoke\" );",
-				"maps\\_coop_armada::players_notifyoncommand( \"player_flash\", \"-smoke\" );" },
-			// Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
-			// the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
-			// every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
-			{ "maps/hunted.gsc", "while ( level.player istouching( volume ) )",
-				"while ( maps\\_coop_hunted::cellar_door_wait( volume ) )" },
-			{ "maps/hunted.gsc", "if ( !level.player istouching( volume ) )",
-				"if ( !maps\\_coop_hunted::any_player_touching( volume ) )" },
-			{ "maps/hunted.gsc", "tmp_array = array_add( tmp_array, level.player );",
-				"tmp_array = array_combine( tmp_array, level.players );" },
-			{ "maps/hunted.gsc", "if ( loop_count > ( 12 / 0.05 ) && !level.player istouching(volume) && !level.player istouching(volume2) )",
-				"if ( loop_count > ( 12 / 0.05 ) && maps\\_coop_hunted::any_player_outside( volume, volume2 ) )" },
-			{ "maps/hunted.gsc", "base_speed = 190;",
-				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_hunted::set_players_speed( player_speed, transition_time );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\tbase_speed = 190;" },
-			{ "maps/hunted.gsc", "level thread ac130_kill_player();",
-				"level thread maps\\_coop_hunted::ac130_kill_players();" },
-			{ "maps/hunted.gsc", "while( distance2d( level.player.origin, self.origin ) > 350 )",
-				"while( maps\\_coop_hunted::nearest_player_dist2d( self.origin ) > 350 )" },
-			// War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player; the tubes kill any player
-			{ "maps/launchfacility_b.gsc", "if ( count == allies.size )",
-				"if ( count == allies.size && maps\\_coop_common::players_in_or_brought( trigger, level.price, 30 ) )" },
-			{ "maps/launchfacility_b.gsc", "if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) )",
-				"if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) && maps\\_coop_common::players_in_or_brought( trigger, level.price, 60 ) )" },
-			{ "maps/launchfacility_b.gsc", "if ( level.player istouching( volume ) )",
-				"if ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tmaps\\_coop_warroom::tubes_kill( volume );\n"
-				"\t\treturn;\n"
-				"\t}\n"
-				"\tif ( level.player istouching( volume ) )" },
-			// the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
-			{ "maps/killhouse.gsc", "level notify ( \"rifleTraining_start\" );",
-				"level notify ( \"rifleTraining_start\" );\n"
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t{\n"
-				"\t\tthread maps\\_coop_killhouse::rifle_training();\n"
-				"\t\treturn;\n"
-				"\t}" },
-			// station one's targets take only player 1's hits (player 2 has his own at station two)
-			{ "maps/killhouse_code.gsc", "if ( ! ( level.player istouching ( stall ) ) )",
-				"if ( isdefined( level.players ) && level.players.size > 1 && ( !isdefined( attacker ) || attacker != level.player ) )\n"
-				"\t\t\t{\n"
-				"\t\t\t\tself.health = 1000;\n"
-				"\t\t\t\tcontinue;\n"
-				"\t\t\t}\n"
-				"\t\t\tif ( ! ( level.player istouching ( stall ) ) )" },
-			// Price's ship: one player after the other (the course loop runs each run for level.player), started from
-			// report_to_price right before its "thread cargoship_training();". The loop that runs is not killhouse.gsc's:
-			// IW3SP-MOD's scripts/killhouse/best_squad_record.gsc ReplaceFunc's it with its own copy (Gaz's squad record), so
-			// the loop's patches target that file; the same patches on killhouse.gsc keep a build without the override right
-			{ "maps/killhouse.gsc", "level.price animscripts\\shared::placeWeaponOn( level.price.weapon, \"right\" );",
-				"level.price animscripts\\shared::placeWeaponOn( level.price.weapon, \"right\" );\n"
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t\tthread maps\\_coop_killhouse::cargoship_turns();" },
-			{ "scripts/killhouse/best_squad_record.gsc", "\t\t\tthread maps\\killhouse::debrief();",
-				"\t\t\tthread maps\\_coop_killhouse::debrief_gate();" },
-			{ "scripts/killhouse/best_squad_record.gsc", "level.player UploadTime( 19, final_time );",
-				"if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )\n"
-				"\t\t\t\tlevel.player UploadTime( 19, final_time );" },
-			{ "maps/killhouse.gsc", "\t\t\tthread debrief();",
-				"\t\t\tthread maps\\_coop_killhouse::debrief_gate();" },
-			// Death from Above for two gunners (maps/_coop_ac130.gsc): each _ac130 function that is one player's (the gun, its HUD, FOV,
-			// thermal, ammo, fire, impacts) hands over to the co-op version when two players play it (not in the end credits)
-			{ "maps/_ac130.gsc", "level.player.ignoreme = true;",
-				"level.player.ignoreme = true;\n\tif ( maps\\_coop_ac130::coop_on() )\n\t\tmaps\\_coop_ac130::coop_init();" },
-			{ "maps/_ac130.gsc", "level.HUDItem = [];",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_overlay();\n\t\treturn;\n\t}\n\tlevel.HUDItem = [];" },
-			{ "maps/_ac130.gsc", "level.player playerLinkToDelta (level.ac130, \"tag_player\", 1.0, 65, 65, 40, 40 );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_attach();\n\t\treturn;\n\t}\n\tlevel.player playerLinkToDelta (level.ac130, \"tag_player\", 1.0, 65, 65, 40, 40 );" },
-			{ "maps/_ac130.gsc", "level.ac130_weapon = [];",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_change_weapons();\n\t\treturn;\n\t}\n\tlevel.ac130_weapon = [];" },
-			{ "maps/_ac130.gsc", "level.player waittill( \"weapon_fired\" );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t\t{\n\t\t\tmaps\\_coop_ac130::coop_weapon_fired();\n\t\t\treturn;\n\t\t}\n\t\tlevel.player waittill( \"weapon_fired\" );" },
-			{ "maps/_ac130.gsc", "level notify( \"setting_ammo\" );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_set_ammo();\n\t\treturn;\n\t}\n\tlevel notify( \"setting_ammo\" );" },
-			{ "maps/_ac130.gsc", "level.player notifyOnCommand( \"switch thermal\", \"+usereload\" );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_thermal();\n\t\treturn;\n\t}\n\tlevel.player notifyOnCommand( \"switch thermal\", \"+usereload\" );" },
-			{ "maps/_ac130.gsc", "level.ac130_nofire = newHudElem();",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t{\n\t\tmaps\\_coop_ac130::coop_nofire();\n\t\treturn;\n\t}\n\tlevel.ac130_nofire = newHudElem();" },
-			{ "maps/_ac130.gsc", "level.player waittill( \"projectile_impact\", weaponName, position, radius );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t\t{\n\t\t\tmaps\\_coop_ac130::coop_shot_fired();\n\t\t\treturn;\n\t\t}\n\t\tlevel.player waittill( \"projectile_impact\", weaponName, position, radius );" },
-			{ "maps/_ac130.gsc", "level.player shellshock( \"ac130\", duration );",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t\t\tmaps\\_coop_ac130::coop_shellshock( duration );\n\t\telse\n\t\t\tlevel.player shellshock( \"ac130\", duration );" },
-			{ "maps/_ac130.gsc", "thread blink_crosshairs_stop();",
-				"if ( maps\\_coop_ac130::coop_on() )\n\t\tthread maps\\_coop_ac130::coop_crosshairs_stop();\n\telse\n\t\tthread blink_crosshairs_stop();" },
-			// kills, friendly fire, the church and the civilians count for both gunners
-			{ "maps/_ac130.gsc", "attacker != level.player",
-				"!isplayer( attacker )", true },
-			{ "maps/_ac130.gsc", "attacker == level.player",
-				"isplayer( attacker )", true },
-			{ "maps/ac130_code.gsc", "attacker != level.player",
-				"!isplayer( attacker )", true },
-			{ "maps/ac130_code.gsc", "attacker == level.player",
-				"isplayer( attacker )", true },
-			// every level: player 2's kills and team kills count like player 1's (friendly fire fails the mission for both)
-			{ "maps/_friendlyfire.gsc", "if ( attacker == level.player )",
-				"if ( isplayer( attacker ) )" },
-			{ "maps/_friendlyfire.gsc", "( owner == level.player )",
-				"( isplayer( owner ) )" },
-			// shared trigger loops that assumed level.player touched them (player 2 fires triggers now): ambience and fog follow player 1
-			// (a trigger player 2 enters left "progress" undefined: script error); lookat / cansee triggers test the player who entered
-			// (_load.gsc has CRLF line ends: a two-line anchor needs CR LF)
-			{ "maps/_ambient.gsc", "assertEx( other == level.player, \"Non - player entity touched an ambient trigger.\" );",
-				"if ( other != level.player )\n\t\t\tcontinue;", true },
-			{ "maps/_load.gsc", "assertEx( other == level.player, \"Non-player entity touched a trigger_fog.\" );",
-				"if ( other != level.player )\n\t\t\tcontinue;" },
-			{ "maps/_load.gsc", "assertEx( other == level.player, \"trigger_lookat currently only supports looking from the player\" );\r\n\t\twhile ( level.player istouching( trigger ) )",
-				"while ( other istouching( trigger ) )" },
-			{ "maps/_load.gsc", "assertEx( other == level.player, \"trigger_cansee currently only supports looking from the player\" );\r\n\t\t\r\n\t\twhile ( level.player istouching( trigger ) )",
-				"while ( other istouching( trigger ) )" },
-			// The Coup for two (maps/_coop_coup.gsc): player 2 a second captive whose PC shows player 1's camera all level (coopspectate),
-			// linked to the same rigs; blackouts, hit, rumble and depth of field on both
-			{ "maps/coup.gsc", "level.player EnableInvulnerability();",
-				"level.player EnableInvulnerability();\n\tmaps\\_coop_coup::coop_captives();" },
-			{ "maps/coup.gsc", "level.player playerlinkto( playerview, \"tag_player\", 1, 45, 45, 30, 30 );",
-				"level.player playerlinkto( playerview, \"tag_player\", 1, 45, 45, 30, 30 );\n\tmaps\\_coop_coup::coop_share_view( playerview, 45, 45, 30, 30 );", true },
-			{ "maps/coup.gsc", "level.player playerlinkto( playerview, \"tag_player\", 1, 0, 0, 0, 0 );",
-				"level.player playerlinkto( playerview, \"tag_player\", 1, 0, 0, 0, 0 );\n\tmaps\\_coop_coup::coop_share_view( playerview, 0, 0, 0, 0 );", true },
-			{ "maps/coup.gsc", "level.player playerlinktodelta( playerview, \"tag_player\", 1, 150, 150, 45, 45 );",
-				"level.player playerlinktodelta( playerview, \"tag_player\", 1, 150, 150, 45, 45 );\n\tmaps\\_coop_coup::coop_share_view_delta( playerview, 150, 150, 45, 45 );" },
-			{ "maps/coup.gsc", "origin.angles = level.player GetPlayerAngles();",
-				"origin.angles = level.player GetPlayerAngles();\n\tmaps\\_coop_coup::coop_carexit_partners( origin );" },
-			{ "maps/coup.gsc", "level.player shellshock( \"coup_blackout1\", 8 );",
-				"maps\\_coop_coup::coop_shellshock_all( \"coup_blackout1\", 8 );" },
-			{ "maps/coup.gsc", "level.player shellshock( \"coup_blackout2\", 8 );",
-				"maps\\_coop_coup::coop_shellshock_all( \"coup_blackout2\", 8 );" },
-			{ "maps/coup.gsc", "level.player shellshock( \"coup_blackout3\", 8 );",
-				"maps\\_coop_coup::coop_shellshock_all( \"coup_blackout3\", 8 );" },
-			{ "maps/coup.gsc", "level.player freezeControls( true );",
-				"maps\\_coop_coup::coop_freeze_all( true );" },
-			{ "maps/coup.gsc", "level.player freezeControls( false );",
-				"maps\\_coop_coup::coop_freeze_all( false );" },
-			{ "maps/coup.gsc", "level.player PlayRumbleOnEntity( \"grenade_rumble\" );",
-				"maps\\_coop_coup::coop_rumble_all( \"grenade_rumble\" );" },
-			{ "maps/coup.gsc", "level.player PlayRumbleOnEntity( \"damage_light\" );",
-				"maps\\_coop_coup::coop_rumble_all( \"damage_light\" );", true },
-			{ "maps/coup_anim.gsc", "level.player PlayRumbleOnEntity( \"grenade_rumble\" );",
-				"maps\\_coop_coup::coop_rumble_all( \"grenade_rumble\" );", true },
-			{ "maps/coup_anim.gsc", "level.player shellshock( \"coup_death\", 10 );",
-				"maps\\_coop_coup::coop_shellshock_all( \"coup_death\", 10 );" },
-			{ "maps/coup_anim.gsc", "level.player doDamage( damage, level.player.origin );",
-				"maps\\_coop_coup::coop_hit_damage_all();" },
-			{ "maps/coup_code.gsc", "level.player setDepthOfField(",
-				"maps\\_coop_coup::coop_dof_partners();\n\tlevel.player setDepthOfField(" },
-			// Crew Expendable for two (maps/_coop_cargoship.gsc): the package, the explosion, the run on the sinking ship, the jump
-			// the Blackhawk ride and fast-rope: player 2 rides and ropes down with player 1
-			{ "maps/mo_fastrope.gsc", "playerWeaponTake();",
-				"playerWeaponTake();\n\tthread maps\\_coop_cargoship::coop_fastrope_partners( self );" },
-			{ "maps/cargoship.gsc", "jumptoInit();",
-				"jumptoInit();\n\tmaps\\_coop_cargoship::coop_cs_init();" },
-			{ "maps/cargoship.gsc", "while( distance( guy.origin, level.player.origin ) > 700 )",
-				"while( distance( guy.origin, maps\\_coop_cargoship::coop_nearest( guy.origin ).origin ) > 700 )" },
-			{ "maps/cargoship.gsc", "array_thread( level.heroes3, ::escape_heroes2 );",
-				"maps\\_coop_cargoship::coop_heroes2();" },
-			{ "maps/cargoship.gsc", "while( distance( level.player.origin, price.origin ) > 490 )",
-				"while( distance( maps\\_coop_cargoship::coop_nearest( price.origin ).origin, price.origin ) > 490 )" },
-			{ "maps/cargoship.gsc", "level.player freezeControls(true);",
-				"if ( maps\\_coop_cargoship::coop_on() )\n\t{\n\t\tmaps\\_coop_cargoship::coop_end_rescue();\n\t\treturn;\n\t}\n\tlevel.player freezeControls(true);" },
-			{ "maps/cargoship.gsc", "if( distance( level.player.origin, price.origin ) < 512 )",
-				"if( maps\\_coop_cargoship::coop_last_quakes( price ) )" },
-			{ "maps/cargoship.gsc", "jump = getent( \"escape_player_jump\", \"targetname\" );",
-				"if ( maps\\_coop_cargoship::coop_on() )\n\t{\n\t\tmaps\\_coop_cargoship::coop_end_jump();\n\t\treturn;\n\t}\n\tjump = getent( \"escape_player_jump\", \"targetname\" );" },
-			{ "maps/cargoship.gsc", "nojump = getent( \"escape_player_nojump\", \"targetname\" );",
-				"if ( maps\\_coop_cargoship::coop_on() )\n\t{\n\t\tmaps\\_coop_cargoship::coop_end_nojump();\n\t\treturn;\n\t}\n\tnojump = getent( \"escape_player_nojump\", \"targetname\" );" },
-			{ "maps/cargoship_code.gsc", "if( distance(level.player.origin, self.origin) < 700 )",
-				"if( maps\\_coop_cargoship::coop_escape_event_players( self ) )" },
-			{ "maps/cargoship_code.gsc", "earthquake(0.25, .75, level.player.origin, 1024);",
-				"maps\\_coop_cargoship::coop_quake_all( 0.25, .75, 1024 );", true },
-			{ "maps/cargoship_code.gsc", "level.player PlayRumbleOnEntity( \"tank_rumble\" );",
-				"maps\\_coop_cargoship::coop_rumble_all( \"tank_rumble\" );", true },
-			{ "maps/cargoship_code.gsc", "level.player allowsprint( false );",
-				"maps\\_coop_cargoship::coop_allowsprint_all( false );" },
-			{ "maps/cargoship_code.gsc", "level.player thread escape_quake();",
-				"maps\\_coop_cargoship::coop_escape_quakes();" },
-			{ "maps/cargoship_code.gsc", "thread escape_shellshock_vision();",
-				"if ( maps\\_coop_cargoship::coop_on() )\n\t{\n\t\tmaps\\_coop_cargoship::coop_escape_shellshock();\n\t\treturn;\n\t}\n\tthread escape_shellshock_vision();" },
-			{ "maps/cargoship_code.gsc", "while( level.player istouching( trig ) )",
-				"while( maps\\_coop_cargoship::coop_any_touching( trig ) )" },
-			// a hero in the Seaknight (escape_heroes_rescue done): Gaz catches player 2 only once he is aboard
-			{ "maps/cargoship.gsc", "heli thread anim_generic_loop(self, idle, \"tag_detach\", stop );",
-				"self.coop_boarded = true;\n\t\theli thread anim_generic_loop(self, idle, \"tag_detach\", stop );" },
-			// the heroes hold the line by the nearest player; their single-file order needs self.position, which the level's own "end"
-			// start point never sets (script error also with one player, fatal with developer 1): skipped until it is set
-			{ "maps/cargoship_code.gsc", "self.dist = distance( self.origin, level.player.origin );",
-				"self.dist = distance( self.origin, maps\\_coop_cargoship::coop_nearest( self.origin ).origin );" },
-			{ "maps/cargoship_code.gsc", "self escape_heroes_holdtheline_run_or_walk_asone( order );",
-				"if ( !isdefined( self.position ) )\n\t\t\tcontinue;\n\t\tself escape_heroes_holdtheline_run_or_walk_asone( order );" },
-			// the dog takedown (maps/_coop_dog.gsc): a dog after player 2 runs the game's player sequence with him (his own view rig,
-			// hint and melee window); player 1's rig, hint and HUD-off are his PC's only; both bodies play the AI's attacked anims
-			{ "animscripts/dog_combat.gsc", "self meleeStruggleVsAI();",
-				"{\n\t\tif ( isplayer( self.enemy ) )\n\t\t\tself maps\\_coop_dog::coop_dog_attack_player();\n\t\telse\n\t\t\tself meleeStruggleVsAI();\n\t}" },
-			{ "animscripts/dog_combat.gsc", "playerView hide();",
-				"playerView hide();\n\tplayerView coopshowonlyto( 0 );" },
-			{ "animscripts/dog_combat.gsc", "level.player_view PlayerView_Show();",
-				"level.player_view PlayerView_Show();\n\tlevel.player thread maps\\_coop_dog::coop_dog_body( level.player_view );" },
-			{ "animscripts/dog_combat.gsc", "setsaveddvar( \"hud_drawhud\", 0 );",
-				"level.player coopsetsaveddvar( \"hud_drawhud\", 0 );" },
-			{ "animscripts/dog_combat.gsc", "setsaveddvar( \"hud_drawhud\", 1 );",
-				"level.player coopsetsaveddvar( \"hud_drawhud\", 1 );" },
-			{ "animscripts/dog_combat.gsc", "level.dogHintElem = maps\\_hud_util::createFontString( \"default\", 2 );",
-				"level.player coophudnext();\n\tlevel.dogHintElem = maps\\_hud_util::createFontString( \"default\", 2 );" },
-			{ "animscripts/dog_combat.gsc", "thread dog_death_hud();",
-				"if ( level.player coopdowned() )\n\t{\n\t\tlevel.player.specialDeath = undefined;\n\t\tlevel.player enableHealthShield( true );\n\t\treturn;\n\t}\n\tthread dog_death_hud();" },
-			{ "animscripts/dog_combat.gsc", "self clearanim( %player_view_dog_knockdown, 0.1 );",
-				"if ( level.player coopdowned() )\n\t\t{\n\t\t\tlevel.player setcandamage( true );\n\t\t\tlevel.player unlink();\n\t\t\tlevel.player showViewModel();\n\t\t\tlevel.player.syncedMeleeTarget = undefined;\n\t\t\tlevel.player allowLean( true );\n\t\t\tlevel.player freezeControls( false );\n\t\t\tlevel.player.attacked_by_dog = undefined;\n\t\t\tsetdvar( \"coop_dog_seq0\", \"down\" );\n\t\t\tself.inSeq = undefined;\n\t\t\tlevel.player_view delete();\n\t\t\treturn;\n\t\t}\n\t\tself clearanim( %player_view_dog_knockdown, 0.1 );" },
-			{ "animscripts/dog_combat.gsc", "self.melee_able_timer = gettime();",
-				"self.melee_able_timer = gettime();\n\tsetdvar( \"coop_dog_window0\", \"open\" ); // QA trace" },
-			{ "animscripts/dog_init.gsc", "if ( isdefined( self.enemy ) && self.enemy == level.player )",
-				"if ( isdefined( self.enemy ) && isplayer( self.enemy ) )" },
-			// stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
-			{ "maps/_stealth_logic.gsc", "return level.player getstance();",
-				"return self getstance();" },
-			{ "maps/_stealth_logic.gsc", "if( other == level.player ||",
-				"if( isplayer( other ) ||" },
-			{ "maps/_stealth_logic.gsc", "enemy = level.player;",
-				"enemy = maps\\_coop_stealth::coop_nearest( self.origin );" },
-			{ "maps/_stealth_behavior.gsc", "self.favoriteenemy = level.player;",
-				"self.favoriteenemy = maps\\_coop_stealth::coop_nearest( self.origin );", true },
-			{ "maps/_stealth_behavior.gsc", "target = level.player;",
-				"target = maps\\_coop_stealth::coop_nearest( self.origin );" },
-			{ "maps/blackout_code.gsc", "level.player thread stealth_ai();",
-				"maps\\_coop_stealth::coop_stealth_players();" },
-			{ "maps/icbm.gsc", "level.player thread stealth_ai();",
-				"maps\\_coop_stealth::coop_stealth_players();" },
-			{ "maps/scoutsniper.gsc", "level.player thread stealth_ai();",
-				"maps\\_coop_stealth::coop_stealth_players();" },
-			{ "maps/blackout_code.gsc", "level.player._stealth_move_detection_cap = 100;",
-				"maps\\_coop_stealth::coop_detection_cap( 100 );" },
-			{ "maps/scoutsniper.gsc", "level.player stealth_friendly_movespeed_scale_set(",
-				"maps\\_coop_stealth::coop_movespeed_scale_set(", true },
-			{ "maps/scoutsniper.gsc", "level.player stealth_friendly_movespeed_scale_default()",
-				"maps\\_coop_stealth::coop_movespeed_scale_default()", true },
-			{ "maps/scoutsniper_code.gsc", "level.player stealth_friendly_movespeed_scale_set(",
-				"maps\\_coop_stealth::coop_movespeed_scale_set(", true },
-			{ "maps/scoutsniper_code.gsc", "level.player stealth_friendly_movespeed_scale_default()",
-				"maps\\_coop_stealth::coop_movespeed_scale_default()", true },
-			{ "maps/scoutsniper.gsc", "level.player._stealth_move_detection_cap = 0;",
-				"maps\\_coop_stealth::coop_detection_cap( 0 );" },
-			{ "maps/scoutsniper.gsc", "level.player._stealth_move_detection_cap = undefined;",
-				"maps\\_coop_stealth::coop_detection_cap( undefined );" },
-			{ "maps/scoutsniper.gsc", "trig = getent( \"graveyard_inside_church_trig\", \"targetname\" );",
-				"if ( isdefined( level.players ) && level.players.size > 1 )\n\t{\n\t\tself maps\\_coop_stealth::coop_hind_spot_enemy();\n\t\treturn;\n\t}\n\ttrig = getent( \"graveyard_inside_church_trig\", \"targetname\" );" },
-			{ "maps/scoutsniper.gsc", "level.player thread player_noprone_water();",
-				"if ( isdefined( level.players ) )\n\t{\n\t\tfor ( coop_i = 0; coop_i < level.players.size; coop_i++ )\n\t\t\tlevel.players[ coop_i ] thread player_noprone_water();\n\t}\n\telse\n\t\tlevel.player thread player_noprone_water();" },
-			// scoutsniper player_noprone_water runs on each player (threaded per player above): its body on self
-			{ "maps/scoutsniper_code.gsc", "level.player allowprone( false );",
-				"self allowprone( false );" },
-			{ "maps/scoutsniper_code.gsc", "while( level.player istouching( water ) )",
-				"while( self istouching( water ) )" },
-			{ "maps/scoutsniper_code.gsc", "level.player allowprone( true );",
-				"self allowprone( true );" },
-			{ "maps/scoutsniper_code.gsc", "distancesquared( level.player.origin, level.price.origin )",
-				"distancesquared( maps\\_coop_stealth::coop_nearest( level.price.origin ).origin, level.price.origin )", true },
-			// QA helpers of the co-op training level (dvars only: idle unless a test sets coop_qa_kh)
-			{ "maps/killhouse.gsc", "thread clear_hints_on_mission_fail();",
-				"thread clear_hints_on_mission_fail();\n"
-				"\tif ( isdefined( level.players ) && level.players.size > 1 )\n"
-				"\t\tthread maps\\_coop_killhouse::coop_kh_qa();" },
-			{ "maps/killhouse.gsc", "level.player UploadTime( 19, final_time );",
-				"if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )\n"
-				"\t\t\t\tlevel.player UploadTime( 19, final_time );" },
+			std::string script;     // maps/_ac130.gsc
+			std::string func;
+			std::string withScript; // maps/_coop_ac130.gsc
+			std::string withFunc;
+			std::string where;
 		};
+
+		std::vector<Replacement> replacements;
+		std::set<std::string> loadedScripts; // read through FindScriptRawfile since the last scripts shutdown (co-op only)
+
+		bool ParseReplace(const std::string& line, const std::string& script, const std::string& where)
+		{
+			// "@replace func maps\module::func"
+			std::istringstream in(line.substr(std::strlen("@replace ")));
+			std::string func, with, extra;
+			in >> func >> with >> extra;
+			const size_t sep = with.find("::");
+			if (func.empty() || sep == std::string::npos || !extra.empty())
+				return false;
+			Replacement r;
+			r.script = script;
+			r.func = func;
+			r.withScript = with.substr(0, sep) + ".gsc";
+			std::replace(r.withScript.begin(), r.withScript.end(), '\\', '/');
+			r.withFunc = with.substr(sep + 2);
+			r.where = where;
+			replacements.push_back(std::move(r));
+			return true;
+		}
+
+
+		void LoadTextPatches()
+		{
+			textPatchesLoaded = true;
+			textPatches.clear();
+			replacements.clear();
+			const std::filesystem::path root = "cod4coop/patches";
+			std::error_code ec;
+			if (!std::filesystem::is_directory(root, ec))
+			{
+				Coop::Log("script patches: no folder %s: the game's scripts get no text patches", root.generic_string().c_str());
+				return;
+			}
+			std::vector<std::filesystem::path> files;
+			for (const auto& e : std::filesystem::recursive_directory_iterator(root, ec))
+			{
+				if (e.is_regular_file() && e.path().extension() == ".patch")
+					files.push_back(e.path());
+			}
+			std::sort(files.begin(), files.end());
+			int count = 0, errors = 0;
+			for (const auto& path : files)
+			{
+				std::string script = std::filesystem::relative(path, root, ec).generic_string();
+				script.resize(script.size() - std::strlen(".patch"));
+				std::ifstream f(path, std::ios::binary);
+				std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+				const std::string file = path.generic_string();
+				enum { Outside, Anchor, With } mode = Outside;
+				TextPatch cur;
+				std::vector<std::string> anchorLines, withLines;
+				int lineNo = 0;
+				size_t pos = 0;
+				while (pos <= data.size())
+				{
+					size_t eol = data.find('\n', pos);
+					if (eol == std::string::npos)
+						eol = data.size();
+					std::string line = data.substr(pos, eol - pos);
+					pos = eol + 1;
+					lineNo++;
+					if (!line.empty() && line.back() == '\r')
+						line.pop_back();
+					if (mode == Outside)
+					{
+						if (line == "@find" || line == "@find all")
+						{
+							cur = TextPatch{};
+							cur.all = line == "@find all";
+							cur.where = file + ":" + std::to_string(lineNo);
+							anchorLines.clear();
+							withLines.clear();
+							mode = Anchor;
+						}
+						else if (line.rfind("@replace ", 0) == 0)
+						{
+							if (!ParseReplace(line, script, file + ":" + std::to_string(lineNo)))
+							{
+								Coop::Log("script patches: %s:%d: not \"@replace <function> <maps\\module::function>\"", file.c_str(), lineNo);
+								errors++;
+							}
+						}
+						else if (!line.empty() && line[0] != '#' && line.find_first_not_of(" \t") != std::string::npos)
+						{
+							Coop::Log("script patches: %s:%d: a line outside @find ... @end that is not a comment", file.c_str(), lineNo);
+							errors++;
+						}
+					}
+					else if (line == "@with" && mode == Anchor)
+						mode = With;
+					else if (line == "@end" && mode == With)
+					{
+						for (size_t i = 0; i < anchorLines.size(); i++)
+							cur.anchor += (i ? "\n" : "") + anchorLines[i];
+						for (size_t i = 0; i < withLines.size(); i++)
+							cur.replacement += (i ? "\n" : "") + withLines[i];
+						if (cur.anchor.empty())
+						{
+							Coop::Log("script patches: %s: an empty anchor, patch skipped", cur.where.c_str());
+							errors++;
+						}
+						else
+						{
+							textPatches[script].push_back(std::move(cur));
+							count++;
+						}
+						mode = Outside;
+					}
+					else if (!line.empty() && line[0] == '@')
+					{
+						Coop::Log("script patches: %s:%d: \"%s\" out of place, the patch from %s is skipped", file.c_str(), lineNo, line.c_str(), cur.where.c_str());
+						errors++;
+						mode = Outside;
+					}
+					else if (mode == Anchor)
+						anchorLines.push_back(line);
+					else if (mode == With)
+						withLines.push_back(line);
+				}
+				if (mode != Outside)
+				{
+					Coop::Log("script patches: %s: the patch from %s has no @end, skipped", file.c_str(), cur.where.c_str());
+					errors++;
+				}
+			}
+			Coop::Log("script patches: %d text patch(es) for %zu game script(s), %zu function replacement(s) from %s%s", count, textPatches.size(), replacements.size(), root.generic_string().c_str(),
+				errors ? " (WITH ERRORS, see above)" : "");
+		}
+
+		// Finds anchor in text from pos; a '\n' in the anchor matches "\r\n" or "\n". Returns npos or the start, *len = the matched length.
+		size_t FindAnchor(const std::string& text, const std::string& anchor, size_t from, size_t* len)
+		{
+			const size_t nl = anchor.find('\n');
+			const std::string first = anchor.substr(0, nl);
+			for (size_t at = text.find(first, from); at != std::string::npos; at = text.find(first, at + 1))
+			{
+				size_t t = at + first.size();
+				size_t a = first.size();
+				bool ok = true;
+				while (ok && a < anchor.size())
+				{
+					// anchor[a] == '\n' here
+					if (t < text.size() && text[t] == '\r' && t + 1 < text.size() && text[t + 1] == '\n')
+						t += 2;
+					else if (t < text.size() && text[t] == '\n')
+						t += 1;
+					else
+					{
+						ok = false;
+						break;
+					}
+					a++;
+					const size_t next = anchor.find('\n', a);
+					const size_t segLen = (next == std::string::npos ? anchor.size() : next) - a;
+					if (text.compare(t, segLen, anchor, a, segLen) != 0)
+						ok = false;
+					t += segLen;
+					a += segLen;
+				}
+				if (ok)
+				{
+					*len = t - at;
+					return at;
+				}
+			}
+			return std::string::npos;
+		}
 
 		// The mod's own scripts: cod4coop/scripts/<name> in the game folder (e.g. maps/_coop.gsc), served before the fastfiles.
 		std::unordered_map<std::string, std::unique_ptr<Patched>> ownScripts;
@@ -848,28 +456,84 @@ namespace Components
 
 		int ApplyTextPatches(const char* name, std::string& text)
 		{
+			if (!textPatchesLoaded)
+				LoadTextPatches();
+			const auto it = textPatches.find(name);
+			if (it == textPatches.end())
+				return 0;
 			int n = 0;
-			for (const auto& p : textPatches)
+			for (const auto& p : it->second)
 			{
-				if (std::strcmp(p.file, name))
-					continue;
-				const size_t at = text.find(p.anchor);
+				size_t len = 0;
+				const size_t at = FindAnchor(text, p.anchor, 0, &len);
 				if (p.all && at != std::string::npos)
 				{
-					for (size_t pos = at; pos != std::string::npos; pos = text.find(p.anchor, pos + std::strlen(p.replacement)))
-						text.replace(pos, std::strlen(p.anchor), p.replacement);
+					// (the next match is searched after the replacement, so a replacement that holds the anchor is not patched again)
+					for (size_t pos = at; pos != std::string::npos; pos = FindAnchor(text, p.anchor, pos + p.replacement.size(), &len))
+						text.replace(pos, len, p.replacement);
 					n++;
 					continue;
 				}
-				if (at == std::string::npos || text.find(p.anchor, at + 1) != std::string::npos)
+				size_t len2 = 0;
+				if (at == std::string::npos || FindAnchor(text, p.anchor, at + 1, &len2) != std::string::npos)
 				{
-					Coop::Log("script patch %s: anchor \"%s\" %s, patch NOT applied", name, p.anchor, at == std::string::npos ? "not found" : "found twice");
+					Coop::Log("script patch %s (%s): anchor \"%s\" %s, patch NOT applied", name, p.where.c_str(), p.anchor.c_str(),
+						at == std::string::npos ? "not found" : "found twice");
 					continue;
 				}
-				text.replace(at, std::strlen(p.anchor), p.replacement);
+				text.replace(at, len, p.replacement);
 				n++;
 			}
 			return n;
+		}
+
+		void RegisterReplacements()
+		{
+			Coop::Log("script replace: scripts compiled (co-op %d, %zu script(s) read since the last shutdown)", Coop::LoadingTwoPlayers() ? 1 : 0,
+				loadedScripts.size());
+			if (!Coop::LoadingTwoPlayers())
+				return;
+			if (!textPatchesLoaded)
+				LoadTextPatches();
+			// A savegame load reads no script through FindScriptRawfile (the compiled scripts come back with the save, run
+			// rf_resume: "0 script(s) read" and still the co-op scripts run): then every replacement is tried, and a handle of 0
+			// means the script is not in this level.
+			const bool fromSave = loadedScripts.empty();
+			int n = 0;
+			for (const auto& r : replacements)
+			{
+				if (!fromSave && !loadedScripts.contains(r.script))
+					continue; // not in this level
+				const std::string a = r.script.substr(0, r.script.size() - 4), b = r.withScript.substr(0, r.withScript.size() - 4);
+				const int from = Game::Scr_GetFunctionHandle(a.c_str(), r.func.c_str());
+				if (fromSave && !from)
+					continue; // (not in this level)
+				// The co-op module may be one that nothing else in this level calls (sniperescape: no patch of its scripts calls
+				// maps\_coop_radiation, so the compiler never loaded it, run rework1): load it here, as IW3SP-MOD loads its own
+				// scripts at this point (GSC::LoadScript). Its compiled code is then part of the level's scripts and of its saves.
+				if (from && !fromSave && !loadedScripts.contains(r.withScript))
+				{
+					if (!Game::Scr_LoadScript(b.c_str()))
+					{
+						Coop::Log("script replace %s (%s): %s did not load, %s NOT replaced", r.script.c_str(), r.where.c_str(), r.withScript.c_str(), r.func.c_str());
+						continue;
+					}
+					Coop::Log("script replace: loaded %s for %s::%s", r.withScript.c_str(), a.c_str(), r.func.c_str());
+				}
+				// (a savegame holds the compiled code of the level it was taken in, which loaded the module as above; a save from
+				// another version of the mod's scripts is refused by the game: "saved with different script files")
+				const int to = from ? Game::Scr_GetFunctionHandle(b.c_str(), r.withFunc.c_str()) : 0;
+				if (!from || !to)
+				{
+					Coop::Log("script replace %s (%s): no function %s, NOT replaced", r.script.c_str(), r.where.c_str(),
+						!from ? (a + "::" + r.func).c_str() : (b + "::" + r.withFunc).c_str());
+					continue;
+				}
+				ScriptExtension::Replace(Game::scrVarPub->programBuffer + from, Game::scrVarPub->programBuffer + to);
+				n++;
+			}
+			if (n)
+				Coop::Log("script replace: %d function(s) of the game's scripts run co-op versions%s", n, fromSave ? " (scripts from the savegame)" : "");
 		}
 
 		int CountFreeVars(DWORD base);
@@ -894,6 +558,8 @@ namespace Components
 				}
 				return Game::DB_FindXAssetHeader(type, name);
 			}
+			if (name)
+				loadedScripts.insert(name);
 			if (name)
 			{
 				if (const RawFile* own = OwnScript(name))
@@ -932,6 +598,17 @@ namespace Components
 
 			const auto* raw = static_cast<const RawFile*>(header.data);
 			std::string text(raw->buffer ? raw->buffer : "");
+			// QA: every script's text as the game loads it in cod4coop/original/<name> when COD4COOP_DUMP is set (the input of
+			// tools/qa/check_patches.py, which checks the patches without the game; game code: it stays on this PC)
+			{
+				char dumpOrig[8] = {};
+				if (GetEnvironmentVariableA("COD4COOP_DUMP", dumpOrig, sizeof(dumpOrig)) && dumpOrig[0] == '1')
+				{
+					const std::string out = std::string("cod4coop/original/") + name;
+					std::filesystem::create_directories(std::filesystem::path(out).parent_path());
+					std::ofstream(out, std::ios::binary) << text;
+				}
+			}
 			const int n = PatchGetEntPlayer(text);
 			// before the text patches: their replacements may hold player-1-only checks on purpose (killhouse station one)
 			const int a = onlyGetEnt ? 0 : PatchAttackerChecks(name, text);
@@ -987,9 +664,65 @@ namespace Components
 		return n;
 	}
 
+	const std::string& CoopScripts::FilesHash()
+	{
+		static std::string hash;
+		if (!hash.empty())
+			return hash;
+		std::uint64_t h = 1469598103934665603ULL;
+		auto mix = [&h](const char* data, size_t n)
+		{
+			for (size_t i = 0; i < n; i++)
+			{
+				h ^= static_cast<std::uint8_t>(data[i]);
+				h *= 1099511628211ULL;
+			}
+		};
+		int files = 0;
+		for (const char* dir : { "cod4coop/scripts", "cod4coop/patches" })
+		{
+			std::error_code ec;
+			std::vector<std::string> names;
+			for (const auto& e : std::filesystem::recursive_directory_iterator(dir, ec))
+			{
+				if (!e.is_regular_file())
+					continue;
+				const std::string rel = std::string(dir) + "/" + std::filesystem::relative(e.path(), dir, ec).generic_string();
+				if (std::string_view(dir) == "cod4coop/patches" && e.path().extension() != ".patch")
+					continue; // (the README is not the mod's behaviour)
+				names.push_back(rel);
+			}
+			std::sort(names.begin(), names.end());
+			for (const auto& name : names)
+			{
+				std::ifstream f(name, std::ios::binary);
+				std::string data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+				// line ends do not count: a git checkout on Windows has CRLF where the repo and the release archives have LF, and
+				// neither the script compiler nor the patch loader sees a difference
+				data.erase(std::remove(data.begin(), data.end(), '\r'), data.end());
+				mix(name.c_str(), name.size() + 1);
+				mix(data.c_str(), data.size() + 1);
+				files++;
+			}
+		}
+		hash = Utils::String::VA("%016llx", static_cast<unsigned long long>(h));
+		Coop::Log("co-op files: %d script and patch file(s), hash %s", files, hash.c_str());
+		return hash;
+	}
+
 	void CoopScripts::Install()
 	{
 		Utils::Hook(0x54A653, FindScriptRawfile, HOOK_CALL).install()->quick();
+
+		// @replace lines: registered after each compile of a level's scripts (GSC::LoadScriptsFromFastFiles runs at the end of
+		// GScr_LoadScripts, for a new level and a savegame load alike); IW3SP-MOD clears its map at a scripts shutdown
+		GSC::OnScriptsLoaded(RegisterReplacements);
+		Events::OnScriptsShutdown([](int clearScripts)
+		{
+			Coop::Log("script replace: scripts shutdown (clear %d, %zu script(s) read)", clearScripts, loadedScripts.size());
+			if (clearScripts)
+				loadedScripts.clear();
+		});
 
 		// QA: how close a level is to the script VM's variable limits (sniperescape in co-op stopped loading on them)
 		Command::Add("coop_scrvars", []

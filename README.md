@@ -91,9 +91,13 @@ compiles every push (`.github/workflows/build.yml`) and publishes every push to 
 - `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), players, bodies, last stand, engine hooks (`Coop`), the
   text patches of the game's scripts (`CoopScripts`), the QA runner (`CoopQA`).
 - `cod4coop/scripts/maps/_coop*.gsc`: the co-op scripts (bodies, last stand, one module per reworked mission or system).
+- `cod4coop/patches/<script>.patch`: what a session changes in the game's own scripts, one file per game script: anchors with
+  one-line hooks into the co-op scripts, and `@replace` lines for game functions that run a co-op version (format and
+  checking: [cod4coop/patches/README.md](cod4coop/patches/README.md)). `tools/qa/check_patches.py` checks them without the
+  game (CI runs it on every push), and against the game's own scripts on a PC that has the game.
 - `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/subset_win1251.py` cuts a font for `cod4coop/fonts`).
 
-No game files are in this repository: the mod patches the game's scripts as they load.
+No game files are in this repository: the mod patches the game's scripts in memory as they load, in a co-op session only.
 
 ## Tests
 

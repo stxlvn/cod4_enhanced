@@ -482,3 +482,32 @@ coop_dog_body( view )
 	self.coop_scene_anim = undefined;
 	setdvar( "coop_dog_body" + self.coop_index, "done" );
 }
+
+// self = player 1's view rig in the dog's knockdown (dog_combat's player sequence): player 1 went down in it (the last stand)
+// instead of dying: the sequence's own clean-up for a player who lives, the rig deleted; true = the sequence ends here
+coop_dog_release_downed()
+{
+	if ( !level.player coopdowned() )
+		return false;
+	level.player setcandamage( true );
+	level.player unlink();
+	level.player showViewModel();
+	level.player.syncedMeleeTarget = undefined;
+	level.player allowLean( true );
+	level.player freezeControls( false );
+	level.player.attacked_by_dog = undefined;
+	setdvar( "coop_dog_seq0", "down" );
+	self.inSeq = undefined;
+	level.player_view delete();
+	return true;
+}
+
+// player 1 went down instead of dying to the dog: no dog death screen, the health shield back; true = skip the death HUD
+coop_dog_spare_downed()
+{
+	if ( !level.player coopdowned() )
+		return false;
+	level.player.specialDeath = undefined;
+	level.player enableHealthShield( true );
+	return true;
+}

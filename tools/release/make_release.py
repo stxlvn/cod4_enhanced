@@ -5,7 +5,7 @@
 Needs build/bin/Release/game.dll (see the README) and the official IW3SP-MOD v4.1.5 release zip
 (https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip, checked by SHA-256 here).
 Writes, each with a <name>.sha256 file next to it:
-- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,fonts,ui_raw}, README.txt, LICENSE;
+- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw}, README.txt, LICENSE;
 - <out>/cod4_enhanced-<version>-full.zip: the IW3SP-MOD zip's files byte for byte, its game.dll as
   game.dll.iw3sp_mod-4.1.5, then this mod's files, README_cod4_enhanced.txt and LICENSE_cod4_enhanced.txt.
 README text: tools/release/README.txt with {VERSION}, {COMMIT}, {NOTE}, {INSTALL_EN}, {INSTALL_RU}. A version that starts
@@ -45,7 +45,7 @@ def sha256(data):
 
 def mod_files():
     out = [("game.dll", os.path.join(REPO, "build", "bin", "Release", "game.dll"))]
-    for sub in ("scripts", "fonts", "ui_raw"):
+    for sub in ("scripts", "patches", "fonts", "ui_raw"):
         base = os.path.join(REPO, "cod4coop", sub)
         for dirpath, dirnames, names in os.walk(base):
             dirnames.sort()

@@ -1,0 +1,14 @@
+# Co-op patches of the game's maps/_stealth_behavior.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find all
+self.favoriteenemy = level.player;
+@with
+self.favoriteenemy = maps\_coop_stealth::coop_nearest( self.origin );
+@end
+
+@find
+target = level.player;
+@with
+target = maps\_coop_stealth::coop_nearest( self.origin );
+@end

@@ -1,0 +1,80 @@
+# Co-op patches of the game's maps/coup.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# The Coup for two (maps/_coop_coup.gsc): player 2 a second captive whose PC shows player 1's camera all level (coopspectate),
+# linked to the same rigs; blackouts, hit, rumble and depth of field on both
+@find
+level.player EnableInvulnerability();
+@with
+level.player EnableInvulnerability();
+	maps\_coop_coup::coop_captives();
+@end
+
+@find all
+level.player playerlinkto( playerview, "tag_player", 1, 45, 45, 30, 30 );
+@with
+level.player playerlinkto( playerview, "tag_player", 1, 45, 45, 30, 30 );
+	maps\_coop_coup::coop_share_view( playerview, 45, 45, 30, 30 );
+@end
+
+@find all
+level.player playerlinkto( playerview, "tag_player", 1, 0, 0, 0, 0 );
+@with
+level.player playerlinkto( playerview, "tag_player", 1, 0, 0, 0, 0 );
+	maps\_coop_coup::coop_share_view( playerview, 0, 0, 0, 0 );
+@end
+
+@find
+level.player playerlinktodelta( playerview, "tag_player", 1, 150, 150, 45, 45 );
+@with
+level.player playerlinktodelta( playerview, "tag_player", 1, 150, 150, 45, 45 );
+	maps\_coop_coup::coop_share_view_delta( playerview, 150, 150, 45, 45 );
+@end
+
+@find
+origin.angles = level.player GetPlayerAngles();
+@with
+origin.angles = level.player GetPlayerAngles();
+	maps\_coop_coup::coop_carexit_partners( origin );
+@end
+
+@find
+level.player shellshock( "coup_blackout1", 8 );
+@with
+maps\_coop_coup::coop_shellshock_all( "coup_blackout1", 8 );
+@end
+
+@find
+level.player shellshock( "coup_blackout2", 8 );
+@with
+maps\_coop_coup::coop_shellshock_all( "coup_blackout2", 8 );
+@end
+
+@find
+level.player shellshock( "coup_blackout3", 8 );
+@with
+maps\_coop_coup::coop_shellshock_all( "coup_blackout3", 8 );
+@end
+
+@find
+level.player freezeControls( true );
+@with
+maps\_coop_coup::coop_freeze_all( true );
+@end
+
+@find
+level.player freezeControls( false );
+@with
+maps\_coop_coup::coop_freeze_all( false );
+@end
+
+@find
+level.player PlayRumbleOnEntity( "grenade_rumble" );
+@with
+maps\_coop_coup::coop_rumble_all( "grenade_rumble" );
+@end
+
+@find all
+level.player PlayRumbleOnEntity( "damage_light" );
+@with
+maps\_coop_coup::coop_rumble_all( "damage_light" );
+@end

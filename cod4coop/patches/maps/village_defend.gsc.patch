@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/village_defend.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Heat's rescue Sea Knight for two (maps/_coop_board.gsc): each boards on his own, the take-off waits for both
+@find
+trigger.radius = 27.731134;
+@with
+trigger.radius = 27.731134;
+	if ( isdefined( level.players ) && level.players.size > 1 ) { maps\_coop_board::heat_rescue( trigger ); return; }
+@end

@@ -1,0 +1,56 @@
+# Co-op patches of the game's maps/cargoship_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Crew Expendable for two (maps/_coop_cargoship.gsc): the package, the explosion, the run on the sinking ship, the jump
+# the Blackhawk ride and fast-rope: player 2 rides and ropes down with player 1
+@find
+if( distance(level.player.origin, self.origin) < 700 )
+@with
+if( maps\_coop_cargoship::coop_escape_event_players( self ) )
+@end
+
+@find all
+earthquake(0.25, .75, level.player.origin, 1024);
+@with
+maps\_coop_cargoship::coop_quake_all( 0.25, .75, 1024 );
+@end
+
+@find all
+level.player PlayRumbleOnEntity( "tank_rumble" );
+@with
+maps\_coop_cargoship::coop_rumble_all( "tank_rumble" );
+@end
+
+@find
+level.player allowsprint( false );
+@with
+maps\_coop_cargoship::coop_allowsprint_all( false );
+@end
+
+@find
+level.player thread escape_quake();
+@with
+maps\_coop_cargoship::coop_escape_quakes();
+@end
+
+@replace escape_shellshock maps\_coop_cargoship::coop_escape_shellshock
+
+@find
+while( level.player istouching( trig ) )
+@with
+while( maps\_coop_cargoship::coop_any_touching( trig ) )
+@end
+
+# the heroes hold the line by the nearest player; their single-file order needs self.position, which the level's own "end"
+# start point never sets (script error also with one player, fatal with developer 1): skipped until it is set
+@find
+self.dist = distance( self.origin, level.player.origin );
+@with
+self.dist = distance( self.origin, maps\_coop_cargoship::coop_nearest( self.origin ).origin );
+@end
+
+@find
+self escape_heroes_holdtheline_run_or_walk_asone( order );
+@with
+if ( !isdefined( self.position ) ) continue;
+		self escape_heroes_holdtheline_run_or_walk_asone( order );
+@end

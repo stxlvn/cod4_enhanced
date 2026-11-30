@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
+#include "CoopScripts.hpp"
 
 #include <unordered_set>
 
@@ -31,7 +32,8 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x1F; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from
+		constexpr int PROTOCOL = 0x20; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1371,12 +1373,25 @@ namespace Components
 			if (role == CoopNet::ROLE_HOST && cmd == "coopConnect")
 			{
 				int proto = 0;
-				in >> proto;
+				std::string files;
+				in >> proto >> files;
 				if (proto != PROTOCOL)
 				{
+					Coop::Log("net: coopConnect from %s with protocol %d (here %d): refused", Addr(from), proto, PROTOCOL);
 					peer = from;
 					havePeer = true;
 					SendOOB("coopReject COOP_WRONGPROTOCOL");
+					havePeer = false;
+					return;
+				}
+				// both PCs run the level's scripts with the same patches, or they desync
+				if (files != CoopScripts::FilesHash())
+				{
+					Coop::Log("net: coopConnect from %s with other co-op files (hash %s, here %s): refused", Addr(from), files.c_str(),
+						CoopScripts::FilesHash().c_str());
+					peer = from;
+					havePeer = true;
+					SendOOB("coopReject COOP_WRONGFILES");
 					havePeer = false;
 					return;
 				}
@@ -1499,6 +1514,12 @@ namespace Components
 				Coop::Log("net: %s %s from %s", cmd.c_str(), reason.c_str(), Addr(from));
 				if (cmd == "coopDis" && CoopNet::Active())
 					EndSession(nullptr, "The other player left the co-op game.", reason.empty() ? "COOP_LEFT" : reason);
+				// another version of the mod on the host: stop asking (it refuses every time) and say why
+				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted &&
+					(reason == "COOP_WRONGFILES" || reason == "COOP_WRONGPROTOCOL"))
+					EndSession(nullptr, reason == "COOP_WRONGFILES" ?
+						"The host has other co-op script files: both players need the same version of the mod." :
+						"The host has another version of the mod: both players need the same version.", reason);
 				return;
 			}
 		}
@@ -1676,7 +1697,7 @@ namespace Components
 				if (!accepted && now - lastConnectSend > 500)
 				{
 					lastConnectSend = now;
-					SendOOB(Utils::String::VA("coopConnect %d", PROTOCOL));
+					SendOOB(Utils::String::VA("coopConnect %d %s", PROTOCOL, CoopScripts::FilesHash().c_str()));
 				}
 				// loaded = the session's level runs here with both players spawned
 				const bool loaded = launched && LevelRunning() && Coop::Players() == 2 && Coop::Entity(1)[0xA8];

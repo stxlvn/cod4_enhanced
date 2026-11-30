@@ -37,6 +37,11 @@ timeout):
 powershell -ExecutionPolicy Bypass -File tools\qa\run_batch.ps1 -Pairs save_down,reload_cmds -Tag mytest
 ```
 
+Other agents or tools running games on the same PC: `-PortBase 28980` moves both copies off the usual UDP 28960/28961,
+and `COD4COOP_QA_LOCK=<a folder path>` makes every pair take that folder as a lock (the folder is created, someone else's is
+waited for and taken over only when it is older than 3 hours and none of the games in `COD4COOP_QA_OTHER_GAMES`, default
+`iw4x-sp,iw4sp`, ran for 2 minutes: another tool may hold it over a long queue). Use the same folder as the other tools' lock.
+
 Evidence goes to `qa-out\logs\batch\<tag>\` (each copy's `coop.log` and `console.log`) and `qa-out\shots\batch\<tag>\`
 (the frames the test took). `run_test.ps1` runs one copy or one pair directly (`-Dirs a,b -QA host.txt,partner.txt`).
 After each run it prints:
@@ -59,6 +64,14 @@ python -I tools\qa\survey_report.py qa-out\logs\batch\survey
 
 `sh tools/qa/savestate.sh` lists the save files of the copies' profile; run it before and after a test: a co-op session
 may change files under `save/coop` only.
+
+## The script patches without the game
+
+`python -I tools/qa/check_patches.py` checks `cod4coop/patches` in a second: the file format, every `maps\_coop*::function`
+that a patch or a co-op script calls, and the co-op side of every `@replace`. With the game's scripts it checks every anchor
+too: run any test with `COD4COOP_DUMP=1` set (the survey loads every level), then
+`python -I tools/qa/check_patches.py --original D:\coop-test\cod4-a\cod4coop\original --compare D:\coop-test\cod4-a\cod4coop\patched`
+(the second folder proves the checker patched exactly what the game did). Details: [cod4coop/patches/README.md](../cod4coop/patches/README.md).
 
 ## Step files
 

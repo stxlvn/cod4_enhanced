@@ -34,6 +34,12 @@ jobs:
           fetch-depth: 0
           lfs: false
 
+      # the patch files of the game's scripts, the calls into the co-op scripts and @replace's co-op side (the anchors need
+      # the game's scripts, which are not here: tools/qa/check_patches.py --original on a PC with the game)
+      - name: Check the script patches
+        if: matrix.configuration == 'Release'
+        run: python -I tools/qa/check_patches.py
+
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
 

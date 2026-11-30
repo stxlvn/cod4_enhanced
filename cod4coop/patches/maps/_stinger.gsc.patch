@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/_stinger.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the Stinger's lock-on and "stinger_fired" for every player (maps/_coop_stinger.gsc; hunted, scoutsniper): Hunted's
+# endless Stinger comes back after anyone's shot, the helicopters react to anyone's
+@find
+thread StingerToggleLoop();
+@with
+thread maps\_coop_stinger::start_players(); return;
+@end

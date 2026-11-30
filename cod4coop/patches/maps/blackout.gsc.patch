@@ -1,0 +1,39 @@
+# Co-op patches of the game's maps/blackout.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Blackout's evac Blackhawk for two (maps/_coop_blackout.gsc): each player jumps in on his own (second rig beside the
+# first), the take-off waits for both (at most 30 s, then the late one is seated)
+@find
+thread player_jumps_into_heli();
+@with
+if ( maps\_coop_blackout::coop_on() ) { maps\_coop_blackout::evac( blackhawk, model, heli_rescue_trigger, blackhawk_node ); return; }
+	thread player_jumps_into_heli();
+@end
+
+# Blackout's farmhouse and overlook for two (maps/_coop_blackout.gsc): the lights go out when both are at the door
+# (at most 60 s), the flashlight guy fires at the nearest player he can hit, the overlook's mortars follow any
+# player's scope, the chess guys notice the nearer player, the sleeping guy's light check and the damage flag take
+# any player, the enemies sent at the player go for the nearer one
+@find
+flag_wait( "player_at_blackout_door" );
+@with
+flag_wait( "player_at_blackout_door" );
+	maps\_coop_blackout::door_wait();
+@end
+
+@find
+level.player.threatbias = -350;
+@with
+maps\_coop_blackout::players_threatbias( -350 );
+@end
+
+@find
+level.player.threatbias = 0;
+@with
+maps\_coop_blackout::players_threatbias( 0 );
+@end
+
+@find
+level.player.maxvisibledist = 2048;
+@with
+maps\_coop_blackout::players_maxvisibledist( 2048 );
+@end

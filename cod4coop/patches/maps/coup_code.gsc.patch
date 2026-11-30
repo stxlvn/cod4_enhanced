@@ -1,0 +1,10 @@
+# Co-op patches of the game's maps/coup_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# The Coup for two (maps/_coop_coup.gsc): player 2 a second captive whose PC shows player 1's camera all level (coopspectate),
+# linked to the same rigs; blackouts, hit, rumble and depth of field on both
+@find
+level.player setDepthOfField(
+@with
+maps\_coop_coup::coop_dof_partners();
+	level.player setDepthOfField(
+@end

@@ -250,3 +250,11 @@ players_setthreatbiasgroup( group )
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ] setthreatbiasgroup( group );
 }
+
+// every player threads func, a level's function written for level.player whose body uses self (scoutsniper's
+// player_noprone_water)
+players_thread( func )
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread [[ func ]]();
+}

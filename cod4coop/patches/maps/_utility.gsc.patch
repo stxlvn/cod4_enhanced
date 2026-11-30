@@ -1,0 +1,17 @@
+# Co-op patches of the game's maps/_utility.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# radio for every player (maps/_coop_common.gsc): radio_dialogue's emitter is linked to level.player; each player gets
+# his own, each seen by its own PC only (one line, one subtitle per PC)
+@find
+level.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );
+@with
+if ( isdefined( level.players ) && level.players.size > 1 ) { level.player_radio_emitter maps\_coop_common::radio_line( level.scr_radio[ msg ] ); return; }
+	level.player_radio_emitter play_sound_on_tag( level.scr_radio[ msg ], undefined, true );
+@end
+
+@find
+level.player_radio_emitter delete();
+@with
+level.player_radio_emitter delete();
+	maps\_coop_common::radio_partners_stop();
+@end

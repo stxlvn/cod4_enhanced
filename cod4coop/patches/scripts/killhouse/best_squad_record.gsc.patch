@@ -1,0 +1,18 @@
+# Co-op patches of the game's scripts/killhouse/best_squad_record.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Price's ship: one player after the other (the course loop runs each run for level.player), started from
+# report_to_price right before its "thread cargoship_training();". The loop that runs is not killhouse.gsc's:
+# IW3SP-MOD's scripts/killhouse/best_squad_record.gsc ReplaceFunc's it with its own copy (Gaz's squad record), so
+# the loop's patches target that file; the same patches on killhouse.gsc keep a build without the override right
+@find
+			thread maps\killhouse::debrief();
+@with
+			thread maps\_coop_killhouse::debrief_gate();
+@end
+
+@find
+level.player UploadTime( 19, final_time );
+@with
+if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )
+				level.player UploadTime( 19, final_time );
+@end

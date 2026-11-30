@@ -216,6 +216,9 @@ namespace Components
 			}
 
 		}, false);
+
+		for (const auto& callback : ScriptsLoadedCallbacks)
+			callback();
 	}
 
 	void __declspec(naked) GSC::GScr_LoadScripts_Stub()

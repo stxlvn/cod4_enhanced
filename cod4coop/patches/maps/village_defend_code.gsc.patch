@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/village_defend_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Heat's rescue Sea Knight for two (maps/_coop_board.gsc): each boards on his own, the take-off waits for both
+@find
+flag_wait( "all_real_friendlies_on_board" );
+@with
+flag_wait( "all_real_friendlies_on_board" );
+		if ( isdefined( level.players ) && level.players.size > 1 ) maps\_coop_board::heat_wait_all_boarded();
+@end

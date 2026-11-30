@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/armada_anim.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Charlie Don't Surf's ride in (maps/_coop_armada.gsc): the other players ride the same Blackhawk and rope down
+@find
+rope unlink();
+@with
+thread maps\_coop_armada::rope_release( rope, tag, idleanim );
+@end

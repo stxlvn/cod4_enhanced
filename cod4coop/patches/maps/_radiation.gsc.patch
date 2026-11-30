@@ -1,0 +1,4 @@
+# Co-op patches of the game's maps/_radiation.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# radiation for every player (maps/_coop_radiation.gsc; scoutsniper, sniperescape): own dose, shock, Geiger, black-out, death
+@replace main maps\_coop_radiation::main

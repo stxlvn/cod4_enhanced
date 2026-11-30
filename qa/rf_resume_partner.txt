@@ -1,0 +1,16 @@
+# game.dll's @replace after a savegame load, partner side (see rf_resume_host.txt): connects; the save to load comes in coopLaunch.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+wait 4000
+coop_connect 127.0.0.1:28960
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 17000
+logdvar coop_qa_rf
+coop_status
+screenshotJPEG
+wait 8000
+coop_status
+quit

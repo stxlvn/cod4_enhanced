@@ -1,0 +1,42 @@
+# Co-op patches of the game's maps/bog_a.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# The Bog's Javelin for two (maps/_coop_bog.gsc): a second Javelin beside the first, "has / fires the Javelin" for any
+# player, the objective on the roof while anyone carries one, each player hands his in at the shanty run
+@find
+jav thread add_jav_glow( "overpass_baddies_flee" );
+@with
+jav thread add_jav_glow( "overpass_baddies_flee" );
+	if ( maps\_coop_bog::coop_on() ) jav maps\_coop_bog::second_javelin();
+@end
+
+# (QA steps of the Javelin scene, maps/_coop_bog.gsc qa_bog: idle unless a test sets coop_qa_bog)
+@find
+maps\_javelin::init();
+@with
+maps\_javelin::init();
+	level thread maps\_coop_bog::qa_bog();
+@end
+
+@find
+shanty_run_trigger thread shanty_run_drop_weapon();
+@with
+if ( maps\_coop_bog::coop_on() ) shanty_run_trigger thread maps\_coop_bog::shanty_run_drop_weapons(); else
+		shanty_run_trigger thread shanty_run_drop_weapon();
+@end
+
+@find
+level.player.threatbias = -450;
+@with
+level.player.threatbias = -450;
+	if ( isdefined( level.player2 ) ) level.player2.threatbias = -450;
+@end
+
+# The Bog's other scenes for two (maps/_coop_bog.gsc): the rush punishment kills the player who rushed, the ZPU's
+# detonator does nothing while the other player is inside its blast and "do it" waits for both out, the C4 hint follows
+# the detonator's holder, the final building's MGs aim at the nearest standing player, the tank briefing waits for both
+@find
+flag_wait( "ambush_player" );
+@with
+flag_wait( "ambush_player" );
+	if ( maps\_coop_bog::coop_on() ) { maps\_coop_bog::player_gets_ambushed(); return; }
+@end

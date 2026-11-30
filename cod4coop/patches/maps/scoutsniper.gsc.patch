@@ -1,0 +1,53 @@
+# Co-op patches of the game's maps/scoutsniper.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# radiation for every player (maps/_coop_radiation.gsc; scoutsniper, sniperescape): own dose, shock, Geiger, black-out, death
+@find
+array_thread( getentarray( "fake_radiation", "targetname" ), ::fake_radiation );
+@with
+if ( isdefined( level.players ) && level.players.size > 1 ) array_thread( getentarray( "fake_radiation", "targetname" ), maps\_coop_radiation::fake_radiation ); else
+		array_thread( getentarray( "fake_radiation", "targetname" ), ::fake_radiation );
+@end
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find
+level.player thread stealth_ai();
+@with
+maps\_coop_stealth::coop_stealth_players();
+@end
+
+@find all
+level.player stealth_friendly_movespeed_scale_set(
+@with
+maps\_coop_stealth::coop_movespeed_scale_set(
+@end
+
+@find all
+level.player stealth_friendly_movespeed_scale_default()
+@with
+maps\_coop_stealth::coop_movespeed_scale_default()
+@end
+
+@find
+level.player._stealth_move_detection_cap = 0;
+@with
+maps\_coop_stealth::coop_detection_cap( 0 );
+@end
+
+@find
+level.player._stealth_move_detection_cap = undefined;
+@with
+maps\_coop_stealth::coop_detection_cap( undefined );
+@end
+
+@find
+trig = getent( "graveyard_inside_church_trig", "targetname" );
+@with
+if ( isdefined( level.players ) && level.players.size > 1 ) { self maps\_coop_stealth::coop_hind_spot_enemy(); return; }
+	trig = getent( "graveyard_inside_church_trig", "targetname" );
+@end
+
+@find
+level.player thread player_noprone_water();
+@with
+maps\_coop_common::players_thread( ::player_noprone_water );
+@end

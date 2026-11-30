@@ -1,0 +1,27 @@
+# Co-op patches of the game's maps/_ambient.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# ambient sound triggers (_ambient.gsc, three loops): player 2 touching one ran the loop for level.player, who was not in
+# it: "progress" stayed undefined, "progress > cap" was a script error (run bog3 bog_tank: with developer 1 every script
+# stopped). In a session they follow player 1 alone, as before for player 1 (each PC's own ambience: TODO).
+# (the game's _ambient.gsc has no assertEx after the waittill, unlike the dumped dev copy: anchor on the waittill; and
+# "progress" undefined, a player who left the trigger in the frame it fired (a teleport), takes the outer ambience)
+@find all
+self waittill( "trigger", other );
+@with
+self waittill( "trigger", other ); if ( isdefined( level.players ) && level.players.size > 1 && other != level.player ) continue;
+@end
+
+@find
+if ( progress > cap )
+@with
+if ( isdefined( progress ) && progress > cap )
+@end
+
+# shared trigger loops that assumed level.player touched them (player 2 fires triggers now): ambience and fog follow player 1
+# (a trigger player 2 enters left "progress" undefined: script error); lookat / cansee triggers test the player who entered
+# (_load.gsc has CRLF line ends: a two-line anchor needs CR LF)
+@find all
+assertEx( other == level.player, "Non - player entity touched an ambient trigger." );
+@with
+if ( other != level.player ) continue;
+@end

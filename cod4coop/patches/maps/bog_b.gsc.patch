@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/bog_b.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
+@find
+level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
+@with
+maps\_coop_common::local_sound_partners( soundAlias );
+	level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
+@end

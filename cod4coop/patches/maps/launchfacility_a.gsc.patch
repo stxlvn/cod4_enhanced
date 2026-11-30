@@ -1,0 +1,10 @@
+# Co-op patches of the game's maps/launchfacility_a.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# All In's rope at the end for two (maps/_coop_allin.gsc): each player hooks up himself (the second on a second rope
+# beside the first), the fade waits for both, a late one is hooked up after 20 s
+@find
+trigRappel waittill("trigger");
+@with
+if ( maps\_coop_allin::coop_on() ) { maps\_coop_allin::rappel_all( trigRappel, rappelObjModel, player_node, eRope ); return; }
+	trigRappel waittill("trigger");
+@end

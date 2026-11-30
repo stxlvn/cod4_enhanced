@@ -1,0 +1,15 @@
+# Co-op patches of the game's maps/armada_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the TV's broadcast while any player is near it; the trigger that ends the enemies' ignoring takes any player; the
+# flashbang hint and its flag take any player's throw
+@find
+while ( level.player istouching ( self ) )
+@with
+while ( maps\_coop_armada::any_touching( self ) )
+@end
+
+@find
+level.player notifyOnCommand( "player_flash", "-smoke" );
+@with
+maps\_coop_armada::players_notifyoncommand( "player_flash", "-smoke" );
+@end

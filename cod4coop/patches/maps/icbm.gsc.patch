@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/icbm.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find
+level.player thread stealth_ai();
+@with
+maps\_coop_stealth::coop_stealth_players();
+@end

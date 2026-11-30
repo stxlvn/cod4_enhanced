@@ -1,0 +1,41 @@
+# Co-op patches of the game's maps/killhouse.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the training level for two (maps/_coop_killhouse.gsc): Gaz's range at two stations at once
+@find
+level notify ( "rifleTraining_start" );
+@with
+level notify ( "rifleTraining_start" );
+	if ( isdefined( level.players ) && level.players.size > 1 ) { thread maps\_coop_killhouse::rifle_training(); return; }
+@end
+
+# Price's ship: one player after the other (the course loop runs each run for level.player), started from
+# report_to_price right before its "thread cargoship_training();". The loop that runs is not killhouse.gsc's:
+# IW3SP-MOD's scripts/killhouse/best_squad_record.gsc ReplaceFunc's it with its own copy (Gaz's squad record), so
+# the loop's patches target that file; the same patches on killhouse.gsc keep a build without the override right
+@find
+level.price animscripts\shared::placeWeaponOn( level.price.weapon, "right" );
+@with
+level.price animscripts\shared::placeWeaponOn( level.price.weapon, "right" );
+	if ( isdefined( level.players ) && level.players.size > 1 ) thread maps\_coop_killhouse::cargoship_turns();
+@end
+
+@find
+			thread debrief();
+@with
+			thread maps\_coop_killhouse::debrief_gate();
+@end
+
+# QA helpers of the co-op training level (dvars only: idle unless a test sets coop_qa_kh)
+@find
+thread clear_hints_on_mission_fail();
+@with
+thread clear_hints_on_mission_fail();
+	if ( isdefined( level.players ) && level.players.size > 1 ) thread maps\_coop_killhouse::coop_kh_qa();
+@end
+
+@find
+level.player UploadTime( 19, final_time );
+@with
+if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )
+				level.player UploadTime( 19, final_time );
+@end

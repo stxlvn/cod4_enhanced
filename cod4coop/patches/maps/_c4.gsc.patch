@@ -1,0 +1,28 @@
+# Co-op patches of the game's maps/_c4.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# C4 (_c4.gsc: killhouse, bog_a, icbm, launchfacility_a/b, village_assault): the player who plants the last charge of a
+# target gets the detonator, and the charges go off on his "detonate" (was level.player's whoever planted)
+@find
+self.trigger waittill( "trigger" );
+@with
+self.trigger waittill( "trigger", coop_planter ); if ( !isdefined( coop_planter ) || !isplayer( coop_planter ) ) coop_planter = level.player; c4_target.coop_planter = coop_planter;
+@end
+
+@find
+level.player switch_to_detonator();
+@with
+{ c4_target.coop_detonator = c4_target.coop_planter; c4_target.coop_detonator switch_to_detonator(); }
+@end
+
+# (a target with a safe radius, The Bog's ZPU: no blast while the other player is inside it, maps/_coop_common.gsc)
+@find
+level.player waittill( "detonate" );
+@with
+while ( !isdefined( c4_target.coop_detonator ) ) wait 0.05; c4_target.coop_detonator maps\_coop_common::c4_wait_detonate( c4_target );
+@end
+
+@find all
+level.player thread remove_detonator();
+@with
+coop_det = maps\_coop_common::c4_detonator_of( c4_target ); coop_det thread remove_detonator();
+@end

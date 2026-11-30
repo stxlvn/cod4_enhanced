@@ -1,0 +1,20 @@
+# game.dll's @replace after a savegame load in a new session (rf_native_host.txt for the mechanism), pair, host side (partner: rf_resume_partner.txt): resume2's coop_resume, then rfnat must give "nat_d". The host runs
+# coop_resume (this PC's save\coop\progress.txt): coopLaunch carries the save and its tag, both PCs load their own copy
+# ("net: continuing from the checkpoint <tag>"), no WARNING about another tag, both confirm the loaded game (menu type 5); both players must stand where they stood at the
+# checkpoint (resume1's last coop_status), the level time after the tag's, and the state hash must stay equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+wait 2000
+coop_resume
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 15000
+coopqaset coop_qa_cmd rfnat 0
+wait 1500
+logdvar coop_qa_rf
+coop_status
+screenshotJPEG
+wait 6000
+coop_status
+quit

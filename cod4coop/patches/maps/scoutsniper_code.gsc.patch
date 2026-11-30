@@ -1,0 +1,47 @@
+# Co-op patches of the game's maps/scoutsniper_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the Stinger's lock-on and "stinger_fired" for every player (maps/_coop_stinger.gsc; hunted, scoutsniper): Hunted's
+# endless Stinger comes back after anyone's shot, the helicopters react to anyone's
+@find all
+level.player waittill( "stinger_fired" );
+@with
+maps\_coop_stinger::any_fired();
+@end
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find all
+level.player stealth_friendly_movespeed_scale_set(
+@with
+maps\_coop_stealth::coop_movespeed_scale_set(
+@end
+
+@find all
+level.player stealth_friendly_movespeed_scale_default()
+@with
+maps\_coop_stealth::coop_movespeed_scale_default()
+@end
+
+# scoutsniper player_noprone_water runs on each player (threaded per player above): its body on self
+@find
+level.player allowprone( false );
+@with
+self allowprone( false );
+@end
+
+@find
+while( level.player istouching( water ) )
+@with
+while( self istouching( water ) )
+@end
+
+@find
+level.player allowprone( true );
+@with
+self allowprone( true );
+@end
+
+@find all
+distancesquared( level.player.origin, level.price.origin )
+@with
+distancesquared( maps\_coop_stealth::coop_nearest( level.price.origin ).origin, level.price.origin )
+@end

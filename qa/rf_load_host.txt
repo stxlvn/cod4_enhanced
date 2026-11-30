@@ -1,0 +1,20 @@
+# Does IW3SP-MOD's ReplaceFunc survive a savegame load? Pair, host side (partner: rf_load_partner.txt), killhouse.
+# rftest replaces maps\_coop::qa_rf_a by qa_rf_b (coop_qa_rf "b"); a checkpoint, then player 1 dies: both PCs load it
+# (death reload); rfcall calls qa_rf_a again: "call_b" = the replacement held after the load, "call_a" = it was lost.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 3000
+coopqaset coop_qa_cmd rftest 0
+wait 1500
+logdvar coop_qa_rf
+coopqaset coop_qa_cmd autosave 0 rf1
+wait 6000
+logdvar coop_qa_lastsave
+kill
+wait 14000
+coop_status
+coopqaset coop_qa_cmd rfcall 0
+wait 2000
+logdvar coop_qa_rf
+quit

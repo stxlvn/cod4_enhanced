@@ -1,0 +1,14 @@
+# Co-op patches of the game's maps/_friendlyfire.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# every level: player 2's kills and team kills count like player 1's (friendly fire fails the mission for both)
+@find
+if ( attacker == level.player )
+@with
+if ( isplayer( attacker ) )
+@end
+
+@find
+( owner == level.player )
+@with
+( isplayer( owner ) )
+@end

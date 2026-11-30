@@ -1,0 +1,12 @@
+# Co-op patches of the game's maps/bog_a_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# (QA steps of the Javelin scene, maps/_coop_bog.gsc qa_bog: idle unless a test sets coop_qa_bog)
+@replace player_has_javelin maps\_coop_bog::any_player_has_javelin
+
+@replace player_fires_javelin maps\_coop_bog::any_player_fires_javelin
+
+@find
+assertex( weapons.size < 2, "Somehow level had 2 javelins" );
+@with
+if ( maps\_coop_bog::coop_on() ) { maps\_coop_bog::dropped_javelin_objective( org ); return; }
+@end

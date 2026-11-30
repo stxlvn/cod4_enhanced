@@ -12,5 +12,6 @@ for d in ${COD4COOP_DIRS:-/d/coop-test/cod4-a /d/coop-test/cod4-b}; do
 	cp "$DLL" "$d/game.dll" && echo "deployed to $d"
 	# the menus folder is replaced whole, so a menu file the mod no longer has does not stay behind
 	rm -rf "$d/cod4coop/ui_raw"
-	mkdir -p "$d/cod4coop" && cp -r "$REPO/cod4coop/scripts" "$REPO/cod4coop/fonts" "$REPO/cod4coop/ui_raw" "$d/cod4coop/" && echo "scripts, fonts and menus to $d"
+	mkdir -p "$d/cod4coop" && rm -rf "$d/cod4coop/patches"
+	cp -r "$REPO/cod4coop/scripts" "$REPO/cod4coop/fonts" "$REPO/cod4coop/ui_raw" "$REPO/cod4coop/patches" "$d/cod4coop/" && echo "scripts, patches, fonts and menus to $d"
 done

@@ -1,0 +1,19 @@
+# game.dll's @replace (cod4coop/patches/maps/_coop.gsc.patch: maps\_coop::qa_rf_c runs qa_rf_d in a session), pair, host side
+# (partner: rf_native_partner.txt), killhouse: rfnat must give coop_qa_rf "nat_d" in the new level and again after a death
+# reload (player 1 killed, both PCs load the last save).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 3000
+coopqaset coop_qa_cmd rfnat 0
+wait 1500
+logdvar coop_qa_rf
+coopqaset coop_qa_rf cleared
+wait 1000
+kill
+wait 14000
+coop_status
+coopqaset coop_qa_cmd rfnat 0
+wait 2000
+logdvar coop_qa_rf
+quit

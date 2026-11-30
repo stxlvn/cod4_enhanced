@@ -1,0 +1,25 @@
+# Radiation for every player in One Shot, One Kill (sniperescape: _coop_radiation is loaded only through the @replace of maps/_radiation.gsc main(), which game.dll loads itself, run rework1), pair, host side (rad_host.txt for the checks; partner: rad_se_partner.txt).
+# intro, player 2 is put inside the first radiation volume (QA radzone); player 1 stays at the start. coop_rad0 must stay 0,
+# coop_rad1 must climb (rate > 25 = shell shock + Geiger + black-out pulses on the partner's PC only); frames of both PCs.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+coop_host sniperescape
+waitlevel 24000
+god
+coopqaset coop_qa_cmd radzone 0 1
+wait 1000
+waitdvar coop_qa_radzone _ 100
+wait 7000
+waitdvar coop_rad0 _ 100
+waitdvar coop_rad1 _ 100
+screenshotJPEG
+wait 8000
+waitdvar coop_rad0 _ 100
+waitdvar coop_rad1 _ 100
+screenshotJPEG
+coop_status
+wait 1000
+coop_stop
+wait 2000
+quit

@@ -1,0 +1,70 @@
+# Co-op patches of the game's maps/hunted.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the Stinger's lock-on and "stinger_fired" for every player (maps/_coop_stinger.gsc; hunted, scoutsniper): Hunted's
+# endless Stinger comes back after anyone's shot, the helicopters react to anyone's
+@find all
+level.player waittill( "stinger_fired" );
+@with
+maps\_coop_stinger::any_fired();
+@end
+
+@find
+stinger = spawn( "weapon_stinger", stinger_origin );
+@with
+stinger = spawn( "weapon_stinger", stinger_origin );
+		setdvar( "coop_qa_infspawn", gettime() ); // (QA: the endless Stinger lies there again)
+@end
+
+@find
+stinger waittill( "trigger", dude, oldweapon );
+@with
+stinger waittill( "trigger", dude, oldweapon );
+		setdvar( "coop_qa_infstinger", "taken" ); // (QA: the endless Stinger was taken)
+@end
+
+@find
+level.player endon( "stinger_fired" );
+@with
+level endon( "coop_stinger_fired" );
+@end
+
+# Hunted for two (maps/_coop_hunted.gsc): the cellar door's clip waits for every player inside, the doorway pusher and
+# the squad's wait take any player, the straggler attack starts when any player is still outside; walking speed for
+# every player; the AC-130 strike's kill zones per player; the dazed enemies react to the nearest player
+@find
+while ( level.player istouching( volume ) )
+@with
+while ( maps\_coop_hunted::cellar_door_wait( volume ) )
+@end
+
+@find
+if ( !level.player istouching( volume ) )
+@with
+if ( !maps\_coop_hunted::any_player_touching( volume ) )
+@end
+
+@find
+tmp_array = array_add( tmp_array, level.player );
+@with
+tmp_array = array_combine( tmp_array, level.players );
+@end
+
+@find
+if ( loop_count > ( 12 / 0.05 ) && !level.player istouching(volume) && !level.player istouching(volume2) )
+@with
+if ( loop_count > ( 12 / 0.05 ) && maps\_coop_hunted::any_player_outside( volume, volume2 ) )
+@end
+
+@replace set_playerspeed maps\_coop_hunted::set_players_speed
+
+@find
+level thread ac130_kill_player();
+@with
+level thread maps\_coop_hunted::ac130_kill_players();
+@end
+
+@find
+while( distance2d( level.player.origin, self.origin ) > 350 )
+@with
+while( maps\_coop_hunted::nearest_player_dist2d( self.origin ) > 350 )
+@end

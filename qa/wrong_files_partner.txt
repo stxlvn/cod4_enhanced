@@ -1,0 +1,7 @@
+# Same co-op files on both PCs, partner side (see wrong_files_host.txt): connects with a changed patch file.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+wait 10000
+coop_status
+quit

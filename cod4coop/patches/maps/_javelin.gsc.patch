@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_javelin.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the Javelin's lock-on for every player (maps/_coop_javelin.gsc; bog_a, launchfacility_a, village_assault, village_defend)
+@find
+thread JavelinToggleLoop();
+@with
+thread maps\_coop_javelin::start_players();
+@end

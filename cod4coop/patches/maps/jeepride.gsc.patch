@@ -1,0 +1,10 @@
+# Co-op patches of the game's maps/jeepride.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Game Over's ride for two (maps/_coop_jeepride.gsc): the other player rides on a seat beside player 1's, linked
+# whenever player 1 is, and is put beside player 1 on the bridge
+@find
+clear_all_vehicles_but_heros_and_hind();
+@with
+clear_all_vehicles_but_heros_and_hind();
+	maps\_coop_jeepride::partner_to_bridge( bridge_startspot );
+@end

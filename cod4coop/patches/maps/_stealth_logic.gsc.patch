@@ -1,0 +1,20 @@
+# Co-op patches of the game's maps/_stealth_logic.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# stealth (maps/_coop_stealth.gsc): both players under the same detection rules as the host
+@find
+return level.player getstance();
+@with
+return self getstance();
+@end
+
+@find
+if( other == level.player ||
+@with
+if( isplayer( other ) ||
+@end
+
+@find
+enemy = level.player;
+@with
+enemy = maps\_coop_stealth::coop_nearest( self.origin );
+@end

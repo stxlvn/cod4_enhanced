@@ -1,0 +1,10 @@
+# Both PCs must run the same co-op script and patch files (CoopScripts::FilesHash in coopConnect), pair, host side (partner:
+# wrong_files_partner.txt). Before the run one patch file of the partner's copy is changed (a comment line added; restored
+# after): the host must refuse the partner ("with other co-op files ... refused", coopReject COOP_WRONGFILES) and start no
+# level; the partner must stop asking and end its session with the message. Line ends do not count: with only CRLF instead
+# of LF in the partner's files (a git checkout on Windows against a release archive), any pair test must still connect.
+set sv_allowCheats 1
+coop_host killhouse
+wait 15000
+coop_status
+quit

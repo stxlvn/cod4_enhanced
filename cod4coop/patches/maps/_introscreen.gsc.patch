@@ -1,0 +1,10 @@
+# Co-op patches of the game's maps/_introscreen.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the slam-zoom intro (killhouse, blackout, bog_a, bog_b, village_assault, icbm, launchfacility_a) for every player
+# (maps/_coop_intro.gsc): the partner drops onto a spot beside player 1 at the same time
+@find
+	level.player linkto( ent );
+@with
+	level.player linkto( ent );
+	if ( isdefined( level.players ) && level.players.size > 1 ) thread maps\_coop_intro::flying_partners( origin, zoomHeight, extra_delay, ent.angles );
+@end

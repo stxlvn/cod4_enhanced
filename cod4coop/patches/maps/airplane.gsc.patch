@@ -1,0 +1,16 @@
+# Co-op patches of the game's maps/airplane.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
+@find
+level.player playLocalSound( "airplane_seatbelt", "airplane_seatbelt_done" );
+@with
+maps\_coop_common::local_sound_partners( "airplane_seatbelt" );
+	level.player playLocalSound( "airplane_seatbelt", "airplane_seatbelt_done" );
+@end
+
+@find
+level.player playLocalSound( "airplane_final_explosion" );
+@with
+maps\_coop_common::local_sound_partners( "airplane_final_explosion" );
+	level.player playLocalSound( "airplane_final_explosion" );
+@end

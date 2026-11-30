@@ -1,0 +1,46 @@
+# Co-op patches of the game's maps/airlift.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# local sounds of level.player that are radio or level-wide events: the other players' PCs play them too
+@find
+level.player playlocalsound( "airlift_nuke_impact" );
+@with
+maps\_coop_common::local_sound_partners( "airlift_nuke_impact" ); maps\_coop_common::local_sound_partners( "airlift_nuke" );
+	level.player playlocalsound( "airlift_nuke_impact" );
+@end
+
+# Shock and Awe for two (maps/_coop_airlift.gsc): the other player rides in the cabin while the gunner is on the
+# Mark 19, stands on the floor when he dismounts, the helicopter leaves only when both are out, the LZ gun and the
+# last take-off wait for both (30 s)
+@find
+level.seaknight thread seaknight_fire_turret();
+@with
+level.seaknight thread seaknight_fire_turret();
+	maps\_coop_airlift::ride_start();
+@end
+
+@find
+level notify ( "player_dismounted_from_gun" );
+@with
+maps\_coop_airlift::ride_end();
+	level notify ( "player_dismounted_from_gun" );
+@end
+
+@find all
+while ( level.playerInSeaknight == true )
+@with
+while ( maps\_coop_airlift::anyone_in_seaknight() )
+@end
+
+@find
+flag_set ( "obj_get_on_mark_19_given" );
+@with
+flag_set ( "obj_get_on_mark_19_given" );
+	maps\_coop_airlift::wait_all_near( 400, 30 );
+@end
+
+@find
+flag_set( "pilot_put_down_in_seaknight" );
+@with
+flag_set( "pilot_put_down_in_seaknight" );
+	maps\_coop_airlift::final_boarding();
+@end

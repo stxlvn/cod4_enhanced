@@ -1,0 +1,33 @@
+# Co-op patches of the game's maps/_load.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# level.players / level.player2 next to level.player (IW4 SP has them natively)
+@find
+level.player.a = spawnStruct();
+@with
+level.player.a = spawnStruct();
+	maps\_coop::players_init();
+@end
+
+# shared trigger loops that assumed level.player touched them (player 2 fires triggers now): ambience and fog follow player 1
+# (a trigger player 2 enters left "progress" undefined: script error); lookat / cansee triggers test the player who entered
+# (_load.gsc has CRLF line ends: a two-line anchor needs CR LF)
+@find
+assertEx( other == level.player, "Non-player entity touched a trigger_fog." );
+@with
+if ( other != level.player ) continue;
+@end
+
+@find
+assertEx( other == level.player, "trigger_lookat currently only supports looking from the player" );
+		while ( level.player istouching( trigger ) )
+@with
+while ( other istouching( trigger ) )
+@end
+
+@find
+assertEx( other == level.player, "trigger_cansee currently only supports looking from the player" );
+		
+		while ( level.player istouching( trigger ) )
+@with
+while ( other istouching( trigger ) )
+@end

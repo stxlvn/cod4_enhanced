@@ -1,0 +1,3 @@
+# Self-test of @replace (qa/rf_native, qa/rf_resume): in a session maps\_coop::qa_rf_c runs qa_rf_d instead, also after a
+# savegame load (game.dll registers every @replace after each compile of the level's scripts).
+@replace qa_rf_c maps\_coop::qa_rf_d

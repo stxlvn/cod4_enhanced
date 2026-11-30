@@ -1,0 +1,31 @@
+# Co-op patches of the game's maps/jeepride_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Game Over's ride for two (maps/_coop_jeepride.gsc): the other player rides on a seat beside player 1's, linked
+# whenever player 1 is, and is put beside player 1 on the bridge
+@find
+level.playerlinkmodel = model;
+@with
+level.playerlinkmodel = model;
+		maps\_coop_jeepride::partner_seat( model );
+@end
+
+@find
+level.player playerlinkto( level.playerlinkmodel, "polySurface1", influence );
+@with
+level.player playerlinkto( level.playerlinkmodel, "polySurface1", influence );
+	maps\_coop_jeepride::partner_link( influence, false );
+@end
+
+@find
+level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", influence );
+@with
+level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", influence );
+	maps\_coop_jeepride::partner_link( influence, true );
+@end
+
+@find
+level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", level.playerlinkinfluence );
+@with
+level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", level.playerlinkinfluence );
+		maps\_coop_jeepride::partner_link( level.playerlinkinfluence, true );
+@end

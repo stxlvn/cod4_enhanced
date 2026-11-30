@@ -1,0 +1,63 @@
+# Co-op patches of the game's animscripts/dog_combat.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the dog takedown (maps/_coop_dog.gsc): a dog after player 2 runs the game's player sequence with him (his own view rig,
+# hint and melee window); player 1's rig, hint and HUD-off are his PC's only; both bodies play the AI's attacked anims
+@find
+self meleeStruggleVsAI();
+@with
+{ if ( isplayer( self.enemy ) ) self maps\_coop_dog::coop_dog_attack_player(); else self meleeStruggleVsAI(); }
+@end
+
+@find
+playerView hide();
+@with
+playerView hide();
+	playerView coopshowonlyto( 0 );
+@end
+
+@find
+level.player_view PlayerView_Show();
+@with
+level.player_view PlayerView_Show();
+	level.player thread maps\_coop_dog::coop_dog_body( level.player_view );
+@end
+
+@find
+setsaveddvar( "hud_drawhud", 0 );
+@with
+level.player coopsetsaveddvar( "hud_drawhud", 0 );
+@end
+
+@find
+setsaveddvar( "hud_drawhud", 1 );
+@with
+level.player coopsetsaveddvar( "hud_drawhud", 1 );
+@end
+
+@find
+level.dogHintElem = maps\_hud_util::createFontString( "default", 2 );
+@with
+level.player coophudnext();
+	level.dogHintElem = maps\_hud_util::createFontString( "default", 2 );
+@end
+
+@find
+thread dog_death_hud();
+@with
+if ( maps\_coop_dog::coop_dog_spare_downed() ) return;
+	thread dog_death_hud();
+@end
+
+@find
+self clearanim( %player_view_dog_knockdown, 0.1 );
+@with
+if ( self maps\_coop_dog::coop_dog_release_downed() ) return;
+		self clearanim( %player_view_dog_knockdown, 0.1 );
+@end
+
+@find
+self.melee_able_timer = gettime();
+@with
+self.melee_able_timer = gettime();
+	setdvar( "coop_dog_window0", "open" ); // QA trace
+@end

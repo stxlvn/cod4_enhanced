@@ -7,9 +7,12 @@ namespace Components
 	public:
 		static void AddFunction(const char*, Game::xfunction_t, int = 0);
 		static void AddMethod(const char*, Game::xmethod_t, int = 0);
+		// after the game compiled a level's scripts (a new level and a savegame load alike), before its scripts run
+		static void OnScriptsLoaded(const std::function<void()>& callback) { ScriptsLoadedCallbacks.push_back(callback); }
 		GSC();
 		~GSC();
 	private:
+		static inline std::vector<std::function<void()>> ScriptsLoadedCallbacks;
 		static std::unordered_map<std::string, int> ScriptMainHandles;
 		static std::unordered_map<std::string, int> ScriptInitHandles;
 		static std::unordered_map<std::string, Game::scr_function_t> CustomScrFunctions;

@@ -1206,6 +1206,28 @@ qa_keep_health()
 //   "countclass <n> <classname>"  how many entities of that class (coop_qa_count_<classname>)
 //   "countnear <n> <class> <targetname> <radius>"  how many of that class near that entity (coop_qa_near_<class>)
 //   "touchwho <n> <volume>"       who is not inside that volume (players p0 p1, friendly AI by animname) -> coop_qa_touchwho
+// QA rftest / rfcall: does IW3SP-MOD's ReplaceFunc hold, and does it survive a savegame load?
+qa_rf_a()
+{
+	return "a";
+}
+
+qa_rf_b()
+{
+	return "b";
+}
+
+// QA rfnat: cod4coop/patches/maps/_coop.gsc.patch's @replace makes this run qa_rf_d in a session
+qa_rf_c()
+{
+	return "c";
+}
+
+qa_rf_d()
+{
+	return "d";
+}
+
 qa_commands()
 {
 	setdvar( "coop_qa_cmd", "" );
@@ -1511,6 +1533,16 @@ qa_commands()
 			if ( isdefined( e ) && isdefined( level.price ) )
 				level.price teleport( e.origin );
 		}
+		else if ( w[ 0 ] == "rftest" )
+		{
+			// IW3SP-MOD's ReplaceFunc: replace qa_rf_a by qa_rf_b now (coop_qa_rf "b" when it took)
+			ReplaceFunc( ::qa_rf_a, ::qa_rf_b );
+			setdvar( "coop_qa_rf", qa_rf_a() );
+		}
+		else if ( w[ 0 ] == "rfnat" )
+			setdvar( "coop_qa_rf", "nat_" + qa_rf_c() ); // "nat_d": game.dll's @replace holds
+		else if ( w[ 0 ] == "rfcall" )
+			setdvar( "coop_qa_rf", "call_" + qa_rf_a() ); // after a load: "call_b" = the replacement survived it
 		else if ( w[ 0 ] == "autosave" && w.size >= 3 )
 		{
 			// the game's autosave_by_name (its checks for both players, maps/_coop_saves.gsc); coop_qa_lastsave = level.lastSaveTime
@@ -1673,4 +1705,19 @@ qa_actor_tp( org )
 	self unlink();
 	link delete();
 	self setgoalpos( org );
+}
+
+// level.players / level.player2 next to level.player (IW4 SP has them natively), from _load's main right after
+// level.player.a (cod4coop/patches/maps/_load.gsc.patch); then the co-op main
+players_init()
+{
+	level.players = getentarray( "player", "classname" );
+	if ( level.players.size > 1 )
+	{
+		level.player2 = level.players[ 1 ];
+		level.player2.a = spawnStruct();
+	}
+	setdvar( "coop_script_players", level.players.size );
+	if ( level.players.size > 1 )
+		thread main();
 }

@@ -911,3 +911,13 @@ coop_kh_autohit()
 		}
 	}
 }
+
+// self = a target of station one on Gaz's range: only player 1's hits count there (player 2 has station two); any other
+// damage leaves the target up. true = the hit does not count.
+not_station_one_hit( attacker )
+{
+	if ( !isdefined( level.players ) || level.players.size < 2 || ( isdefined( attacker ) && attacker == level.player ) )
+		return false;
+	self.health = 1000;
+	return true;
+}

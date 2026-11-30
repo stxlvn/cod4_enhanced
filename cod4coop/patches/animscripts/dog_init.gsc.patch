@@ -1,0 +1,9 @@
+# Co-op patches of the game's animscripts/dog_init.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the dog takedown (maps/_coop_dog.gsc): a dog after player 2 runs the game's player sequence with him (his own view rig,
+# hint and melee window); player 1's rig, hint and HUD-off are his PC's only; both bodies play the AI's attacked anims
+@find
+if ( isdefined( self.enemy ) && self.enemy == level.player )
+@with
+if ( isdefined( self.enemy ) && isplayer( self.enemy ) )
+@end

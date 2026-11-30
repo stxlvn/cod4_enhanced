@@ -1,0 +1,10 @@
+# Co-op patches of the game's maps/mo_fastrope.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Crew Expendable for two (maps/_coop_cargoship.gsc): the package, the explosion, the run on the sinking ship, the jump
+# the Blackhawk ride and fast-rope: player 2 rides and ropes down with player 1
+@find
+playerWeaponTake();
+@with
+playerWeaponTake();
+	thread maps\_coop_cargoship::coop_fastrope_partners( self );
+@end

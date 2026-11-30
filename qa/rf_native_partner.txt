@@ -1,0 +1,12 @@
+# game.dll's @replace, pair, partner side (see rf_native_host.txt): connects, skips the briefing, logs.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 26000
+logdvar coop_qa_rf
+wait 5000
+quit

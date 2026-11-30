@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/killhouse_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# station one's targets take only player 1's hits (player 2 has his own at station two)
+@find
+if ( ! ( level.player istouching ( stall ) ) )
+@with
+if ( self maps\_coop_killhouse::not_station_one_hit( attacker ) ) continue;
+			if ( ! ( level.player istouching ( stall ) ) )
+@end

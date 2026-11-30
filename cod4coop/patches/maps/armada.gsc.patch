@@ -1,0 +1,37 @@
+# Co-op patches of the game's maps/armada.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Charlie Don't Surf's ride in (maps/_coop_armada.gsc): the other players ride the same Blackhawk and rope down
+@find
+level.player_heli thread loadplayer( 3 );
+@with
+level.player_heli thread loadplayer( 3 );
+	level.player_heli thread maps\_coop_armada::ride_partners();
+@end
+
+# the checkpoint after the drop once every player is down (the second match is in a commented-out block)
+@find all
+autosave_by_name( "on_the_ground" );
+@with
+thread maps\_coop_armada::autosave_on_ground();
+@end
+
+# the TV's broadcast while any player is near it; the trigger that ends the enemies' ignoring takes any player; the
+# flashbang hint and its flag take any player's throw
+@find
+thread flag_on_flash();
+@with
+thread flag_on_flash();
+	level thread maps\_coop_armada::level_qa();
+@end
+
+@find
+if( other == level.player )
+@with
+if( isplayer( other ) )
+@end
+
+@find
+level.player notifyOnCommand( notifyName, command );
+@with
+maps\_coop_armada::players_notifyoncommand( notifyName, command );
+@end

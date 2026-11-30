@@ -1,0 +1,48 @@
+# Co-op patches of the game's maps/_autosave.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# checkpoints for two (maps/_coop_saves.gsc, as IW4's _autosave): the autosave's health, ammo, threat and player-state
+# checks run for every player, and nobody may be down (the game looked at level.player only)
+@find
+healthFraction = level.player.health / level.player.maxhealth;
+@with
+if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players0( ::autoSaveHealthCheck, "health" );
+	healthFraction = level.player.health / level.player.maxhealth;
+@end
+
+@find
+weapons = level.player GetWeaponsListPrimaries();
+@with
+if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players0( ::autoSaveAmmoCheck, "ammo" );
+	weapons = level.player GetWeaponsListPrimaries();
+@end
+
+@find
+enemies = getaispeciesarray( "axis", "all" );
+@with
+if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players1( ::autoSaveThreatCheck, doPickyChecks, "threat" );
+	enemies = getaispeciesarray( "axis", "all" );
+@end
+
+# a committed checkpoint (and the level-start save) names itself in save\coop\progress.txt (maps/_coop_saves.gsc
+# committed, Coop.cpp coopcheckpoint): the lobby continues from it
+# (every commitSave( saveId ), on its own line: _autosave_game_now's, tryAutoSave's and a commented one, which stays a
+# comment; the game's script text has CRLF line ends, so an anchor over two lines never matched, run bog2 resume1)
+@find all
+commitSave( saveId );
+@with
+commitSave( saveId ); maps\_coop_saves::committed();
+@end
+
+@find
+saveGame( "levelstart", &"AUTOSAVE_LEVELSTART", imagename, true );
+@with
+saveGame( "levelstart", &"AUTOSAVE_LEVELSTART", imagename, true );
+	maps\_coop_saves::committed();
+@end
+
+@find
+if ( level.player isMeleeing() && doPickyChecks )
+@with
+if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players1( ::autoSavePlayerCheck, doPickyChecks, "player" );
+	if ( level.player isMeleeing() && doPickyChecks )
+@end
