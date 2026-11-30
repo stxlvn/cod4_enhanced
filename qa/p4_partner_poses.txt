@@ -1,0 +1,30 @@
+# Phase 4 pair on bog_b, partner side (see p4_host_poses.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_testgod 1
+set coop_port 28961
+set coop_localbot front
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 10000
+set coop_botpose crouch
+waitlevel 13000
+set coop_botpose prone
+waitlevel 17000
+set coop_botpose
+waitlevel 20000
+set coop_botpose fire
+waitlevel 23000
+set coop_botpose reload
+waitlevel 26000
+set coop_botpose melee
+waitlevel 28000
+set coop_botpose jump
+waitlevel 30000
+set coop_botpose
+waitlevel 33000
+coop_status
+wait 6000
+quit

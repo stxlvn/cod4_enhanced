@@ -1,0 +1,69 @@
+# Crew Expendable co-op pair (host side; partner: cs_jump_partner.txt): the Seaknight jump with the partner's own client and
+# key. Host jumps first, the partner 2 s later (his +gostand through the frames): Price catches the host, Gaz the partner.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host cargoship
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 escape_aftdeck_flag
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 escape_seaknight_flag
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 end_price_rescue_anim
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 end_start_player_anim
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 end_linked_player_to_rig
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 end_finished
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 end_seaknight_leaving
+waitlevel 20000
+coopqaset coop_qa_cmd trigon 0 escape_flags
+wait 300
+coopqaset coop_qa_cmd tp 1 -2440 -60 70 -90
+wait 500
+coopqaset coop_qa_cmd tp 0 -2503 -475 90 180
+waitdvar coop_f_escape_aftdeck_flag 1 5000
+wait 1000
+coopqaset coop_qa_cmd tp 0 -3480 120 80 -90
+wait 300
+coopqaset coop_qa_cmd tp 1 -3560 120 80 -90
+wait 300
+waitdvar coop_f_escape_seaknight_flag 1 5000
+coopqaset coop_qa_cmd heroes3tp 0 price -3420 -60 70
+wait 300
+coopqaset coop_qa_cmd heroes3tp 0 grigsby -3380 -100 70
+wait 300
+coopqaset coop_qa_cmd heroes3tp 0 alavi -3380 -20 70
+waitdvar coop_f_end_price_rescue_anim 1 40000
+wait 500
+screenshotJPEG
+coopqaset coop_qa_cmd tp 0 -3530 255 100 100
+wait 300
+coopqaset coop_qa_cmd tp 1 -3495 250 100 100
+wait 500
++gostand
+wait 100
+-gostand
+waitdvar coop_f_end_start_player_anim 1 3000
+waitdvar coop_cs_jumptry0 x 100
+wait 2000
+screenshotJPEG
+waitdvar coop_cs_jumped 2 3000
+logdvar coop_cs_jumptry1
+waitdvar coop_f_end_linked_player_to_rig 1 5000
+wait 2000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+waitdvar coop_f_end_finished 1 40000
+waitdvar coop_cs_endpos x 100
+waitdvar coop_f_end_seaknight_leaving 0 100
+wait 2000
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

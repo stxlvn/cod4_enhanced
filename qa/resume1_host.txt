@@ -1,0 +1,18 @@
+# Continue from a co-op checkpoint, part 1 (part 2: resume2_*), pair, host side (partner: resume1_partner.txt), bog_a start
+# "end". Player 1 is put 200 units beside player 2, a checkpoint is taken (both up): both PCs must name it in their own
+# save\coop\progress.txt with the same tag (coop_qa_checkpoint, the log line "checkpoint <tag>: save\coop\<save> recorded").
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd tpnear 0 1 200 90
+wait 1000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+logdvar coop_qa_lastsave
+coop_status
+screenshotJPEG
+wait 1000
+quit

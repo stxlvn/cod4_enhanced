@@ -1,0 +1,29 @@
+# Dog takedown for player 1 in co-op, one process (All Ghillied Up): the host (not god, keephealth tops him up) is put in front of
+# an enemy, the bot (god) stays back. The game's own sequence runs for the host with the co-op patches: when its melee window
+# opens (coop_dog_window0 open) the host presses melee: neck snap; his body for the other PC falls, lies, gets up
+# (coop_dog_body0 fall / ground / getup / done).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap scoutsniper
+waitlevel 15000
+coopqaset coop_qa_keephealth 1
+wait 200
+set coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 200
+waitdvar coop_stealth_players 2 30000
+set coop_qa_cmd nearenemy 0 300 10
+wait 300
+waitdvar coop_f__stealth_spotted 1 20000
+waitdvar coop_dog_body0 fall 90000
+waitdvar coop_dog_window0 open 10000
++melee
+wait 150
+-melee
+waitdvar coop_dog_body0 ground 5000
+waitdvar coop_dog_body0 getup 10000
+waitdvar coop_dog_body0 done 10000
+coop_status
+wait 1000
+quit

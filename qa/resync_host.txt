@@ -1,0 +1,23 @@
+# Resync after a desync (CoopNet coopDesync / coopresync, MW2 Enhanced's saves_resync), pair, host side (partner:
+# resync_partner.txt), bog_a start "end". A checkpoint is taken (coop_qa_checkpoint = its tag on both PCs); then the partner's PC
+# alone changes player 2's health (coop_qa_desync: a desync on purpose). The partner must report it ("desync reported"), the
+# host must answer "resync from the checkpoint <tag>", both PCs load it ("resync: both PCs load the checkpoint", a new level
+# life) and the hash must be equal again after the load.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd tpnear 0 1 150 90
+wait 1000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coop_status
+coopqaset coop_qa_step desync
+wait 15000
+coop_status
+screenshotJPEG
+wait 8000
+coop_status
+quit

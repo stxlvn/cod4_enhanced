@@ -83,3 +83,6 @@ src/Debug
 
 assets/discord_rich/
 assets/github/.old/
+# QA output (tools/qa/run_batch.ps1)
+qa-out/
+__pycache__/

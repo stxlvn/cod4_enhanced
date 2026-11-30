@@ -1,0 +1,14 @@
+# Phase 4 check, pair killhouse: whose damage overlay does each PC show? 6 s: the host's player drops to about 16 health; 12 s: the
+# partner's player drops to about 16 health. Screenshots on both PCs 1.5 s after each hit.
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 6000
+coophurt 230
+waitlevel 7500
+screenshotJPEG
+waitlevel 13500
+screenshotJPEG
+waitlevel 15000
+coop_stop
+wait 2000
+quit

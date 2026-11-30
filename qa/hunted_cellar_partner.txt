@@ -1,0 +1,20 @@
+# Hunted's cellar door for two, pair, partner side (see hunted_cellar_host.txt): stays in the field, then is put in the cellar.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start field
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_f_basement_open 1 200000
+wait 15000
+screenshotJPEG
+waitdvar coop_f_squad_in_basement 1 80000
+wait 1500
+screenshotJPEG
+wait 6000
+quit

@@ -1,0 +1,17 @@
+# Phase 3, one process: player 2 (standing bot) with player 1's MP5: the body should hold it in its hands.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 5000
+give mp5
+waitlevel 5500
+coop_give
+waitlevel 6000
+setviewpos 3290 -1820 60 -90
+waitlevel 8000
+screenshotJPEG
+set coop_bot walk
+waitlevel 9500
+screenshotJPEG
+quit

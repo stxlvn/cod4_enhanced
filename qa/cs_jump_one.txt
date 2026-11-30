@@ -1,0 +1,69 @@
+# Crew Expendable co-op, one process: the jump to the Seaknight. Both run to the aft deck; player 1 jumps first (+gostand, the
+# real key), Price catches him as in the game while the Seaknight waits; player 2 (the bot: QA notify of his "jump" key) jumps
+# 2 s later, Gaz catches him beside Price; then the Seaknight leaves and the ending runs (end_finished). The "end" start point
+# leaves the escape_flags triggers off and the heroes where it put them: QA turns those triggers on and moves the heroes to
+# the aft deck.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set start end
+devmap cargoship
+waitlevel 3000
+god
+set coop_qa_cmd flagwatch 0 escape_aftdeck_flag
+wait 200
+set coop_qa_cmd flagwatch 0 escape_seaknight_flag
+wait 200
+set coop_qa_cmd flagwatch 0 end_price_rescue_anim
+wait 200
+set coop_qa_cmd flagwatch 0 end_start_player_anim
+wait 200
+set coop_qa_cmd flagwatch 0 end_linked_player_to_rig
+wait 200
+set coop_qa_cmd flagwatch 0 end_finished
+wait 200
+set coop_qa_cmd flagwatch 0 end_seaknight_leaving
+waitlevel 20000
+set coop_qa_cmd trigon 0 escape_flags
+wait 300
+set coop_qa_cmd tp 1 -2440 -60 70 -90
+wait 500
+set coop_qa_cmd tp 0 -2503 -475 90 180
+waitdvar coop_f_escape_aftdeck_flag 1 5000
+wait 1000
+set coop_qa_cmd tp 0 -3480 120 80 -90
+wait 300
+set coop_qa_cmd tp 1 -3560 120 80 -90
+wait 300
+waitdvar coop_f_escape_seaknight_flag 1 5000
+set coop_qa_cmd heroes3tp 0 price -3420 -60 70
+wait 300
+set coop_qa_cmd heroes3tp 0 grigsby -3380 -100 70
+wait 300
+set coop_qa_cmd heroes3tp 0 alavi -3380 -20 70
+waitdvar coop_f_end_price_rescue_anim 1 40000
+wait 500
+screenshotJPEG
+set coop_qa_cmd tp 0 -3530 255 100 100
+wait 300
+set coop_qa_cmd tp 1 -3495 250 100 100
+wait 500
++gostand
+wait 100
+-gostand
+waitdvar coop_f_end_start_player_anim 1 3000
+waitdvar coop_cs_jumptry0 x 100
+wait 2000
+screenshotJPEG
+set coop_qa_cmd notify 1 jump
+waitdvar coop_cs_jumped 2 3000
+waitdvar coop_f_end_linked_player_to_rig 1 5000
+wait 2000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+waitdvar coop_f_end_finished 1 40000
+waitdvar coop_f_end_seaknight_leaving 0 100
+coop_status
+quit

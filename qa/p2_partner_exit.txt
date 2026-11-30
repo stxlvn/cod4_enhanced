@@ -1,0 +1,11 @@
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot walk
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+wait 45000
+coop_status
+wait 10000
+quit

@@ -1,0 +1,24 @@
+# Phase 4 pair, partner side (see p4_host_down.txt).
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot follow
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 6000
+coophurt 100000
+waitlevel 7500
+screenshotJPEG
+waitlevel 9000
+screenshotJPEG
+waitlevel 14000
+coop_status
+waitlevel 19500
+screenshotJPEG
+waitlevel 21500
+screenshotJPEG
+waitlevel 27000
+coop_status
+wait 8000
+quit

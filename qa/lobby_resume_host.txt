@@ -1,0 +1,36 @@
+# Co-op lobby, continue from the checkpoint (CoopLobby "resume"), pair, host side (partner: lobby_resume_partner.txt). Needs
+# the same last checkpoint on both test copies (save\coop\progress.txt, e.g. after save_down). Main menu "Two-player online" ->
+# the popup shows "From the checkpoint: <mission>" -> the lobby shows "From the last co-op checkpoint"; the partner joins
+# (his coopPing carries his tag), both Ready, Start (ui_coop_canstart 1 only with the same tag): both PCs load their own copy
+# ("net: continuing from the checkpoint"). Frames: the popup, the lobby, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+logdvar ui_coop_canresume
+logdvar ui_coop_resume_line
+screenshotJPEG
+coop_lobby resume
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+logdvar ui_coop_mission_desc
+logdvar ui_coop_start_line
+screenshotJPEG
+coop_lobby start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+screenshotJPEG
+wait 4000
+coop_status
+coop_stop
+wait 2000
+quit

@@ -1,0 +1,27 @@
+# Crew Expendable co-op pair, partner side (see cs_jump_host.txt): he jumps 2 s after the host with his own key.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_cs_jumped 1 200000
+wait 2000
++gostand
+wait 300
+-gostand
+waitdvar coop_cs_jumped 2 3000
+wait 2000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+waitdvar coop_f_end_finished 1 40000
+coop_status
+wait 6000
+quit

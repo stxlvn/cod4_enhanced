@@ -1,0 +1,15 @@
+# Phase 4 check, pair killhouse, partner side (see p4_host_hud.txt).
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 7500
+screenshotJPEG
+waitlevel 12000
+coophurt 230
+waitlevel 13500
+screenshotJPEG
+wait 6000
+quit

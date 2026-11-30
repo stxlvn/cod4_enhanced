@@ -1,0 +1,54 @@
+# Partner jump + nickname tag, one process (killhouse). 1) The jump animation's poses: a still copy of player 1's body in front of
+# him at 0..80 % of traverse_jumpdown_40 (animprobe; notetracks in coop_qa_notes); screenshots from the back buffer
+# (r_screenshotBackBuffer). 2) The bot jumps every 2 s (coop_botpose jump) 150 units in front of the host: coop_pose1 "jump" on each
+# jump (jumpTime), a screenshot in the air, the tag "Player 2" over his head.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 15000
+god
+wait 3000
+set coop_qa_cmd animprobe jump -1
+wait 2500
+waitdvar coop_qa_notes x 100
+set coop_qa_cmd animprobe jump 0
+wait 300
+screenshotJPEG
+wait 200
+set coop_qa_cmd animprobe jump 20
+wait 300
+screenshotJPEG
+wait 200
+set coop_qa_cmd animprobe jump 35
+wait 300
+screenshotJPEG
+wait 200
+set coop_qa_cmd animprobe jump 50
+wait 300
+screenshotJPEG
+wait 200
+set coop_qa_cmd animprobe jump 65
+wait 300
+screenshotJPEG
+wait 200
+set coop_qa_cmd animprobe jump 80
+wait 300
+screenshotJPEG
+wait 500
+set coop_qa_cmd tpnear 0 1 150 0
+wait 500
+set coop_botpose jump
+waitdvar coop_pose1 jump 5000
+wait 150
+screenshotJPEG
+waitdvar coop_pose1 stand 3000
+waitdvar coop_pose1 jump 5000
+wait 300
+screenshotJPEG
+waitdvar coop_pose1 stand 3000
+set coop_botpose ""
+wait 1000
+screenshotJPEG
+coop_status
+quit

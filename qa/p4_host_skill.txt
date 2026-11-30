@@ -1,0 +1,16 @@
+# Phase 4 pair on bog_b: difficulty and kit. The host plays veteran (3), the partner's own setting is easy (0): both PCs must run
+# g_gameskill 3 (one simulation), the partner's bleed-out is 60 s; the partner gets his own setting back after the session.
+# Kit check: coop_qa_kit (player 2's weapons and ammo = player 1's).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+difficultyFu
+coop_host bog_b
+waitlevel 6000
+coop_status
+coop_qa_kit
+waitlevel 12000
+coop_status
+waitlevel 16000
+coop_stop
+wait 2000
+quit

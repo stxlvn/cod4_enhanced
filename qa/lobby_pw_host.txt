@@ -1,0 +1,37 @@
+# Co-op lobby with a password, pair, host side (partner: lobby_pw_partner.txt): "Two-player online" -> New campaign (killhouse)
+# -> Access: password, password "secret"; the partner joins by address (wrong password first), changes his nickname, leaves,
+# joins again; both Ready, Start, both load killhouse. Frames: the locked lobby, the partner in, the partner gone, both ready,
+# the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 500
+coop_lobby access
+coop_lobby pwsave secret
+wait 800
+screenshotJPEG
+waitdvar ui_coop_p2_here 1 60000
+wait 3500
+screenshotJPEG
+waitdvar ui_coop_p2_here 0 60000
+wait 800
+screenshotJPEG
+waitdvar ui_coop_p2_here 1 60000
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+screenshotJPEG
+coop_lobby start
+waitlevel 4000
+coop_status
+wait 4000
+screenshotJPEG
+coop_stop
+wait 2000
+quit

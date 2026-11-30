@@ -1,0 +1,23 @@
+# Phase 4 body poses: mantle on the killhouse obstacle course wall (approached from the north, the course runs south).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+waitlevel 4000
+set coop_qa_cmd tp 1 294 -2580 10 -90
+setviewpos 460 -2660 100 180
+waitlevel 5650
+set coop_botpose forward jump
+waitlevel 6100
+screenshotJPEG
+waitlevel 6400
+screenshotJPEG
+waitlevel 6800
+screenshotJPEG
+set coop_botpose
+waitlevel 8000
+quit

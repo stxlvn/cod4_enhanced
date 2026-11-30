@@ -1,0 +1,25 @@
+# Blackout's rope down the cliff for two, pair, partner side (see blackout_rope_host.txt): presses Use once put at the trigger.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start rappel
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_rappel0 rope0 300000
+wait 3500
++activate
+wait 400
+-activate
+waitdvar coop_rappel1 rope1 30000
+wait 2500
+screenshotJPEG
+waitdvar coop_rappel1 down 30000
+wait 1500
+screenshotJPEG
+wait 8000
+quit

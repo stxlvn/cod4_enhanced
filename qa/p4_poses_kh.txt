@@ -1,0 +1,49 @@
+# Phase 4 body poses not seen on bog_b, one process on killhouse: ladder (the ship mock-up ladder), mantle (obstacle course
+# wall), shell shock, death by an explosion from the front. Player 1 in noclip watches; player 2 is the bot (coop_qa_cmd tp).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+waitlevel 4000
+set coop_qa_cmd tp 1 410 -960 20 180
+setviewpos 560 -960 160 180
+waitlevel 5000
+set coop_botpose forward
+waitlevel 6500
+screenshotJPEG
+waitlevel 8000
+screenshotJPEG
+set coop_botpose back
+waitlevel 9000
+screenshotJPEG
+set coop_botpose
+waitlevel 10000
+set coop_qa_cmd tp 1 294 -2720 10 90
+setviewpos 420 -2700 120 180
+waitlevel 11000
+set coop_botpose forward jump
+waitlevel 11600
+screenshotJPEG
+waitlevel 12400
+set coop_botpose
+waitlevel 13000
+set coop_qa_cmd tp 1 3300 -1100 10 0
+setviewpos 3420 -1100 120 180
+waitlevel 14000
+set coop_qa_cmd shock 1 3
+waitlevel 14600
+screenshotJPEG
+waitlevel 17500
+set coop_botgod 0
+set coop_qa_nodown 1
+waitlevel 18000
+coop_hurt 1 100000 4 0
+waitlevel 18700
+screenshotJPEG
+waitlevel 20500
+screenshotJPEG
+quit

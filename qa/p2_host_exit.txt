@@ -1,0 +1,20 @@
+# Level exit in a session: the host's "coopexit cargoship" runs at one tick on both PCs (like changelevel); both must load cargoship
+# into level life 2, share its briefing and run in step. The host also opens its pause menu for 4 s at tick 4000 (must not pause).
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 3000
+togglemenu
+wait 4000
+togglemenu
+waitlevel 9000
+coop_status
+coopexit cargoship
+wait 15000
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+coop_stop
+wait 2000
+quit

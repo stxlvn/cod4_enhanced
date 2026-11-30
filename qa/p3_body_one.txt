@@ -1,0 +1,14 @@
+# Phase 3, one process: player 2 (bot, standing) has a body; player 1 is put 190 units in front of him, looking at him.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 6000
+setviewpos 3290 -1820 60 -90
+waitlevel 8000
+coop_status
+screenshotJPEG
+set coop_bot walk
+waitlevel 10000
+screenshotJPEG
+quit

@@ -1,0 +1,23 @@
+# The Bog's tank briefing by the level's own way, pair, partner side (see bog_end_host.txt): plants the IR beacon when told,
+# then stays where he is put (away from the tank) until he is brought to the briefing.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobras
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_bogstep beacon1 180000
+wait 500
++activate
+wait 400
+-activate
+waitdvar coop_qa_tank late 400000
+wait 3000
+screenshotJPEG
+wait 30000
+quit

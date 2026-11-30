@@ -1,0 +1,40 @@
+# Back to the lobby, pair, host side (partner: back_hquit_partner.txt). Lobby with a password ("secret"), New campaign (killhouse),
+# the partner joins by address, both Ready, Start. In the level the host quits the mission ("disconnect", what the pause menu's
+# Quit runs): the host must be back in his lobby on killhouse with no note, the partner back in it by himself without the password.
+# Both Ready, Start again: both load killhouse in a session. Then the host closes his game: the partner gets the note "the host
+# closed the game" on the main menu. Frames: the lobby after the return, both ready again, the level again.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 500
+coop_lobby access
+coop_lobby pwsave secret
+waitdvar ui_coop_p2_here 1 60000
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 500
+coop_lobby start
+waitlevel 4000
+coop_status
+wait 2000
+disconnect
+waitdvar ui_coop_state host 20000
+waitdvar ui_coop_p2_here 1 30000
+wait 1500
+screenshotJPEG
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 500
+screenshotJPEG
+coop_lobby start
+waitlevel 4000
+coop_status
+wait 3000
+screenshotJPEG
+quit

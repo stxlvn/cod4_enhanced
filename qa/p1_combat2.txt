@@ -1,0 +1,15 @@
+# Phase 1 combat 2: player 2 dies, the level must go on (no death reload); player 1 in god mode
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 30000
+coop_status
+waitlevel 45000
+coop_status
+screenshotJPEG
+waitlevel 60000
+coop_status
+quit

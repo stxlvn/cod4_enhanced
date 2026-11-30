@@ -1,0 +1,17 @@
+# Continue from a co-op checkpoint, part 2 (after resume1_*), pair, host side (partner: resume2_partner.txt). The host runs
+# coop_resume (this PC's save\coop\progress.txt): coopLaunch carries the save and its tag, both PCs load their own copy
+# ("net: continuing from the checkpoint <tag>"), no WARNING about another tag, both confirm the loaded game (menu type 5); both players must stand where they stood at the
+# checkpoint (resume1's last coop_status), the level time after the tag's, and the state hash must stay equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+wait 2000
+coop_resume
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+screenshotJPEG
+wait 6000
+coop_status
+quit

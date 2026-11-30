@@ -1,0 +1,26 @@
+# The Bog's rush punishment for two (maps/_coop_bog.gsc player_gets_ambushed), pair, host side (partner: bog_rush_partner.txt),
+# bog_a from its start. Player 2 is put in the trigger that sets ambush_player (the player ran ahead too fast): the two
+# apartment MGs must take player 2 (coop_qa_ambushed 1), not player 1. Both have god (coop_testgod): nobody dies, and saves
+# must come back after the hit (coop_qa_ambushsave 1, the game turned them off for the reload).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 ambush_player
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 friendlies_take_fire
+waitlevel 9000
+logdvar coop_f_friendlies_take_fire
+coopqaset coop_qa_cmd tpflag 1 ambush_player
+wait 500
+logdvar coop_qa_tpflag
+waitdvar coop_f_ambush_player 1 10000
+waitdvar coop_qa_ambushed 1 10000
+wait 800
+screenshotJPEG
+waitdvar coop_qa_ambushsave 1 10000
+coop_status
+wait 3000
+quit

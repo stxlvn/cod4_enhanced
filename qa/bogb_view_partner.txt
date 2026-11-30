@@ -1,0 +1,26 @@
+# War Pig start through the lobby, partner side (see bogb_view_host.txt): frames 2, 6, 12 and 20 s after level.time 4000.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+coop_lobby find
+wait 3500
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 2000
+screenshotJPEG
+wait 4000
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 8000
+screenshotJPEG
+wait 8000
+quit

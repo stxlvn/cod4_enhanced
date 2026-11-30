@@ -1,0 +1,20 @@
+# Charlie Don't Surf, the rest of the level, partner side (see arm_tv_host.txt): a frame at the TV, then a flashbang throw.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start landed
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitlevel 9500
+screenshotJPEG
+waitlevel 13000
++smoke
+wait 400
+-smoke
+wait 8000
+quit

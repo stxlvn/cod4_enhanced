@@ -1,0 +1,21 @@
+# Phase 4 pair, partner side (see p4_host_bleed.txt).
+# The partner drops 20% of its packets, so the two PCs run at different real times: the reload must still come at one tick.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_droptest 20
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 6000
+coophurt 100000
+waitlevel 30000
+coop_status
+waitlevel 64000
+screenshotJPEG
+waitlevel 67500
+screenshotJPEG
+wait 20000
+coop_status
+wait 8000
+quit

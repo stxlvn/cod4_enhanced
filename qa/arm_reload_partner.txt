@@ -1,0 +1,15 @@
+# Charlie Don't Surf checkpoint reload, partner side (see arm_reload_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 66000
+wait 12000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+wait 6000
+quit

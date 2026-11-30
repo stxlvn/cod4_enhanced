@@ -1,0 +1,26 @@
+# Resync twice in one session (CoopNet: firstBad is reset at each level life), pair, host side (partner: resync2_partner.txt),
+# bog_a start "end". Checkpoint qa1, desync -> both load it (level life 2); a new checkpoint after the load, then a second
+# desync more than 15 s after the first resync -> both load the new checkpoint (level life 3). The hash must be equal after
+# each load.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd tpnear 0 1 150 90
+wait 1000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step desync
+wait 14000
+coop_status
+coopqaset coop_qa_cmd autosave 0 qa2
+wait 7000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step desync2
+wait 15000
+coop_status
+screenshotJPEG
+wait 4000
+quit

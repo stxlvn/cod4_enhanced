@@ -1,0 +1,23 @@
+# Mission survey for two players, host side (partner: survey_jeepride_partner.txt): jeepride from its start, frames of both PCs at
+# level.time 5, 20 and 45 s and both positions (coop_status), to find where player 2 is left behind or stuck.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_jeepoff -40 0 0
+coop_host jeepride
+waitlevel 3000
+god
+waitlevel 5000
+screenshotJPEG
+coop_status
+logdvar coop_jeep1
+waitlevel 20000
+screenshotJPEG
+coop_status
+logdvar coop_jeep1
+waitlevel 45000
+screenshotJPEG
+coop_status
+logdvar coop_jeep1
+wait 2000
+quit

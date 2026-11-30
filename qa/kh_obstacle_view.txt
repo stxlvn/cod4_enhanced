@@ -1,0 +1,20 @@
+# Look at the killhouse obstacle course around the mantle hint trigger from above and from the side.
+set sv_allowCheats 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+waitlevel 4000
+setviewpos 294 -2500 300 -90
++lookdown
+waitlevel 4300
+-lookdown
+waitlevel 5500
+screenshotJPEG
+setviewpos 160 -2659 80 0
++lookup
+waitlevel 5700
+-lookup
+waitlevel 7000
+screenshotJPEG
+quit

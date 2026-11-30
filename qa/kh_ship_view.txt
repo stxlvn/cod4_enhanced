@@ -1,0 +1,20 @@
+# Candidate spectator spots for the ship course (killhouse hangar).
+set sv_allowCheats 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+waitlevel 4000
+setviewpos -300 -900 90 35
+waitlevel 5500
+screenshotJPEG
+setviewpos -300 -900 560 35
++lookdown
+waitlevel 5800
+-lookdown
+waitlevel 7000
+screenshotJPEG
+setviewpos 380 -1000 580 100
+waitlevel 8500
+screenshotJPEG
+quit

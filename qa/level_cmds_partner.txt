@@ -1,0 +1,25 @@
+# Client commands after a level change in a session, partner side (see level_cmds_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_h0 1 120000
+wait 3000
+waitmenu 5 120000
+wait 2000
+coop_skipbriefing
+wait 2000
+coopqaset coop_qa_p1 1
+wait 4000
+coopqaset coop_qa_p2 1
+wait 4000
+coopqaset coop_qa_p3 1
+wait 4000
+logdvar coop_qa_h1
+logdvar coop_qa_h2
+logdvar coop_qa_h3
+wait 3000
+quit

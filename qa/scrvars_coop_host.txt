@@ -1,0 +1,7 @@
+# Script VM variable use of scoutsniper in a co-op session (host side; partner: scrvars_coop_partner.txt): free entries after the load.
+set sv_allowCheats 1
+coop_host scoutsniper
+waitlevel 3000
+coop_scrvars
+wait 500
+quit

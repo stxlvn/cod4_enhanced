@@ -1,0 +1,12 @@
+# Phase 4 pair on bog_b: player 2 gets player 1's start kit (maps\_coop loadout mirror) and, with no bot on the partner, its
+# own client selects the weapon (the server's weapon select goes to the client; does it reach the partner's client?).
+set sv_allowCheats 1
+set coop_testgod 1
+coop_host bog_b
+waitlevel 8000
+coop_status
+waitlevel 12000
+coop_status
+coop_stop
+wait 2000
+quit

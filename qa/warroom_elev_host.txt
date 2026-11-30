@@ -1,0 +1,37 @@
+# War Room elevator for two (maps/_coop_common players_in_or_brought), pair, host side (partner: warroom_elev_partner.txt),
+# launchfacility_b start "elevator": player 1 is put in the elevator by the start, player 2 stays at the level spawn. The
+# elevator must not start (flag elevator_player_clip_on) while he is out; after 60 s he is brought beside Price
+# (coop_gate_brought1), then the doors close and both ride up. Frames of both PCs in the elevator. The start leaves player 1
+# in the corridor: 12 s in he is put beside Price (in the elevator by then) with QA tpai.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start elevator
+coop_host launchfacility_b
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 elevator_player_clip_on
+wait 500
+coopqaset coop_qa_cmd touchwatch 0 standing_in_elevator
+wait 11500
+waitdvar coop_touch _ 100
+coopqaset coop_qa_cmd tpai 0 0 price
+wait 300
+coopqaset coop_qa_cmd aitoai 0 grigsby price
+wait 500
+waitdvar coop_qa_tpai _ 100
+wait 2000
+waitdvar coop_touch _ 100
+waitdvar coop_f_elevator_player_clip_on 1 30000
+waitdvar coop_touch _ 100
+waitdvar coop_f_elevator_player_clip_on 1 90000
+waitdvar coop_gate_brought1 _ 100
+wait 4000
+screenshotJPEG
+wait 8000
+screenshotJPEG
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

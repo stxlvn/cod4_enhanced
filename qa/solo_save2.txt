@@ -1,0 +1,13 @@
+# Single player's last save survives a co-op session, part 3 (one copy, alone, after solo_save1 and a co-op pair): on the main
+# menu sv_lastSaveGame must name solo_save1's save again ("saves: sv_lastSaveGame ... (co-op) -> ... (single player's)"), and
+# the main menu's Resume (exec loadgame_continue, ui/main.menu resume_popmenu) must load killhouse, not the co-op bog_a.
+set sv_allowCheats 1
+wait 8000
+logdvar sv_lastSaveGame
+loadgame_continue
+waitmenu 5 60000
+wait 1000
+logdvar mapname
+logdvar sv_lastSaveGame
+wait 1000
+quit

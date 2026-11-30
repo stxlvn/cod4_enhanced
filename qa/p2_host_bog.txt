@@ -1,0 +1,9 @@
+# Phase 2 pair on bog_b (AI combat): determinism over ~70 s of AI fighting. Both PCs set coop_testgod.
+set sv_allowCheats 1
+set coop_testgod 1
+coop_host bog_b
+waitlevel 30000
+screenshotJPEG
+waitlevel 70000
+coop_status
+quit

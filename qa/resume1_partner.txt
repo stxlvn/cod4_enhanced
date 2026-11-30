@@ -1,0 +1,15 @@
+# Continue from a co-op checkpoint, part 1, partner side (see resume1_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_autosave qa1 120000
+wait 6000
+logdvar coop_qa_checkpoint
+coop_status
+wait 4000
+quit

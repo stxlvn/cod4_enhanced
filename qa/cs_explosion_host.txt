@@ -1,0 +1,36 @@
+# Crew Expendable co-op pair (host side; partner: cs_explosion_partner.txt): the explosion, each knocked down in his own
+# scene: Price pulls the host up, Gaz the partner (screenshots on the partner PC show his).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start escape
+coop_host cargoship
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 escape_explosion
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 escape_get_to_catwalks
+wait 200
+waitlevel 20000
+coop_status
+coopqaset coop_qa_cmd tp 1 700 -230 -356 180
+wait 1000
+coopqaset coop_qa_cmd tp 0 776 -308 -350 180
+waitdvar coop_f_escape_explosion 1 20000
+waitdvar coop_cs_shock start 3000
+waitdvar coop_cs_knock0 scene 3000
+waitdvar coop_cs_knock1 scene 3000
+wait 1000
+coop_status
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 8000
+screenshotJPEG
+waitdvar coop_cs_up0 1 30000
+waitdvar coop_cs_up1 1 10000
+screenshotJPEG
+coop_status
+waitdvar coop_f_escape_get_to_catwalks 1 30000
+coop_stop
+wait 2000
+quit

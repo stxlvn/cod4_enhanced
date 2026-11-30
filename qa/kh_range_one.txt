@@ -1,0 +1,57 @@
+# Killhouse co-op, one process: Gaz's range for two (station one / station two, own targets), the sidearm, the watermelon by
+# turns. The flow is driven by QA helpers: weapons given (coop_qa_cmd give/switch), stations by teleport, ADS by coop_qa_ads,
+# hits simulated on the raised targets of each station by its own player (coop_qa_kh autohit), the knife by coop_qa_kh melon.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+devmap killhouse
+waitlevel 3000
+god
+waitlevel 6000
+set coop_qa_cmd give 0 g36c
+waitlevel 6500
+set coop_qa_cmd give 1 g36c
+waitdvar coop_kh_step rifles 60000
+set coop_qa_cmd tp 0 3552 -850 4 90
+wait 500
+set coop_qa_cmd tp 1 3656 -850 4 90
+set coop_qa_ads 1
+waitdvar coop_kh_step look 60000
+wait 1500
+screenshotJPEG
+set coop_qa_kh autohit 1
+waitdvar coop_kh_step hip 60000
+set coop_qa_ads 0
+wait 4000
+screenshotJPEG
+waitdvar coop_kh_step penetration 60000
+waitdvar coop_kh_step timed 60000
+waitdvar coop_kh_step sidearm 120000
+set coop_qa_kh autohit 0
+set coop_qa_cmd give 0 usp
+wait 500
+set coop_qa_cmd give 1 usp
+wait 4000
+set coop_qa_cmd switch 0 g36c
+wait 300
+set coop_qa_cmd switch 1 g36c
+wait 4000
+set coop_qa_cmd switch 0 usp
+wait 300
+set coop_qa_cmd switch 1 usp
+waitdvar coop_kh_step melee 60000
+wait 4000
+set coop_qa_kh melon 0
+wait 1000
+set coop_qa_kh melon 1
+wait 3000
+set coop_qa_kh melon 0
+wait 1000
+set coop_qa_kh melon 1
+waitdvar coop_kh_step price 60000
+coop_status
+wait 2000
+quit

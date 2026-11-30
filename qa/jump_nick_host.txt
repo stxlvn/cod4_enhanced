@@ -1,0 +1,32 @@
+# Partner jump + nicknames, pair (host side; partner: jump_nick_partner.txt), killhouse. The partner sets coop_name Tester: the host
+# logs "the other player's nickname: Tester" and shows it over him; the host keeps the default (Steam name / Player 1). The host
+# stands 150 units from the partner (tpnear, both PCs), screenshots the partner's jump (coop_pose1 jump on both PCs), then jumps
+# for the partner's screenshot. The state hash must stay equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 6000
+wait 4000
+coopqaset coop_qa_cmd tpnear 0 1 150 0
+wait 1500
+screenshotJPEG
+waitdvar coop_pose1 jump 20000
+wait 150
+screenshotJPEG
+wait 3000
++gostand
+wait 100
+-gostand
+wait 2500
++gostand
+wait 100
+-gostand
+wait 3000
+coop_status
+wait 1000
+coop_stop
+wait 2000
+quit

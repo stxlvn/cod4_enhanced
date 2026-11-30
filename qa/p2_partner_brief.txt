@@ -1,0 +1,14 @@
+# Phase 2 pair, partner (cod4-b): skips its briefing 3 s after it opens, bot walks, screenshot at the same tick as the host, quits.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot walk
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 3000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+waitlevel 14000
+coop_status
+quit

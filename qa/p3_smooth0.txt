@@ -1,0 +1,14 @@
+# Does skipping the briefing with coop_skipbriefing freeze the 3D view? (one process, no session)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set sv_framerate_smoothing 0
+devmap killhouse
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 6000
+setviewpos 3290 -1820 60 -90
+waitlevel 9000
+screenshotJPEG
+quit

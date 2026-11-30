@@ -1,0 +1,31 @@
+# All In's rope at the end for two (maps/_coop_allin.gsc), pair, host side (partner: allin_rope_partner.txt), launchfacility_a
+# start "vents". When the rope objective is given, player 1 is put at the rope trigger and presses Use; player 2 does the same
+# 4 s later on the same trigger (he must get the second rope). The fade (level_fade_out) must wait until both have been on
+# their ropes 5.2 s. Frames: both PCs while both hang on their ropes.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start vents
+coop_host launchfacility_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 obj_rappel_given
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 level_fade_out
+waitdvar coop_f_obj_rappel_given 1 240000
+coop_status
+wait 1000
+coopqaset coop_qa_cmd tpent 0 trig_rappel
+wait 800
++activate
+wait 400
+-activate
+wait 1500
+coopqaset coop_qa_cmd tpent 1 trig_rappel 20
+waitdvar coop_rappel1 rope1 30000
+wait 2500
+screenshotJPEG
+waitdvar coop_f_level_fade_out 1 30000
+coop_status
+wait 6000
+quit

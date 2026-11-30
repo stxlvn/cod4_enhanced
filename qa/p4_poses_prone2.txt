@@ -1,0 +1,24 @@
+# Phase 4 body poses: the prone body from above (player 1 in noclip over the bot, looking down).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+noclip
+waitlevel 5000
+setviewpos 6008 1250 300 90
+set coop_botpose prone
+waitlevel 6000
++lookdown
+waitlevel 6600
+-lookdown
+waitlevel 8000
+screenshotJPEG
+set coop_botpose
+waitlevel 10500
+screenshotJPEG
+waitlevel 11000
+quit

@@ -1,0 +1,42 @@
+# Charlie Don't Surf ride for two, host side (partner: arm_ride_partner.txt): from the level start, both players ride the
+# Blackhawk (player 2 in his own seat), frames of five seat offsets for player 2 (coop_qa_armseat) from both PCs, then the
+# drop: player 1 ropes down, player 2 after him on the same rope; positions after both landed, the Blackhawk's unload time.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host armada
+waitlevel 3000
+god
+waitlevel 10000
+screenshotJPEG
+coopqaset coop_qa_armseat 30 0 0
+waitlevel 16000
+screenshotJPEG
+coopqaset coop_qa_armseat 0 -30 0
+waitlevel 22000
+screenshotJPEG
+coopqaset coop_qa_armseat -25 15 0
+waitlevel 28000
+screenshotJPEG
+coopqaset coop_qa_armseat -40 -20 0
+waitlevel 34000
+screenshotJPEG
+coopqaset coop_qa_armseat -30 0 0
+waitlevel 40000
+screenshotJPEG
+waitlevel 53000
+screenshotJPEG
+waitlevel 56500
+screenshotJPEG
+waitlevel 59000
+screenshotJPEG
+waitlevel 61000
+screenshotJPEG
+waitdvar coop_armada1 ground
+logdvar coop_qa_armunstack
+waitlevel 64000
+screenshotJPEG
+coop_status
+wait 1000
+logdvar coop_qa_armunload
+quit

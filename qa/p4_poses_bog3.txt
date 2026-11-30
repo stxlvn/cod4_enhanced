@@ -1,0 +1,26 @@
+# Phase 4 body poses: shell shock and a death by an explosion in front of him (bog_b, front bot facing player 1).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 5000
+setviewpos 6008 1180 75 90
+waitlevel 8000
+set coop_qa_cmd shock 1 3
+waitlevel 8700
+screenshotJPEG
+waitlevel 12000
+set coop_botgod 0
+set coop_qa_keephealth 0
+set coop_qa_nodown 1
+waitlevel 12500
+coop_hurt 1 100000 4 -90
+waitlevel 13200
+screenshotJPEG
+waitlevel 15000
+screenshotJPEG
+quit

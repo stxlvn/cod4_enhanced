@@ -1,0 +1,18 @@
+# Co-op lobby, another checkpoint on the partner's PC, partner side (see lobby_nocp_host.txt): joins and stays Ready.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+wait 9000
+logdvar ui_coop_start_line
+screenshotJPEG
+wait 12000
+quit

@@ -1,0 +1,41 @@
+# The Bog's tank briefing for two (maps/_coop_bog.gsc ending_wait), pair, host side (partner: bog_tank_partner.txt), bog_a
+# start "end". Both players are put 550-900 units from the tank until the tank team stands in its idle (coop_qa_tank wait;
+# run bog2: player 1 put by the tank at once stood on the team's spots and they never got there), then player 1 150 units
+# from it: the briefing must not start (coop_qa_tank first0, reached_ending_area 0 after 15 s); 30 s after player 1 came,
+# player 2 is put beside him (coop_qa_tank late) and the briefing plays, then nextmission (Hunted loads on both).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 reached_ending_area
+wait 300
+coopqaset coop_qa_bog tankaway 1
+waitdvar coop_qa_bogstep tankaway1 5000
+logdvar coop_qa_bogdist
+wait 500
+coopqaset coop_qa_bog tankaway 0
+waitdvar coop_qa_bogstep tankaway0 5000
+logdvar coop_qa_bogdist
+waitdvar coop_qa_tank wait 90000
+wait 1000
+coopqaset coop_qa_bog tptank 0
+waitdvar coop_qa_bogstep tank0 5000
+logdvar coop_qa_bogdist
+waitdvar coop_qa_tank first0 20000
+wait 15000
+logdvar coop_f_reached_ending_area
+coop_status
+screenshotJPEG
+waitdvar coop_qa_tank late 30000
+waitdvar coop_f_reached_ending_area 1 5000
+wait 3000
+screenshotJPEG
+coop_status
+wait 9000
+screenshotJPEG
+wait 25000
+coop_status
+quit

@@ -1,0 +1,17 @@
+# Blackout's overlook mortars for two (partner: bko_ads_partner.txt), start "overlook" on both: player 2 aims down the sights
+# (+speed_throw on his PC) for 4 s: the mortar logic must take his view (coop_qa_bkoads = his entity number 1).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start overlook
+coop_host blackout
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tpflag 0 player_at_overlook
+wait 1000
+coopqaset coop_qa_cmd flagset 0 overlook_attack_begins
+waitdvar coop_qa_bkoads 1 40000
+logdvar coop_qa_bkoads
+wait 1000
+coop_status
+quit

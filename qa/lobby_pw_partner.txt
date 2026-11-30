@@ -1,0 +1,43 @@
+# Co-op lobby with a password, pair, partner side (see lobby_pw_host.txt): join by address 127.0.0.1:28960 -> the password
+# popup ("This game has a password") -> a wrong password ("Wrong password") -> the right one -> the lobby; nickname Bravo; leave;
+# join again; Ready; the host's Start connects him. Frames: each popup state, the lobby, the main menu after leaving, ready, level.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 12000
+openmenu main_text
+wait 300
+openmenu coop_address
+coop_lobby address 127.0.0.1:28960
+wait 2500
+screenshotJPEG
+coop_lobby joinpass wrong
+wait 2500
+screenshotJPEG
+coop_lobby joinpass secret
+wait 2500
+screenshotJPEG
+coop_lobby nicksave Bravo
+wait 2000
+screenshotJPEG
+coop_lobby leave
+closemenu coop_lobby
+wait 3000
+screenshotJPEG
+openmenu coop_address
+coop_lobby address 127.0.0.1:28960
+wait 2500
+coop_lobby joinpass secret
+wait 2500
+coop_lobby ready
+wait 1500
+screenshotJPEG
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 4000
+screenshotJPEG
+wait 6000
+quit

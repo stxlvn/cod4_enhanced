@@ -1,0 +1,12 @@
+# Phase 1 first look: killhouse with player 2 as a following bot.
+set coop_players 2
+set coop_bot follow
+devmap killhouse
+waitlevel 2000
+screenshotJPEG
+waitlevel 12000
+screenshotJPEG
+set coop_bot walk
+waitlevel 25000
+screenshotJPEG
+quit

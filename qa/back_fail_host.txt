@@ -1,0 +1,20 @@
+# Back to the lobby, pair, host side (partner: back_fail_partner.txt): a console session on killhouse; the partner's cable goes out
+# (20 s); the host lands in his lobby with the note "connection lost" and leaves it the way its Back button does (leave, close):
+# he must be on the main menu (main_text under the lobby). Then he closes the game, so the partner's way back gets no answer.
+# Frames: the lobby with the note, the main menu after Back.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_name Alpha
+wait 4000
+coop_host killhouse
+waitlevel 4000
+waitdvar ui_coop_state host 60000
+wait 2500
+screenshotJPEG
+coop_lobby noticeclose
+coop_lobby leave
+closemenu coop_lobby
+wait 1500
+screenshotJPEG
+wait 1000
+quit

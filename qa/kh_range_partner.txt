@@ -1,0 +1,26 @@
+# Killhouse co-op pair, partner side (see kh_range_host.txt): his own client, no input; the host drives the flow.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_kh_step look 180000
+wait 2000
+screenshotJPEG
+waitdvar coop_kh_step timed 240000
+wait 3000
+screenshotJPEG
+waitdvar coop_kh_step melee 240000
+wait 6000
+screenshotJPEG
+waitdvar coop_kh_step price 180000
+wait 1000
+coop_status
+wait 6000
+quit

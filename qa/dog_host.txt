@@ -1,0 +1,38 @@
+# Dog takedown pair (host side; partner: dog_partner.txt), All Ghillied Up: the partner (his own client, standing) is put in front
+# of an enemy and spotted; a dog goes for him, knocks him down (his own view rig), he presses melee in the window: neck snap, up.
+# The host (ignored by the enemies from then on, no gun drawn) is put 120 units west of him (coop_qa_cmd tpnear, both PCs) and screenshots
+# his body: falling, on the ground under the dog, getting up.
+# The state hash must stay equal on both PCs.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set cg_drawgun 0
+coop_host scoutsniper
+waitlevel 15000
+god
+coopqaset coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 300
+waitdvar coop_stealth_players 2 30000
+waitdvar coop_stealth_vis x 3000
+wait 3000
+coopqaset coop_qa_cmd nearenemy 1 300 10
+waitdvar coop_f__stealth_spotted 1 20000
+waitdvar coop_dog_seq1 start 120000
+coopqaset coop_qa_cmd ignoreme 0 1
+wait 200
+coopqaset coop_qa_cmd tpnear 0 1 120 180
+wait 500
+screenshotJPEG
+wait 900
+screenshotJPEG
+waitdvar coop_dog_body1 x 100
+waitdvar coop_dog_result1 neck_snap 10000
+waitdvar coop_dog_body1 getup 10000
+wait 700
+screenshotJPEG
+waitdvar coop_dog_seq1 up 10000
+waitdvar coop_dog_body1 done 10000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

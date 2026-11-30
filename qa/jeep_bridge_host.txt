@@ -1,0 +1,18 @@
+# Game Over's ride to the bridge for two (maps/_coop_jeepride.gsc), host side (partner: jeep_bridge_partner.txt), start
+# "final_stretch": player 2 rides on his seat (coop_jeep1 seat) and is put beside player 1 on the bridge at the black fade
+# (coop_jeep1 bridge). Frames: both on the bridge.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start final_stretch
+coop_host jeepride
+waitlevel 3000
+god
+waitdvar coop_jeep1 seat 30000
+waitdvar coop_jeep1 bridge 300000
+wait 5000
+screenshotJPEG
+coop_status
+logdvar coop_qa_jeepbridge
+wait 2000
+quit

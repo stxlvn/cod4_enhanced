@@ -1,0 +1,28 @@
+# Phase 4 pair on bog_b, last stand (IW4 port). Both PCs: coop_qa_keephealth (standing players kept up against the AI).
+# 10 s: the partner goes down (coophurt) -> his own client: eye 22 by prediction, pistol; the host faces him and sees the body
+# fall on its back. 15 s: the host's bot revives him (1.5 s). 22 s: the partner goes down again, 23 s the host takes lethal
+# damage too -> host dies (the partner is down) -> both reload at one tick. The state hash must stay equal throughout.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_localbot stand
+coop_host bog_b
+waitlevel 9000
+setviewpos 6008 1230 75 90
+waitlevel 10500
+coop_status
+waitlevel 12500
+screenshotJPEG
+waitlevel 14500
+coop_status
+set coop_localbot follow
+waitlevel 19000
+coop_status
+waitlevel 23000
+coophurt 100000
+waitlevel 24000
+coop_status
+wait 25000
+coop_status
+coop_stop
+wait 2000
+quit

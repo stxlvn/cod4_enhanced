@@ -1,0 +1,31 @@
+# Dog takedown for player 2, one process, the late press (as dog_snap_one.txt): the bot holds melee 600 ms after the window opened:
+# too late (coop_dog_result1 too_late), the dog mauls him (mauled): with his partner up the death shield puts him in last stand
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 0
+devmap scoutsniper
+waitlevel 15000
+god
+coopqaset coop_qa_keephealth 1
+wait 200
+set coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 200
+waitdvar coop_stealth_players 2 30000
+set coop_qa_cmd nearenemy 1 300 10
+wait 300
+waitdvar coop_f__stealth_spotted 1 20000
+waitdvar coop_dog_seq1 start 90000
+waitdvar coop_dog_window1 open 10000
+wait 600
+set coop_botpose meleehold
+wait 200
+set coop_botpose ""
+waitdvar coop_dog_result1 mauled 10000
+waitdvar coop_dog_seq1 down 10000
+wait 1000
+waitdvar coop_hits1 x 100
+coop_status
+wait 2000
+screenshotJPEG
+quit

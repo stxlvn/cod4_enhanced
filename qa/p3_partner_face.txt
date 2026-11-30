@@ -1,0 +1,16 @@
+# Phase 3 pair, partner: player 2 stands at his spawn facing player 1 (north), 190 units away
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 4500
+setviewpos 3295 -2010 60 90
+waitlevel 16000
+screenshotJPEG
+coop_status
+waitlevel 20000
+screenshotJPEG
+wait 8000
+quit

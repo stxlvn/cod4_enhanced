@@ -1,0 +1,14 @@
+# Phase 4 check, one process killhouse: both players lose about half their health at 6 s; does each regenerate? (_gameskill's
+# playerHealthRegen runs for level.player only.)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 6000
+coop_hurt 0 140
+coop_hurt 1 140
+waitlevel 6500
+coop_status
+waitlevel 14000
+coop_status
+quit

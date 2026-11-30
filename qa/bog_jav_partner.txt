@@ -1,0 +1,36 @@
+# The Bog's Javelin for two, pair, partner side (see bog_jav_host.txt): picks up the second Javelin when put beside it, then
+# aims down the sights at the BMP until locked and fires.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alley
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_bogstep tp1jav2 400000
+wait 800
++activate
+wait 400
+-activate
+wait 2500
+screenshotJPEG
+waitdvar coop_qa_bogstep aim1 60000
+wait 1500
++speed_throw
+waitdvar coop_qa_javlock1 locked 15000
+wait 300
+screenshotJPEG
++attack
+wait 300
+-attack
+wait 500
+-speed_throw
+waitdvar coop_qa_bmpkills 1 20000
+wait 1500
+screenshotJPEG
+wait 6000
+quit

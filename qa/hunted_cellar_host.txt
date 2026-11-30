@@ -1,0 +1,37 @@
+# Hunted's cellar door for two (maps/_coop_hunted.gsc), pair, host side (partner: hunted_cellar_partner.txt), start "field".
+# field_defend set at once (the field fight is not this test); Gaz kicks the cellar door open; player 1 goes into the cellar
+# right after basement_open, player 2 stays in the field: the door's clip must stay open (coop_qa_cellar open; the game made it
+# solid behind player 1), the straggler attack may start (heli_field_stragler_attack: the game's 12 s rule, now for the one
+# outside); then player 2 walks in too: the squad's wait ends (squad_in_basement) and the clip closes (coop_qa_cellar closed).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start field
+coop_host hunted
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 basement_open
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 heli_field_stragler_attack
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 squad_in_basement
+wait 300
+coopqaset coop_qa_cmd flagset 0 field_defend
+waitdvar coop_f_basement_open 1 120000
+coop_status
+coopqaset coop_qa_cmd tpent 0 basement_building
+wait 15000
+screenshotJPEG
+coop_status
+coopqaset coop_qa_cmd tpent 1 basement_building 40
+waitdvar coop_f_squad_in_basement 1 60000
+coopqaset coop_qa_cmd touchwho 0 basement_building
+wait 300
+logdvar coop_qa_touchwho
+logdvar coop_qa_cellar
+waitdvar coop_qa_cellar closed 20000
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+quit

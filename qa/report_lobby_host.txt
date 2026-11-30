@@ -1,0 +1,45 @@
+# Frames of the co-op menus for a report, host side (partner: report_lobby_partner.txt; run with -PairMode 1600x900 -PairStep 320).
+# Main menu, the host's popup, Act I, the lobby alone, password mode with its popup, the partner joined, both ready, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Альфа
+wait 6000
+openmenu main_text
+wait 1500
+screenshotJPEG
+coop_lobby hostmenu
+wait 1500
+screenshotJPEG
+openmenu coop_levels
+wait 1200
+openmenu coop_act_one
+wait 1500
+screenshotJPEG
+coop_lobby pick bog_b
+wait 1500
+screenshotJPEG
+coop_lobby access
+coop_lobby pwsave secret
+openmenu coop_setpass
+wait 1500
+screenshotJPEG
+closemenu coop_setpass
+wait 800
+screenshotJPEG
+waitdvar ui_coop_p2_here 1 90000
+wait 1500
+screenshotJPEG
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 1000
+screenshotJPEG
+wait 2000
+coop_lobby start
+waitlevel 4000
+wait 5000
+screenshotJPEG
+coop_stop
+set coop_name ""
+wait 2000
+quit

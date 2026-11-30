@@ -1,0 +1,27 @@
+# Partner jump + nicknames, pair, partner side (see jump_nick_host.txt): nickname Tester; jumps twice, then screenshots the host's jump.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Tester
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+wait 9000
++gostand
+wait 100
+-gostand
+wait 2500
++gostand
+wait 100
+-gostand
+waitdvar coop_pose0 jump 20000
+wait 150
+screenshotJPEG
+wait 1500
+screenshotJPEG
+wait 6000
+quit

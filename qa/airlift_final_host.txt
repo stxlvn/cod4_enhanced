@@ -1,0 +1,30 @@
+# Shock and Awe, the last take-off for two (maps/_coop_airlift.gsc final_boarding), pair, host side (partner:
+# airlift_final_partner.txt), start "nuke" (player 1 carries the wounded pilot to the landed Sea Knight). Player 1 puts the
+# pilot down (trig_pilot_putdown); player 2 is still away: the take-off must wait (coop_air1 not cabin after 6 s); player 2
+# comes to the helicopter: he rides in the cabin (coop_air1 cabin) and the Sea Knight leaves (seaknight_leaving_cobrastreets).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start nuke
+coop_host airlift
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 pilot_put_down_in_seaknight
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 seaknight_leaving_cobrastreets
+wait 15000
+coopqaset coop_qa_cmd tpnear 1 0 900 180
+wait 500
+coopqaset coop_qa_cmd tpent 0 trig_pilot_putdown
+waitdvar coop_f_pilot_put_down_in_seaknight 1 30000
+wait 6000
+logdvar coop_air1
+logdvar coop_f_seaknight_leaving_cobrastreets
+coopqaset coop_qa_cmd tpent 1 trig_pilot_putdown 40
+waitdvar coop_air1 cabin 15000
+waitdvar coop_f_seaknight_leaving_cobrastreets 1 30000
+wait 6000
+screenshotJPEG
+coop_status
+wait 2000
+quit

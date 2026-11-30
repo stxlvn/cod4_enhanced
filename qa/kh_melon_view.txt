@@ -1,0 +1,22 @@
+# Where to put player 2's watermelon: views of the melon table (one process, no co-op flow needed).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+setviewpos 3508 -940 70 -90
+waitlevel 4500
+screenshotJPEG
+setviewpos 3640 -1068 70 180
+wait 1500
+screenshotJPEG
+setviewpos 3508 -1068 160 -90
++lookdown
+wait 1500
+-lookdown
+wait 300
+screenshotJPEG
+quit

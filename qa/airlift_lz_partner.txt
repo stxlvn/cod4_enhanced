@@ -1,0 +1,18 @@
+# Shock and Awe, the Smoketown LZ for two, partner side (see airlift_lz_host.txt): a frame in the cabin after the LZ.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start smoketown
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_f_seaknight_back_at_smoketown_lz 1 300000
+waitdvar coop_air1 cabin 120000
+wait 3000
+screenshotJPEG
+wait 6000
+quit

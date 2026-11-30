@@ -1,0 +1,23 @@
+# Blackout's farmhouse for two, partner side (see bko_house_host.txt): frames at the same steps.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start blackout
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_f_player_at_blackout_door 1 90000
+wait 12000
+screenshotJPEG
+waitdvar coop_f_lights_out 1 60000
+wait 3000
+screenshotJPEG
+waitdvar coop_qa_bkoflash 1 120000
+wait 500
+screenshotJPEG
+wait 6000
+quit

@@ -1,0 +1,56 @@
+# Shock and Awe, the Smoketown LZ for two (maps/_coop_airlift.gsc wait_all_near), pair, host side (partner: airlift_lz_partner.txt),
+# start "smoketown". After the first landing both walk out; the Smoketown fight is skipped by its flags; when the Sea Knight is
+# back at the LZ player 1 goes aboard and presses Use on the gun while player 2 is still far: the gun must not mount (the wait
+# for both); player 2 comes to the helicopter, player 1 presses Use again: player 1 on the gun, player 2 carried into the cabin.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start smoketown
+coop_host airlift
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 player_exited_seaknight_smoketown
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 seaknight_back_at_smoketown_lz
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 obj_get_on_mark_19_given
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 obj_get_on_mark_19_complete
+waitdvar coop_air1 floor 180000
+wait 2000
+coopqaset coop_qa_cmd tpnear 0 1 700 0
+wait 500
+coopqaset coop_qa_cmd tpnear 1 0 80 0
+waitdvar coop_f_player_exited_seaknight_smoketown 1 15000
+wait 1000
+coopqaset coop_qa_cmd killaxis 0
+wait 300
+coopqaset coop_qa_cmd flagset 0 smoketown_hardpoint_overrun
+wait 3000
+coopqaset coop_qa_cmd flagset 0 player_smoketown_junkyard_hardpoint
+wait 300
+coopqaset coop_qa_cmd flagset 0 player_smoketown_lz_alley
+waitdvar coop_f_seaknight_back_at_smoketown_lz 1 180000
+wait 2000
+coopqaset coop_qa_cmd tpent 0 trigger_seaknight
+waitdvar coop_f_obj_get_on_mark_19_given 1 10000
+wait 1000
+coopqaset coop_qa_cmd tpent 0 trigger_seaknight_gun
+wait 800
++activate
+wait 400
+-activate
+wait 4000
+logdvar coop_f_obj_get_on_mark_19_complete
+logdvar coop_air1
+coopqaset coop_qa_cmd tpent 1 trigger_seaknight 40
+wait 2000
++activate
+wait 400
+-activate
+waitdvar coop_air1 cabin 20000
+wait 3000
+screenshotJPEG
+coop_status
+wait 2000
+quit

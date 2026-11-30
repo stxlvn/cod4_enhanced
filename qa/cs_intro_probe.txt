@@ -1,0 +1,19 @@
+# Crew Expendable default start: where player 2 is during the Blackhawk ride and the fast-rope (one process).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap cargoship
+waitlevel 5000
+coop_status
+waitlevel 15000
+coop_status
+waitlevel 30000
+coop_status
+screenshotJPEG
+waitlevel 40000
+coop_status
+waitlevel 50000
+coop_status
+screenshotJPEG
+quit

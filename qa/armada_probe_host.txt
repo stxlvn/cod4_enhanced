@@ -1,0 +1,27 @@
+# Charlie Don't Surf ride probe, host side (partner: armada_probe_partner.txt): from the level start, coop_qa_armada "probe"
+# logs the riders of player 1's Blackhawk, its rope tags and the drop paths (maps/_coop_armada.gsc probe); frames of player 1's
+# ride and drop.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_armada probe
+coop_host armada
+waitlevel 3000
+god
+waitlevel 10000
+screenshotJPEG
+waitlevel 30000
+screenshotJPEG
+waitlevel 44000
+screenshotJPEG
+waitlevel 47000
+screenshotJPEG
+waitlevel 50000
+screenshotJPEG
+waitlevel 53000
+screenshotJPEG
+waitlevel 58000
+screenshotJPEG
+coop_status
+wait 2000
+quit

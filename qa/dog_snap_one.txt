@@ -1,0 +1,31 @@
+# Dog takedown for player 2, one process (All Ghillied Up): the bot is put in front of an enemy standing, gets spotted; a dog
+# that goes for him first bites on the run, then knocks him down (coop_dog_seq1 start: his own view rig). When the melee
+# window opens (coop_dog_window1 open) the bot holds melee for 200 ms: the neck snap (coop_dog_result1 neck_snap), he gets up
+# (coop_dog_seq1 up). The bot is not god (keephealth tops him up) so a missed snap would put him down.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 0
+devmap scoutsniper
+waitlevel 15000
+god
+coopqaset coop_qa_keephealth 1
+wait 200
+set coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 200
+waitdvar coop_stealth_players 2 30000
+set coop_qa_cmd nearenemy 1 300 10
+wait 300
+waitdvar coop_f__stealth_spotted 1 20000
+waitdvar coop_dog_seq1 start 90000
+waitdvar coop_dog_window1 open 10000
+set coop_botpose meleehold
+wait 200
+set coop_botpose ""
+waitdvar coop_dog_result1 x 100
+waitdvar coop_dog_seq1 up 10000
+waitdvar coop_hits1 x 100
+coop_status
+wait 2000
+screenshotJPEG
+quit

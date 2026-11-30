@@ -1,0 +1,25 @@
+# Radiation for every player (maps/_coop_radiation.gsc), pair, host side, scoutsniper (partner: rad_partner.txt). After the
+# intro, player 2 is put inside the first radiation volume (QA radzone); player 1 stays at the start. coop_rad0 must stay 0,
+# coop_rad1 must climb (rate > 25 = shell shock + Geiger + black-out pulses on the partner's PC only); frames of both PCs.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+coop_host scoutsniper
+waitlevel 24000
+god
+coopqaset coop_qa_cmd radzone 0 1
+wait 1000
+waitdvar coop_qa_radzone _ 100
+wait 7000
+waitdvar coop_rad0 _ 100
+waitdvar coop_rad1 _ 100
+screenshotJPEG
+wait 8000
+waitdvar coop_rad0 _ 100
+waitdvar coop_rad1 _ 100
+screenshotJPEG
+coop_status
+wait 1000
+coop_stop
+wait 2000
+quit

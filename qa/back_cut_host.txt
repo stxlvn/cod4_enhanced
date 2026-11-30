@@ -1,0 +1,43 @@
+# Back to the lobby, pair, host side (partner: back_cut_partner.txt), three session ends in a row:
+# 1. a session set up from the console (coop_host killhouse); the partner pulls his cable for 16 s (coop_qa_cut): both PCs time
+#    out after 10 s; the host must be in his lobby on killhouse with the note "connection lost", the partner back in it once his
+#    cable is in again (the note closes). Both Ready, Start.
+# 2. the partner quits the mission: the host in his lobby with the note "the other player left the mission". The partner joins
+#    again by address, both Ready, Start.
+# 3. the partner closes his game: the host in his lobby with the note "the other player closed the game".
+# Frames: lobby + note after the cut, the lobby with the partner back, the note after 2, the note after 3.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_name Alpha
+wait 4000
+coop_host killhouse
+waitlevel 4000
+coop_status
+waitdvar ui_coop_state host 60000
+wait 2500
+screenshotJPEG
+waitdvar ui_coop_p2_here 1 60000
+wait 1500
+screenshotJPEG
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 500
+coop_lobby start
+waitlevel 4000
+coop_status
+waitdvar ui_coop_state host 60000
+wait 2500
+screenshotJPEG
+coop_lobby noticeclose
+waitdvar ui_coop_p2_here 1 60000
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 500
+coop_lobby start
+waitlevel 4000
+coop_status
+waitdvar ui_coop_state host 60000
+wait 2500
+screenshotJPEG
+wait 2000
+quit

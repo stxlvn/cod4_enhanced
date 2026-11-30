@@ -1,0 +1,11 @@
+# Host pauses its world for 5 s at tick 8000; the partner must show "Waiting for the other player..."
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 8000
+set cl_paused 1
+wait 5000
+set cl_paused 0
+waitlevel 12000
+coop_stop
+wait 3000
+quit

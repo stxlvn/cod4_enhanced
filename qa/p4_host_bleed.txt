@@ -1,0 +1,17 @@
+# Phase 4 pair: the partner's player goes down at 6 s and nobody revives him -> after 60 s (veteran: IW4 bleed-out 120/120/90/60 s by difficulty) mission failed on both PCs at the
+# same tick -> both reload the last save (level life 2) and the state hash stays equal.
+set sv_allowCheats 1
+difficultyFu
+coop_host killhouse
+waitlevel 30000
+coop_status
+waitlevel 64000
+screenshotJPEG
+waitlevel 67500
+screenshotJPEG
+wait 20000
+coop_status
+wait 4000
+coop_stop
+wait 2000
+quit

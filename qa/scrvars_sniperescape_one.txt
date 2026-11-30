@@ -1,0 +1,7 @@
+# Script VM variable use of sniperescape with one player (the game's own scripts, no co-op patches): free entries after the load.
+set sv_allowCheats 1
+devmap sniperescape
+waitlevel 3000
+coop_scrvars
+wait 500
+quit

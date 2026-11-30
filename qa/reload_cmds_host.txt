@@ -1,0 +1,34 @@
+# Client commands right after a reload in a session (open since run last/resync2: the host's first QA command 12 s after a
+# mid-session load never reached the frames), pair, host side (partner: reload_cmds_partner.txt), bog_a start "end". A
+# checkpoint, then player 1 dies (kill): the death reload (loadgame_continue) on both. After it, both PCs send a client command
+# (coopqaset coop_qa_h<n> / coop_qa_p<n>) at about 2, 6, 10, 14 and 18 s: coop.log's "command of player <n>" lines show which
+# reached the frames.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step kill
+wait 500
+kill
+wait 3500
+coopqaset coop_qa_h1 1
+wait 4000
+coopqaset coop_qa_h2 1
+wait 4000
+coopqaset coop_qa_h3 1
+wait 4000
+coopqaset coop_qa_h4 1
+wait 4000
+coopqaset coop_qa_h5 1
+wait 3000
+logdvar coop_qa_p1
+logdvar coop_qa_p2
+logdvar coop_qa_p3
+logdvar coop_qa_p4
+logdvar coop_qa_p5
+coop_status
+quit

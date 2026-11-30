@@ -1,0 +1,47 @@
+# AC-130 co-op, one process (player 2 = the bot): two gunners, one gun each; "next weapon" skips the gun the other one holds.
+# Player 1 switches with the real command (weapnext), player 2 by the QA notify his key would send. Checks: guns, player 1's
+# cg_fov follows only his own gun, thermal per player (player 2's toggle does not change this PC's view), both guns fire after
+# the radio clears them to engage. The level's own start (the "church" start point hits the game's levelstart save error).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap ac130
+waitlevel 12000
+waitdvar coop_ac_guns 0-1 2000
+screenshotJPEG
+weapnext
+waitdvar coop_ac_guns 2-1 3000
+wait 500
+cg_fov
+screenshotJPEG
+set coop_qa_cmd notify 1 switch weapons
+waitdvar coop_ac_guns 2-0 3000
+wait 500
+cg_fov
+weapnext
+waitdvar coop_ac_guns 1-0 3000
+wait 500
+cg_fov
++activate
+wait 100
+-activate
+waitdvar coop_ac_thermal0 ac130_inverted 3000
+wait 1000
+screenshotJPEG
+set coop_qa_cmd notify 1 switch thermal
+waitdvar coop_ac_thermal1 ac130_inverted 3000
+wait 1000
+screenshotJPEG
+waitdvar coop_ac_clear 1 120000
+set coop_botpose fire
+waitdvar coop_ac_fired1 ac130_105mm 6000
+set coop_botpose ""
++attack
+wait 150
+-attack
+waitdvar coop_ac_fired0 ac130_40mm 6000
+wait 1500
+screenshotJPEG
+coop_status
+quit

@@ -1,0 +1,23 @@
+# Dog takedown pair, partner side (see dog_host.txt): stands where he is put; when the dog's melee window opens on his
+# screen, +melee for 150 ms.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 16000
+waitdvar coop_dog_seq1 start 150000
+waitdvar coop_dog_window1 open 10000
++melee
+wait 150
+-melee
+wait 300
+screenshotJPEG
+waitdvar coop_dog_result1 x 100
+waitdvar coop_dog_seq1 up 10000
+waitdvar coop_dog_body1 done 10000
+coop_status
+wait 8000
+quit

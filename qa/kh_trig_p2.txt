@@ -1,0 +1,18 @@
+# Does a trigger_multiple (flag_set at_top_of_ladder) fire for player 2? Then for player 1.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set start ship
+devmap killhouse
+waitlevel 3000
+god
+set coop_qa_kh autohit 0
+set coop_qa_cmd tp 1 208 -829 520 90
+wait 3000
+coop_khf_at_top_of_ladder
+coop_status
+set coop_qa_cmd tp 0 208 -829 520 90
+wait 3000
+coop_khf_at_top_of_ladder
+quit

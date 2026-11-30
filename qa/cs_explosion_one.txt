@@ -1,0 +1,37 @@
+# Crew Expendable co-op, one process: the explosion. Both players knocked down where they are; Price pulls player 1 up, Gaz
+# pulls player 2 up beside him (coop_cs_up0 / coop_cs_up1); both without sprint and weapons; then the run starts. The level's
+# "escape" start runs the intro (frozen, then unlinked at its end): the players walk into the trigger after it.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set start escape
+devmap cargoship
+waitlevel 3000
+god
+set coop_qa_cmd flagwatch 0 escape_explosion
+wait 200
+set coop_qa_cmd flagwatch 0 escape_get_to_catwalks
+wait 200
+waitlevel 20000
+coop_status
+set coop_qa_cmd tp 1 700 -230 -356 180
+wait 1000
+set coop_qa_cmd tp 0 776 -308 -350 180
+waitdvar coop_f_escape_explosion 1 20000
+waitdvar coop_cs_shock start 3000
+waitdvar coop_cs_knock0 scene 3000
+waitdvar coop_cs_knock1 scene 3000
+wait 1000
+coop_status
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 8000
+screenshotJPEG
+waitdvar coop_cs_up0 1 30000
+waitdvar coop_cs_up1 1 10000
+screenshotJPEG
+coop_status
+waitdvar coop_f_escape_get_to_catwalks 1 30000
+quit

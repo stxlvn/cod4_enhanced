@@ -1,0 +1,30 @@
+# Phase 4 pair, host side: both players are follow bots. At 6 s the partner's player takes lethal damage (coophurt, a reliable
+# command run at one tick on both PCs) -> down; the host's bot walks over and revives him (the host's player is first put on
+# the partner's path: the follow bot has no path finding and sticks at the table by the killhouse start). At 18 s the host's player goes down,
+# the partner's bot revives him. The state hash must stay equal.
+set sv_allowCheats 1
+set coop_localbot follow
+coop_host killhouse
+waitlevel 4500
+setviewpos 3151 -1456 62 90
+waitlevel 5000
+coop_status
+waitlevel 7000
+coop_status
+waitlevel 9000
+screenshotJPEG
+waitlevel 14000
+coop_status
+waitlevel 18000
+coophurt 100000
+waitlevel 19500
+coop_status
+screenshotJPEG
+waitlevel 21500
+screenshotJPEG
+waitlevel 27000
+coop_status
+waitlevel 28000
+coop_stop
+wait 2000
+quit

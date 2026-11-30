@@ -1,0 +1,20 @@
+# Phase 4 body poses: the prone body, close (one process, bog_b, bot standing still at its spawn).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 5000
+setviewpos 6008 1250 75 90
+set coop_botpose prone
+waitlevel 8000
+coop_status
+screenshotJPEG
+set coop_botpose prone lookup
+waitlevel 9500
+screenshotJPEG
+waitlevel 10000
+quit

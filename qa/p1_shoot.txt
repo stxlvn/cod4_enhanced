@@ -1,0 +1,15 @@
+# Phase 1: player 2 with player 1's weapons fires (every 4 s), kept alive for the test
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+set coop_botgod 1
+set coop_botfire 1
+set coop_botkit 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 25000
+screenshotJPEG
+coop_status
+waitlevel 40000
+quit

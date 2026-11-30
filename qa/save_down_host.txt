@@ -1,0 +1,37 @@
+# Checkpoints for two (maps/_coop_saves.gsc) and the co-op save folder (Coop::SetSaveFolder), pair, host side (partner:
+# save_down_partner.txt), bog_a start "end" (its AI ignore the players). A checkpoint with both players up commits
+# (coop_qa_lastsave = its time). Player 2 goes down (coophurt on his PC): the next checkpoint must wait (coop_qa_savefail
+# health1, coop_qa_lastsave unchanged) until he is revived (the host's player turns into the follow bot, which revives him),
+# then commit. Then player 1 dies (kill): both PCs load that checkpoint (death reload). The save files must land in save\coop
+# of each copy's profile; the profile's own save folder must not change (checked from outside after the run).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd tpnear 0 1 70 0
+wait 1000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_lastsave
+logdvar coop_qa_savefail
+wait 3000
+coop_status
+coopqaset coop_qa_cmd autosave 0 qa2
+wait 5000
+logdvar coop_qa_savefail
+logdvar coop_qa_lastsave
+screenshotJPEG
+set coop_localbot follow
+wait 15000
+coop_status
+logdvar coop_qa_lastsave
+set coop_localbot ""
+wait 2000
+kill
+wait 12000
+coop_status
+screenshotJPEG
+wait 3000
+coop_status
+quit

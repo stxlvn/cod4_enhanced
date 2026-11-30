@@ -1,0 +1,12 @@
+# Phase 2 pair, host (cod4-a): the briefing is skipped on the PARTNER only; the host's must close by itself (shared skip).
+# Then both start together; the partner quits at its level.time 14000 -> the host must get coopDis and drop to the menu.
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 8000
+coop_status
+screenshotJPEG
+waitlevel 13000
+coop_status
+wait 15000
+coop_status
+quit

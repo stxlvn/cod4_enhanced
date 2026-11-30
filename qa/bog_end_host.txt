@@ -1,0 +1,53 @@
+# The Bog's tank briefing for two by the level's own way (maps/_coop_bog.gsc ending_wait), pair, host side (partner:
+# bog_end_partner.txt), bog_a start "cobras" (start "end" never plays the ending, alone either: run solo_tank, Price stays at
+# his spawner; on "cobras" Price has no animname: QA priceanim sets it and level.mark, runs bog7/bog8). Player 2 plants the IR beacon, the Cobras strike (cobra_success) and the team walks to the tank; both players
+# are kept away until the team idles there (coop_qa_tank wait); player 1 walks up (first0): no briefing for 15 s
+# (reached_ending_area 0); 30 s after him player 2 is put beside him (late), the briefing plays, nextmission (Hunted).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobras
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 beacon_ready_to_use
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 cobra_success
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 reached_ending_area
+wait 300
+coopqaset coop_qa_cmd flagset 0 activate_final_bldg
+wait 300
+coopqaset coop_qa_bog priceanim 0
+wait 500
+logdvar coop_qa_bogmark
+waitdvar coop_f_beacon_ready_to_use 1 60000
+wait 1000
+coopqaset coop_qa_cmd tpent 1 beaconTrig 40
+wait 500
+coopqaset coop_qa_bogstep beacon1
+waitdvar coop_f_cobra_success 1 150000
+coopqaset coop_qa_bog tankaway 0
+wait 500
+coopqaset coop_qa_bog tankaway 1
+wait 500
+coopqaset coop_qa_bog teamprobe 0
+wait 500
+logdvar coop_qa_team
+waitdvar coop_qa_tank wait 120000
+coopqaset coop_qa_bog teamprobe 0
+wait 500
+logdvar coop_qa_team
+coopqaset coop_qa_bog tptank 0
+waitdvar coop_qa_tank first0 20000
+wait 15000
+logdvar coop_f_reached_ending_area
+screenshotJPEG
+waitdvar coop_qa_tank late 30000
+waitdvar coop_f_reached_ending_area 1 5000
+wait 3000
+screenshotJPEG
+coop_status
+wait 25000
+coop_status
+quit

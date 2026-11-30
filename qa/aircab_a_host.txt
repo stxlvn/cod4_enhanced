@@ -1,0 +1,15 @@
+# Shock and Awe cabin spot trial (coop_qa_cabinoff -48 -40 0), host side: a frame of both PCs in flight, then quit.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_cabinoff -48 -40 0
+set start smoketown
+coop_host airlift
+waitlevel 3000
+god
+waitdvar coop_air1 cabin 30000
+wait 4000
+screenshotJPEG
+logdvar coop_qa_airtag
+wait 2000
+quit

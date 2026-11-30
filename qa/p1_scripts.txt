@@ -1,0 +1,11 @@
+# Phase 1 scripts: level.players / level.player2 from maps/_load.gsc (setdvar coop_script_players), solo then co-op
+set coop_players 1
+devmap killhouse
+waitlevel 3000
+coop_status
+set coop_players 2
+devmap killhouse
+wait 4000
+waitlevel 3000
+coop_status
+quit

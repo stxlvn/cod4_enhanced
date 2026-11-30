@@ -1,0 +1,12 @@
+# Single player's last save survives a co-op session (Coop::SetSaveFolder / KeepSoloLastSave), part 1 (one copy, alone):
+# killhouse alone, its level-start save: sv_lastSaveGame names the profile's own save folder. Then a co-op pair runs
+# (save_down), then solo_save2.
+set sv_allowCheats 1
+devmap killhouse
+waitmenu 5 60000
+wait 1000
+coop_skipbriefing
+waitlevel 20000
+logdvar sv_lastSaveGame
+wait 1000
+quit

@@ -1,0 +1,45 @@
+# Phase 4 body poses, part 3 (one process, bog_b, front view): crouch, crouch walk, prone, prone crawl, reload after firing,
+# a harder hit (flinch), with time for the front bot to come back to its spot before each pose.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 5000
+setviewpos 6008 1180 75 90
+waitlevel 8000
+set coop_botpose crouch
+waitlevel 9500
+screenshotJPEG
+set coop_botpose crouch left slow
+waitlevel 10300
+screenshotJPEG
+set coop_botpose
+waitlevel 14000
+set coop_botpose prone
+waitlevel 16500
+screenshotJPEG
+set coop_botpose prone left
+waitlevel 18000
+screenshotJPEG
+set coop_botpose
+waitlevel 23000
+set coop_botpose fire
+waitlevel 26000
+set coop_botpose reload
+waitlevel 28400
+screenshotJPEG
+set coop_botpose
+waitlevel 31000
+coop_hurt 1 120
+waitlevel 31120
+screenshotJPEG
+set coop_botpose sprint forward
+waitlevel 31600
+screenshotJPEG
+set coop_botpose
+waitlevel 33000
+quit

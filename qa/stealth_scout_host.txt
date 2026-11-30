@@ -1,0 +1,26 @@
+# All Ghillied Up co-op pair (host side; partner: stealth_scout_partner.txt): the partner (his own client) goes prone and is put
+# 300 units in front of an enemy: not spotted for 8 s; he stands up: spotted. The state hash must stay equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host scoutsniper
+waitlevel 15000
+god
+coopqaset coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 _stealth_alert
+waitdvar coop_stealth_players 2 30000
+waitdvar coop_stealth_vis x 3000
+waitdvar coop_qa_partner_prone 1 60000
+coopqaset coop_qa_cmd nearenemy 1 300 10
+wait 8500
+waitdvar coop_f__stealth_alert x 100
+waitdvar coop_f__stealth_spotted x 100
+waitdvar coop_stealth_vis x 100
+waitdvar coop_f__stealth_spotted 1 20000
+waitdvar coop_stealth_vis x 100
+wait 2000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

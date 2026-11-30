@@ -1,0 +1,16 @@
+# Phase 4 check, one process bog_b: both players stand at the start (coop_qa_keephealth keeps them up while standing): which one
+# does the AI hit? At 12 s, while the AI still fires, player 2 goes down: no AI hits in his first 4 s (ignoreme +
+# ignoreRandomBulletDamage), then the AI may hit him again, which puts him in part 2 (invulnerable, ignored).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 12000
+coop_status
+coop_hurt 1 100000
+waitlevel 16500
+coop_status
+waitlevel 30000
+coop_status
+quit

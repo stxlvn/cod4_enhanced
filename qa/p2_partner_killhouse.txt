@@ -1,0 +1,11 @@
+# Phase 2 pair: partner (cod4-b), its player is a bot following the host's player
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot walk
+coop_connect 127.0.0.1:28960
+waitlevel 20000
+coop_status
+screenshotJPEG
+waitlevel 30000
+coop_status
+quit

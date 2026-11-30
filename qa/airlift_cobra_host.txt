@@ -1,0 +1,34 @@
+# Shock and Awe for two, second boarding and the Cobra streets landing, pair, host side (partner: airlift_cobra_partner.txt),
+# start "cobraflight" (the Sea Knight waits at the Smoketown LZ for the gunner). Player 2 stands by the gun, player 1 uses the
+# gun trigger: player 2 must be carried into the cabin (coop_air1 cabin); at Cobra streets both dismount (coop_air1 floor);
+# the helicopter must stay while player 2 is aboard and leave when both are out (player_exited_seaknight_cobrastreets).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobraflight
+coop_host airlift
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 player_exited_seaknight_cobrastreets
+wait 6000
+coopqaset coop_qa_cmd tpent 1 trigger_seaknight_gun 60
+wait 500
+coopqaset coop_qa_cmd tpent 0 trigger_seaknight_gun
+wait 800
++activate
+wait 400
+-activate
+waitdvar coop_air1 cabin 20000
+wait 3000
+screenshotJPEG
+waitdvar coop_air1 floor 240000
+wait 3000
+screenshotJPEG
+coopqaset coop_qa_cmd tpnear 0 1 700 0
+wait 8000
+logdvar coop_f_player_exited_seaknight_cobrastreets
+coopqaset coop_qa_cmd tpnear 1 0 80 0
+waitdvar coop_f_player_exited_seaknight_cobrastreets 1 15000
+coop_status
+wait 3000
+quit

@@ -1,0 +1,28 @@
+# Phase 4 body poses, part 2 (one process, bog_b): crouch -> prone, fire then reload, jump; flags trace (coop_poseflags1).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 6000
+setviewpos 6008 1180 75 90
+set coop_botpose crouch
+waitlevel 8000
+set coop_botpose prone
+waitlevel 10500
+set coop_botpose
+waitlevel 13000
+set coop_botpose fire
+waitlevel 16050
+screenshotJPEG
+set coop_botpose reload
+waitlevel 20500
+screenshotJPEG
+set coop_botpose jump
+waitlevel 22050
+screenshotJPEG
+waitlevel 24000
+quit

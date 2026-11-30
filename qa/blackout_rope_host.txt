@@ -1,0 +1,43 @@
+# Blackout's rope down the cliff for two (maps/_coop_blackout.gsc), pair, host side (partner: blackout_rope_partner.txt), start
+# "rappel". When Gaz rappels (gaz_rappels) player 1 is put at the rope trigger and presses Use; player 2 does the same 3.5 s
+# later and must get the second rope; both must land ("down"); player_finishes_rappel at the first landing.
+# Frames: both PCs on their ropes, both at the bottom.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start rappel
+coop_host blackout
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 gaz_rappels
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_finishes_rappel
+wait 1000
+# the power station scene plays when a player is at Kamarov (trigger flag kam_starts_talking), then Gaz rappels when a
+# player is at the rope (player_at_rappel); setting gaz_rappels directly broke the allies' own rope scene (script errors)
+coopqaset coop_qa_cmd tpflag 0 kam_starts_talking
+wait 300
+coopqaset coop_qa_cmd tpflag 1 kam_starts_talking 40
+wait 6000
+coopqaset coop_qa_cmd tpflag 0 player_at_rappel
+wait 300
+coopqaset coop_qa_cmd tpflag 1 player_at_rappel 40
+waitdvar coop_f_gaz_rappels 1 150000
+coop_status
+wait 1500
+coopqaset coop_qa_cmd tpent 0 player_rappel_trigger
+wait 800
++activate
+wait 400
+-activate
+wait 1500
+coopqaset coop_qa_cmd tpent 1 player_rappel_trigger 24
+waitdvar coop_rappel1 rope1 30000
+wait 2500
+screenshotJPEG
+waitdvar coop_rappel1 down 30000
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+quit

@@ -1,0 +1,10 @@
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot follow
+coop_connect 127.0.0.1:28960
+waitlevel 12000
+screenshotJPEG
+waitlevel 14000
+screenshotJPEG
+wait 8000
+quit

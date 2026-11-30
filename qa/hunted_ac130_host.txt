@@ -1,0 +1,21 @@
+# Hunted's AC-130 strike for two (maps/_coop_hunted.gsc ac130_kill_players), pair, host side (partner: hunted_ac130_partner.txt),
+# start "ac130". The defend flag is set (as when a player shoots before the strike); player 2 alone walks into the gas station
+# (within 1200 units): his own kill zone must take him (coop_qa_ac130zone1 in), player 1's must not (coop_qa_ac130zone0 empty).
+# Both in god mode (the zone damage is the game's; the dvar marks the zone's start).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start ac130
+coop_host hunted
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 ac130_defend_gasstation
+wait 2000
+coopqaset coop_qa_cmd tp 1 6264 12000 260 90
+waitdvar coop_qa_ac130zone1 in 10000
+logdvar coop_qa_ac130zone0
+wait 1500
+screenshotJPEG
+coop_status
+wait 2000
+quit

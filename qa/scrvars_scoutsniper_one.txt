@@ -1,0 +1,7 @@
+# Script VM variable use of scoutsniper with one player (the game's own scripts, no co-op patches): free entries after the load.
+set sv_allowCheats 1
+devmap scoutsniper
+waitlevel 3000
+coop_scrvars
+wait 500
+quit

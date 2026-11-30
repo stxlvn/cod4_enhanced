@@ -1,0 +1,19 @@
+# Blackout's overlook mortars, partner side (see bko_ads_host.txt): aim down the sights for 4 s from level.time 12 s.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start overlook
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitlevel 14000
++speed_throw
+wait 4000
+screenshotJPEG
+-speed_throw
+wait 4000
+quit

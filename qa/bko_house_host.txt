@@ -1,0 +1,40 @@
+# Blackout's farmhouse for two (partner: bko_house_partner.txt), start "blackout" on both: player 1 at the door (tpflag) while
+# player 2 is far: the lights must stay on (lights_out 0); player 2 at the door: the lights go out (coop_qa_bkodoor "both");
+# player 2 alone goes in and upstairs (tpflag player_in_house, blackout_flashlight_guy): the flashlight guy must fire at him
+# (coop_qa_bkoflash = his entity number 1). Frames of both PCs.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start blackout
+coop_host blackout
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 player_at_blackout_door
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 lights_out
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_in_house
+wait 300
+coop_status
+coopqaset coop_qa_cmd tpflag 0 player_at_blackout_door
+waitdvar coop_f_player_at_blackout_door 1 60000
+wait 12000
+logdvar coop_f_lights_out
+screenshotJPEG
+coopqaset coop_qa_cmd tpflag 1 player_at_blackout_door 40
+waitdvar coop_f_lights_out 1 30000
+logdvar coop_qa_bkodoor
+wait 3000
+screenshotJPEG
+coop_status
+coopqaset coop_qa_cmd tpflag 1 player_in_house
+waitdvar coop_f_player_in_house 1 30000
+wait 8000
+coopqaset coop_qa_cmd tpflag 1 blackout_flashlight_guy
+waitdvar coop_qa_bkoflash 1 40000
+logdvar coop_qa_bkoflash
+wait 500
+screenshotJPEG
+coop_status
+wait 4000
+quit

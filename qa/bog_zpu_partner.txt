@@ -1,0 +1,35 @@
+# The Bog's ZPU for two, pair, partner side (see bog_zpu_host.txt): plants the C4 when put at the gun, presses the detonator
+# while player 1 is at the gun (must do nothing), and again once both are out of the blast.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start zpu
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_bogstep c41 120000
+wait 800
++activate
+wait 400
+-activate
+waitdvar coop_qa_bogstep c40 30000
+wait 2500
+screenshotJPEG
++attack
+wait 300
+-attack
+waitdvar coop_qa_bogstep zpuaway1 60000
+waitdvar coop_qa_zpuclear 1 30000
+wait 1500
++attack
+wait 300
+-attack
+waitdvar coop_f_zpus_destroyed 1 15000
+wait 1500
+screenshotJPEG
+wait 6000
+quit

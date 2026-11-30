@@ -1,0 +1,40 @@
+# Frames of the co-op menus for a report, partner side (see report_lobby_host.txt): the address popup, the Join row searching,
+# the list of games, the password popup, the lobby before and after Ready, the level.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Браво
+wait 20000
+openmenu main_text
+wait 800
+openmenu coop_address
+set ui_coop_address 192.168.1.20
+wait 1200
+screenshotJPEG
+closemenu coop_address
+set ui_coop_address ""
+wait 500
+coop_lobby find
+wait 800
+screenshotJPEG
+wait 3000
+screenshotJPEG
+coop_lobby join 0
+set ui_coop_joinpass secret
+wait 1200
+screenshotJPEG
+coop_lobby joinpass
+wait 2500
+screenshotJPEG
+coop_lobby ready
+wait 1500
+screenshotJPEG
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 5000
+screenshotJPEG
+set coop_name Tester
+wait 6000
+quit

@@ -1,0 +1,30 @@
+# The Coup pair, partner side (see coup_host.txt): screenshots at the same moments as the host (his PC shows the host's camera).
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 16000
+waitdvar coop_coup_captives 2 20000
+wait 4000
+screenshotJPEG
+waitdvar coop_coup_view drive 60000
+wait 6400
+screenshotJPEG
+waitdvar coop_coup_view shared_0 400000
+wait 2500
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_0 120000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+coop_status
+waitdvar mapname blackout 150000
+waitlevel 30000
+coop_status
+wait 8000
+quit

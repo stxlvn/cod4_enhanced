@@ -1,0 +1,15 @@
+# The Bog start "end" alone (no co-op: the game's own scripts): does the tank briefing play when the player walks up? (bog6
+# probe in co-op: Price stayed 7391 units away, the team never idled at the tank)
+set sv_allowCheats 1
+set start end
+devmap bog_a
+waitmenu 5 60000
+wait 1000
+coop_skipbriefing
+waitlevel 25000
+setviewpos 5093 1568 40 80
+waitlevel 50000
+logdvar mapname
+wait 20000
+logdvar mapname
+quit

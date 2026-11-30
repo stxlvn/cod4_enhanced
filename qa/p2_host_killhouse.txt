@@ -1,0 +1,9 @@
+# Phase 2 pair: host (cod4-a). The level starts when the partner connects; level.time only runs once the partner loaded.
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 20000
+coop_status
+screenshotJPEG
+waitlevel 31000
+coop_status
+quit

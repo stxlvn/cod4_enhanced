@@ -1,0 +1,16 @@
+# blackout co-op, one process: the stealth system starts on both players (coop_stealth_players 2), both get a stealth sight distance,
+# no script error in the first 60 s.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap blackout
+waitlevel 3000
+god
+waitdvar coop_stealth_players 2 60000
+wait 3000
+waitdvar coop_stealth_vis x 100
+waitlevel 60000
+waitdvar coop_stealth_vis x 100
+coop_status
+quit

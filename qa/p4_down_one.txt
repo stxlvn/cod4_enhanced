@@ -1,0 +1,33 @@
+# Phase 4, one process: player 1 takes lethal damage -> down (not dead); the follow bot (player 2) walks over and revives him.
+# Then player 2 goes down and nobody revives him -> mission failed after 45 s.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+set coop_botkit 1
+devmap killhouse
+waitlevel 6000
+coop_status
+coop_hurt 0 100000
+waitlevel 6500
+coop_status
+screenshotJPEG
+waitlevel 9000
+coop_status
+screenshotJPEG
+waitlevel 14000
+coop_status
+screenshotJPEG
+waitlevel 16000
+coop_hurt 1 100000
+waitlevel 17000
+coop_status
+screenshotJPEG
+waitlevel 40000
+coop_status
+waitlevel 64000
+coop_status
+wait 8000
+coop_status
+screenshotJPEG
+wait 6000
+quit

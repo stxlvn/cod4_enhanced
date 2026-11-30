@@ -1,0 +1,30 @@
+# The Bog start "end": where the tank team is (probe for bog_tank, whose ring check was never reached), pair, host side
+# (partner: bog_team_partner.txt). Both players far from the tank; coop_qa_team at 5, 20 and 40 s.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_bog tankaway 1
+wait 500
+coopqaset coop_qa_bog tankaway 0
+wait 2000
+coopqaset coop_qa_bog teamprobe 0
+wait 500
+logdvar coop_qa_team
+logdvar coop_qa_tank
+screenshotJPEG
+wait 15000
+coopqaset coop_qa_bog teamprobe 0
+wait 500
+logdvar coop_qa_team
+logdvar coop_qa_tank
+wait 20000
+coopqaset coop_qa_bog teamprobe 0
+wait 500
+logdvar coop_qa_team
+logdvar coop_qa_tank
+screenshotJPEG
+quit

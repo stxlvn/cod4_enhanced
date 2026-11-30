@@ -1,0 +1,27 @@
+# Partner jump + nickname tag, one process (killhouse): the host 150 units from the bot (tpnear), the bot jumps every 2 s
+# (coop_botpose jump): coop_pose1 "jump" on each jump (jumpTime), screenshots in the air (back buffer), the tag "Player 2" over
+# his head; "tag: ..." lines in coop.log say why a tag was not drawn. (The pose study is anim_probe_one.txt.)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 15000
+god
+wait 3000
+set coop_qa_cmd tpnear 0 1 200 0
+wait 1000
+screenshotJPEG
+set coop_botpose jump
+waitdvar coop_pose1 jump 5000
+wait 200
+screenshotJPEG
+waitdvar coop_pose1 stand 3000
+waitdvar coop_pose1 jump 5000
+wait 350
+screenshotJPEG
+waitdvar coop_pose1 stand 3000
+set coop_botpose ""
+wait 500
+screenshotJPEG
+coop_status
+quit

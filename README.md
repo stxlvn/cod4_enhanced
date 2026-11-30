@@ -10,8 +10,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 
 Русская версия: [README.ru.md](README.ru.md).
 
-> **Status: early alpha, no release yet.** Everything below runs in automated tests with two game copies on one PC; a session
-> between two real PCs has not been played yet.
+> **Status: early alpha (0.2.0-alpha), not published as a download yet: build it from source (below).** Everything below runs
+> in automated tests with two game copies on one PC ([qa/](qa/README.md)); a session between two real PCs has not been played
+> yet.
 
 ## What works
 
@@ -20,7 +21,7 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Co-op menus** in MW2 Enhanced's layout: "Two-player online" (host: pick the act and mission, optional password) and "Join
   a game" (games found on the network, or an address) on the main menu; a lobby with both players, Ready and Start. When a
   session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
-  saying why, and the partner rejoins the host's lobby by himself.
+  saying why, and the partner rejoins the host's lobby automatically.
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).
 - **Last stand and revive** in the IW4 Spec Ops style (pistol on the ground, bleed-out timer, hold Use next to the partner).
@@ -30,23 +31,23 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   loading your own game. "Two-player online" offers "From the checkpoint: <mission>": both PCs load their own copy of the last
   co-op checkpoint when it is the same on both. A death or mission failure reloads the checkpoint on both PCs; a desync makes
   both load the last common checkpoint by themselves.
-- **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while his head is in sight, faded,
+- **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while the partner's head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:
   - F.N.G. (killhouse): Gaz's range for two stations, the knife on your own watermelon, the course by turns.
   - Crew Expendable (cargoship): either player opens the container, the explosion knocks both down, the slow run, the jump to
     the helicopter in either order, the fast-rope with both players.
   - The Coup: the partner is a captive too and watches the host's camera for the whole level (native spectate).
-  - Death from Above (ac130): two gunners, each on his own gun (a gun the other player uses cannot be taken), own HUD, FOV and
+  - Death from Above (ac130): two gunners, each on their own gun (a gun the other player uses cannot be taken), own HUD, FOV and
     thermal.
-  - Stealth (Blackout, All Ghillied Up, Ultimatum): the enemies detect each player by his own stance, movement and distance.
-  - The attack-dog takedown for both players (each his own first-person scene and melee window).
-  - Charlie Don't Surf: the partner rides player 1's Blackhawk in the intro and ropes down the same rope after him.
-  - The Bog: a second Javelin, each player locks on with his own (Javelin and Stinger lock-on per player; tested in The Bog
+  - Stealth (Blackout, All Ghillied Up, Ultimatum): the enemies detect each player by that player's own stance, movement and distance.
+  - The attack-dog takedown for both players (each with their own first-person scene and melee window).
+  - Charlie Don't Surf: the partner rides player 1's Blackhawk in the intro and ropes down the same rope after player 1.
+  - The Bog: a second Javelin, each player locks on with their own (Javelin and Stinger lock-on per player; tested in The Bog
     and Hunted); the rush punishment hits the player who ran ahead; the ZPU's C4 detonator belongs to the player who planted
     it and does nothing while the other player is in the blast; the final building's guns pick the nearer player; the tank
     briefing waits for both (30 s, then the late one is brought).
-  - Blackout and All In: each player ropes down on his own rope; both jump into Blackout's evac helicopter, which waits for both.
+  - Blackout and All In: each player ropes down on their own rope; both jump into Blackout's evac helicopter, which waits for both.
   - Hunted: the cellar door waits for both, the AC-130 strike zones follow each player.
   - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
@@ -65,7 +66,7 @@ The other missions run in co-op but their scripted scenes still follow player 1 
 2. Build this repository (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop` folder
    next to it.
 3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
-   the host's game or type his address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
+   the host's game or type the host's address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
    map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
   last co-op checkpoint.
 
@@ -88,6 +89,11 @@ The result is `build\bin\Release\game.dll`.
 - `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/subset_win1251.py` cuts a font for `cod4coop/fonts`).
 
 No game files are in this repository: the mod patches the game's scripts as they load.
+
+## Tests
+
+Bot tests on two copies of the game on one PC: the step files are in [qa/](qa/README.md), the tools that make the test copies,
+deploy the mod into them and run the tests in `tools/qa/`. How to set them up and run them: [qa/README.md](qa/README.md).
 
 ## Licence and credits
 

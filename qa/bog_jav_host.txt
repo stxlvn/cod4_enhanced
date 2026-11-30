@@ -1,0 +1,48 @@
+# The Bog's Javelin for two (maps/_coop_bog.gsc, maps/_coop_javelin.gsc), pair, host side (partner: bog_jav_partner.txt), bog_a
+# start "alley". QA javscene plays the end of the Javelin gunner's scene (the alley fight before it is not this test): the
+# game's Javelin on the roof, the second beside it, the wait for player_has_javelin, the bridge BMPs. Player 2 takes a Javelin
+# FIRST (the blocker: player_has_javelin must be set), then player 1 the other; player 2 aims at a BMP, locks on
+# (coop_qa_javlock1) and fires; the hit must count (coop_qa_bmpkills). Frames: both Javelins, both carrying one, the lock, after.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alley
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 player_has_javelin
+wait 300
+coopqaset coop_qa_cmd killaxis 0
+wait 300
+coopqaset coop_qa_bog javscene 0
+waitdvar coop_qa_bogstep scene 10000
+wait 1000
+coopqaset coop_qa_bog tpjav 0 2
+wait 1500
+screenshotJPEG
+coopqaset coop_qa_cmd countclass 0 weapon_javelin
+wait 300
+coopqaset coop_qa_bog tpjav 1 2
+waitdvar coop_f_player_has_javelin 1 15000
+coop_status
+wait 1000
+coopqaset coop_qa_cmd countclass 0 weapon_javelin
+wait 300
+coopqaset coop_qa_bog tpjav 0 1
+wait 800
++activate
+wait 400
+-activate
+wait 2500
+screenshotJPEG
+wait 6000
+coopqaset coop_qa_cmd killaxis 0
+wait 300
+coopqaset coop_qa_bog aimbmp 1
+waitdvar coop_qa_javlock1 locked 20000
+waitdvar coop_qa_bmpkills 1 20000
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+quit

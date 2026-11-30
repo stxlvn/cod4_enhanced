@@ -1,0 +1,7 @@
+# sniperescape co-op load check (bisection with COD4COOP_NOPATCH), host side: does the level start? free script variables.
+set sv_allowCheats 1
+coop_host sniperescape
+waitlevel 3000
+coop_scrvars
+wait 500
+quit

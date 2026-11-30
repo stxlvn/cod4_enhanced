@@ -1,0 +1,19 @@
+# Mission survey for two players, partner side (see survey_village_assault_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitlevel 5000
+screenshotJPEG
+waitlevel 20000
+screenshotJPEG
+waitlevel 45000
+screenshotJPEG
+wait 6000
+quit

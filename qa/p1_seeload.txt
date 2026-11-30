@@ -1,0 +1,17 @@
+# Phase 1: is player 2 visible to player 1, and does a save + load keep him?
+set coop_players 2
+set coop_bot front
+devmap killhouse
+waitlevel 9000
+screenshotJPEG
+devsave coopt
+waitlevel 11000
+set coop_bot walk
+waitlevel 17000
+screenshotJPEG
+set coop_bot stand
+loadgame coopt
+wait 12000
+screenshotJPEG
+wait 3000
+quit

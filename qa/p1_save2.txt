@@ -1,0 +1,21 @@
+# Save + load with two players (cheats on for devsave); player 2 walks away between the save and the load
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot walk
+devmap killhouse
+waitlevel 9000
+coop_status
+devsave coopt
+waitlevel 10000
+coop_status
+waitlevel 16000
+set coop_bot stand
+coop_status
+loadgame coopt
+wait 15000
+coop_status
+set coop_bot walk
+wait 5000
+coop_status
+screenshotJPEG
+quit

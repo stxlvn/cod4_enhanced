@@ -1,0 +1,14 @@
+# Phase 3 pair: each PC must see the other player's body (and not its own). The host's player stands facing player 2's spawn.
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 4000
+setviewpos 3290 -1820 60 -90
+waitlevel 16000
+coop_status
+screenshotJPEG
+waitlevel 20000
+screenshotJPEG
+waitlevel 23000
+coop_stop
+wait 2000
+quit

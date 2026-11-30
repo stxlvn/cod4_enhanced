@@ -1,0 +1,91 @@
+# Killhouse co-op, one process: Captain Price's ship by turns (coin toss), the other player frozen at the monitors. Started from
+# the level's "ship" start. The runs are driven by QA helpers for whoever runs (level.player): teleports through the position
+# triggers, the kit, the rope, flash bangs counted into the volumes, hits on the popped targets, the sprint notify.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set start ship
+devmap killhouse
+waitlevel 3000
+god
+set coop_qa_cmd tp 1 -400 -1560 32 90
+waitlevel 4000
+set coop_qa_cmd tp 0 -15 -1346 10 90
+waitdvar coop_khf_open_ship_hanger 1 30000
+wait 3000
+set coop_qa_cmd tp 0 374 -990 40 90
+wait 1500
+set coop_qa_cmd tp 0 374 -956 160 90
+waitdvar coop_khf_on_ladder 1 30000
+waitdvar coop_kh_step ship1 30000
+wait 1000
+set coop_qa_kh tpactive 208 -829 520 90
+waitdvar coop_khf_at_top_of_ladder 1 30000
+set coop_qa_kh kitactive
+waitdvar coop_khf_reveal_dialog_done 1 120000
+waitdvar coop_khf_activate_rope 1 60000
+wait 1000
+screenshotJPEG
+set coop_qa_kh rope
+wait 3000
+set coop_qa_kh autohitship 1
+wait 200
+set coop_qa_kh tpactive 298 -412 190 90
+wait 2500
+set coop_qa_kh tpactive 41 -104 130 180
+wait 2500
+set coop_qa_kh tpactive -67 -214 40 270
+wait 1000
+set coop_qa_kh flash position_three_vol
+wait 1500
+set coop_qa_kh tpactive -38 -376 40 0
+wait 2500
+set coop_qa_kh tpactive 372 -393 40 90
+wait 2500
+set coop_qa_kh tpactive 422 -120 40 90
+wait 1000
+set coop_qa_kh flash position_6_vol
+wait 2500
+set coop_qa_kh tpactive 556 -216 40 270
+wait 1000
+set coop_qa_kh sprinted
+wait 500
+set coop_qa_kh tpactive 531 -736 40 270
+waitdvar coop_kh_step ship2 30000
+set coop_qa_kh autohitship 0
+screenshotJPEG
+wait 1000
+set coop_qa_kh tpactive 208 -829 520 90
+waitdvar coop_khf_activate_rope 1 60000
+wait 1000
+set coop_qa_kh rope
+wait 3000
+set coop_qa_kh autohitship 1
+wait 200
+set coop_qa_kh tpactive 298 -412 190 90
+wait 2500
+set coop_qa_kh tpactive 41 -104 130 180
+wait 2500
+set coop_qa_kh tpactive -67 -214 40 270
+wait 1000
+set coop_qa_kh flash position_three_vol
+wait 1500
+set coop_qa_kh tpactive -38 -376 40 0
+wait 2500
+set coop_qa_kh tpactive 372 -393 40 90
+wait 2500
+set coop_qa_kh tpactive 422 -120 40 90
+wait 1000
+set coop_qa_kh flash position_6_vol
+wait 2500
+set coop_qa_kh tpactive 556 -216 40 270
+wait 1000
+set coop_qa_kh sprinted
+wait 500
+set coop_qa_kh tpactive 531 -736 40 270
+waitdvar coop_kh_step debrief 30000
+wait 1000
+coop_status
+wait 1000
+quit

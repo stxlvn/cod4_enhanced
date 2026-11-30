@@ -1,0 +1,29 @@
+# Client commands right after a reload in a session, partner side (see reload_cmds_host.txt): after the host's kill, the
+# partner sends coopqaset coop_qa_p<n> at about the same times; at the end it logs which of the host's arrived.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_step kill 120000
+wait 4000
+coopqaset coop_qa_p1 1
+wait 4000
+coopqaset coop_qa_p2 1
+wait 4000
+coopqaset coop_qa_p3 1
+wait 4000
+coopqaset coop_qa_p4 1
+wait 4000
+coopqaset coop_qa_p5 1
+wait 3000
+logdvar coop_qa_h1
+logdvar coop_qa_h2
+logdvar coop_qa_h3
+logdvar coop_qa_h4
+logdvar coop_qa_h5
+wait 4000
+quit

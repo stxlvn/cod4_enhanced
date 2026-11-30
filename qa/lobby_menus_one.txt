@@ -1,0 +1,42 @@
+# Co-op menus in MW2's layout, one process (no partner): the main menu's two co-op buttons, the host's popup, the co-op mission
+# select (acts, Act I), the lobby (host alone; Access: password shows the Password row), the password and nickname popups, the
+# main menu's Join row while searching, the list popup with nothing found, the address popup. A frame of each.
+wait 8000
+openmenu main_text
+wait 1500
+screenshotJPEG
+coop_lobby hostmenu
+wait 1500
+screenshotJPEG
+openmenu coop_levels
+wait 1500
+screenshotJPEG
+openmenu coop_act_one
+wait 1500
+screenshotJPEG
+coop_lobby pick bog_b
+wait 1500
+screenshotJPEG
+coop_lobby access
+wait 600
+screenshotJPEG
+openmenu coop_setpass
+wait 1200
+screenshotJPEG
+closemenu coop_setpass
+openmenu coop_nick
+wait 1200
+screenshotJPEG
+closemenu coop_nick
+coop_lobby leave
+closemenu coop_lobby
+coop_lobby find
+wait 800
+screenshotJPEG
+wait 3000
+screenshotJPEG
+closemenu coop_lobbies
+openmenu coop_address
+wait 1200
+screenshotJPEG
+quit

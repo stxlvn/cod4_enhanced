@@ -1,0 +1,11 @@
+# Reliable client commands in frames: the host gives player 1 an mp5, the partner gives player 2 an m4; both PCs must show both.
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 6000
+give g3
+waitlevel 10000
+coop_status
+waitlevel 13000
+coop_stop
+wait 2000
+quit

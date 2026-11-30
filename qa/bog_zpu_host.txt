@@ -1,0 +1,40 @@
+# The Bog's ZPU for two (maps/_coop_bog.gsc zpu_*, maps/_coop_common.gsc c4_wait_detonate), pair, host side (partner:
+# bog_zpu_partner.txt), bog_a start "zpu". Player 2 plants the C4 and gets the detonator (coop_qa_c4armed 1) while player 1
+# stands at the gun: player 2's press must do nothing (coop_qa_c4blocked 1, zpus_destroyed still 0). Player 1 walks out of
+# the blast: "do it" must still wait, player 2 (the planter) is inside (coop_qa_zpuclear unset); player 2 walks out too ->
+# "do it" (coop_qa_zpuclear 1); player 2's second press blows the ZPU (zpus_destroyed 1).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start zpu
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 zpus_destroyed
+wait 300
+coopqaset coop_qa_cmd tpent 0 plantc4_dialogue
+wait 2500
+coopqaset coop_qa_bog tpc4 1
+waitdvar coop_qa_c4armed 1 20000
+logdvar coop_qa_bogdist
+wait 1000
+coopqaset coop_qa_bog tpc4 0
+waitdvar coop_qa_bogstep c40 5000
+logdvar coop_qa_bogdist
+waitdvar coop_qa_c4blocked 1 20000
+wait 1000
+logdvar coop_f_zpus_destroyed
+screenshotJPEG
+coopqaset coop_qa_bog zpuaway 0
+waitdvar coop_qa_bogstep zpuaway0 5000
+logdvar coop_qa_bogdist
+wait 4000
+logdvar coop_qa_zpuclear
+coopqaset coop_qa_bog zpuaway 1
+waitdvar coop_qa_zpuclear 1 30000
+waitdvar coop_f_zpus_destroyed 1 30000
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+quit

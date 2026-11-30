@@ -1,0 +1,6 @@
+# A/B: one player, same moment as p1_seeload's first shot
+set coop_players 1
+devmap killhouse
+waitlevel 9000
+screenshotJPEG
+quit

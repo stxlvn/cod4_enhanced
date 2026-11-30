@@ -1,0 +1,89 @@
+# Phase 4 body poses (IW4 playeranim analogs), one process on bog_b, seen from the front: the "front" bot (player 2) keeps 150
+# units in front of player 1 facing him; coop_botpose words give the pose; moves are short so the bot comes back between them.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 5000
+setviewpos 6008 1180 75 90
+waitlevel 7500
+screenshotJPEG
+set coop_botpose lookup
+waitlevel 9000
+screenshotJPEG
+set coop_botpose lookdown
+waitlevel 10500
+screenshotJPEG
+set coop_botpose back slow
+waitlevel 11300
+screenshotJPEG
+set coop_botpose
+waitlevel 14000
+set coop_botpose left slow
+waitlevel 14800
+screenshotJPEG
+set coop_botpose
+waitlevel 17500
+set coop_botpose back
+waitlevel 18000
+screenshotJPEG
+set coop_botpose
+waitlevel 21000
+set coop_botpose crouch
+waitlevel 23000
+screenshotJPEG
+set coop_botpose crouch back slow
+waitlevel 23800
+screenshotJPEG
+set coop_botpose prone
+waitlevel 27000
+screenshotJPEG
+set coop_botpose prone back
+waitlevel 28500
+screenshotJPEG
+set coop_botpose
+waitlevel 32000
+set coop_botpose fire
+waitlevel 35050
+screenshotJPEG
+set coop_botpose reload
+waitlevel 36600
+screenshotJPEG
+set coop_botpose melee
+waitlevel 39250
+screenshotJPEG
+set coop_botpose frag
+waitlevel 40700
+screenshotJPEG
+set coop_botpose jump
+waitlevel 42250
+screenshotJPEG
+set coop_botpose
+waitlevel 44000
+coop_hurt 1 30
+waitlevel 44100
+screenshotJPEG
+weapnext
+waitlevel 46000
+set coop_botpose copyweapon
+waitlevel 48000
+screenshotJPEG
+set coop_botpose copyweapon crouch
+waitlevel 50000
+screenshotJPEG
+set coop_botpose
+set coop_botgod 0
+waitlevel 52000
+god
+waitlevel 52500
+coop_hurt 0 100000
+waitlevel 53000
+coop_hurt 1 100000
+waitlevel 54500
+screenshotJPEG
+waitlevel 55500
+quit

@@ -1,0 +1,22 @@
+# Phase 1 combat: AI vs player 2 (follow bot), player 1 in god mode
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+devmap bog_b
+waitlevel 2000
+god
+coop_status
+waitlevel 15000
+coop_status
+screenshotJPEG
+waitlevel 30000
+coop_status
+waitlevel 45000
+coop_status
+screenshotJPEG
+waitlevel 60000
+coop_status
+waitlevel 80000
+coop_status
+screenshotJPEG
+quit

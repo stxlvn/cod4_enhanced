@@ -1,0 +1,11 @@
+# Phase 4, one process: player 2 gets player 1's start kit from maps\_coop (no coop_botkit): same weapons, the same weapon in hand.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap bog_b
+waitlevel 3000
+coop_status
+waitlevel 7000
+coop_status
+screenshotJPEG
+quit

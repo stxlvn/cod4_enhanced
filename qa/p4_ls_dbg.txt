@@ -1,0 +1,13 @@
+# debug: revive health of player 1 (one process, killhouse)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+devmap killhouse
+waitlevel 6000
+coop_hurt 0 100000
+waitlevel 11000
+coop_status
+waitlevel 13000
+set coop_probe 1
+coop_status
+quit

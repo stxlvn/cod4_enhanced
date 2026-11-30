@@ -1,0 +1,23 @@
+# Blackout's evac Blackhawk for two, pair, partner side (see blackout_evac_host.txt): jumps when put by the door.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_evacoff 36 0
+set start rescue
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_step jump 300000
+wait 300
++gostand
+wait 300
+-gostand
+waitdvar coop_evac1 aboard1 20000
+wait 3000
+screenshotJPEG
+wait 20000
+quit

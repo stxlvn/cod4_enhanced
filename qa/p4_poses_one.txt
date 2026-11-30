@@ -1,0 +1,82 @@
+# Phase 4 body poses (IW4 playeranim analogs), one process on bog_b: player 1 watches player 2 (a bot) go through the poses
+# set by coop_botpose. The console log traces each pose change ("dvar set coop_pose1 <key>").
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_keephealth 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 6000
+setviewpos 6008 1180 75 90
+waitlevel 7000
+screenshotJPEG
+set coop_botpose lookup
+waitlevel 8500
+screenshotJPEG
+set coop_botpose lookdown
+waitlevel 10000
+screenshotJPEG
+set coop_botpose forward slow
+waitlevel 11500
+screenshotJPEG
+set coop_botpose back slow
+waitlevel 13000
+screenshotJPEG
+set coop_botpose left slow
+waitlevel 14500
+screenshotJPEG
+set coop_botpose right slow
+waitlevel 16000
+screenshotJPEG
+set coop_botpose forward
+waitlevel 17000
+screenshotJPEG
+set coop_botpose back
+waitlevel 18000
+set coop_botpose sprint forward
+waitlevel 19000
+screenshotJPEG
+set coop_botpose back
+waitlevel 20500
+set coop_botpose crouch
+waitlevel 22000
+screenshotJPEG
+set coop_botpose crouch forward slow
+waitlevel 23500
+screenshotJPEG
+set coop_botpose crouch back slow
+waitlevel 25000
+set coop_botpose prone
+waitlevel 27500
+screenshotJPEG
+set coop_botpose prone forward
+waitlevel 29500
+screenshotJPEG
+set coop_botpose prone back
+waitlevel 31500
+set coop_botpose
+waitlevel 33000
+set coop_botpose reload
+waitlevel 36800
+screenshotJPEG
+set coop_botpose melee
+waitlevel 39300
+screenshotJPEG
+set coop_botpose frag
+waitlevel 40800
+screenshotJPEG
+set coop_botpose fire
+waitlevel 42050
+screenshotJPEG
+set coop_botpose jump
+waitlevel 44300
+screenshotJPEG
+set coop_botpose
+waitlevel 46000
+coop_hurt 1 30
+waitlevel 46150
+screenshotJPEG
+waitlevel 48000
+quit

@@ -1,0 +1,21 @@
+# Phase 4 pair on bog_b, partner side (see p4_host_skill.txt): this PC's own difficulty is easy.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+difficultyEasy
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+coop_status
+coop_qa_kit
+waitlevel 10000
+coophurt 100000
+waitlevel 11000
+coop_downtime1
+waitlevel 12000
+coop_status
+wait 6000
+g_gameskill
+quit

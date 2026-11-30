@@ -1,0 +1,31 @@
+# All Ghillied Up co-op, one process: player 2 (the bot) under the same stealth rules as the host. Trace coop_stealth_vis = each
+# player's stealth sight distance (maxVisibleDist) and stance. The bot prone 300 units in front of an enemy for 8 s: not spotted
+# (hidden prone range 70); then he stands up: spotted (hidden stand range 1024). Before the fix he had the code's default range.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap scoutsniper
+waitlevel 15000
+god
+set coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 200
+set coop_qa_cmd flagwatch 0 _stealth_alert
+wait 200
+waitdvar coop_stealth_players 2 30000
+set coop_botpose prone
+wait 2000
+waitdvar coop_stealth_vis x 100
+set coop_qa_cmd nearenemy 1 300 10
+wait 300
+waitdvar coop_qa_nearenemy x 100
+wait 8000
+waitdvar coop_f__stealth_alert x 100
+waitdvar coop_f__stealth_spotted x 100
+waitdvar coop_stealth_vis x 100
+screenshotJPEG
+set coop_botpose ""
+waitdvar coop_f__stealth_spotted 1 15000
+waitdvar coop_stealth_vis x 100
+coop_status
+quit

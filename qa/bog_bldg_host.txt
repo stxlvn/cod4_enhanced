@@ -1,0 +1,33 @@
+# The Bog's final building for two (maps/_coop_bog.gsc mg_target_player), pair, host side (partner: bog_bldg_partner.txt),
+# bog_a start "cobras". The building wakes (activate_final_bldg); its MGs now and then aim at a player until the IR beacon is
+# planted: the standing player nearest that gun (coop_qa_bldgmg = target, then each player's distance to the gun). Player 2
+# is put at the beacon and plants it (beacon_planted 1).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobras
+coop_host bog_a
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 beacon_ready_to_use
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 beacon_planted
+wait 300
+coopqaset coop_qa_cmd flagset 0 activate_final_bldg
+waitdvar coop_f_beacon_ready_to_use 1 60000
+wait 1000
+coopqaset coop_qa_cmd tpent 1 beaconTrig 40
+wait 500
+logdvar coop_qa_tpent
+wait 30000
+logdvar coop_qa_bldgmg
+wait 15000
+logdvar coop_qa_bldgmg
+screenshotJPEG
+coopqaset coop_qa_bogstep beacon1
+waitdvar coop_f_beacon_planted 1 15000
+wait 3000
+screenshotJPEG
+coop_status
+wait 3000
+quit

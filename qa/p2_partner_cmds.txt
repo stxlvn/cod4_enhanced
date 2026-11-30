@@ -1,0 +1,12 @@
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 7000
+give mp5
+waitlevel 10000
+coop_status
+wait 8000
+quit

@@ -1,0 +1,35 @@
+# Charlie Don't Surf ride and drop, the doubles (partner: arm_look_partner.txt): player 1 looks at player 2's seat during the ride
+# and at player 2 on the rope from the ground (coop_qa_armlook); the rope stays until player 2 has landed (coop_qa_armrope);
+# frames of both PCs.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_armada probe
+coop_host armada
+waitlevel 3000
+god
+waitlevel 44500
+coopqaset coop_qa_armlook 0
+waitlevel 45000
+screenshotJPEG
+waitlevel 57200
+screenshotJPEG
+waitlevel 59800
+coopqaset coop_qa_armlook 0
+waitlevel 60100
+screenshotJPEG
+waitlevel 60800
+coopqaset coop_qa_armlook 0
+waitlevel 61100
+screenshotJPEG
+waitdvar coop_armada1 ground
+logdvar coop_qa_armunstack
+logdvar coop_qa_armrope
+logdvar coop_qa_armland
+wait 1000
+logdvar coop_qa_armstance
+waitlevel 66000
+screenshotJPEG
+coop_status
+wait 1000
+quit

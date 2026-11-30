@@ -1,0 +1,22 @@
+# Crew Expendable co-op, one process: the opening Blackhawk ride and fast-rope. Player 2 (the bot) rides beside player 1 and
+# ropes down right after him (coop_cs_rope: seated -> sliding -> landed <origin>); both end on the bridge.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap cargoship
+waitlevel 3000
+god
+waitdvar coop_cs_rope seated 20000
+waitlevel 20000
+screenshotJPEG
+coop_status
+waitdvar coop_cs_rope sliding 60000
+wait 1500
+screenshotJPEG
+coop_status
+waitdvar coop_cs_rope x 15000
+wait 2000
+screenshotJPEG
+coop_status
+quit

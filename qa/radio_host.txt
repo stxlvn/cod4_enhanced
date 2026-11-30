@@ -1,0 +1,18 @@
+# Radio for both players (maps/_coop_common.gsc radio_partners), pair, host side, bog_a (partner: radio_partner.txt). After the
+# intro the host plays bog_a's radio line "get_there_asap" through radio_dialogue; both PCs screenshot it: each must show the
+# subtitle once (the partner's from his own emitter; player 1's emitter is kept out of the partner's snapshots).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+coop_host bog_a
+waitlevel 9000
+coopqaset coop_qa_cmd radio 0 get_there_asap
+wait 1200
+screenshotJPEG
+wait 1200
+screenshotJPEG
+waitdvar coop_qa_radio _ 100
+wait 3000
+coop_stop
+wait 2000
+quit

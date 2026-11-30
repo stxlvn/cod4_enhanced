@@ -1,0 +1,39 @@
+# Blackout's evac Blackhawk for two (maps/_coop_blackout.gsc), pair, host side (partner: blackout_evac_partner.txt), start
+# "rescue". blackout_rescue_complete set (the informant's rescue is not this test); when the Blackhawk has landed and the jump
+# check runs, player 1 jumps by the door (put in the player_near_heli trigger, +gostand) and boards; player 2 jumps 4 s later
+# and must board on his own rig (coop_evac1 aboard1); the take-off (take_off, the level's fade) comes after both.
+# Frames: both PCs aboard.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_evacoff -36 0
+set start rescue
+coop_host blackout
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 blackhawk_lands
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_gets_on_heli
+wait 300
+coopqaset coop_qa_cmd flagset 0 blackout_rescue_complete
+waitdvar coop_f_blackhawk_lands 1 120000
+coop_status
+# the jump check starts once Price has reached the door (coop_qa_evacready from the co-op evac)
+waitdvar coop_qa_evacready 1 90000
+wait 1000
+coopqaset coop_qa_bko tpdoor 0
+wait 600
++gostand
+wait 300
+-gostand
+waitdvar coop_f_player_gets_on_heli 1 10000
+wait 3000
+coopqaset coop_qa_bko tpdoor 1
+wait 300
+coopqaset coop_qa_step jump
+waitdvar coop_evac1 aboard1 20000
+wait 3000
+screenshotJPEG
+coop_status
+wait 20000
+quit

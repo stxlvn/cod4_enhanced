@@ -1,0 +1,42 @@
+# The Coup for two, one process: both captives (coop_coup_captives 2), player 2 linked to player 1's rigs all level (intro
+# shared_45, the drive "drive", car exit / ending shared_0 / shared_45), no actor spawn failure on the drive (actor pool with
+# player 2's sentient: ai_count 31 + room making), the level ends into Blackout with both players. The host turns left in the car:
+# no body on the seat (both bodies hidden). Player 2's camera (coopspectate) shows on a partner PC only: see coup_host/partner.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+devmap coup
+waitlevel 15000
+waitdvar coop_coup_captives 2 10000
+waitdvar coop_coup_view shared_45 10000
+wait 4000
+screenshotJPEG
+waitdvar coop_coup_view drive 60000
+coop_status
+wait 5000
++left
+wait 600
+-left
+wait 500
+screenshotJPEG
++right
+wait 600
+-right
+waitdvar coop_coup_view shared_0 400000
+coop_status
+wait 2500
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_0 120000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+coop_status
+wait 20000
+screenshotJPEG
+waitdvar mapname blackout 120000
+waitlevel 30000
+coop_status
+quit

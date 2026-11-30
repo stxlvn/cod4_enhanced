@@ -1,0 +1,26 @@
+# Charlie Don't Surf, the rest of the level for two (partner: arm_tv_partner.txt), start "landed": player 2 alone at the TV
+# (coop_qa_armlook tptv) keeps Al-Asad's broadcast on (flag near_tv stays 1); player 2's flashbang throw counts for the hint's
+# flag (player_has_flashed, coop_qa_armkey). Frames of both PCs at the TV.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start landed
+coop_host armada
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 near_tv
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_has_flashed
+wait 300
+coopqaset coop_qa_armlook tptv
+waitdvar coop_f_near_tv 1 20000
+logdvar coop_qa_armtv
+wait 5000
+logdvar coop_f_near_tv
+screenshotJPEG
+waitdvar coop_f_player_has_flashed 1 30000
+logdvar coop_qa_armkey
+logdvar coop_f_near_tv
+coop_status
+wait 1000
+quit

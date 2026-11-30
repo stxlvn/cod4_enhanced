@@ -1,0 +1,34 @@
+# AC-130 co-op pair (host side; partner: ac_partner.txt): each switches with his own real key command (weapnext, through the
+# frames for the partner), so the gun skip, cg_fov, thermal and HUD are checked on each PC; both fire after clearance. The
+# state hash must stay equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host ac130
+waitlevel 12000
+waitdvar coop_ac_guns 0-1 5000
+weapnext
+waitdvar coop_ac_guns 2-1 5000
+waitdvar coop_ac_guns 2-0 30000
+wait 500
+cg_fov
++activate
+wait 100
+-activate
+waitdvar coop_ac_thermal0 ac130_inverted 5000
+waitdvar coop_ac_thermal1 ac130_inverted 30000
+wait 1000
+screenshotJPEG
+waitdvar coop_ac_cur x 100
+coop_status
+waitdvar coop_ac_clear 1 150000
++attack
+wait 150
+-attack
+waitdvar coop_ac_fired0 ac130_25mm 6000
+waitdvar coop_ac_fired1 ac130_105mm 20000
+wait 2000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

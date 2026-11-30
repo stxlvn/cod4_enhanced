@@ -1,0 +1,8 @@
+# War Room start "elevator" in single player (no partner): does the dev start itself define level.grigsby?
+set sv_allowCheats 1
+set start elevator
+devmap launchfacility_b
+waitlevel 8000
+coop_status
+wait 1000
+quit

@@ -1,0 +1,30 @@
+# Heat's rescue Sea Knight for two (maps/_coop_board.gsc), pair, host side (partner: heat_board_partner.txt), village_defend
+# start "seaknight". Once it can be boarded player 1 is put on the ramp (boards with the level's rescue_ride), player 2 six
+# seconds later (his own rig beside him). coop_board0/1 must reach "aboard"; frames of both PCs after both are in; the take-off
+# (outtahere) waits for both, then the level ends.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tpnear 1 0 100 0
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 seaknight_can_be_boarded
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 outtahere
+waitdvar coop_f_seaknight_can_be_boarded 1 150000
+coopqaset coop_qa_cmd seaknightdoor 0 0
+waitdvar coop_board0 aboard 15000
+wait 3000
+coopqaset coop_qa_cmd seaknightdoor 0 1
+waitdvar coop_board1 aboard 15000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_outtahere 1 60000
+wait 2500
+screenshotJPEG
+coop_status
+wait 6000
+quit

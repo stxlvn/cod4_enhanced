@@ -1,0 +1,38 @@
+# The Coup pair (host side; partner: coup_partner.txt): the partner's PC shows the host's camera all level (coopspectate). Both
+# take screenshots at the same traces (intro, drive, car exit, drag, ending), the host turns his head left in the car (the
+# partner's picture must turn too). The state hash must stay equal; the level ends into Blackout on both.
+set sv_allowCheats 1
+coop_host coup
+waitlevel 15000
+waitdvar coop_coup_captives 2 20000
+wait 4000
+screenshotJPEG
+waitdvar coop_coup_view drive 60000
+wait 5000
++left
+wait 600
+-left
+wait 300
+screenshotJPEG
+wait 1500
++right
+wait 600
+-right
+waitdvar coop_coup_view shared_0 400000
+wait 2500
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_0 120000
+wait 3000
+screenshotJPEG
+waitdvar coop_coup_view shared_45 60000
+coop_status
+waitdvar mapname blackout 150000
+waitlevel 30000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

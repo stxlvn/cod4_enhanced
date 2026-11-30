@@ -1,0 +1,53 @@
+# Hunted's Stinger for two (maps/_coop_stinger.gsc), pair, host side (partner: hunted_stinger_partner.txt), start "greenhouse".
+# The endless Stinger: player 2 takes it (the blocker: it came back only after player 1's shot), aims at the helicopter's lock-on
+# target, locks on (coop_qa_stilock1) and fires: a new Stinger must lie at the spot again (coop_qa_near_weapon_stinger: 1 before,
+# 0 after he took it, 1 again after his shot).
+# Sync with the partner through coop_qa_step (coopqaset sets it on both PCs).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start greenhouse
+coop_host hunted
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 road_helicopter_cleared
+wait 4000
+coopqaset coop_qa_cmd countnear 0 weapon_stinger infinite_stinger 64
+waitdvar coop_qa_near_weapon_stinger 1 5000
+logdvar coop_qa_near_weapon_stinger
+coop_status
+coopqaset coop_qa_cmd tpent 1 infinite_stinger 30
+wait 500
+coopqaset coop_qa_step take
+wait 3000
+coopqaset coop_qa_cmd countnear 0 weapon_stinger infinite_stinger 64
+waitdvar coop_qa_near_weapon_stinger 0 3000
+logdvar coop_qa_near_weapon_stinger
+logdvar coop_qa_infstinger
+logdvar coop_qa_infspawn
+# outside under the open sky (from the barn the launch path is blocked: no clearance, no shot), beside player 1
+coopqaset coop_qa_cmd tpnear 1 0 80 90
+wait 1500
+coopqaset coop_qa_cmd aimtarget 1
+wait 300
+coopqaset coop_qa_step aim
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+waitdvar coop_qa_stilock1 locked 15000
+wait 4000
+coopqaset coop_qa_cmd countnear 0 weapon_stinger infinite_stinger 64
+waitdvar coop_qa_near_weapon_stinger 1 3000
+logdvar coop_qa_near_weapon_stinger
+logdvar coop_qa_stifired1
+logdvar coop_qa_infstinger
+logdvar coop_qa_infspawn
+screenshotJPEG
+coop_status
+wait 3000
+quit

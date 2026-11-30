@@ -1,0 +1,25 @@
+# War Pig start through the lobby, host side (partner: bogb_view_partner.txt): is the partner's screen black after the start?
+# Host frames at the same times as the partner's.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+coop_lobby hostmenu
+coop_lobby pick bog_b
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+coop_lobby start
+waitlevel 4000
+wait 2000
+screenshotJPEG
+wait 4000
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 8000
+screenshotJPEG
+wait 4000
+coop_stop
+wait 2000
+quit

@@ -1,0 +1,28 @@
+# Co-op lobby, pair, partner side (see lobby_host.txt): main menu "Join a game" -> the list popup opens after the search ->
+# the first game -> the lobby -> Ready; the host's Start connects him (coop_connect) and the session loads.
+# Frames: the list popup, the lobby before and after Ready, the level.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 3500
+wait 500
+screenshotJPEG
+coop_lobby join 0
+wait 2000
+screenshotJPEG
+coop_lobby ready
+wait 1500
+screenshotJPEG
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 4000
+screenshotJPEG
+wait 6000
+quit

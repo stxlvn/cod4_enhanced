@@ -1,0 +1,25 @@
+# Fonts module on the Russian game, one process (killhouse, test copy with the russifier and IW3SP-MOD language russian): a
+# screenshot with the stock Russian fonts (fonts_enable 0), then the module on (it patches on its next 500 ms tick: "fonts: ..."
+# lines in coop.log) and the same view again, then the console (consoleFont). fonts_enable is saved: the last step leaves it 0
+# so the next run starts with the stock fonts (a player's copy keeps the default 1). The bot's nickname tag ("Игрок 2") is drawn in normalFont too.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set fonts_enable 0
+devmap killhouse
+waitlevel 15000
+god
+wait 14000
+set coop_qa_cmd tpnear 0 1 200 0
+wait 1500
+screenshotJPEG
+set fonts_enable 1
+wait 3000
+screenshotJPEG
+toggleconsole
+wait 700
+screenshotJPEG
+toggleconsole
+wait 300
+set fonts_enable 0
+quit

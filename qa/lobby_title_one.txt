@@ -1,0 +1,11 @@
+# The lobby's title, one process: host a lobby on War Pig and take a frame of it.
+wait 8000
+openmenu main_text
+wait 500
+coop_lobby hostmenu
+wait 500
+coop_lobby pick bog_b
+wait 1500
+screenshotJPEG
+coop_lobby leave
+quit

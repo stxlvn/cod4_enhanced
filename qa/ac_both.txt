@@ -1,0 +1,29 @@
+# AC-130 co-op, one process: both gunners press "next weapon" in the same frame, three times. A gun in use is never taken:
+# Observed: player 2's switch runs first in that frame, then player 1's: 0-1 -> 0-2 -> 1-2, -> 1-0 -> 2-0, -> 2-1 -> 0-1;
+# coop_ac_clash must stay empty.
+# Then player 2 alone twice: 1 -> 2 -> skips 0 (player 1's) -> 1.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap ac130
+waitlevel 12000
+waitdvar coop_ac_guns 0-1 5000
+set coop_qa_cmd notifyall switch weapons
+waitdvar coop_ac_guns 1-2 3000
+wait 500
+set coop_qa_cmd notifyall switch weapons
+waitdvar coop_ac_guns 2-0 3000
+wait 500
+set coop_qa_cmd notifyall switch weapons
+waitdvar coop_ac_guns 0-1 3000
+wait 500
+set coop_qa_cmd notify 1 switch weapons
+waitdvar coop_ac_guns 0-2 3000
+wait 500
+set coop_qa_cmd notify 1 switch weapons
+waitdvar coop_ac_guns 0-1 3000
+wait 1500
+waitdvar coop_ac_cur x 100
+waitdvar coop_ac_clash none 100
+quit

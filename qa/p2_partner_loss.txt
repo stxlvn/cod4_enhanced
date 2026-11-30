@@ -1,0 +1,15 @@
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_port 28961
+set coop_localbot follow
+set coop_localbotfire 1
+set coop_droptest 30
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 30000
+screenshotJPEG
+waitlevel 49000
+coop_status
+quit

@@ -1,0 +1,33 @@
+# Hunted's Stinger for two, pair, partner side (see hunted_stinger_host.txt): takes the Stinger, aims down the sights until
+# locked, fires.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start greenhouse
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_step take 200000
+wait 300
++activate
+wait 400
+-activate
+waitdvar coop_qa_step aim 30000
+wait 200
++speed_throw
+waitdvar coop_qa_stilock1 locked 15000
+wait 300
+screenshotJPEG
++attack
+wait 300
+-attack
+wait 500
+-speed_throw
+wait 3000
+screenshotJPEG
+wait 8000
+quit

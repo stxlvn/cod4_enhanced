@@ -1,0 +1,16 @@
+# Script patches only in co-op, one process: killhouse alone (coop_players 1): the log says "scripts: one player" and has no
+# "script patch" / "own script" lines for that load; then killhouse with the bot (coop_players 2): the patches and the mod's own
+# scripts are back. Both levels must run (no script error).
+set sv_allowCheats 1
+set coop_players 1
+devmap killhouse
+waitlevel 15000
+wait 3000
+coop_status
+set coop_players 2
+set coop_bot stand
+devmap killhouse
+waitlevel 15000
+wait 3000
+coop_status
+quit

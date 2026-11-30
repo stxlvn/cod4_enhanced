@@ -1,0 +1,15 @@
+# Phase 4 pair on bog_b, partner side (see p4_host_kit.txt): no local bot, the partner's own usercmds.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+waitlevel 11500
+coop_status
+wait 6000
+quit

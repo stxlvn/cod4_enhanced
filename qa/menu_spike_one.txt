@@ -1,0 +1,11 @@
+# CoopMenus spike, one process: our text menu from cod4coop/ui_raw is loaded after ui/menus.txt (coop.log "menus: loaded
+# coop_main", "menus: 1 menu(s) ... added"), opens from the console with openmenu, and closes again. No level is loaded.
+wait 9000
+screenshotJPEG
+openmenu coop_main
+wait 1500
+screenshotJPEG
+closemenu coop_main
+wait 1000
+screenshotJPEG
+quit

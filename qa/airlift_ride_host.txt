@@ -1,0 +1,36 @@
+# Shock and Awe for two (maps/_coop_airlift.gsc), pair, host side (partner: airlift_ride_partner.txt), start "smoketown".
+# Player 2 must ride in the cabin (coop_air1 cabin) while player 1 is on the Mark 19, stand on the floor when player 1
+# dismounts at Smoketown (coop_air1 floor); the helicopter must not leave (player_exited_seaknight_smoketown 0) while player 2
+# is still aboard after player 1 went out, and leave once both are out.
+# Frames: both PCs in flight, both after the landing.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start smoketown
+coop_host airlift
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 seaknight_landed_smoketown
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_exited_seaknight_smoketown
+waitdvar coop_air1 cabin 30000
+wait 4000
+screenshotJPEG
+coop_status
+waitdvar coop_air1 floor 180000
+setdvar coop_qa_airwhy0 ""
+setdvar coop_qa_airwhy1 ""
+wait 3000
+screenshotJPEG
+coop_status
+# player 1 out of the helicopter, player 2 still aboard: it must stay
+coopqaset coop_qa_cmd tpnear 0 1 700 0
+wait 8000
+logdvar coop_f_player_exited_seaknight_smoketown
+logdvar coop_qa_airwhy0
+logdvar coop_qa_airwhy1
+coopqaset coop_qa_cmd tpnear 1 0 80 0
+waitdvar coop_f_player_exited_seaknight_smoketown 1 15000
+coop_status
+wait 3000
+quit

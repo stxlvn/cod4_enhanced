@@ -1,0 +1,24 @@
+# Crew Expendable co-op pair, partner side (see cs_explosion_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start escape
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_cs_knock1 scene 120000
+wait 2000
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 7000
+screenshotJPEG
+waitdvar coop_cs_up1 1 30000
+wait 500
+screenshotJPEG
+coop_status
+wait 8000
+quit

@@ -1,0 +1,49 @@
+# Phase 4 last stand (IW4 port), one process on bog_b. Player 1 goes down: eye height to 22, pistol after 0.3 s, crawl at 0.2
+# speed, cannot stand; a second lethal hit while down does not kill him (death shield) and puts the pistol away; the follow bot
+# revives him (1.5 s) -> full health, standing, his rifle back. Then the bot goes down in front of player 1: body falls on its back.
+# ("god" is a client command: it reaches the server a frame later, so it is toggled well before the hurt.)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap bog_b
+waitlevel 2000
+god
+waitlevel 5500
+god
+waitlevel 6000
+coop_status
+coop_hurt 0 100000
+waitlevel 6200
+coop_status
+waitlevel 7000
+coop_status
+screenshotJPEG
++forward
+waitlevel 9000
+-forward
+coop_status
++gostand
+waitlevel 9500
+-gostand
+coop_status
+coop_hurt 0 100000
+waitlevel 10000
+coop_status
+screenshotJPEG
+set coop_bot follow
+waitlevel 14000
+coop_status
+screenshotJPEG
+god
+set coop_botgod 0
+set coop_bot stand
+setviewpos 6008 1230 75 90
+waitlevel 15000
+coop_hurt 1 100000
+waitlevel 15400
+screenshotJPEG
+waitlevel 17500
+coop_status
+screenshotJPEG
+quit

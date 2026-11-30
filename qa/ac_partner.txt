@@ -1,0 +1,39 @@
+# AC-130 co-op pair, partner side (see ac_host.txt): his own client and keys.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 12000
+waitdvar coop_ac_guns 0-1 5000
+wait 500
+cg_fov
+waitdvar coop_ac_guns 2-1 30000
+weapnext
+waitdvar coop_ac_guns 2-0 5000
+wait 500
+cg_fov
+waitdvar coop_ac_thermal0 ac130_inverted 30000
+wait 1000
+screenshotJPEG
+waitdvar coop_ac_cur x 100
+coop_status
++activate
+wait 100
+-activate
+waitdvar coop_ac_thermal1 ac130_inverted 5000
+wait 1000
+screenshotJPEG
+waitdvar coop_ac_cur x 100
+coop_status
+waitdvar coop_ac_fired0 ac130_25mm 160000
++attack
+wait 150
+-attack
+waitdvar coop_ac_fired1 ac130_105mm 6000
+wait 2000
+coop_status
+wait 6000
+quit

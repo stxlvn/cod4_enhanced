@@ -1,0 +1,21 @@
+# Shock and Awe for two, pair, partner side (see airlift_ride_host.txt): frames in the cabin and after the landing.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start smoketown
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_air1 cabin 30000
+wait 4000
+screenshotJPEG
+waitdvar coop_air1 floor 180000
+wait 3000
+screenshotJPEG
+waitdvar coop_f_player_exited_seaknight_smoketown 1 40000
+wait 8000
+quit

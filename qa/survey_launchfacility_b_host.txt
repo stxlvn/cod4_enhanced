@@ -1,0 +1,19 @@
+# Mission survey for two players, host side (partner: survey_launchfacility_b_partner.txt): launchfacility_b from its start, frames of both PCs at
+# level.time 5, 20 and 45 s and both positions (coop_status), to find where player 2 is left behind or stuck.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host launchfacility_b
+waitlevel 3000
+god
+waitlevel 5000
+screenshotJPEG
+coop_status
+waitlevel 20000
+screenshotJPEG
+coop_status
+waitlevel 45000
+screenshotJPEG
+coop_status
+wait 2000
+quit

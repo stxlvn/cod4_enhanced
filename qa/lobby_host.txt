@@ -1,0 +1,26 @@
+# Co-op lobby, pair, host side (partner: lobby_partner.txt), MW2's flow: main menu "Two-player online" -> the host's popup ->
+# Mission select -> War Pig (bog_b) -> the lobby; wait for the partner (found by the LAN search, joined, ready), press Ready and
+# Start: both PCs must load bog_b in a session. Frames: the host's popup, the lobby with both players ready, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+screenshotJPEG
+coop_lobby pick bog_b
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+screenshotJPEG
+coop_lobby start
+waitlevel 4000
+coop_status
+wait 4000
+screenshotJPEG
+coop_stop
+wait 2000
+quit

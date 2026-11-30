@@ -1,0 +1,21 @@
+# Look at the killhouse rifle range from above (layout of the booths and lanes), one process, no co-op bot.
+set sv_allowCheats 1
+devmap killhouse
+waitlevel 3000
+god
+noclip
+waitlevel 4000
+setviewpos 3600 -1150 360 90
++lookdown
+waitlevel 4350
+-lookdown
+waitlevel 5500
+screenshotJPEG
+setviewpos 3600 -900 120 90
+waitlevel 7000
+screenshotJPEG
+setviewpos 3560 -840 60 90
+waitlevel 8500
+screenshotJPEG
+waitlevel 9000
+quit

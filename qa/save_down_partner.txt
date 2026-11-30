@@ -1,0 +1,19 @@
+# Checkpoints for two, pair, partner side (see save_down_host.txt): goes down 6 s after the first checkpoint was asked for.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_autosave qa1 120000
+wait 6000
+coophurt 100000
+wait 3000
+coop_status
+wait 40000
+coop_status
+screenshotJPEG
+wait 10000
+quit

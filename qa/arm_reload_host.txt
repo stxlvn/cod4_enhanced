@@ -1,0 +1,20 @@
+# Charlie Don't Surf: the checkpoint after the drop and a death reload (partner: arm_reload_partner.txt). The "on_the_ground"
+# save waits until player 2 is down (coop_qa_armsave); player 1 dies (coop_qa_armlook kill) and both PCs load it: both must be
+# on the ground, no double left, nobody on the rope. Frames of both PCs after the reload.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host armada
+waitlevel 64500
+logdvar coop_qa_armsave
+logdvar coop_armada1
+waitlevel 66000
+coop_status
+coopqaset coop_qa_armlook kill
+wait 12000
+screenshotJPEG
+coop_status
+wait 3000
+screenshotJPEG
+coop_status
+wait 1000
+quit

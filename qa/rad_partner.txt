@@ -1,0 +1,17 @@
+# Radiation for every player, pair, partner side (see rad_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 24000
+god
+wait 8200
+screenshotJPEG
+wait 8000
+screenshotJPEG
+wait 6000
+quit

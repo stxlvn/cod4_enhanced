@@ -1,0 +1,24 @@
+# Co-op lobby, continue from the checkpoint when the partner's last checkpoint differs (his save\coop\progress.txt tag edited
+# before the run), pair, host side (partner: lobby_nocp_partner.txt): after "resume" and both Ready, Start must stay closed
+# (ui_coop_canstart 0, "Start: your partner has another checkpoint"); then Mission select (a plain mission start) opens it.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby resume
+wait 500
+coop_lobby ready
+wait 12000
+logdvar ui_coop_canstart
+logdvar ui_coop_start_line
+screenshotJPEG
+coop_lobby map bog_a
+wait 300
+waitdvar ui_coop_canstart 1 15000
+logdvar ui_coop_start_line
+wait 1000
+quit

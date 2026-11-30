@@ -1,0 +1,26 @@
+# Client commands after a level change in a session (the reliable numbers start again with each level, CoopNet.OnLevelStart),
+# pair, host side (partner: level_cmds_partner.txt). killhouse, some commands, then coopexit cargoship (changelevel on both
+# at one tick); after cargoship's briefing both PCs send client commands (coopqaset coop_qa_h<n> / coop_qa_p<n>) at about
+# 2, 6 and 10 s: every one must reach the frames ("command of player <n>" lines, the logdvar at the end).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 3000
+coopqaset coop_qa_h0 1
+wait 8000
+coopexit cargoship
+waitmenu 5 120000
+wait 2000
+coop_skipbriefing
+wait 2000
+coopqaset coop_qa_h1 1
+wait 4000
+coopqaset coop_qa_h2 1
+wait 4000
+coopqaset coop_qa_h3 1
+wait 4000
+logdvar coop_qa_p1
+logdvar coop_qa_p2
+logdvar coop_qa_p3
+coop_status
+quit
