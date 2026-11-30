@@ -86,3 +86,5 @@ assets/github/.old/
 # QA output (tools/qa/run_batch.ps1)
 qa-out/
 __pycache__/
+# release archives (tools/release/make_release.py)
+dist/

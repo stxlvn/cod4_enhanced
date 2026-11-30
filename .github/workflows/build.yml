@@ -1,5 +1,7 @@
 name: Build
 
+# Compiles game.dll (Debug and Release, Win32) on every push and pull request and keeps the Release one as a workflow
+# artifact. The nightly pre-release is nightly.yml.
 on:
   push:
     branches:
@@ -10,10 +12,15 @@ on:
     branches:
       - "*"
     types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build binary
     runs-on: windows-2022
+    timeout-minutes: 45
     strategy:
       matrix:
         configuration:
@@ -21,28 +28,26 @@ jobs:
           - Release
     steps:
       - name: Check out files
-        uses: actions/checkout@v3.5.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           submodules: true
           fetch-depth: 0
           lfs: false
 
       - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v1.3.1
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
 
       - name: Generate project files
         run: tools/premake5 vs2022
-
-      - name: Set up problem matching
-        uses: ammaraskar/msvc-problem-matcher@master
 
       - name: Build ${{matrix.configuration}} binaries
         run: msbuild /m /v:minimal /p:Configuration=${{matrix.configuration}} /p:Platform=Win32 build/iw3sp_dev.sln
 
       - name: Upload ${{matrix.configuration}} binaries
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{matrix.configuration}} binaries
           path: |
             build/bin/${{matrix.configuration}}/game.dll
             build/bin/${{matrix.configuration}}/game.pdb
+          retention-days: 14

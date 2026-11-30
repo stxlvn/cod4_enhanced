@@ -1,0 +1,146 @@
+name: Nightly build
+
+# Builds the two archives from main on every push to main that changes more than text and tests (READMEs, docs, the licence,
+# qa/ and tools/qa/ are ignored), and on demand, and publishes them as the rolling pre-release "nightly" (the previous build
+# is replaced). A run that finds main still at the commit of the published build (a manual run without "force") builds
+# nothing. Needs no game files: game.dll is built from this repo, the full archive takes IW3SP-MOD 4.1.5's official release
+# zip (pinned by URL and SHA-256) and the same tools/release/make_release.py that makes the real releases.
+# NOT done here: the bot tests in qa/ (they need two copies of the game), so a nightly is tested only by compiling it.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
+      - "qa/**"
+      - "tools/qa/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build even if main is still at the commit of the published build"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  IW3SP_URL: "https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip"
+  IW3SP_SHA256: "94f07553b3b2b037dc424aa6bd439ca098a4bce833111a29ce06d3ae02774ec7"
+
+jobs:
+  nightly:
+    # a fork does not publish nightlies
+    if: github.repository == 'stxlvn/cod4_enhanced'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    permissions:
+      contents: write   # the release and its tag
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: main
+          submodules: true
+
+      - name: Has main moved since the published build?
+        id: moved
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          head=$(git rev-parse HEAD)
+          last=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "short=${head:0:7}" >> "$GITHUB_OUTPUT"
+          echo "last=$last" >> "$GITHUB_OUTPUT"
+          if [ "$head" = "$last" ] && [ "$FORCE" != "true" ]; then
+            echo "main is still at the published build ($head): nothing to build"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Add MSBuild to PATH
+        if: steps.moved.outputs.build == 'true'
+        uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+
+      - name: Build game.dll (Release, Win32)
+        if: steps.moved.outputs.build == 'true'
+        shell: pwsh
+        run: |
+          tools\premake5.exe vs2022
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          msbuild /m /v:minimal /p:Configuration=Release /p:Platform=Win32 build\iw3sp_dev.sln
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item build\bin\Release\game.dll | Format-List Name, Length, LastWriteTime
+
+      - name: Download IW3SP-MOD 4.1.5 (pinned)
+        if: steps.moved.outputs.build == 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" "$IW3SP_URL"
+          echo "${IW3SP_SHA256}  $RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" | sha256sum -c -
+
+      - name: Build the two archives
+        if: steps.moved.outputs.build == 'true'
+        run: |
+          version="nightly-$(date -u +%Y%m%d)-${{ steps.moved.outputs.short }}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          python -I tools/release/make_release.py "$version" "${{ steps.moved.outputs.short }}" --iw3sp "$RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" --out dist
+          ls -l dist
+
+      - name: Release notes
+        if: steps.moved.outputs.build == 'true'
+        env:
+          LAST: ${{ steps.moved.outputs.last }}
+        run: |
+          {
+            echo "Automatic build of \`main\` at commit ${{ steps.moved.outputs.head }} ($(date -u +%Y-%m-%d))."
+            echo
+            echo "**A nightly is a test build, not a release.** It is tested only by compiling it (the bot tests in \`qa/\` need two copies of the game and run on the developer's PC). Back up your game folder's \`game.dll\` and \`cod4coop\` folder before using it (see README.txt inside)."
+            echo
+            echo "- \`cod4_enhanced-${VERSION}.zip\`: the mod only, for a game folder that already has IW3SP-MOD 4.1.5"
+            echo "- \`cod4_enhanced-${VERSION}-full.zip\`: the mod with IW3SP-MOD 4.1.5 (the files of its official release unchanged, https://gitea.com/JerryALT/iw3sp_mod)"
+            echo
+            echo "SHA-256 of each archive is in the \`.sha256\` file next to it."
+            echo
+            echo "### Changes since the previous nightly"
+            echo
+            if [ -n "$LAST" ] && git merge-base --is-ancestor "$LAST" HEAD; then
+              git log --no-merges --format='- %s (%h)' "$LAST..HEAD" | head -40
+            else
+              git log --no-merges --format='- %s (%h)' -10
+            fi
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Keep the archives as a workflow artifact too
+        if: steps.moved.outputs.build == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.VERSION }}
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 14
+
+      - name: Replace the rolling "nightly" pre-release
+        if: steps.moved.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly \
+            --title "Nightly ${VERSION}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --prerelease \
+            --target "${{ steps.moved.outputs.head }}" \
+            dist/*.zip dist/*.sha256

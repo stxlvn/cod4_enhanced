@@ -10,9 +10,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 
 Русская версия: [README.ru.md](README.ru.md).
 
-> **Status: early alpha (0.2.0-alpha), not published as a download yet: build it from source (below).** Everything below runs
-> in automated tests with two game copies on one PC ([qa/](qa/README.md)); a session between two real PCs has not been played
-> yet.
+> **Status: early alpha (0.2.0-alpha), no release yet.** Test builds of the newest code: the rolling
+> [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) pre-release (tested only by compiling it), or build
+> it from source (below). Everything below runs in automated tests with two game copies on one PC ([qa/](qa/README.md)); a
+> session between two real PCs has not been played yet.
 
 ## What works
 
@@ -63,8 +64,9 @@ The other missions run in co-op but their scripted scenes still follow player 1 
 ## Playing (for testers)
 
 1. A copy of CoD4 1.0 (Steam). Install [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod/releases) into it.
-2. Build this repository (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop` folder
-   next to it.
+2. Take the [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) archive (`cod4_enhanced-nightly-...zip`,
+   or the `-full` one that already holds IW3SP-MOD 4.1.5) and copy its contents into the game folder; or build this repository
+   (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop` folder next to it.
 3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
    the host's game or type the host's address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
    map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
@@ -79,7 +81,10 @@ tools\premake5.exe vs2022
 msbuild build\iw3sp_dev.sln -p:Configuration=Release -p:Platform=Win32
 ```
 
-The result is `build\bin\Release\game.dll`.
+The result is `build\bin\Release\game.dll`. The archives (the mod, and the mod with IW3SP-MOD 4.1.5) come from
+`python -I tools/release/make_release.py <version> <commit> --iw3sp <iw3sp_mod_v4.1.5.zip>` into `dist/`. GitHub Actions
+compiles every push (`.github/workflows/build.yml`) and publishes every push to `main` that changes code as the rolling
+`nightly` pre-release (`.github/workflows/nightly.yml`, also by hand: Actions, "Nightly build", Run workflow).
 
 ## Where the co-op code is
 
