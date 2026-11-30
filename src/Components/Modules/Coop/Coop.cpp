@@ -633,8 +633,12 @@ namespace Components
 			}
 		}
 
+		// when this level life began (G_InitGame): a start save written before it came with a loaded save (coopstartsave)
+		FILETIME levelLifeStart{};
+
 		void DecidePlayers()
 		{
+			GetSystemTimeAsFileTime(&levelLifeStart);
 			botWeaponSelect = 0;
 			CoopNet::ClearShowOnly();
 			int want = coop_players ? coop_players->current.integer : 1;
@@ -866,7 +870,10 @@ namespace Components
 				out.skill = std::atoi(value.c_str());
 			else if (key == "peer")
 				out.peer = value;
+			else if (key == "scripts")
+				out.scripts = value;
 		}
+		out.current = !out.scripts.empty() && out.scripts == CoopScripts::FilesHash();
 		// the save must still be there (and the names safe for a console command)
 		if (out.map.empty() || out.save.empty() || out.tag.empty())
 			return false;
@@ -1514,15 +1521,59 @@ namespace Components
 		// on both PCs at the same tick): this PC's save\coop\progress.txt names it (the save from sv_lastSaveGame, which the commit
 		// set), with the tag <map>_<level time> that is the same on both PCs. The lobby's "continue from the checkpoint" reads it:
 		// both PCs load their own copy when the tags match (MW2 Enhanced's snapshot tags; no file crosses the network).
+		// coopstartsave(): this PC's last save when it is one of this level's start saves, the engine's (sv_saveOnStartMap, "Start
+		// Level Save": save\coop\<map>.svg) or the "levelstart" autosave (save\coop\autosave\<map>.svg), as "<map>" or
+		// "autosave/<map>"; "" otherwise. maps/_coop_saves.gsc start_checkpoint records them (sv_lastSaveGame is archived, so the
+		// scripts' getdvar sees only its default in a session).
+		GSC::AddFunction("coopstartsave", []()
+		{
+			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
+			std::string save = last && last->current.string ? last->current.string : "";
+			const std::string name = map && map->current.string ? map->current.string : "";
+			for (char& c : save)
+				c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			const size_t at = save.find("save/coop/");
+			std::string rest = at == std::string::npos ? "" : save.substr(at + 10);
+			if (rest.size() > 4 && rest.compare(rest.size() - 4, 4, ".svg") == 0)
+				rest.resize(rest.size() - 4);
+			if (!CoopNet::Active() || name.empty() || (rest != name && rest != "autosave/" + name))
+				rest.clear();
+			// only a save written in this level life: a level loaded from a save brings back start_checkpoint's thread too (run cp4
+			// resume_view: it tried to record the loaded start save once more)
+			if (!rest.empty())
+			{
+				std::string file = CoopSaveDir() + "\\" + rest + ".svg";
+				for (char& c : file)
+				{
+					if (c == '/')
+						c = '\\';
+				}
+				WIN32_FILE_ATTRIBUTE_DATA fa{};
+				if (!GetFileAttributesExA(file.c_str(), GetFileExInfoStandard, &fa) || CompareFileTime(&fa.ftLastWriteTime, &levelLifeStart) < 0)
+					rest.clear();
+			}
+			Game::Scr_AddString(rest.c_str());
+		}, false);
+
 		GSC::AddFunction("coopcheckpoint", []()
 		{
 			const char* tag = Game::Scr_GetString(0);
 			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
 			const std::string dir = CoopSaveDir();
 			if (!tag || !last || !last->current.string || dir.empty() || !CoopNet::Active())
+			{
+				Log("checkpoint %s: not recorded (%s)", tag ? tag : "?", !last || !last->current.string ? "no sv_lastSaveGame" :
+					dir.empty() ? "no co-op save folder" : "no session");
 				return;
+			}
 			std::string save = last->current.string;
-			const size_t at = save.find("save\\coop\\");
+			for (char& c : save)
+			{
+				if (c == '\\')
+					c = '/'; // (after a loadgame the name has '/' only: run cp4)
+			}
+			const size_t at = save.find("save/coop/");
 			if (at == std::string::npos)
 			{
 				Log("checkpoint %s: sv_lastSaveGame \"%s\" is not a co-op save, not recorded", tag, save.c_str());
@@ -1531,11 +1582,6 @@ namespace Components
 			save = save.substr(at + 10);
 			if (save.size() > 4 && save.compare(save.size() - 4, 4, ".svg") == 0)
 				save.resize(save.size() - 4);
-			for (char& c : save)
-			{
-				if (c == '\\')
-					c = '/';
-			}
 			const auto* skill = Dvars::Functions::Dvar_FindVar("g_gameskill");
 			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
 			const std::string tmp = dir + "\\progress.tmp";
@@ -1547,6 +1593,7 @@ namespace Components
 				f << "skill " << (skill ? skill->current.integer : 1) << "\n";
 				f << "role " << (CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
 				f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
+				f << "scripts " << CoopScripts::FilesHash() << "\n";
 			}
 			MoveFileExA(tmp.c_str(), (dir + "\\progress.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
 			Log("checkpoint %s: save\\coop\\%s recorded", tag, save.c_str());

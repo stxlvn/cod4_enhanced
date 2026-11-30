@@ -23,7 +23,7 @@ if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players1( ::a
 	enemies = getaispeciesarray( "axis", "all" );
 @end
 
-# a committed checkpoint (and the level-start save) names itself in save\coop\progress.txt (maps/_coop_saves.gsc
+# a committed checkpoint names itself in save\coop\progress.txt (maps/_coop_saves.gsc
 # committed, Coop.cpp coopcheckpoint): the lobby continues from it
 # (every commitSave( saveId ), on its own line: _autosave_game_now's, tryAutoSave's and a commented one, which stays a
 # comment; the game's script text has CRLF line ends, so an anchor over two lines never matched, run bog2 resume1)
@@ -33,6 +33,8 @@ commitSave( saveId );
 commitSave( saveId ); maps\_coop_saves::committed();
 @end
 
+# beginningOfLevelSave: no caller in the game's scripts (run cp3: the level's start saves were never recorded through it);
+# maps/_coop_saves.gsc start_checkpoint records them. Kept in case another script calls it.
 @find
 saveGame( "levelstart", &"AUTOSAVE_LEVELSTART", imagename, true );
 @with

@@ -32,6 +32,13 @@ S = [
     ("T_JOIN_NONE", "No games found", "Игр в сети не найдено"),
     ("T_JOIN_CONNECTING", "Connecting...", "Подключение..."),
     ("T_CONTINUE", "Continue: %s", "Продолжить: %s"),
+    ("T_RESUME", "From the checkpoint: %s", "С контрольной точки: %s"),
+    ("T_MISSION_CHECKPOINT", "From the last co-op checkpoint", "С последней контрольной точки"),
+    ("T_START_NO_CHECKPOINT", "Start: your partner has another checkpoint", "Старт: у напарника другая контрольная точка"),
+    # a checkpoint from another version of the mod's scripts: the game refuses to load it, so its mission starts from the beginning
+    ("T_RESUME_OLD", "Mission from the start: %s", "Миссия с начала: %s"),
+    ("T_MISSION_CHECKPOINT_OLD", "The checkpoint is from another version of the mod: the mission starts from the beginning",
+     "Контрольная точка от другой версии мода: миссия начнётся сначала"),
     ("T_START_GO", "Start", "Старт"),
     ("T_START_NEED_PARTNER", "Start: a second player is needed", "Старт: нужен второй игрок"),
     ("T_START_WAIT_YOU", "Start: you are not ready", "Старт: вы не готовы"),

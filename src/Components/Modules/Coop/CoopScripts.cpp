@@ -678,6 +678,12 @@ namespace Components
 				h *= 1099511628211ULL;
 			}
 		};
+		// the four rules applied in code to every game script (PatchGetEntPlayer, PatchAttackerChecks, PatchThreatBiasGroups,
+		// PatchDevScripts) change the compiled scripts too: bump this when one of them writes other text. The hash also names the
+		// script version of a co-op checkpoint (progress.txt "scripts"), which the game loads only with the same scripts.
+		constexpr int SCRIPT_RULES = 1;
+		const std::string rules = "rules " + std::to_string(SCRIPT_RULES);
+		mix(rules.c_str(), rules.size() + 1);
 		int files = 0;
 		for (const char* dir : { "cod4coop/scripts", "cod4coop/patches" })
 		{

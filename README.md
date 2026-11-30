@@ -31,7 +31,8 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   (`players/profiles/<you>/save/coop`): a session never overwrites a single-player save, and the main menu's Resume keeps
   loading your own game. "Two-player online" offers "From the checkpoint: <mission>": both PCs load their own copy of the last
   co-op checkpoint when it is the same on both. A death or mission failure reloads the checkpoint on both PCs; a desync makes
-  both load the last common checkpoint by themselves.
+  both load the last common checkpoint by themselves. The game loads a save only with the scripts it was taken with: after an
+  update that changes the co-op scripts, the row reads "Mission from the start: <mission>" and starts that mission again.
 - **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while the partner's head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:

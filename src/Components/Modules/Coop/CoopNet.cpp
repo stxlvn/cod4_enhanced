@@ -1358,6 +1358,9 @@ namespace Components
 				if (!Coop::ReadProgress(own) || own.tag != loadTag)
 					Coop::Log("net: WARNING: this PC's last co-op checkpoint is \"%s\", the session loads \"%s\" (%s)", own.tag.c_str(),
 						loadTag.c_str(), loadSave.c_str());
+				else if (!own.current)
+					Coop::Log("net: WARNING: the checkpoint %s is from other co-op script files (%s, here %s): the game may refuse it",
+						loadTag.c_str(), own.scripts.empty() ? "unknown" : own.scripts.c_str(), CoopScripts::FilesHash().c_str());
 				Coop::Log("net: continuing from the checkpoint %s (save\\coop\\%s)", loadTag.c_str(), loadSave.c_str());
 				Command::Execute(Utils::String::VA("loadgame coop/%s", loadSave.c_str()), false);
 				return;
@@ -2251,6 +2254,13 @@ namespace Components
 			if (!Coop::ReadProgress(p))
 			{
 				Coop::Log("net: coop_resume: no co-op checkpoint on this PC");
+				return;
+			}
+			if (!p.current)
+			{
+				Coop::Log("net: coop_resume: the checkpoint %s is from other co-op script files (%s, here %s): %s from its start", p.tag.c_str(),
+					p.scripts.empty() ? "unknown" : p.scripts.c_str(), CoopScripts::FilesHash().c_str(), p.map.c_str());
+				Command::Execute(Utils::String::VA("coop_host %s", p.map.c_str()), true);
 				return;
 			}
 			Command::Execute(Utils::String::VA("coop_host %s %s %s", p.map.c_str(), p.save.c_str(), p.tag.c_str()), true);

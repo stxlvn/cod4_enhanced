@@ -1,0 +1,37 @@
+# Co-op lobby with a checkpoint from another version of the mod's scripts, pair, host side (partner: lobby_old_partner.txt). Run it
+# when both copies' save\coop\progress.txt has no "scripts" line or another hash (any checkpoint taken before the files changed).
+# The game loads a save only with the script files it was taken with ("Save game saved with different script files"), so the
+# popup row must read "Mission from the start: <mission>" (ui_coop_resume_line), the lobby "The checkpoint is from another version
+# of the mod..." (ui_coop_mission_desc), Start opens with the partner (no tag to compare), and both PCs start the mission from its
+# beginning: "lobby: start: hosting <map>" without "from the checkpoint", no "continuing from the checkpoint", no load error.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+logdvar ui_coop_canresume
+logdvar ui_coop_resume_line
+screenshotJPEG
+coop_lobby resume
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+logdvar ui_coop_mission_desc
+logdvar ui_coop_start_line
+screenshotJPEG
+coop_lobby start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+screenshotJPEG
+wait 4000
+coop_status
+coop_stop
+wait 2000
+quit

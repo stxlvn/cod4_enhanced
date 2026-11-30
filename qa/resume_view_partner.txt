@@ -1,0 +1,26 @@
+# Continue from a co-op checkpoint in a new game process: the bodies and nicknames, partner side (see resume_view_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+wait 4000
+coop_connect 127.0.0.1:28960
+waitmenu 5 60000
+logdvar coop_body0
+logdvar coop_body1
+logdvar coop_tagent0
+logdvar coop_tagent1
+logdvar coop_tag0
+logdvar coop_tag1
+wait 2000
+coop_skipbriefing
+wait 6000
+logdvar coop_body0
+logdvar coop_body1
+logdvar coop_tagent0
+logdvar coop_tagent1
+logdvar coop_tag0
+logdvar coop_tag1
+coop_status
+screenshotJPEG
+wait 3000
+quit

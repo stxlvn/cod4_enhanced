@@ -1,0 +1,26 @@
+# Co-op lobby with a checkpoint from another version of the mod's scripts, partner side (see lobby_old_host.txt): finds the host,
+# joins, Ready; the host's lobby must not send a checkpoint tag (coopLobby "-"), so his mission panel shows the mission itself.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+wait 1500
+logdvar ui_coop_mission_desc
+logdvar ui_coop_start_line
+screenshotJPEG
+waitmenu 5 90000
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+screenshotJPEG
+wait 8000
+quit

@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
+#include "CoopScripts.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
@@ -529,7 +530,9 @@ namespace Components
 			SetDvar("ui_coop_continue_line", cont >= 0 ? Format("T_CONTINUE", Translate(MissionKey(cont).c_str())) : "");
 			const int resumeMap = haveProgress ? MissionIndex(progress.map) : -1;
 			SetDvar("ui_coop_canresume", resumeMap >= 0 ? "1" : "0");
-			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format("T_RESUME", Translate(MissionKey(resumeMap).c_str())) : "");
+			// (a checkpoint from other script files cannot be loaded: the row offers its mission from the start)
+			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format(progress.current ? "T_RESUME" : "T_RESUME_OLD",
+				Translate(MissionKey(resumeMap).c_str())) : "");
 			// the lobby continues from a checkpoint: the host's choice; on the partner's PC the host says so in coopLobby
 			const bool fromCheckpoint = isHost ? resume && haveProgress : mode == Mode::Client && joined && !hostResumeTag.empty();
 			SetDvar("ui_coop_resume_on", fromCheckpoint ? "1" : "0");
@@ -537,7 +540,8 @@ namespace Components
 			// the mission panel
 			SetDvar("ui_coop_map", MISSIONS[map]);
 			SetDvar("ui_coop_mission_name", Translate(MissionKey(map).c_str()));
-			SetDvar("ui_coop_mission_desc", fromCheckpoint ? T("T_MISSION_CHECKPOINT") : Translate(MissionKey(map, "_DESC").c_str()));
+			SetDvar("ui_coop_mission_desc", fromCheckpoint ? T(!isHost || progress.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
+				Translate(MissionKey(map, "_DESC").c_str()));
 			SetDvar("ui_coop_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
 			SetDvar("ui_coop_skill_name", Translate(SKILL_KEYS[skill & 3]));
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
@@ -547,7 +551,7 @@ namespace Components
 			const bool otherHere = isHost ? partner.joined : inLobby;
 			const bool otherR = isHost ? partner.ready : remoteHostReady;
 			// (continuing from a checkpoint needs the same one on both PCs: MW2 Enhanced blocked the start the same way)
-			const bool checkpointDiffers = fromCheckpoint && (isHost ? !ResumeMatches() : !haveProgress || progress.tag != hostResumeTag);
+			const bool checkpointDiffers = fromCheckpoint && (isHost ? progress.current && !ResumeMatches() : !haveProgress || progress.tag != hostResumeTag);
 			const char* start;
 			if (!otherHere)
 				start = "T_START_NEED_PARTNER";
@@ -626,13 +630,14 @@ namespace Components
 			if (!partner.joined)
 				return;
 			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
-				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress ? progress.tag.c_str() : "-"));
+				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? progress.tag.c_str() : "-"));
 		}
 
 		void SendPing()
 		{
+			// (a checkpoint from other script files is no checkpoint for the lobby: the game would refuse to load it)
 			SendTo(hostAddr, Utils::String::VA("coopPing %d %s %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str(),
-				haveProgress ? progress.tag.c_str() : "-"));
+				haveProgress && progress.current ? progress.tag.c_str() : "-"));
 		}
 
 		// this PC's last co-op checkpoint, read again every second (a session in between writes a new one)
@@ -649,7 +654,7 @@ namespace Components
 		// the host continues from the checkpoint and the partner has the same one (the tags match): both PCs can load it
 		bool ResumeMatches()
 		{
-			return resume && haveProgress && partner.joined && partner.checkpoint == progress.tag;
+			return resume && haveProgress && progress.current && partner.joined && partner.checkpoint == progress.tag;
 		}
 
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
@@ -1214,7 +1219,11 @@ namespace Components
 					resume = true;
 					skill = progress.skill & 3;
 					hostReady = false;
-					Coop::Log("lobby: continuing from the checkpoint %s (save\\coop\\%s)", progress.tag.c_str(), progress.save.c_str());
+					if (progress.current)
+						Coop::Log("lobby: continuing from the checkpoint %s (save\\coop\\%s)", progress.tag.c_str(), progress.save.c_str());
+					else
+						Coop::Log("lobby: the checkpoint %s is from other co-op script files (%s, here %s): %s from its start", progress.tag.c_str(),
+							progress.scripts.empty() ? "unknown" : progress.scripts.c_str(), CoopScripts::FilesHash().c_str(), progress.map.c_str());
 				}
 				else
 					Coop::Log("lobby: resume: no co-op checkpoint on this PC");

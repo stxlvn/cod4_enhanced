@@ -31,6 +31,10 @@ namespace Components
 			std::string tag;  // <map>_<level time>, the same on both PCs of the session
 			int skill = 1;
 			std::string peer;
+			std::string scripts; // CoopScripts::FilesHash() when it was taken ("" in checkpoints from before 2026-11-30)
+			// the game loads a save only with the script files it was taken with ("Save game saved with different script files"):
+			// a checkpoint from another version of the mod's scripts starts its mission from the beginning instead
+			bool current = false;
 		};
 		static bool ReadProgress(Progress& out);
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).

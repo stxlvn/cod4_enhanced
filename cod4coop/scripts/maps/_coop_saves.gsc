@@ -103,9 +103,31 @@ qa_savewatch()
 	}
 }
 
-// after the autosave's commitSave and the level-start saveGame (text patches in _autosave.gsc): the checkpoint's tag, the same on
-// both PCs (same frame), goes with the save's name into this PC's save\coop\progress.txt (coopcheckpoint, Coop.cpp), for the
-// lobby's "continue from the checkpoint"
+// The saves at the start of a level are checkpoints too: the engine's own (sv_saveOnStartMap, "Start Level Save":
+// save\coop\<map>.svg, written while the level waits on its briefing) and, on many levels, a "levelstart" autosave a few seconds in
+// (save\coop\autosave\<map>.svg). Neither was ever recorded (runs cp3: no "checkpoint" line for either; the commit patches catch
+// only the autosaves with a number), so a session that went on to the next mission and stopped before that mission's first
+// numbered autosave continued from the previous mission's last checkpoint. coopstartsave() (Coop.cpp) names this PC's last save
+// when it is one of them. A level loaded from a save runs no main, so this runs only at a level's real start (its first minute:
+// the "levelstart" autosave waits for the intro screen).
+start_checkpoint()
+{
+	recorded = "";
+	for ( i = 0; i < 1200; i++ )
+	{
+		wait 0.05;
+		save = coopstartsave();
+		if ( save != "" && save != recorded )
+		{
+			recorded = save;
+			committed();
+		}
+	}
+}
+
+// after the autosave's commitSave (text patch in _autosave.gsc) and the level's start saves (start_checkpoint): the checkpoint's tag,
+// the same on both PCs (same frame), goes with the save's name into this PC's save\coop\progress.txt (coopcheckpoint, Coop.cpp),
+// for the lobby's "continue from the checkpoint"
 committed()
 {
 	if ( !isdefined( level.players ) || level.players.size < 2 )

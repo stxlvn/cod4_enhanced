@@ -28,6 +28,7 @@ main()
 	thread loadout_mirror();
 	thread qa_commands();
 	thread unstack_spawn();
+	thread maps\_coop_saves::start_checkpoint();
 	// a level that put player 1 in a threat bias group before level.players existed: the others join it
 	group = level.player getthreatbiasgroup();
 	if ( isdefined( group ) && group != "" )
@@ -496,7 +497,6 @@ body_follow( index )
 	body.coop_anchor = anchor;
 	setdvar( "coop_tagent" + index, anchor getentitynumber() );
 	setdvar( "coop_tagvis" + index, 0 );
-	tagvis = 0;
 
 	key = "";
 	gun = "";
@@ -517,11 +517,6 @@ body_follow( index )
 		other = level.players[ 1 - index ];
 		if ( isalive( other ) && !isdefined( body.coop_hidden ) && bullettracepassed( other geteye(), anchor.origin + ( 0, 0, 10 ), false, self ) )
 			vis = 1;
-		if ( vis != tagvis )
-		{
-			tagvis = vis;
-			setdvar( "coop_tagvis" + index, vis );
-		}
 		// a level can hide both bodies (ac130: both gunners sit at the same tag, a body would fill the other one's view), a scene one
 		// player's (self.coop_scene_hide: he is a first-person rig, e.g. caught by Price on the Seaknight's ramp)
 		hide_now = isdefined( level.coop_hide_bodies ) || isdefined( self.coop_scene_hide );
@@ -531,15 +526,23 @@ body_follow( index )
 			{
 				body hide();
 				body.coop_hidden = true;
-				setdvar( "coop_tag" + index, 0 );
 			}
 			else
 			{
 				body show();
 				body.coop_hidden = undefined;
-				setdvar( "coop_tag" + index, 1 );
 			}
 		}
+		// what game.dll reads (the body it hides on its player's PC, the nickname's point and state) follows this loop's state every
+		// frame: a savegame brings this loop back but not these dvars (run rv1: after "continue from the checkpoint" in a new game
+		// process on airlift none of them was set, and each PC showed its own body's model around the camera)
+		body_dvar( "coop_body" + index, body getentitynumber() );
+		body_dvar( "coop_tagent" + index, anchor getentitynumber() );
+		body_dvar( "coop_tagvis" + index, vis );
+		shown = 1;
+		if ( isdefined( body.coop_hidden ) )
+			shown = 0;
+		body_dvar( "coop_tag" + index, shown );
 
 		// the player's weapon in the body's hand
 		weapon = self getcurrentweapon();
@@ -614,6 +617,14 @@ body_follow( index )
 		}
 		wait 0.05;
 	}
+}
+
+// a dvar for game.dll, set only when it differs (a set dvar is "modified" for every reader)
+body_dvar( name, value )
+{
+	value = value + "";
+	if ( getdvar( name ) != value )
+		setdvar( name, value );
 }
 
 // ---- Phase 4: the body's poses = IW4's player animations (mp/playeranim.script: pb_* whole body, pt_* torso) with their

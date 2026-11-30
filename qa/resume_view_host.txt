@@ -1,0 +1,30 @@
+# Continue from a co-op checkpoint in a new game process: the bodies and nicknames, pair, host side (partner:
+# resume_view_partner.txt). game.dll learns each player's body (to hide his own on his PC) and the nickname's anchor from the
+# dvars coop_body<n> / coop_tagent<n> / coop_tag<n> / coop_tagvis<n>, which _coop.gsc sets when it spawns the bodies; dvars are
+# not in a savegame, and a load runs no level main. Pass: right after the load and 6 s later both PCs log coop_body0/1 and
+# coop_tagent0/1 as entity numbers (2 or more) and coop_tag0/1 1, coop_status lists both bodies, and the frames show the
+# player's own view without his body's model around the camera (run lobby_resume 2026-11-30: airlift, both PCs saw it).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+wait 2000
+coop_resume
+waitmenu 5 60000
+logdvar coop_body0
+logdvar coop_body1
+logdvar coop_tagent0
+logdvar coop_tagent1
+logdvar coop_tag0
+logdvar coop_tag1
+wait 2000
+coop_skipbriefing
+wait 6000
+logdvar coop_body0
+logdvar coop_body1
+logdvar coop_tagent0
+logdvar coop_tagent1
+logdvar coop_tag0
+logdvar coop_tag1
+coop_status
+screenshotJPEG
+wait 3000
+quit
