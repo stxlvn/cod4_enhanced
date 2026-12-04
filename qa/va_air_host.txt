@@ -1,0 +1,96 @@
+# Safehouse for two, air support, pair, host side (partner: va_air_partner.txt), start "town" (maps/_coop_village_assault.gsc),
+# after the intro (frozen until then). Each player takes the designator with his own key (+actionslot 4), as a player does. Player 2 takes it first: the caller (coop_qa_aircaller 1);
+# player 1 takes it too: back to his weapon, the busy hint on his screen (coop_qa_airbusy0, frame). Player 2 fires: the call
+# (coop_qa_aircalled "1 ..."), both designators empty ("p0 0 ... p1 0"), player 1's weapon unchanged (coop_qa_wpn0: player 2's
+# empty designator switched it by itself before Coop.cpp PlayerViewEvent_Stub); both take theirs in the cooldown: both refused
+# (coop_qa_airrefused0 / 1). The game's cycle (refueling set, then cleared) refills both; then player 1 calls (coop_qa_aircalled
+# "0 ...").
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start town
+coop_host village_assault
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 air_support_refueling
+wait 300
+coopqaset coop_qa_va weaponwatch 0
+wait 300
+coopqaset coop_qa_va weaponwatch 1
+coopqaset coop_qa_va countshots 0
+waitlevel 24000
+# (a step and a burst first, logged: a designator press before the player's first shot of the level did nothing, in the stock
+# game too, probe va_air_sp_one; and player 1 is frozen by the intro until about 22 s)
+coop_status
++forward
+wait 1000
+-forward
+wait 300
+coop_status
++attack
+wait 200
+-attack
+wait 800
+logdvar coop_qa_shots0
+coopqaset coop_qa_va airammo 0
+wait 300
+logdvar coop_qa_airammo
+coopqaset coop_qa_airstep take1
+waitdvar coop_qa_aircaller 1 10000
+wait 300
++actionslot 4
+wait 100
+-actionslot 4
+wait 2500
+logdvar coop_qa_airbusy0
+screenshotJPEG
+coopqaset coop_qa_airstep fire1
+wait 3000
+logdvar coop_qa_aircalled
+coopqaset coop_qa_va airammo 0
+wait 300
+logdvar coop_qa_airammo
++actionslot 4
+wait 100
+-actionslot 4
+coopqaset coop_qa_airstep take2
+wait 3000
+logdvar coop_qa_airrefused0
+logdvar coop_qa_airrefused1
+logdvar coop_qa_wpn0
+# (the game's cycle: the flight to the target, 30 s of fire, the flight home, 20 s more: refueling set, then cleared)
+waitdvar coop_f_air_support_refueling 1 150000
+waitdvar coop_f_air_support_refueling 0 150000
+wait 500
+logdvar coop_qa_airrearm
+coopqaset coop_qa_va airammo 0
+wait 300
+logdvar coop_qa_airammo
+coop_status
++forward
+wait 1000
+-forward
+wait 300
+coop_status
++attack
+wait 200
+-attack
+wait 800
+logdvar coop_qa_shots0
++actionslot 4
+wait 100
+-actionslot 4
+wait 2500
+logdvar coop_qa_aircaller
+wait 1500
++attack
+wait 200
+-attack
+wait 2500
+logdvar coop_qa_aircalled
+coopqaset coop_qa_va airammo 0
+wait 300
+logdvar coop_qa_airammo
+coop_status
+wait 2000
+quit

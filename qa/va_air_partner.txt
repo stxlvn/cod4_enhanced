@@ -1,0 +1,33 @@
+# Safehouse for two, air support, partner side (see va_air_host.txt): takes the designator with his key, fires it when told.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start town
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_airstep take1 60000
++actionslot 4
+wait 100
+-actionslot 4
+waitdvar coop_qa_aircaller 1 10000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_airstep fire1 20000
++attack
+wait 200
+-attack
+wait 2000
+screenshotJPEG
+waitdvar coop_qa_airstep take2 20000
++actionslot 4
+wait 100
+-actionslot 4
+waitdvar coop_f_air_support_refueling 1 200000
+waitdvar coop_f_air_support_refueling 0 150000
+wait 15000
+quit

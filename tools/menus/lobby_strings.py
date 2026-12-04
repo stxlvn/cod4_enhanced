@@ -31,6 +31,7 @@ S = [
     ("COOP_MENU_SAVES", "Saves", "Сохранения"),
     # in-game hints (the scripts' &"COOP_HINT_..."): Shock and Awe's gunner swap (maps/_coop_airlift.gsc)
     ("COOP_HINT_TAKE_MARK19", "Hold [{+activate}] to take the Mark 19", "Удерживайте [{+activate}], чтобы встать за Mark 19"),
+    ("COOP_HINT_AIR_SUPPORT_BUSY", "Your partner is calling in the air support", "Авиаподдержку уже вызывает напарник"),
     # lines CoopLobby.cpp writes (printf formats)
     ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
     ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),

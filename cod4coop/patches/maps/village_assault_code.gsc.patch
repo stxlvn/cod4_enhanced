@@ -77,3 +77,46 @@ if ( distancesquared( self.origin, level.player.origin ) <= ( 256 * 256 ) )
 @with
 maps\_coop_village_assault::bmp_blast_players( self.origin );
 @end
+
+# air support for either player, one call at a time, the game's shared cooldown
+@replace chopper_air_support maps\_coop_village_assault::chopper_air_support
+@replace chopper_air_support_paint_target maps\_coop_village_assault::chopper_air_support_paint_target
+@replace chopper_air_support_giveBackWeapon maps\_coop_village_assault::chopper_air_support_giveBackWeapon
+
+@find
+thread air_support_hint_print_call();
+@with
+thread maps\_coop_village_assault::air_support_hint_call();
+@end
+
+@find
+direction = level.player getPlayerAngles();
+@with
+direction = maps\_coop_village_assault::air_caller_angles();
+@end
+
+@find
+eye = level.player getEye();
+@with
+eye = maps\_coop_village_assault::air_caller_eye();
+@end
+
+@find
+playerCoordinate = level.player.origin;
+	playerFaceAngle = level.player getPlayerAngles();
+@with
+playerCoordinate = maps\_coop_village_assault::air_caller_origin();
+	playerFaceAngle = maps\_coop_village_assault::air_caller_angles();
+@end
+
+@find
+level.player giveStartAmmo( "cobra_air_support" );
+@with
+maps\_coop_village_assault::air_support_rearm();
+@end
+
+@find
+level.player takeWeapon( "cobra_air_support" );
+@with
+maps\_coop_village_assault::air_support_take_all();
+@end

@@ -1,0 +1,31 @@
+# Probe, one process, single player (no session, the game's own script): does a second air support call work in the original?
+# Two calls, frames after each (the marker turns red, the designator count 0) and after the rearm.
+set sv_allowCheats 1
+wait 6000
+set start town
+devmap village_assault
+waitlevel 20000
+god
++actionslot 4
+wait 100
+-actionslot 4
+wait 4000
++attack
+wait 200
+-attack
+wait 800
+screenshotJPEG
+wait 115000
+screenshotJPEG
++actionslot 4
+wait 100
+-actionslot 4
+wait 4000
+screenshotJPEG
++attack
+wait 200
+-attack
+wait 800
+screenshotJPEG
+wait 3000
+quit

@@ -75,10 +75,11 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     on this map.
   - Safehouse: the squad goes to Al-Asad's door while either player is in the area; Price starts once both look at him (or
     8 s later on either one's look); under the black screen both lose their weapons and are moved, the second one right
-    behind the first, facing the chair; enemies chase the nearer player.
+    behind the first, facing the chair; enemies chase the nearer player. Air support: either player calls it, one at a time
+    (the other one is told his partner is calling), with the game's cooldown shared by both.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
-- **Engine fixes for two players**: player 2 fires triggers, the actor pool keeps room for the second player's sentient,
+- **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.
 - **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module).

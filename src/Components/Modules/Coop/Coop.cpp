@@ -332,6 +332,43 @@ namespace Components
 				d->current.integer = want;
 		}
 
+		// The client's entity events (CG_EntityEvent 0x418950, KisakCOD cg_event.cpp): SP takes an event as the local player's own
+		// ("isPlayerView") for any ET_PLAYER entity (0x4189A8 CMP eType,1 / 0x4189B6 SETZ BL), so the other player's events ran as
+		// this PC's player's: his EV_NOAMMO (Safehouse's designator, fired empty) made CG_OutOfAmmoChange switch this PC's player to
+		// his next weapon (the shotgun) while the server still had him on the old one, and he fired nothing until he chose again
+		// (runs vairB-vair9); the weapon of a "player view" event is also this PC's player's (0x418A04). Now only the entity of this
+		// PC's player is the player view.
+		int eventLocal = 0;
+
+		int __cdecl EventLocalEntity()
+		{
+			return CoopNet::Active() ? CoopNet::LocalClient() : 0;
+		}
+
+		void __declspec(naked) PlayerViewEvent_Stub()
+		{
+			__asm
+			{
+				setz bl
+				test bl, bl
+				jz done
+				pushad
+				call EventLocalEntity
+				mov eventLocal, eax
+				popad
+				push eax
+				movzx eax, word ptr [ebp + 0x76] // nextState.number
+				cmp eax, eventLocal
+				pop eax
+				je done
+				xor bl, bl
+			done:
+				mov ecx, dword ptr ds:[0x7F771C]
+				push 0x4189B9
+				ret
+			}
+		}
+
 		void __declspec(naked) ActorRoom_Stub()
 		{
 			__asm
@@ -1778,6 +1815,17 @@ namespace Components
 			}
 			else
 				Coop::Log("actor pool: SP_actor / Actor_Alloc differ from the known exe: no room making for player 2's sentient");
+		}
+		{
+			// the other player's entity events are not this PC's player's (PlayerViewEvent_Stub): MOV ECX,[7F771C] / SETZ BL
+			static const std::uint8_t playerView[] = { 0x8B, 0x0D, 0x1C, 0x77, 0x7F, 0x00, 0x0F, 0x94, 0xC3 };
+			if (std::memcmp(reinterpret_cast<const void*>(0x4189B0), playerView, sizeof(playerView)) == 0)
+			{
+				Utils::Hook(0x4189B0, PlayerViewEvent_Stub, HOOK_JUMP).install()->quick();
+				Utils::Hook::Nop(0x4189B5, 4);
+			}
+			else
+				Coop::Log("entity events: CG_EntityEvent differs from the known exe: the other player's events stay this PC's player's");
 		}
 
 		psLayoutOk = sizeof(Game::playerState_s) == 0xB2D8 && offsetof(Game::playerState_s, clientNum) == GC_CLIENTNUM &&
