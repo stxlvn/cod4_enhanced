@@ -499,7 +499,8 @@ end_wait_all()
 // ---- QA ----
 
 // coop_qa_ss "<command> <player> [args]": "toprice <n> [dist]" player n on a free spot near Price (dist: put him that far
-// behind Price instead); "away <n> <dist>" player n dist units from Price, on a free spot near that point; "prone <n>"
+// behind Price instead); "away <n> <dist>" player n dist units from Price, on a free spot near that point; "prone <n>";
+// "firetrig <n> <targetname>" that trigger fires with player n as its activator
 qa_ss()
 {
 	setdvar( "coop_qa_ss", "" );
@@ -523,6 +524,13 @@ qa_ss()
 		if ( w[ 0 ] == "prone" )
 		{
 			p setstance( "prone" );
+			continue;
+		}
+		if ( w[ 0 ] == "firetrig" && w.size >= 3 )
+		{
+			trig = getent( w[ 2 ], "targetname" );
+			if ( isdefined( trig ) )
+				trig notify( "trigger", p );
 			continue;
 		}
 		org = level.price.origin;
