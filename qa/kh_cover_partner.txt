@@ -1,0 +1,38 @@
+# Killhouse's penetration step for two, pair, partner side (see kh_cover_host.txt): a frame of the crates from station two,
+# a short burst at each of its three targets through them.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_kh_step penetration 240000
+waitdvar coop_qa_khshot 1 60000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_khshot 2 20000
+wait 400
++attack
+wait 150
+-attack
+waitdvar coop_qa_khshot 3 20000
+wait 400
++attack
+wait 150
+-attack
+waitdvar coop_qa_khshot 4 20000
+wait 400
++attack
+wait 150
+-attack
+wait 1000
+screenshotJPEG
+logdvar coop_qa_lane2hit
+waitdvar coop_qa_lane2cover down 40000
+wait 4000
+quit

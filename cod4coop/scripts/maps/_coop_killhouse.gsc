@@ -205,7 +205,7 @@ lane2_dummy_thread( mode )
 	lane2_wait_hit( self, mode );
 }
 
-// any of the three hit (the penetration step: lane 1 has the only plywood sheet of the map, lane 2 shoots without it)
+// any of the three hit (the penetration step; station two's targets behind a wall of crates, lane2_cover_raise)
 lane2_any_dummy( flagname )
 {
 	level.coop_lane2_hits = 0;
@@ -231,7 +231,50 @@ lane2_count_any()
 			break;
 	}
 	level.coop_lane2_hits++;
+	setdvar( "coop_qa_lane2hit", gettime() ); // (QA)
 	self playsound( "killhouse_buzzer" );
+}
+
+// Station two's cover in the penetration step. The map has one plywood sheet, at station one, so player 2's targets stood in
+// the open (cod4_enhanced issue 1). A wall of four wooden crates (ch_crate48x64, 2 x 2; the level loads that model for its
+// static props) rises in front of station two's targets with station one's plywood and goes down with it. The crates are not
+// solid: a script model collides as its bounding box, unrotated and with no surface type (KisakCOD server/sv_world.cpp,
+// SV_ClipHandleForEntity -> CM_TempBoxModel), which would stop the bullets; the shots go through to the targets as through the
+// plywood. (The level's flat wooden models in frames, runs c1-c3: com_chalkboard is green with no back face, ch_post_fence_128
+// and com_pallet / com_pallet_2 leave gaps; two pallets one behind the other were the second best.)
+lane2_cover_raise()
+{
+	level.coop_lane2_cover = [];
+	spots = [];
+	spots[ 0 ] = ( 3632, -431, 4 );
+	spots[ 1 ] = ( 3680, -431, 4 );
+	spots[ 2 ] = ( 3632, -431, 52 );
+	spots[ 3 ] = ( 3680, -431, 52 );
+	for ( i = 0; i < spots.size; i++ )
+	{
+		m = spawn( "script_model", spots[ i ] - ( 0, 0, 100 ) );
+		m setmodel( "ch_crate48x64" );
+		m notsolid();
+		m moveto( spots[ i ], 0.5, 0.1, 0.1 );
+		level.coop_lane2_cover[ i ] = m;
+	}
+	level.coop_lane2_cover[ 0 ] playsound( "killhouse_target_up_wood" );
+	setdvar( "coop_qa_lane2cover", "up" ); // (QA)
+}
+
+lane2_cover_lower()
+{
+	if ( !isdefined( level.coop_lane2_cover ) )
+		return;
+	cover = level.coop_lane2_cover;
+	level.coop_lane2_cover = undefined;
+	for ( i = 0; i < cover.size; i++ )
+		cover[ i ] moveto( cover[ i ].origin - ( 0, 0, 100 ), 0.5, 0.1, 0.1 );
+	cover[ 0 ] playsound( "killhouse_target_up_wood" );
+	wait 0.6;
+	for ( i = 0; i < cover.size; i++ )
+		cover[ i ] delete();
+	setdvar( "coop_qa_lane2cover", "down" ); // (QA)
 }
 
 // the timed round (killhouse timedTargets for lane 2): one random target at a time, count the hits until "times_up"
@@ -423,6 +466,7 @@ coop_penetration_shooting()
 	level.waters execDialog( "blocktargets" );
 	raiseTargetDummies( "rifle", undefined, undefined );
 	raisePlywoodWalls();
+	thread lane2_cover_raise();
 	flag_init( "coop_pen2" );
 	thread lane2_any_dummy( "coop_pen2" );
 	setObjectiveString( "obj_rifle", &"KILLHOUSE_SHOOT_A_TARGET_THROUGH" );
@@ -438,6 +482,7 @@ coop_penetration_shooting()
 	level.waters execDialog( "good" );
 	setObjectiveState( "obj_rifle", "done" );
 	lowerPlywoodWalls();
+	thread lane2_cover_lower();
 	lowerTargetDummies( "rifle", undefined, undefined );
 	for ( i = 0; i < 3; i++ )
 		lane2_lower( level.coop_lane2[ i ] );
@@ -826,7 +871,38 @@ coop_kh_qa()
 			level.player notify( "sprinted" );
 		else if ( w[ 0 ] == "autohitship" && w.size > 1 )
 			level.coop_qa_autohitship = w[ 1 ] == "1";
+		// a non-solid model (precached ones: cover_precache), for frames of a cover: "cover <model> <x> <y> <z> <pitch> <yaw> <roll>",
+		// "coverclear"; "aimlane2 <i>": player 2 looks at station two's target i (its middle)
+		else if ( w[ 0 ] == "cover" && w.size >= 8 )
+		{
+			if ( !isdefined( level.coop_qa_covers ) )
+				level.coop_qa_covers = [];
+			m = spawn( "script_model", ( int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ) ) );
+			m.angles = ( int( w[ 5 ] ), int( w[ 6 ] ), int( w[ 7 ] ) );
+			m setmodel( w[ 1 ] );
+			m notsolid();
+			level.coop_qa_covers[ level.coop_qa_covers.size ] = m;
+		}
+		else if ( w[ 0 ] == "aimlane2" && w.size > 1 && isdefined( level.coop_lane2 ) && int( w[ 1 ] ) < level.coop_lane2.size )
+		{
+			p = level.players[ 1 ];
+			t = level.coop_lane2[ int( w[ 1 ] ) ];
+			p setplayerangles( vectortoangles( t getorigin() + ( 0, 0, 40 ) - p geteye() ) );
+		}
+		else if ( w[ 0 ] == "coverclear" && isdefined( level.coop_qa_covers ) )
+		{
+			for ( k = 0; k < level.coop_qa_covers.size; k++ )
+				level.coop_qa_covers[ k ] delete();
+			level.coop_qa_covers = [];
+		}
 	}
+}
+
+// station two's cover (lane2_cover_raise; the QA cover command too): precacheModel works only while the level loads, so a text
+// patch calls this from killhouse's main
+cover_precache()
+{
+	precachemodel( "ch_crate48x64" );
 }
 
 // QA: the ship course's flags in dvars coop_khf_<flag> (0 / 1) for the test runner
