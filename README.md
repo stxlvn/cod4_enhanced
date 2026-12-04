@@ -70,6 +70,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     Whoever takes the wounded pilot carries her and puts her down (the other player keeps his weapons and speed); the last
     take-off waits for both and seats the other player on the bench across the cabin; the street's kill zones hit whoever
     walks in, enemies chase the nearer player.
+  - Aftermath: both wake up in the crashed Sea Knight; each player crawls, limps, stumbles and falls on his own (his own
+    tilt, blur, shell shock, heartbeat), both see each other, and the radiation kills both at the same moment; no last stand
+    on this map.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
 - **Engine fixes for two players**: player 2 fires triggers, the actor pool keeps room for the second player's sentient,

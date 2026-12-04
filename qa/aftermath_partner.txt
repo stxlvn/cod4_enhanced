@@ -1,0 +1,33 @@
+# Aftermath for two, partner side (see aftermath_host.txt): stands up when put on his feet, walks, jumps.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 10000
+screenshotJPEG
+waitdvar coop_qa_afterstep crawl 120000
++forward
+wait 3500
+-forward
+waitdvar coop_qa_afterstep lookp1 30000
+screenshotJPEG
+waitdvar coop_qa_afterstep walk 20000
++forward
+wait 6000
+screenshotJPEG
+wait 2000
+-forward
+waitdvar coop_qa_afterstep jump 20000
++gostand
+wait 200
+-gostand
+wait 1800
+screenshotJPEG
+waitdvar coop_f_radiation_death 1 200000
+wait 2500
+screenshotJPEG
+wait 35000
+quit

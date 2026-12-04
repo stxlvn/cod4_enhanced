@@ -199,11 +199,19 @@ namespace Components
 		// - a player whose partner is up does not die: 1 health, marked down (IW4: EnableDeathShield + the "deathshield" notify);
 		// - a downed player does not die either (death shield): the script ends the last stand (bleed-out / both down -> mission failed).
 		// Both PCs run this at the same tick (same damage, same simulation).
+		// Levels without the last stand: Aftermath (no enemies, its own scripted death; the plan: a player who dies there dies as
+		// in the game)
+		bool NoDownsLevel()
+		{
+			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
+			return map && map->current.string && !std::strcmp(map->current.string, "aftermath");
+		}
+
 		void __cdecl PlayerDie_Hook(std::uint8_t* self, std::uint8_t* inflictor, std::uint8_t* attacker, int damage, int mod, int weapon,
 			const float* dir, int hitLoc)
 		{
 			const int me = static_cast<int>((self - reinterpret_cast<std::uint8_t*>(G_ENTITIES)) / ENT_SIZE);
-			if (players > 1 && me >= 0 && me < 2 && !(coop_qa_nodown && coop_qa_nodown->current.enabled))
+			if (players > 1 && me >= 0 && me < 2 && !(coop_qa_nodown && coop_qa_nodown->current.enabled) && !NoDownsLevel())
 			{
 				bool keep = IsDown(me);
 				if (!keep)

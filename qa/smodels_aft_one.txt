@@ -1,0 +1,8 @@
+# Probe, one process: the static models around Aftermath's wake-up spot (the crashed Sea Knight: its axis for player 2's spot
+# in the cabin). Log only.
+wait 6000
+devmap aftermath
+waitlevel 3000
+coop_smodels -989 8433 500
+wait 1000
+quit

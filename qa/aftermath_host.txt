@@ -1,0 +1,68 @@
+# Aftermath for two, pair, host side (partner: aftermath_partner.txt), maps/_coop_aftermath.gsc. Both wake up 48-64 units
+# apart (coop_qa_wake), prone, frozen, the view tilted. Player 1 stays where he wakes up; player 2 stands up and walks: only he
+# limps (coop_qa_stumble1 > 0, coop_qa_stumble0 0); player 2 jumps: only he falls (coop_qa_fall1 1, coop_qa_fall0 0). The
+# countdown kills both at the same moment (radiation_death, coop_qa_rstance "p0 prone p1 prone"), then the next level loads
+# for both.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host aftermath
+waitlevel 2000
+logdvar coop_qa_wake
+coopqaset coop_qa_cmd flagwatch 0 awake
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 radiation_death
+waitlevel 10000
+screenshotJPEG
+logdvar coop_body0
+logdvar coop_body1
+waitdvar coop_f_awake 1 60000
+# player 2 crawls (prone, standing not allowed yet) while player 1 looks at him: his body's prone crawl, frames
+wait 2200
+coopqaset coop_qa_after face 1 -820 8512
+wait 300
+coopqaset coop_qa_after faceplayer 0 1
+wait 300
+coopqaset coop_qa_afterstep crawl
+wait 1500
+screenshotJPEG
+coopqaset coop_qa_after bodykey 1
+wait 300
+logdvar coop_qa_bodykey
+coopqaset coop_qa_after faceplayer 0 1
+wait 1200
+screenshotJPEG
+wait 5500
+coopqaset coop_qa_after stand 1
+wait 1500
+coopqaset coop_qa_after face 1 -989 8433
+wait 1500
+coopqaset coop_qa_afterstep lookp1
+wait 1500
+# (the limp and the jump outside, on open ground: inside the wreck he met its wall after 12 units and could not jump under
+# its roof, runs aft1 / aft5; put by plain coordinates he stuck in the ground, aft2 / aft3)
+coopqaset coop_qa_after tpopen 1 -689 8485 660
+# (a put player may be off the ground for 0.2 s and fall by the level's rule: let it end, run aft6)
+wait 8000
+logdvar coop_qa_fall1
+coopqaset coop_qa_after stand 1
+wait 1500
+coopqaset coop_qa_after face 1 -300 8485
+wait 300
+coopqaset coop_qa_afterstep walk
+wait 9000
+logdvar coop_qa_stumble0
+logdvar coop_qa_stumble1
+screenshotJPEG
+coopqaset coop_qa_afterstep jump
+wait 4000
+logdvar coop_qa_fall0
+logdvar coop_qa_fall1
+waitdvar coop_f_radiation_death 1 150000
+logdvar coop_qa_rdeath
+logdvar coop_qa_collapse
+wait 2500
+logdvar coop_qa_rstance
+screenshotJPEG
+wait 30000
+coop_status
+quit

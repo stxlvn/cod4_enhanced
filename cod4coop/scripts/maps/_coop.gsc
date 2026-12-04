@@ -459,7 +459,9 @@ get_up()
 
 body_follow( index )
 {
-	// the look of a friendly soldier of this level (first ally there is)
+	// the look of a friendly soldier of this level (first ally there is); a level without living allies names a character script
+	// instead (level.coop_body_character, e.g. Aftermath's dead marines' look: with no ally the body never came, and the two players
+	// did not see each other there)
 	guy = undefined;
 	while ( true )
 	{
@@ -467,6 +469,15 @@ body_follow( index )
 		if ( allies.size )
 		{
 			guy = allies[ 0 ];
+			break;
+		}
+		if ( isdefined( level.coop_body_character ) )
+		{
+			// the character script on a stand-in model, read back below like an ally (its model, then its attachments)
+			guy = spawn( "script_model", self.origin );
+			guy [[ level.coop_body_character ]]();
+			guy hide();
+			guy.coop_standin = true;
 			break;
 		}
 		wait 1;
@@ -486,6 +497,8 @@ body_follow( index )
 			continue; // the AI's weapon: the body carries its player's weapon instead
 		body attach( model, tag );
 	}
+	if ( isdefined( guy.coop_standin ) )
+		guy delete();
 	body notsolid();
 	level.coop_bodies[ index ] = body;
 	setdvar( "coop_body" + index, body getentitynumber() );

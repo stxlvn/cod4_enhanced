@@ -1,0 +1,22 @@
+# Co-op patches of the game's maps/aftermath.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Aftermath for two (maps/_coop_aftermath.gsc): both wake up 48-64 units apart; each player has his own ground reference
+# entity, limp, stumbles, falls, recoveries, slow view, blur, fall vision and heartbeat; the speed, the countdown, the
+# building collapse and the radiation death are shared (both die at the same moment)
+@find
+level.ground_ref_ent = spawn( "script_model", (0,0,0) );
+	level.player playerSetGroundReferenceEnt( level.ground_ref_ent );
+@with
+maps\_coop_aftermath::setup_players();
+@end
+
+@replace player_speed_over_time maps\_coop_aftermath::player_speed_over_time
+@replace player_heartbeat maps\_coop_aftermath::player_heartbeat
+@replace slowview maps\_coop_aftermath::slowview
+@replace player_wakeup maps\_coop_aftermath::player_wakeup
+@replace limp maps\_coop_aftermath::limp
+@replace player_jump_punishment maps\_coop_aftermath::player_jump_punishment
+@replace force_fall maps\_coop_aftermath::force_fall
+@replace fall maps\_coop_aftermath::fall
+@replace building_collapse maps\_coop_aftermath::building_collapse
+@replace radiation_death maps\_coop_aftermath::radiation_death
