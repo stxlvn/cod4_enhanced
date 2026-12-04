@@ -500,6 +500,7 @@ namespace Components
 		}
 
 		void ExecuteInputs(const Frame& f);
+		void ApplySessionSkill(int skill, int tick);
 
 		void Execute(const Frame& f)
 		{
@@ -604,6 +605,12 @@ namespace Components
 					// the host's resync (HandleOOB coopDesync): both PCs load the checkpoint <tag> 1 s from this tick, as the death reload
 					else if (text.rfind("coopresync ", 0) == 0 && p == 0)
 						ArmResync(text.substr(11), f.time);
+					// the host's difficulty chosen in a menu (SkillCommand_Hook): both PCs at this tick
+					else if (text.rfind("coopskill ", 0) == 0)
+					{
+						if (p == 0)
+							ApplySessionSkill(std::atoi(text.c_str() + 10), f.time);
+					}
 					// QA (cheats only): "coophurt <damage>" = damage this player through G_Damage, on both PCs at this tick
 					else if (text.rfind("coophurt ", 0) == 0 && cheats && cheats->current.enabled)
 						Coop::Hurt(p, std::atoi(text.c_str() + 9));
@@ -1264,6 +1271,82 @@ namespace Components
 			return d ? d->current.integer : 1;
 		}
 
+		// Difficulty chosen in a menu during a session: killhouse's select_difficulty popup at the end of F.N.G. runs difficultyEasy /
+		// Medium / Hard / Fu on the PC that shows it (player 1's: its onOpen runs the recommended one, its buttons the chosen one).
+		// Run there alone, it changed g_gameskill and the player's damage settings on the host only, and the next level's scripts
+		// read two difficulties on the two PCs (cod4_enhanced issue 1; maps\_gameskill setSkill reads g_gameskill once, at the
+		// level's start). In a session the server's handlers of the four commands are hooked: on the host the choice goes through
+		// the frames ("coopskill <n>", ApplySessionSkill: both PCs at that tick); on the partner's PC a menu's choice is ignored
+		// (the session plays the host's difficulty). Outside a session, and for this module's own UseHostSkill / RestoreOwnSkill,
+		// the stock handler runs.
+		// The commands' client entries are Cbuf_AddServerText_f, a marker: Cmd_ExecuteSingleCommand sees it and runs the command
+		// from the server's list (KisakCOD qcommon/cmd.cpp, Cmd_ExecuteServerString over sv_cmd_functions 0xF789E4). So the hooks
+		// sit on that list's entries (a hook on the client entry broke the marker: run i5, the stock handler never ran).
+		const DWORD skillHandlers[4] = { 0x5C4670, 0x5C4690, 0x5C46B0, 0x5C46D0 }; // SV_DifficultyEasy / Medium / Hard / Fu
+		bool skillApplying = false; // this module's own UseHostSkill / RestoreOwnSkill: the stock handler runs
+
+		void RunSkillCommand(int skill)
+		{
+			skill = skill < 0 ? 0 : skill > 3 ? 3 : skill;
+			skillApplying = true;
+			Command::Execute(SkillCommand(skill), true);
+			skillApplying = false;
+		}
+
+		// coopskill in a frame: the server's handler (Dvar_SetInt g_gameskill, internal: the latch does not hold it; then the player's
+		// damage settings for that skill, SV_SetValuesFromSkill 0x5C4530), called at that tick on both PCs
+		void ApplySessionSkill(int skill, int tick)
+		{
+			skill = skill < 0 ? 0 : skill > 3 ? 3 : skill;
+			Utils::Hook::Call<void()>(skillHandlers[skill])();
+			const auto* d = Dvars::Functions::Dvar_FindVar("g_gameskill");
+			Coop::Log("net: difficulty %d from tick %d on both PCs (g_gameskill %d)", skill, tick, d ? d->current.integer : -1);
+		}
+
+		template <int N>
+		void __cdecl SkillCommand_Hook()
+		{
+			if (!sessionActive || skillApplying)
+			{
+				Utils::Hook::Call<void()>(skillHandlers[N])();
+				return;
+			}
+			if (role == CoopNet::ROLE_HOST)
+			{
+				Coop::Log("net: difficulty %d chosen in a menu: both PCs set it through the frames", N);
+				Command::Execute(Utils::String::VA("coopskill %d", N), false); // (an unknown command: sent as this client's command)
+			}
+			else
+				Coop::Log("net: difficulty %d chosen in a menu on the partner's PC: ignored (the session plays the host's)", N);
+		}
+
+		// the commands are registered by the engine after this module installs: hooked from Pump once all four are in the list
+		void HookSkillCommands()
+		{
+			static bool done = false;
+			if (done)
+				return;
+			void(__cdecl* const hooks[4])() = { SkillCommand_Hook<0>, SkillCommand_Hook<1>, SkillCommand_Hook<2>, SkillCommand_Hook<3> };
+			Game::cmd_function_s* found[4] = {};
+			for (auto* c = *reinterpret_cast<Game::cmd_function_s**>(0xF789E4); c; c = c->next)
+			{
+				for (int k = 0; k < 4; k++)
+				{
+					if (c->name && !_stricmp(c->name, SkillCommand(k)) && reinterpret_cast<DWORD>(c->function) == skillHandlers[k])
+						found[k] = c;
+				}
+			}
+			for (int k = 0; k < 4; k++)
+			{
+				if (!found[k])
+					return;
+			}
+			for (int k = 0; k < 4; k++)
+				found[k]->function = hooks[k];
+			done = true;
+			Coop::Log("net: difficulty commands hooked (a menu's choice in a session goes to both PCs)");
+		}
+
 		void UseHostSkill(int skill)
 		{
 			const auto* d = Dvars::Functions::Dvar_FindVar("g_gameskill");
@@ -1274,7 +1357,7 @@ namespace Components
 			if (d->current.integer != skill)
 			{
 				Coop::Log("net: difficulty %d (the host's; this PC had %d)", skill, d->current.integer);
-				Command::Execute(SkillCommand(skill), true);
+				RunSkillCommand(skill);
 			}
 		}
 
@@ -1282,7 +1365,7 @@ namespace Components
 		{
 			if (partnerOwnSkill < 0)
 				return;
-			Command::Execute(SkillCommand(partnerOwnSkill), true);
+			RunSkillCommand(partnerOwnSkill);
 			partnerOwnSkill = -1;
 		}
 
@@ -1614,6 +1697,7 @@ namespace Components
 		void Pump()
 		{
 			sessionActive = CoopNet::Active() ? 1 : 0;
+			HookSkillCommands();
 			// IW3SP-MOD's own code reads the local player's game client through Game::g_clients (stock 0xE0DA00, no longer used since
 			// level.clients is a 2-entry array of ours): point it at this PC's player.
 			Game::g_clients = *reinterpret_cast<void**>(0xE18E18) ? reinterpret_cast<Game::gclient_s*>(Coop::GameClient(CoopNet::LocalClient()))

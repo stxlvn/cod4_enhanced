@@ -1,0 +1,16 @@
+# Difficulty in and out of a session, pair, partner side (see skill_cmd_host.txt): takes the host's 3 at the launch, then 2.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+wait 8000
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+logdvar g_gameskill
+wait 4000
+logdvar g_gameskill
+wait 6000
+logdvar g_gameskill
+quit

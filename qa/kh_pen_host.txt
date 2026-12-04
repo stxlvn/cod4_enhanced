@@ -1,0 +1,37 @@
+# Killhouse probe (pair, host side; partner: kh_pen_partner.txt): Gaz's range as kh_range_host.txt up to the penetration step
+# (cod4_enhanced issue 1: player 2's targets had no plywood), then no automatic hits: frames of both stations with the
+# plywood raised, and the brush models around the range (QA entlist) to choose a cover for station two.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 6000
+coopqaset coop_qa_cmd give 0 g36c
+waitlevel 6500
+coopqaset coop_qa_cmd give 1 g36c
+waitdvar coop_kh_step rifles 60000
+coopqaset coop_qa_cmd tp 0 3552 -850 4 90
+wait 500
+coopqaset coop_qa_cmd tp 1 3656 -850 4 90
+coopqaset coop_qa_ads 1
+waitdvar coop_kh_step look 60000
+wait 1500
+screenshotJPEG
+coopqaset coop_qa_kh autohit 1
+waitdvar coop_kh_step hip 60000
+coopqaset coop_qa_ads 0
+wait 4000
+screenshotJPEG
+waitdvar coop_kh_step penetration 60000
+coopqaset coop_qa_kh autohit 0
+wait 3000
+screenshotJPEG
+coopqaset coop_qa_cmd entlist 0 1600 script_brushmodel
+wait 2000
+screenshotJPEG
+coop_status
+wait 2000
+quit

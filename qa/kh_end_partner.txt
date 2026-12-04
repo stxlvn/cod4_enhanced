@@ -1,0 +1,27 @@
+# Killhouse's end for two, pair, partner side (see kh_end_host.txt): both ship runs as kh_ship_partner.txt, then it follows
+# the host into cargoship.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start ship
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_kh_step ship1 120000
+screenshotJPEG
+waitdvar coop_kh_step ship2 180000
+wait 2000
+screenshotJPEG
+waitdvar coop_kh_step debrief 180000
+logdvar g_gameskill
+waitdvar mapname cargoship 120000
+wait 15000
+logdvar g_gameskill
+logdvar coop_qa_gameskill
+coop_status
+screenshotJPEG
+wait 9000
+quit

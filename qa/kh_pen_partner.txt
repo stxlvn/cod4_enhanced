@@ -1,0 +1,19 @@
+# Killhouse probe, pair, partner side (see kh_pen_host.txt): frames from station two at the penetration step.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_kh_step penetration 240000
+wait 3200
+screenshotJPEG
+wait 2500
+screenshotJPEG
+wait 4000
+quit

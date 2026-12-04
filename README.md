@@ -19,9 +19,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 
 - **Two players in one campaign**: host and partner, lockstep with a state hash check every tick, a load barrier per level,
   "waiting for the other player" when one PC stalls, the next level for both.
-- **Co-op menus** in MW2 Enhanced's layout: "Two-player online" (host: pick the act and mission, optional password) and "Join
-  a game" (games found on the network, or an address) on the main menu; a lobby with both players, Ready and Start. When a
-  session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
+- **Co-op menus** in MW2 Enhanced's layout: "Two-player online" (host: pick the act and mission, every mission open whatever the
+  campaign progress, optional password) and "Join a game" (games found on the network, or an address) on the main menu; a lobby
+  with both players, Ready and Start. When a session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
   saying why, and the partner rejoins the host's lobby automatically.
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).

@@ -1,0 +1,117 @@
+# Killhouse's end for two (cod4_enhanced issue 1: "after completion of FNG, stuck on Waiting for the other player"), pair, host
+# side (partner: kh_end_partner.txt), start "ship": both ship runs as kh_ship_host.txt, then player 1 walks into the debrief;
+# Price's last line (20 s), then the game's select_difficulty popup opens on player 1's PC (its onOpen and buttons run the
+# difficulty commands on that PC); the host picks Veteran (difficultyfu), the popup's "continue" response goes to the level (QA
+# menuresponse), killhouse changes the level to cargoship on both PCs. Both must run cargoship together with the same
+# difficulty (g_gameskill and the level's own level.gameskill, coop_qa_gameskill, on both; the partner's hash counters, ticks
+# going on). Before the fix the host's choice changed its PC alone: cargoship's scripts read 3 on the host, 1 on the partner.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start ship
+coop_host killhouse
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tp 1 -400 -1560 32 90
+waitlevel 4000
+coopqaset coop_qa_cmd tp 0 -15 -1346 10 90
+waitdvar coop_khf_open_ship_hanger 1 30000
+wait 3000
+coopqaset coop_qa_cmd tp 0 374 -990 40 90
+wait 1500
+coopqaset coop_qa_cmd tp 0 374 -956 160 90
+waitdvar coop_khf_on_ladder 1 30000
+waitdvar coop_kh_step ship1 30000
+wait 1000
+coopqaset coop_qa_kh tpactive 208 -829 520 90
+waitdvar coop_khf_at_top_of_ladder 1 30000
+coopqaset coop_qa_kh kitactive
+waitdvar coop_khf_reveal_dialog_done 1 120000
+waitdvar coop_khf_activate_rope 1 60000
+wait 1000
+screenshotJPEG
+coopqaset coop_qa_kh rope
+wait 3000
+coopqaset coop_qa_kh autohitship 1
+wait 200
+coopqaset coop_qa_kh tpactive 298 -412 190 90
+wait 2500
+coopqaset coop_qa_kh tpactive 41 -104 130 180
+wait 2500
+coopqaset coop_qa_kh tpactive -67 -214 40 270
+wait 1000
+coopqaset coop_qa_kh flash position_three_vol
+wait 1500
+coopqaset coop_qa_kh tpactive -38 -376 40 0
+wait 2500
+coopqaset coop_qa_kh tpactive 372 -393 40 90
+wait 2500
+coopqaset coop_qa_kh tpactive 422 -120 40 90
+wait 1000
+coopqaset coop_qa_kh flash position_6_vol
+wait 2500
+coopqaset coop_qa_kh tpactive 556 -216 40 270
+wait 1000
+coopqaset coop_qa_kh sprinted
+wait 500
+coopqaset coop_qa_kh tpactive 531 -736 40 270
+waitdvar coop_kh_step ship2 30000
+coopqaset coop_qa_kh autohitship 0
+screenshotJPEG
+wait 1000
+coopqaset coop_qa_kh tpactive 208 -829 520 90
+waitdvar coop_khf_activate_rope 1 60000
+wait 1000
+coopqaset coop_qa_kh rope
+wait 3000
+coopqaset coop_qa_kh autohitship 1
+wait 200
+coopqaset coop_qa_kh tpactive 298 -412 190 90
+wait 2500
+coopqaset coop_qa_kh tpactive 41 -104 130 180
+wait 2500
+coopqaset coop_qa_kh tpactive -67 -214 40 270
+wait 1000
+coopqaset coop_qa_kh flash position_three_vol
+wait 1500
+coopqaset coop_qa_kh tpactive -38 -376 40 0
+wait 2500
+coopqaset coop_qa_kh tpactive 372 -393 40 90
+wait 2500
+coopqaset coop_qa_kh tpactive 422 -120 40 90
+wait 1000
+coopqaset coop_qa_kh flash position_6_vol
+wait 2500
+coopqaset coop_qa_kh tpactive 556 -216 40 270
+wait 1000
+coopqaset coop_qa_kh sprinted
+wait 500
+coopqaset coop_qa_kh tpactive 531 -736 40 270
+waitdvar coop_kh_step debrief 30000
+wait 1000
+logdvar g_gameskill
+coopqaset coop_qa_cmd tpent 0 debrief_trigger
+wait 20000
+logdvar recommended_gameskill
+logdvar g_gameskill
+screenshotJPEG
+difficultyfu
+wait 500
+logdvar g_gameskill
+coopqaset coop_qa_cmd menuresponse 0 select_difficulty continue
+wait 300
+closemenu select_difficulty
+waitdvar mapname cargoship 60000
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 8000
+logdvar g_gameskill
+coopqaset coop_qa_cmd gameskill 0
+wait 500
+logdvar coop_qa_gameskill
+coop_status
+screenshotJPEG
+wait 5000
+coop_status
+wait 2000
+quit

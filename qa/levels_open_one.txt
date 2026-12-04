@@ -1,0 +1,24 @@
+# The co-op mission select on a profile that never played the campaign alone (cod4_enhanced issue 1: "missions are
+# unselectable"), one process: mis_01 0 and mis_cheat 0 for this run, the host's popup, the acts page and Act III: every act and
+# mission must be open (white, not greyed out). Then the test profile's mis_01 3 again (a profile dvar: written to its config).
+wait 8000
+set mis_01 0
+set mis_cheat 0
+openmenu main_text
+wait 1000
+coop_lobby hostmenu
+wait 1000
+openmenu coop_levels
+wait 1500
+screenshotJPEG
+openmenu coop_act_three
+wait 1500
+screenshotJPEG
+coop_lobby pick launchfacility_a
+wait 1500
+screenshotJPEG
+coop_lobby leave
+closemenu coop_lobby
+set mis_01 3
+wait 1000
+quit

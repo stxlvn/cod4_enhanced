@@ -1,7 +1,8 @@
 // Mission select for a co-op session: IW3SP-MOD's levels.menu (the game's act pages, iw3sp_mod_ff_src/raw/ui/levels.menu) with
 // co-op actions. A mission sets ui_coop_pick and runs uiScript coop_lobby_pick (CoopLobby.cpp): the host's lobby opens on it, or,
-// when the lobby is open already, it changes the lobby's mission. The host's own progress opens the missions, as in the game's
-// menu (mis_01 / mis_cheat); a mission not open yet is shown greyed out. No arcade mode, unlock or reset buttons here.
+// when the lobby is open already, it changes the lobby's mission. Every mission is open in co-op (the game's menu opens them by the
+// player's own progress, mis_01 / mis_cheat: on a profile that had not played the campaign alone every mission was greyed out,
+// issue 1 of cod4_enhanced). No arcade mode, unlock or reset buttons here.
 #include "ui/menudef.h"
 #include "ui_mp/common_macro.inc"
 
@@ -28,8 +29,9 @@
 #define GAMEINFO_ORIGIN			4 -190
 #define PC_OFFSET_Y				40
 
-#define CHEAT_CONDITION 		dvarBool( mis_cheat )
-#define CHEAT_CONDITION_NOT		!dvarBool( mis_cheat )
+// every mission open (see above): the game's cheat condition, always on
+#define CHEAT_CONDITION 		1
+#define CHEAT_CONDITION_NOT		0
 
 #define LOCAL_MAP_SHOW( p_mapname, offset ) \
 	hide "map_image_group"; \

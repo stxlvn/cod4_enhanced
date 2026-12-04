@@ -1,0 +1,25 @@
+# Difficulty in and out of a session (CoopNet SkillCommand_Hook on the server's command list, coopskill), pair, host side
+# (partner: skill_cmd_partner.txt), cod4_enhanced issue 1. Before hosting (no session) difficultyFu works as in single player
+# (g_gameskill 3 here); the partner takes the host's 3 when the session launches; in the session the host runs difficultyHard as
+# a menu does: both PCs must have g_gameskill 2 from one tick (ApplySessionSkill). Then Medium again for the test profile.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+wait 6000
+logdvar g_gameskill
+difficultyfu
+wait 300
+logdvar g_gameskill
+coop_host killhouse
+waitlevel 3000
+logdvar g_gameskill
+difficultyhard
+wait 2000
+logdvar g_gameskill
+coop_status
+wait 3000
+coop_stop
+wait 3000
+difficultymedium
+wait 300
+logdvar g_gameskill
+quit

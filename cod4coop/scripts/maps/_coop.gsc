@@ -1566,6 +1566,38 @@ qa_commands()
 			maps\_utility::autosave_by_name( w[ 2 ] );
 			setdvar( "coop_qa_autosave", w[ 2 ] );
 		}
+		else if ( w[ 0 ] == "entlist" && w.size >= 3 )
+		{
+			// every entity within w[ 2 ] units of player n whose classname starts with w[ 3 ] (all without it): classname,
+			// targetname, script_noteworthy, model, origin, one coop_qa_log line each (the console log has every dvar set)
+			ents = getentarray();
+			for ( k = 0; k < ents.size; k++ )
+			{
+				e = ents[ k ];
+				if ( !isdefined( e.classname ) || distance( e.origin, p.origin ) > int( w[ 2 ] ) )
+					continue;
+				if ( w.size >= 4 && getsubstr( e.classname, 0, w[ 3 ].size ) != w[ 3 ] )
+					continue;
+				t = "ent " + e getentitynumber() + " " + e.classname;
+				if ( isdefined( e.targetname ) )
+					t = t + " tn " + e.targetname;
+				if ( isdefined( e.script_noteworthy ) )
+					t = t + " sn " + e.script_noteworthy;
+				if ( isdefined( e.model ) && e.model != "" )
+					t = t + " model " + e.model;
+				setdvar( "coop_qa_log", t + " at " + e.origin );
+			}
+		}
+		else if ( w[ 0 ] == "gameskill" )
+		{
+			// the level's difficulty as its scripts read it at the start (maps\_gameskill setSkill), into this PC's coop_qa_gameskill
+			setdvar( "coop_qa_gameskill", level.gameskill );
+		}
+		else if ( w[ 0 ] == "menuresponse" && w.size >= 4 )
+		{
+			// what a script menu's scriptMenuResponse sends for player n (e.g. killhouse's select_difficulty "continue")
+			p notify( "menuresponse", w[ 2 ], w[ 3 ] );
+		}
 		else if ( w[ 0 ] == "notify" && w.size >= 3 )
 		{
 			// a script notify on player n (the rest of the words), e.g. what his key's notifyOnCommand would send
