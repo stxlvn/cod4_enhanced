@@ -1,0 +1,8 @@
+# Probe, one process: the static models (the BSP's misc_models) around Gaz's range in killhouse (console coop_smodels), to
+# give station two what station one has (cod4_enhanced issue 1). Log only.
+wait 6000
+devmap killhouse
+waitlevel 3000
+coop_smodels 3600 -400 1400
+wait 1000
+quit

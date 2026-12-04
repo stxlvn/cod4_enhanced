@@ -2200,6 +2200,7 @@ namespace Components
 		if (!Active())
 			return;
 		levelEpoch++;
+		Coop::ApplyHiddenStaticModels(); // (a checkpoint load: the map's world again)
 		reloadTick = 0;
 		reloadPending = false;
 		frames.clear();
@@ -2238,6 +2239,11 @@ namespace Components
 		const int delay = (*reinterpret_cast<Game::dvar_s**>(0xDCF7A0))->current.integer;
 		reloadTick = LevelTime() + delay;
 		Coop::Log("net: death reload armed at tick %d (player 1 died or mission failed), reload at tick %d", LevelTime(), reloadTick);
+	}
+
+	int CoopNet::LevelLife()
+	{
+		return static_cast<int>(levelEpoch);
 	}
 
 	int CoopNet::Role()
@@ -2350,6 +2356,47 @@ namespace Components
 			const int n = std::atoi(params->get(1)) & 1;
 			*reinterpret_cast<int*>(Coop::Entity(n) + 0x144) -= 10;
 			Coop::Log("net: QA desync: player %d's health changed on this PC only", n + 1);
+		});
+
+		// QA: coop_smodels <x> <y> <radius>: the map's static models (the BSP's misc_models, which no script or entity list shows)
+		// within radius of (x, y), to coop.log: model, origin, yaw / pitch / roll from the placement axes, scale. The world is the
+		// GfxWorld asset "maps/<mapname>.d3dbsp" (DB_FindXAssetHeader type 0x10); its dpvs (GfxWorldDpvsStatic) at 0x244:
+		// smodelCount +0, smodelDrawInsts +0x58; a GfxStaticModelDrawInst is 0x4C bytes: placement (origin, axis[3][3], scale) at
+		// +4, XModel* at +0x38, the XModel's name first (KisakCOD gfx_d3d/r_bsp.h, r_gfx.h). Read only.
+		Command::Add("coop_smodels", [](Command::Params* params)
+		{
+			const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
+			if (!mapname || !mapname->current.string || params->size() < 4)
+				return;
+			const float cx = static_cast<float>(std::atof(params->get(1)));
+			const float cy = static_cast<float>(std::atof(params->get(2)));
+			const float r = static_cast<float>(std::atof(params->get(3)));
+			const std::string name = std::string("maps/") + mapname->current.string + ".d3dbsp";
+			auto* world = static_cast<std::uint8_t*>(Game::DB_FindXAssetHeader(static_cast<Game::XAssetType>(0x10), name.c_str()).data);
+			if (!world)
+				return;
+			const std::uint32_t count = *reinterpret_cast<std::uint32_t*>(world + 0x244);
+			const std::uint8_t* insts = *reinterpret_cast<std::uint8_t**>(world + 0x244 + 0x58);
+			Coop::Log("smodels: %s: %u static models", name.c_str(), count);
+			if (!insts || count > 100000)
+				return;
+			for (std::uint32_t i = 0; i < count; i++)
+			{
+				const std::uint8_t* inst = insts + i * 0x4C;
+				const float* o = reinterpret_cast<const float*>(inst + 4);
+				const float* ax = o + 3; // forward, left, up
+				const float scale = o[12];
+				const float dx = o[0] - cx, dy = o[1] - cy;
+				if (dx * dx + dy * dy > r * r)
+					continue;
+				const auto* model = *reinterpret_cast<const char* const* const*>(inst + 0x38);
+				const char* mname = model && *model ? *model : "?";
+				const float yaw = std::atan2(ax[1], ax[0]) * 57.29578f;
+				const float pitch = std::atan2(-ax[2], std::sqrt(ax[0] * ax[0] + ax[1] * ax[1])) * 57.29578f;
+				const float roll = std::atan2(ax[5], ax[8]) * 57.29578f;
+				Coop::Log("smodels: %u %s (%.1f %.1f %.1f) yaw %.1f pitch %.1f roll %.1f scale %.2f", i, mname, o[0], o[1], o[2], yaw,
+					pitch, roll, scale);
+			}
 		});
 
 		// coop_resume: host a session that continues this PC's newest playthrough from its last co-op checkpoint

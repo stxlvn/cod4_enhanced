@@ -40,11 +40,12 @@ if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )
 				level.player UploadTime( 19, final_time );
 @end
 
-# station two's plywood (maps/_coop_killhouse.gsc plywood_copy): a copy of the level's sheet, made before the level lays it down,
-# with the same script_noteworthy, so the level's own plywood functions move both
+# station two as a copy of station one (maps/_coop_killhouse.gsc station_two_copy): the level's targets, plywood and target
+# bases one station over, made before the level lays station one's down; the plywood copy has the same script_noteworthy,
+# so the level's own plywood functions move both
 @find
 silently_lowerPlywoodWalls();
 @with
-maps\_coop_killhouse::plywood_copy();
+maps\_coop_killhouse::station_two_copy();
 	silently_lowerPlywoodWalls();
 @end

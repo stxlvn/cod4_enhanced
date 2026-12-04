@@ -1267,6 +1267,115 @@ namespace Components
 		}
 	}
 
+	// script function coophidesmodel( origin, model ): the map's static model <model> (a misc_model of the BSP, which no script
+	// sees) standing within 8 units of origin is not drawn on this PC any more: its cullDist becomes 0, and the renderer culls a
+	// static model whose distance is not below it, for every view and shadow (KisakCOD gfx_d3d/r_add_staticmodel.cpp). Drawing
+	// only, so both PCs alike and no simulation state; its collision stays. The GfxWorld asset is the map's (coop_smodels has the
+	// layout); kept per map and applied again at each new level life of that map (CoopNet::OnLevelStart: a checkpoint load), when
+	// the map's zone is loaded. (Looked up every frame from Pump, the asset search waited for a world the game was unloading:
+	// the game hung at quit, run s1.)
+	namespace
+	{
+		struct HiddenSmodel
+		{
+			std::string map;
+			float origin[3];
+			std::string model;
+		};
+		std::vector<HiddenSmodel> hiddenSmodels;
+		const void* hiddenAppliedWorld = nullptr;
+		int hiddenAppliedLife = -1;
+
+		std::uint8_t* CurrentGfxWorld(std::string& map)
+		{
+			const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
+			if (!mapname || !mapname->current.string || !*mapname->current.string)
+				return nullptr;
+			map = mapname->current.string;
+			const std::string name = "maps/" + map + ".d3dbsp";
+			return static_cast<std::uint8_t*>(Game::DB_FindXAssetHeader(static_cast<Game::XAssetType>(0x10), name.c_str()).data);
+		}
+
+		int HideStaticModels(std::uint8_t* world, const std::string& map)
+		{
+			const std::uint32_t count = *reinterpret_cast<std::uint32_t*>(world + 0x244);
+			std::uint8_t* insts = *reinterpret_cast<std::uint8_t**>(world + 0x244 + 0x58);
+			if (!insts || count > 100000)
+				return 0;
+			int hidden = 0;
+			for (const auto& h : hiddenSmodels)
+			{
+				if (h.map != map)
+					continue;
+				for (std::uint32_t i = 0; i < count; i++)
+				{
+					std::uint8_t* inst = insts + i * 0x4C;
+					const float* o = reinterpret_cast<const float*>(inst + 4);
+					const float dx = o[0] - h.origin[0], dy = o[1] - h.origin[1], dz = o[2] - h.origin[2];
+					if (dx * dx + dy * dy + dz * dz > 64.0f)
+						continue;
+					const auto* model = *reinterpret_cast<const char* const* const*>(inst + 0x38);
+					if (!model || !*model || _stricmp(*model, h.model.c_str()))
+						continue;
+					*reinterpret_cast<float*>(inst) = 0.0f; // cullDist
+					hidden++;
+				}
+			}
+			return hidden;
+		}
+	}
+
+	void Coop::GScr_HideStaticModel()
+	{
+		float origin[3] = {};
+		__asm
+		{
+			lea ecx, origin
+			xor eax, eax
+			mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
+			call edx
+		}
+		const char* model = Game::Scr_GetNumParam() > 1 ? Game::Scr_GetString(1) : nullptr;
+		std::string map;
+		auto* world = CurrentGfxWorld(map);
+		if (!model || !world)
+			return;
+		bool known = false;
+		for (const auto& h : hiddenSmodels)
+			known = known || (h.map == map && h.model == model && h.origin[0] == origin[0] && h.origin[1] == origin[1] && h.origin[2] == origin[2]);
+		if (!known)
+			hiddenSmodels.push_back({ map, { origin[0], origin[1], origin[2] }, model });
+		const int n = HideStaticModels(world, map);
+		Log("hidesmodel: %s at (%.0f %.0f %.0f) on %s: %d static model(s) hidden", model, origin[0], origin[1], origin[2], map.c_str(), n);
+		hiddenAppliedWorld = world;
+		hiddenAppliedLife = CoopNet::LevelLife();
+	}
+
+	// from CoopNet::OnLevelStart (G_InitGame in a session): the list again for this map
+	void Coop::ApplyHiddenStaticModels()
+	{
+		const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
+		if (!mapname || !mapname->current.string)
+			return;
+		bool any = false;
+		for (const auto& h : hiddenSmodels)
+			any = any || h.map == mapname->current.string;
+		if (!any)
+			return;
+		std::string map;
+		auto* world = CurrentGfxWorld(map);
+		if (!world)
+			return;
+		const int life = CoopNet::LevelLife();
+		if (world == hiddenAppliedWorld && life == hiddenAppliedLife)
+			return;
+		hiddenAppliedWorld = world;
+		hiddenAppliedLife = life;
+		const int n = HideStaticModels(world, map);
+		if (n)
+			Log("hidesmodel: %d static model(s) of %s hidden again (level life %d)", n, map.c_str(), life);
+	}
+
 	// script function coopspotnear( center, yaw ) (registered in the constructor; inline asm cannot live in a lambda)
 	void Coop::GScr_SpotNear()
 	{
@@ -1720,6 +1829,7 @@ namespace Components
 		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
 		GSC::AddMethod("coopclonebrushmodel", GScr_CloneBrushModel, false);
+		GSC::AddFunction("coophidesmodel", GScr_HideStaticModel, false);
 
 		// coopcheckpoint( tag ): a co-op checkpoint was committed (maps/_coop_saves.gsc committed(), after the autosave's commitSave
 		// on both PCs at the same tick): this PC's progress.txt of the session's playthrough (save\coop\<key>) names it (the save from

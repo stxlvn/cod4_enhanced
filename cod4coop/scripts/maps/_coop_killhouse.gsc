@@ -1,7 +1,7 @@
 // CoD4 co-op: the training level (killhouse, "F.N.G.") for two players.
-// - Gaz's range (rifle: aim, hip fire, penetration, timed targets; then the sidearm): both at once, each in his own station with his
-//   own targets. Player 1 keeps station one and its targets (lane 1); player 2 takes station two with targets borrowed from the deck
-//   mock-up course, which this level never runs (deck_target, 21 pop-up targets: moved one station over, facing the stations).
+// - Gaz's range (rifle: aim, hip fire, penetration, timed targets; then the sidearm): both at once, each at their own station with
+//   their own targets. Player 1 keeps station one and its targets (lane 1); station two is a copy of station one for player 2 (its
+//   targets, plywood and concrete target bases, station_two_copy).
 // - The watermelon: one each, knifed at the same time (player 2's is a copy of the map's next to it).
 // - Captain Price's ship: one player after the other; a coin toss picks who goes first.
 // Started from text patches of maps/killhouse.gsc and maps/killhouse_code.gsc (CoopScripts.cpp); the rest of the level is the game's.
@@ -89,54 +89,108 @@ coop_second_item( targetname, weapon )
 
 // ---- lane 2: player 2's targets ----
 
-lane2_init()
+// Station two is a copy of station one (cod4_enhanced issue 1, the owner: everything as player 1's): the level's own targets,
+// plywood and target bases, one station over (+104 in x, the stations' spacing). A text patch runs this in killhouse's main
+// right before the level lays its plywood down, while station one's targets still stand as the map has them; the level's
+// own start then moves station one's, and this moves station two's copies the same way at the same moment:
+// - the plywood sheet (script_brushmodel *105): a copy with the same script_noteworthy "plywood" (coopclonebrushmodel), so the
+//   level's own silently_lowerPlywoodWalls / raisePlywoodWalls / lowerPlywoodWalls move both;
+// - the three rifle dummies (rifle_target_dummy, lane1): copies of the brushes, each linked to its own pivot (a copy of the
+//   dummy's orgEnt); laid down as killhouse_code targetDummyThink lays station one's (the pivot's pitch -90 in 0.25 s), raised
+//   and lowered as moveTargetDummy does (lane2_raise / lane2_lower); no script_noteworthy, so the level's code that counts
+//   player 1's hits leaves them alone (the lamp over station one's targets is a light of the map: station two has none);
+// - the aim-down and aim-up targets (aim_down_target, aim_up_target): copies turned as new_look_training_setup turns the
+//   originals;
+// - the concrete target bases (the map's static bc_target_dummy_base models under station one's dummies, its aim-down target
+//   and its plywood's legs): script models at the same places +104 (not solid: a script model collides as an unrotated box);
+// - the map's three decorative target bases that stood in station two's lane (static models, no targets on them) are hidden
+//   (coophidesmodel: drawing only).
+// The deck mock-up's targets that player 2 shot before stay in the deck course.
+station_two_copy()
 {
 	if ( isdefined( level.coop_lane2 ) )
 		return;
-	deck = getentarray( "deck_target", "script_noteworthy" );
-	free = [];
-	for ( i = 0; i < deck.size; i++ )
+	off = ( 104, 0, 0 );
+	sheets = getentarray( "plywood", "script_noteworthy" );
+	if ( sheets.size == 1 )
 	{
-		pivot = getent( deck[ i ].target, "targetname" );
-		if ( deck[ i ].targetname != "hostile" || !isdefined( pivot ) )
-			continue;
-		if ( isdefined( pivot.script_noteworthy ) && pivot.script_noteworthy == "reverse" )
-			continue;
-		free[ free.size ] = deck[ i ];
+		copy = sheets[ 0 ] coopclonebrushmodel( sheets[ 0 ].origin + off, sheets[ 0 ].angles, true );
+		if ( isdefined( copy ) )
+			setdvar( "coop_qa_plywood2", copy getentitynumber() ); // (QA)
 	}
-	// lane 1 + 104 units in x (the next station): the three dummies (rifle_target_dummy lane1 0 / 1 / 2), the aim-down target
-	// (aim_down_target at the floor) and the aim-up target (lane 1's hangs from the ceiling at 208: here a high pop-up)
-	spots = [];
-	spots[ 0 ] = ( 3657, -300, 4 );
-	spots[ 1 ] = ( 3622, -84, 4 );
-	spots[ 2 ] = ( 3689, 220, 4 );
-	spots[ 3 ] = ( 3657, -506, 4 );
-	spots[ 4 ] = ( 3657, -434, 150 );
 	level.coop_lane2 = [];
-	for ( i = 0; i < spots.size && i < free.size; i++ )
+	dummies = getentarray( "rifle_target_dummy", "script_noteworthy" );
+	for ( i = 0; i < dummies.size; i++ )
 	{
-		t = free[ i ];
-		t.coop_pivot = getent( t.target, "targetname" );
-		t.coop_pivot.origin = spots[ i ];
-		t.coop_pivot.angles = ( t.coop_pivot.angles[ 0 ], 270, t.coop_pivot.angles[ 2 ] );
+		d = dummies[ i ];
+		org = getent( d.target, "targetname" );
+		pivot = spawn( "script_origin", org.origin + off );
+		pivot.angles = org.angles;
+		t = d coopclonebrushmodel( d.origin + off, d.angles );
+		if ( !isdefined( t ) )
+			continue;
+		t linkto( pivot );
+		t.coop_pivot = pivot;
 		t.coop_raised = false;
+		t.coop_moving = false;
 		t setcandamage( false );
-		level.coop_lane2[ i ] = t;
+		level.coop_lane2[ level.coop_lane2.size ] = t;
+		pivot rotatepitch( -90, 0.25 ); // (targetDummyThink)
 	}
+	down = getent( "aim_down_target", "targetname" );
+	up = getent( "aim_up_target", "targetname" );
+	down2 = down coopclonebrushmodel( down.origin + off, down.angles );
+	up2 = up coopclonebrushmodel( up.origin + off, up.angles );
+	if ( isdefined( down2 ) && isdefined( up2 ) )
+	{
+		// (new_look_training_setup)
+		down2 rotateto( down2.angles + ( 0, 0, -90 ), 0.25, 0, 0 );
+		up2 rotateto( down2.angles + ( 0, 0, 90 ), 0.25, 0, 0 );
+		down2.coop_raised = false;
+		up2.coop_raised = false;
+		level.coop_lane2[ 3 ] = down2;
+		level.coop_lane2[ 4 ] = up2;
+	}
+	// the concrete bases (bc_target_dummy_base, yaw -90: the map's static models at station one)
+	bases = [];
+	bases[ 0 ] = ( 3518, -90, 4 );
+	bases[ 1 ] = ( 3552, -306, 4 );
+	bases[ 2 ] = ( 3584, 216, 4 );
+	bases[ 3 ] = ( 3553, -507, 4 );
+	bases[ 4 ] = ( 3528, -440, 4 );
+	bases[ 5 ] = ( 3576, -440, 4 );
+	for ( i = 0; i < bases.size; i++ )
+	{
+		b = spawn( "script_model", bases[ i ] + off );
+		b.angles = ( 0, -90, 0 );
+		b setmodel( "bc_target_dummy_base" );
+		b notsolid();
+	}
+	// the decorative bases in station two's lane
+	coophidesmodel( ( 3670, -92, 4 ), "bc_target_dummy_base" );
+	coophidesmodel( ( 3734, -308, 4 ), "bc_target_dummy_base" );
+	coophidesmodel( ( 3758, 214, 4 ), "bc_target_dummy_base" );
 	level.coop_lane2_hits = 0;
 	setdvar( "coop_kh_lane2", level.coop_lane2.size ); // QA trace
 }
 
+lane2_init()
+{
+	level.coop_lane2_hits = 0;
+}
+
+// a dummy of station two up / down as killhouse_code moveTargetDummy moves station one's
 lane2_raise( t )
 {
 	if ( t.coop_raised )
 		return;
 	t.coop_raised = true;
 	t playsound( "killhouse_target_up_metal" );
-	t.coop_pivot rotatepitch( 90, 0.25 );
+	t.coop_pivot rotatepitch( 90, 0.25, 0.1, 0.1 );
 	wait 0.25;
 	t.health = 100000;
 	t setcandamage( true );
+	setdvar( "coop_kh_lane2up", "1" ); // (QA: a dummy of station two is up)
 }
 
 lane2_lower( t )
@@ -145,9 +199,9 @@ lane2_lower( t )
 		return;
 	t setcandamage( false );
 	t.coop_raised = false;
+	t.coop_pivot rotatepitch( -90, 0.75, 0.25, 0.25 );
+	wait 0.75;
 	t playsound( "killhouse_target_up" );
-	t.coop_pivot rotatepitch( -90, 0.25 );
-	wait 0.3;
 }
 
 lane2_lower_all()
@@ -205,7 +259,7 @@ lane2_dummy_thread( mode )
 	lane2_wait_hit( self, mode );
 }
 
-// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, plywood_copy)
+// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, station_two_copy)
 lane2_any_dummy( flagname )
 {
 	level.coop_lane2_hits = 0;
@@ -234,24 +288,6 @@ lane2_count_any()
 	setdvar( "coop_qa_lane2hit", gettime() ); // (QA)
 	self playsound( "killhouse_buzzer" );
 }
-
-// Station two's plywood. The map has one plywood sheet (script_brushmodel *105, script_noteworthy "plywood"), at station one, so
-// player 2's targets stood in the open in the penetration step (cod4_enhanced issue 1). A copy of that same sheet
-// (coopclonebrushmodel: a second entity on the same brush model, its look and its wood collision) stands one station over
-// (+104 in x, as station two and its targets) with the same script_noteworthy. A text patch makes it in killhouse's main right
-// before the level lays its sheet down (silently_lowerPlywoodWalls), so from there on the level's own functions lay down, raise
-// and lower both sheets alike, as the original script does with its one.
-plywood_copy()
-{
-	sheets = getentarray( "plywood", "script_noteworthy" );
-	if ( sheets.size != 1 )
-		return;
-	sheet = sheets[ 0 ];
-	copy = sheet coopclonebrushmodel( sheet.origin + ( 104, 0, 0 ), sheet.angles, true );
-	if ( isdefined( copy ) )
-		setdvar( "coop_qa_plywood2", copy getentitynumber() ); // (QA)
-}
-
 // the timed round (killhouse timedTargets for lane 2): one random target at a time, count the hits until "times_up"
 lane2_timed()
 {
@@ -396,9 +432,19 @@ coop_look_lane1()
 
 coop_look_lane2()
 {
-	lane2_wait_hit( level.coop_lane2[ 4 ], "ads" );
-	lane2_wait_hit( level.coop_lane2[ 3 ], "ads" );
+	p1 = level.players[ 1 ];
+	lane2_wait_look( level.coop_lane2[ 4 ], p1, -90, 90 );
+	lane2_wait_look( level.coop_lane2[ 3 ], p1, 90, -90 );
 	flag_set( "coop_look2" );
+}
+
+// station two's aim-up / aim-down copy for player 2 as lane1_wait_look (coop_raised while it waits: QA autohit)
+lane2_wait_look( t, player, up, down )
+{
+	t.coop_raised = true;
+	t lane1_wait_look( player, up, down );
+	t.coop_raised = false;
+	level.coop_lane2_hits++;
 }
 
 coop_hip_shooting()
@@ -440,7 +486,7 @@ coop_penetration_shooting()
 	//Now I'm going to block the targets with a sheet of plywood.
 	level.waters execDialog( "blocktargets" );
 	raiseTargetDummies( "rifle", undefined, undefined );
-	raisePlywoodWalls(); // (both sheets: plywood_copy)
+	raisePlywoodWalls(); // (both sheets: station_two_copy)
 	setdvar( "coop_kh_plywood", "up" ); // (QA)
 	flag_init( "coop_pen2" );
 	thread lane2_any_dummy( "coop_pen2" );

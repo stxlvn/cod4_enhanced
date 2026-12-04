@@ -35,6 +35,7 @@ namespace Components
 		static std::string PlaythroughOfPath(const std::string& path);
 		// outside a session: sv_lastSaveGame back to single player's own last save if a co-op commit left a co-op one in it
 		static void KeepSoloLastSave();
+		static void ApplyHiddenStaticModels(); // static models hidden by coophidesmodel, again after a world or level life change
 		// a playthrough's last co-op checkpoint (save\coop\<key>\progress.txt, written by the GSC builtin coopcheckpoint)
 		struct Progress
 		{
@@ -88,5 +89,6 @@ namespace Components
 		static bool FindSpotNear(const float* center, float yawDeg, float* out, bool overSpawners = false);
 		static void GScr_SpotNear();
 		static void GScr_CloneBrushModel(Game::scr_entref_t entref);
+		static void GScr_HideStaticModel();
 	};
 }

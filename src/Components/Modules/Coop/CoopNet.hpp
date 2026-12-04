@@ -13,6 +13,7 @@ namespace Components
 
 		static void Install();
 		static int Role();
+		static int LevelLife(); // level lives of this session so far (each G_InitGame in a session)
 		static int LocalClient();
 		// an entity shown only on that player's PC (-1: on both again); cleared at each level start
 		static void ShowOnlyTo(int ent, int player);

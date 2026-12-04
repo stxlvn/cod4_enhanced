@@ -1,4 +1,4 @@
-# Killhouse's plywood for two (maps/_coop_killhouse.gsc plywood_copy; cod4_enhanced issue 1: player 2's targets had no
+# Killhouse's station two as a copy of station one (maps/_coop_killhouse.gsc station_two_copy; cod4_enhanced issue 1: player 2's targets had no
 # plywood), pair, host side (partner: kh_cover_partner.txt). A copy of the level's sheet stands at station two from the
 # level's start (coop_qa_plywood2 = its entity) with the same script_noteworthy, so the level's own functions lay it down,
 # raise and lower it with the original. Gaz's range as kh_pen_host.txt: frames of both sheets lying (look step), raised
@@ -28,9 +28,13 @@ wait 1500
 screenshotJPEG
 coopqaset coop_qa_kh autohit 1
 waitdvar coop_kh_step hip 60000
+coopqaset coop_qa_kh autohit 0
+wait 300
 coopqaset coop_qa_ads 0
-wait 4000
+waitdvar coop_kh_lane2up 1 30000
+wait 800
 screenshotJPEG
+coopqaset coop_qa_kh autohit 1
 waitdvar coop_kh_step penetration 60000
 coopqaset coop_qa_kh autohit 0
 waitdvar coop_kh_plywood up 30000
