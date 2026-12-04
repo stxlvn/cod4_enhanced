@@ -115,6 +115,7 @@ coop_hind_spot_enemy()
 			}
 			spotted = true;
 			who = p;
+			level.coop_hind_spotted = p; // the one the Hind hunts (_coop_scoutsniper hind_target)
 			setdvar( "coop_stealth_hind", p.coop_index ); // QA trace
 		}
 		if ( !spotted )

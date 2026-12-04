@@ -1,0 +1,27 @@
+# All Ghillied Up for two, MacMillan's leash, pair, host side (partner: ss_leash_partner.txt), the level's start
+# (maps/_coop_scoutsniper.gsc wait_for_player): after the opening Price follows his path and waits at its holds. Player 1 is put
+# at Price, player 2 far behind: Price waits for player 2 (coop_qa_leash "wait 1 ..."); player 2 is put at Price: he goes ("go").
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host scoutsniper
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 _stealth_spotted
+waitlevel 32000
+coopqaset coop_qa_ss away 1 900
+wait 500
+coopqaset coop_qa_ss toprice 0
+wait 6000
+logdvar coop_qa_leash
+logdvar coop_qa_sstp
+screenshotJPEG
+coopqaset coop_qa_ss toprice 1
+wait 6000
+logdvar coop_qa_leash
+logdvar coop_f__stealth_spotted
+coopqaset coop_qa_ssdone 1
+wait 500
+coop_status
+wait 2000
+quit

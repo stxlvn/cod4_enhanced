@@ -1,0 +1,23 @@
+# All Ghillied Up for two, the graveyard Hind, pair, host side (partner: ss_hind_partner.txt), start "graveyard": player 1 lies
+# prone, player 2 walks into the Hind's flyover trigger and stands in the open: the Hind spots player 2 (coop_stealth_hind 1) and hunts him (coop_qa_hindtarget 1).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start graveyard
+coop_host scoutsniper
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 _stealth_spotted
+waitlevel 8000
+coopqaset coop_qa_ss prone 0
+wait 500
+# (the Hind comes when a player walks into field_hind_flyover)
+coopqaset coop_qa_cmd tpent 1 field_hind_flyover
+waitdvar coop_stealth_hind 1 150000
+wait 3000
+logdvar coop_qa_hindtarget
+logdvar coop_f__stealth_spotted
+screenshotJPEG
+coop_status
+wait 2000
+quit

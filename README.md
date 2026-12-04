@@ -77,6 +77,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     8 s later on either one's look); under the black screen both lose their weapons and are moved, the second one right
     behind the first, facing the chair; enemies chase the nearer player. Air support: either player calls it, one at a time
     (the other one is told his partner is calling), with the game's cooldown shared by both.
+  - All Ghillied Up: MacMillan moves on only when both players have caught up and runs at the farther one's pace; his
+    "stay right behind me" easy mode holds only while both are behind him; the church door and the hotel wait for both;
+    the patrol bump, the guards, the sleeper, the dog and the dash sniper react to either player; the Hind hunts the player
+    it spotted; the field's "left behind" fail only when both are left behind.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
 - **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,

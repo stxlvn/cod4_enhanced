@@ -51,3 +51,178 @@ level.player thread player_noprone_water();
 @with
 maps\_coop_common::players_thread( ::player_noprone_water );
 @end
+
+# All Ghillied Up for two (maps/_coop_scoutsniper.gsc), stage 3: the church door and the hotel wait for both, the tower
+# coaching for whoever is scoped in, the Hind hunts the player it spotted, the field and pond checks, the dog on the nearest
+@find
+while( distance( level.player.origin, self.origin ) > 200 )
+@with
+while( distance( maps\_coop_scoutsniper::farthest_player( self.origin ).origin, self.origin ) > 200 )
+@end
+
+@find
+while( level.player PlayerAds() < 0.85 )
+@with
+while( !maps\_coop_scoutsniper::any_player_ads() )
+@end
+
+@find
+while( level.player PlayerAds() > 0.85 )
+@with
+while( maps\_coop_scoutsniper::any_player_ads() )
+@end
+
+@find
+vec1 = anglestoforward( level.player getplayerangles() );
+			vec2 = vectornormalize( node.origin - level.player.origin );
+			if( vectordot( vec1, vec2 ) > .996 )
+@with
+if( maps\_coop_scoutsniper::any_player_aims_at( node.origin, .996 ) )
+@end
+
+@find
+if( level.player PlayerAds() > 0.85 )
+@with
+if( maps\_coop_scoutsniper::any_player_ads() )
+@end
+
+@find
+while( distance( level.hind.origin, level.player.origin ) > 7500 )
+@with
+while( distance( level.hind.origin, maps\_coop_scoutsniper::nearest_living( level.hind.origin ).origin ) > 7500 )
+@end
+
+@find
+while( distance( level.hind.origin, level.player.origin ) < 7500 )
+@with
+while( distance( level.hind.origin, maps\_coop_scoutsniper::nearest_living( level.hind.origin ).origin ) < 7500 )
+@end
+
+@find
+pos = level.player.origin;
+@with
+pos = maps\_coop_scoutsniper::hind_target().origin;
+@end
+
+@find
+self thread chopper_ai_mode( level.player );
+@with
+self thread chopper_ai_mode( maps\_coop_scoutsniper::hind_target() );
+@end
+
+@find
+self thread chopper_ai_mode_missiles( level.player );
+@with
+self thread chopper_ai_mode_missiles( maps\_coop_scoutsniper::hind_target() );
+@end
+
+@find
+distancesquared( level.player.origin, self.origin ) < distsqrd
+@with
+distancesquared( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin ) < distsqrd
+@end
+
+@find all
+self.favoriteenemy = level.player;
+@with
+self.favoriteenemy = maps\_coop_scoutsniper::nearest_living( self.origin );
+@end
+
+@find
+distance( level.player.origin, level.price.origin ) > 1500
+@with
+distance( maps\_coop_scoutsniper::farthest_player( level.price.origin ).origin, level.price.origin ) > 1500
+@end
+
+@find
+distance( level.player.origin, level.price.origin ) > 3500
+@with
+distance( maps\_coop_scoutsniper::nearest_living( level.price.origin ).origin, level.price.origin ) > 3500
+@end
+
+@find
+distance( level.player.origin, level.price.origin ) > 256
+@with
+distance( maps\_coop_scoutsniper::farthest_player( level.price.origin ).origin, level.price.origin ) > 256
+@end
+
+@find
+while( distancesquared( guys[0].origin, level.player.origin ) > dist2rd )
+@with
+while( distancesquared( guys[0].origin, maps\_coop_scoutsniper::nearest_living( guys[0].origin ).origin ) > dist2rd )
+@end
+
+@find
+while( distance( level.player.origin, self.origin ) < 96 )
+@with
+while( distance( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin ) < 96 )
+@end
+
+@find all
+level.price cansee( level.player )
+@with
+maps\_coop_scoutsniper::price_sees_any()
+@end
+
+@find all
+distance( level.player.origin, level.price.origin ) < level.hearing_distance
+@with
+distance( maps\_coop_scoutsniper::nearest_living( level.price.origin ).origin, level.price.origin ) < level.hearing_distance
+@end
+
+@find
+if( other == level.player )
+@with
+if( isplayer( other ) )
+@end
+
+@find all
+distance( self.origin, level.player.origin)
+@with
+distance( self.origin, maps\_coop_scoutsniper::nearest_living( self.origin ).origin)
+@end
+
+@find
+level.player playsound( "playground_memory" );
+@with
+maps\_coop_scoutsniper::memory_sound();
+@end
+
+@find
+level.player disableweapons();
+	
+	reference = getent( "price_start_node", "targetname" );
+@with
+maps\_coop_scoutsniper::players_weapons( false );
+	
+	reference = getent( "price_start_node", "targetname" );
+@end
+
+@find
+level.player enableweapons();
+	
+}
+@with
+maps\_coop_scoutsniper::players_weapons( true );
+	
+}
+@end
+
+@find
+flag_wait( "level_complete" );
+	
+	if( !flag( "broke_stealth" ) )
+@with
+flag_wait( "level_complete" );
+	maps\_coop_scoutsniper::end_wait_all();
+	
+	if( !flag( "broke_stealth" ) )
+@end
+
+# (QA steps, maps/_coop_scoutsniper.gsc qa_ss: idle unless a test sets coop_qa_ss)
+@find
+thread level_complete();
+@with
+thread level_complete();
+	level thread maps\_coop_scoutsniper::qa_ss();
+@end

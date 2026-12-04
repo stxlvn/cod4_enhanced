@@ -1,0 +1,26 @@
+# All Ghillied Up for two, the hotel, pair, host side (partner: ss_end_partner.txt), start "end": both at Price, he walks up,
+# level_complete, every player at the hotel (coop_qa_end "all"), the next level (sniperescape) loads for both.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start end
+coop_host scoutsniper
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 level_complete
+waitlevel 8000
+coopqaset coop_qa_ss toprice 0
+wait 400
+coopqaset coop_qa_ss toprice 1
+wait 8000
+coopqaset coop_qa_ss toprice 0
+wait 400
+coopqaset coop_qa_ss toprice 1
+waitdvar coop_f_level_complete 1 90000
+wait 1000
+logdvar coop_qa_end
+logdvar coop_qa_endbrought
+wait 25000
+coop_status
+wait 2000
+quit

@@ -40,8 +40,142 @@ level.player allowprone( true );
 self allowprone( true );
 @end
 
-@find all
-distancesquared( level.player.origin, level.price.origin )
+# All Ghillied Up for two (maps/_coop_scoutsniper.gsc), stage 3: MacMillan waits for both, the Hind hunts the player it
+# spotted, the patrol bump, the guards, the sleeper, the dog and the cargo lines on either player, the dash easy mode only
+# while both are behind Price, the dash sniper and the saves on either player
+@replace wait_for_player maps\_coop_scoutsniper::wait_for_player
+@replace field_waittill_player_near_price maps\_coop_scoutsniper::field_waittill_player_near_price
+@replace field_waittill_player_passed_guards maps\_coop_scoutsniper::field_waittill_player_passed_guards
+@replace field_handle_cleanup2 maps\_coop_scoutsniper::field_handle_cleanup2
+@replace cargo_insane_handle_use maps\_coop_scoutsniper::cargo_insane_handle_use
+@replace dash_fake_easy_mode maps\_coop_scoutsniper::dash_fake_easy_mode
+@replace dash_sniper_player_weapon_check maps\_coop_scoutsniper::dash_sniper_player_weapon_check
+@replace player_grenade_check maps\_coop_scoutsniper::player_grenade_check
+
+@find
+		vec2 = vectornormalize( ( level.player.origin - self.origin ) );
 @with
-distancesquared( maps\_coop_stealth::coop_nearest( level.price.origin ).origin, level.price.origin )
+		vec2 = vectornormalize( ( maps\_coop_scoutsniper::farthest_player( self.origin ).origin - self.origin ) );
+@end
+
+@find
+dist = distance( self.origin, level.player.origin );
+@with
+dist = distance( self.origin, maps\_coop_scoutsniper::farthest_player( self.origin ).origin );
+@end
+
+@find all
+self.favoriteenemy = level.player;
+@with
+self.favoriteenemy = maps\_coop_scoutsniper::nearest_living( self.origin );
+@end
+
+@find
+if( distance( origin, level.player.origin ) < 512 )
+@with
+maps\_coop_scoutsniper::church_breakable_players( origin );
+	if( false )
+@end
+
+@find
+trace[ "entity" ] != level.player )
+@with
+trace[ "entity" ] != eTarget )
+@end
+
+@find
+startcurrent = get_array_of_closest( level.player.origin, starts )[0];
+@with
+startcurrent = get_array_of_closest( maps\_coop_scoutsniper::hind_target().origin, starts )[0];
+@end
+
+@find
+self thread graveyard_hind_strafe_path( startcurrent, resumepath, level.player );
+@with
+self thread graveyard_hind_strafe_path( startcurrent, resumepath, maps\_coop_scoutsniper::hind_target() );
+@end
+
+@find
+dist = distance( level.player.origin, self.origin );
+@with
+dist = distance( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin );
+@end
+
+@find
+while( distancesquared( level.player.origin, self.origin ) > dist2rd )
+@with
+while( distancesquared( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin ) > dist2rd )
+@end
+
+@find
+self thread chopper_ai_mode( level.player );
+@with
+self thread chopper_ai_mode( maps\_coop_scoutsniper::hind_target() );
+@end
+
+@find
+while( distancesquared( level.player.origin, self.origin ) > distsqrd )
+@with
+while( distancesquared( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin ) > distsqrd )
+@end
+
+@find all
+level.player._stealth.logic.spotted_list[ self.ai_number ] = 2;
+@with
+maps\_coop_scoutsniper::mark_spotted( self );
+@end
+
+@find
+if( other == level.player ) 
+@with
+if( isplayer( other ) ) 
+@end
+
+@find
+enemy_announce_spotted_bring_team( level.player.origin );
+@with
+enemy_announce_spotted_bring_team( other.origin );
+@end
+
+@find
+(eTarget == level.player)
+@with
+(isplayer( eTarget ))
+@end
+
+@find
+sighttracepassed( self.origin, level.player.origin + ( 0, 0, 150 ), false, self );
+@with
+sighttracepassed( self.origin, eTarget.origin + ( 0, 0, 150 ), false, self );
+@end
+
+@find
+while( distancesquared( self.origin, level.player.origin ) > distsqrd )
+@with
+while( distancesquared( self.origin, maps\_coop_scoutsniper::nearest_living( self.origin ).origin ) > distsqrd )
+@end
+
+@find all
+distance( level.player.origin, self.origin ) <= dist
+@with
+distance( maps\_coop_scoutsniper::nearest_living( self.origin ).origin, self.origin ) <= dist
+@end
+
+@find
+if( isdefined( other ) && other == level.player )
+@with
+if( isdefined( other ) && isplayer( other ) )
+@end
+
+@find
+while(  issubstr( "stinger", level.player getcurrentweapon() ) )
+@with
+while( maps\_coop_scoutsniper::any_player_stinger() )
+@end
+
+@find
+level.player setplayerangles( nodes[i].angles );
+@with
+level.player setplayerangles( nodes[i].angles );
+			maps\_coop_common::partners_beside_player1();
 @end

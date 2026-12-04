@@ -1,0 +1,17 @@
+# All Ghillied Up for two, the graveyard Hind, partner side (see ss_hind_host.txt): stands in the open.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start graveyard
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_stealth_hind 1 160000
+wait 3000
+screenshotJPEG
+wait 5000
+quit
