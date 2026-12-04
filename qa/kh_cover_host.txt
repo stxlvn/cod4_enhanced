@@ -1,9 +1,9 @@
 # Killhouse's penetration step for two (maps/_coop_killhouse.gsc lane2_cover_raise; cod4_enhanced issue 1: player 2's
 # targets had no plywood), pair, host side (partner: kh_cover_partner.txt). Gaz's range as kh_pen_host.txt; at the
-# penetration step a wall of crates rises in front of station two's targets (coop_qa_lane2cover up): frames from both
-# stations; player 2 aims at each of the three targets (QA aimlane2) and fires a short burst through the crates: the
-# hit must count (coop_qa_lane2hit, the crates are not solid); then the automatic hits finish the step and the crates go
-# down (coop_qa_lane2cover down).
+# penetration step a copy of station one's plywood sheet rises in front of station two's targets (coop_qa_lane2cover up):
+# frames from both stations; player 2 aims at each of the three targets (QA aimlane2) and fires a short burst through the
+# sheet: the hit must count (coop_qa_lane2hit; the copy is the same brush model, wood); then the automatic hits finish the
+# step and the copy goes down (coop_qa_lane2cover down).
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1

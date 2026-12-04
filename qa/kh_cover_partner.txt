@@ -1,5 +1,5 @@
-# Killhouse's penetration step for two, pair, partner side (see kh_cover_host.txt): a frame of the crates from station two,
-# a short burst at each of its three targets through them.
+# Killhouse's penetration step for two, pair, partner side (see kh_cover_host.txt): a frame of the sheet from station two,
+# a short burst at each of its three targets through it.
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1

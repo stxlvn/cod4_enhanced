@@ -1199,6 +1199,67 @@ namespace Components
 		return false;
 	}
 
+	// script method <brush model entity> coopclonebrushmodel( origin, angles ): a new script_brushmodel entity on the same brush model
+	// (the BSP's submodel: its look, its collision and surface types, so bullets go through wood as through the original) at
+	// origin / angles; returns it. A script cannot spawn one: script_brushmodel is a map-only class (KisakCOD g_spawn.cpp
+	// s_bspOnlySpawns). As GScr_Spawn 0x4C94C0 does it: G_Spawn 0x4EFCF0, the class name (the source's script string, one more
+	// reference as Scr_SetString), the origin, then the class's spawn function, SP_script_brushmodel 0x4DC870 (SV_SetBrushModel
+	// on s.index, InitScriptMover, link), and the entity to the script: Scr_GetEntityId 0x550C70 (number on the stack, class 0 in
+	// EAX), Scr_AddObject 0x558C80 (id in EAX). Both PCs run it at the same tick (simulation): the same free entity on both.
+	// F.N.G.'s second station gets the level's own plywood sheet this way (cod4_enhanced issue 1).
+	void Coop::GScr_CloneBrushModel(Game::scr_entref_t entref)
+	{
+		static_assert(offsetof(Game::gentity_s, classname) == 0x11C, "gentity_s.classname");
+		static_assert(offsetof(Game::gentity_s, r) + offsetof(Game::entityShared_t, currentOrigin) == 0xE0, "gentity_s.r.currentOrigin");
+		if (entref.classnum != 0 || entref.entnum >= 1024)
+			return;
+		auto* src = reinterpret_cast<Game::gentity_s*>(Entity(entref.entnum));
+		if (!src->r.inuse || !src->r.bmodel)
+			return;
+		float origin[3] = {};
+		float angles[3] = {};
+		__asm
+		{
+			lea ecx, origin
+			xor eax, eax
+			mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
+			call edx
+			lea ecx, angles
+			mov eax, 1
+			mov edx, 0x558720
+			call edx
+		}
+		auto* ent = reinterpret_cast<Game::gentity_s*>(Utils::Hook::Call<void*()>(0x4EFCF0)()); // G_Spawn
+		const unsigned short classname = src->classname;
+		if (classname)
+			InterlockedIncrement(reinterpret_cast<volatile LONG*>(*reinterpret_cast<DWORD*>(0xFDBBC4) + classname * 0xC));
+		ent->classname = classname;
+		for (int k = 0; k < 3; k++)
+		{
+			ent->r.currentOrigin[k] = origin[k];
+			ent->r.currentAngles[k] = angles[k];
+		}
+		ent->s.index[0] = src->s.index[0];
+		ent->s.index[1] = src->s.index[1];
+		Utils::Hook::Call<void(Game::gentity_s*)>(0x4DC870)(ent); // SP_script_brushmodel
+		if (!ent->r.inuse)
+			return; // (it frees an entity whose brush model is not valid)
+		const unsigned short number = *reinterpret_cast<unsigned short*>(reinterpret_cast<std::uint8_t*>(ent) + 0x76);
+		Log("clonebrushmodel: entity %d on the brush model of entity %d at (%.0f %.0f %.0f)", number, entref.entnum, origin[0], origin[1],
+			origin[2]);
+		__asm
+		{
+			movzx eax, number
+			push eax
+			xor eax, eax
+			mov edx, 0x550C70 // Scr_GetEntityId( number on the stack, class in EAX ) -> id in EAX
+			call edx
+			add esp, 4
+			mov edx, 0x558C80 // Scr_AddObject( id in EAX )
+			call edx
+		}
+	}
+
 	// script function coopspotnear( center, yaw ) (registered in the constructor; inline asm cannot live in a lambda)
 	void Coop::GScr_SpotNear()
 	{
@@ -1651,6 +1712,7 @@ namespace Components
 		// point unless overSpawners), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
 		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
+		GSC::AddMethod("coopclonebrushmodel", GScr_CloneBrushModel, false);
 
 		// coopcheckpoint( tag ): a co-op checkpoint was committed (maps/_coop_saves.gsc committed(), after the autosave's commitSave
 		// on both PCs at the same tick): this PC's progress.txt of the session's playthrough (save\coop\<key>) names it (the save from

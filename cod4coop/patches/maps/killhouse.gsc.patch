@@ -39,12 +39,3 @@ level.player UploadTime( 19, final_time );
 if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )
 				level.player UploadTime( 19, final_time );
 @end
-
-# a cover for station two's targets in the penetration step (maps/_coop_killhouse.gsc): its model is precached while the
-# level loads (patches apply in a session only)
-@find
-precacheMenu("select_difficulty");
-@with
-precacheMenu("select_difficulty");
-	maps\_coop_killhouse::cover_precache();
-@end

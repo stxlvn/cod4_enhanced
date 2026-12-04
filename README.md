@@ -42,8 +42,8 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while the partner's head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:
-  - F.N.G. (killhouse): Gaz's range for two stations (in the penetration step the second station's targets stand behind a wall
-    of wooden crates: the map has one plywood sheet), the knife on your own watermelon, the course by turns.
+  - F.N.G. (killhouse): Gaz's range for two stations (in the penetration step a copy of the level's own plywood sheet covers the
+    second station's targets: the map has one sheet), the knife on your own watermelon, the course by turns.
   - Crew Expendable (cargoship): either player opens the container, the explosion knocks both down, the slow run, the jump to
     the helicopter in either order, the fast-rope with both players.
   - The Coup: the partner is a captive too and watches the host's camera for the whole level (native spectate).

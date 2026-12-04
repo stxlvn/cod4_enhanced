@@ -87,5 +87,6 @@ namespace Components
 		static void BotThink();
 		static bool FindSpotNear(const float* center, float yawDeg, float* out, bool overSpawners = false);
 		static void GScr_SpotNear();
+		static void GScr_CloneBrushModel(Game::scr_entref_t entref);
 	};
 }
