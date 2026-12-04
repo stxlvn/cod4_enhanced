@@ -47,8 +47,8 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   - Crew Expendable (cargoship): either player opens the container, the explosion knocks both down, the slow run, the jump to
     the helicopter in either order, the fast-rope with both players.
   - The Coup: the partner is a captive too and watches the host's camera for the whole level (native spectate).
-  - Death from Above (ac130): two gunners, each on their own gun (a gun the other player uses cannot be taken), own HUD, FOV and
-    thermal.
+  - Death from Above (ac130): two gunners, each on their own gun (a gun the other player uses cannot be taken), own HUD, FOV,
+    thermal and the 105 mm shell's dark flash; kills of either gunner count, and the radio's lines answer either gunner's view.
   - Stealth (Blackout, All Ghillied Up, Ultimatum): the enemies detect each player by that player's own stance, movement and distance.
   - The attack-dog takedown for both players (each with their own first-person scene and melee window).
   - Charlie Don't Surf: the partner rides player 1's Blackhawk in the intro and ropes down the same rope after player 1.

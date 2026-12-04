@@ -99,3 +99,16 @@ attacker == level.player
 @with
 isplayer( attacker )
 @end
+
+# the context lines (an enemy in the 105's sight, an enemy vehicle in view) on either gunner's view (maps/_coop_ac130.gsc)
+@find
+if ( within_fov( level.player getEye(), level.player getPlayerAngles(), enemies[ i ].origin, level.cosine[ "5" ] ) )
+@with
+if ( maps\_coop_ac130::any_gunner_sees( enemies[ i ].origin, level.cosine[ "5" ] ) )
+@end
+
+@find
+while( !within_fov( level.player getEye(), level.player getPlayerAngles(), vehicle.origin, level.cosine[ "45" ] ) )
+@with
+while( !maps\_coop_ac130::any_gunner_sees( vehicle.origin, level.cosine[ "45" ] ) )
+@end

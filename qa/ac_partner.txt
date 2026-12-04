@@ -33,6 +33,9 @@ waitdvar coop_ac_fired0 ac130_25mm 160000
 wait 150
 -attack
 waitdvar coop_ac_fired1 ac130_105mm 6000
+waitdvar coop_qa_acdark1 on 15000
+wait 250
+screenshotJPEG
 wait 2000
 coop_status
 wait 6000

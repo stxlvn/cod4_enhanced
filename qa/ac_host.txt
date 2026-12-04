@@ -1,6 +1,7 @@
 # AC-130 co-op pair (host side; partner: ac_partner.txt): each switches with his own real key command (weapnext, through the
 # frames for the partner), so the gun skip, cg_fov, thermal and HUD are checked on each PC; both fire after clearance. The
-# state hash must stay equal.
+# partner's 105 mm shell darkens the partner's screen only (coop_qa_acdark1 on: a frame of each; coop_qa_acdark0 stays
+# unset). The state hash must stay equal.
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 coop_host ac130
@@ -26,6 +27,10 @@ wait 150
 -attack
 waitdvar coop_ac_fired0 ac130_25mm 6000
 waitdvar coop_ac_fired1 ac130_105mm 20000
+waitdvar coop_qa_acdark1 on 15000
+wait 250
+screenshotJPEG
+logdvar coop_qa_acdark0
 wait 2000
 coop_status
 wait 3000

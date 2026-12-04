@@ -4,8 +4,9 @@
 // a gun in use cannot be taken.
 // Each player's own: his gun, ammo and reload, field of view (cg_fov set on his PC only), crosshair overlay, gun list and thermal
 // text on his own HUD (player coophudnext), thermal white / black hot (vision set on his PC only), the red X before clearance,
-// the shell shock. Shared as in the game: the radio, the plane, the text blocks, timer and coordinates, earthquakes (both sit in
-// the same plane), the 105's dark flash.
+// the shell shock, the 105's dark flash when its shell lands (the game's is one HUD element on every screen). Shared as in the
+// game: the radio, the plane, the text blocks, timer and coordinates, earthquakes (both sit in the same plane). The context
+// lines that wait for an enemy or a vehicle in sight take either gunner's view (the game took level.player's).
 // Started by text patches of maps\_ac130 (CoopScripts.cpp): each function there that is one player's hands over to the one here
 // when two players play the mission (not in the end credits, which reuse the level). All of it is simulation (both PCs run it
 // alike); only coopsetsaveddvar / coopvisionlocal act on one PC, and they change nothing the simulation reads.
@@ -371,12 +372,59 @@ coop_shot_fired_loop()
 		self waittill( "projectile_impact", weaponName, position, radius );
 		thread maps\_ac130::shotFiredFriendlyProximity( weaponName, position );
 		if ( issubstr( tolower( weaponName ), "105" ) )
-			thread maps\_ac130::shotFiredDarkScreenOverlay();
+			self thread coop_dark_flash();
 		thread maps\_ac130::shotFiredBadPlace( position, weaponName );
 		if ( getdvar( "ac130_ragdoll_deaths" ) == "1" )
 			thread maps\_ac130::shotFiredPhysicsSphere( position, weaponName );
 		wait 0.05;
 	}
+}
+
+// _ac130::shotFiredDarkScreenOverlay for the gunner whose 105 mm shell landed: the same fade, on that gunner's screen only
+coop_dark_flash()
+{
+	self notify( "coop_dark_flash" );
+	self endon( "coop_dark_flash" );
+	if ( !isdefined( self.coop_dark ) )
+	{
+		self coophudnext();
+		h = newHudElem();
+		h.x = 0;
+		h.y = 0;
+		h.alignX = "left";
+		h.alignY = "top";
+		h.horzAlign = "fullscreen";
+		h.vertAlign = "fullscreen";
+		h setshader( "black", 640, 480 );
+		h.sort = -10;
+		h.alpha = 0.0;
+		self.coop_dark = h;
+	}
+	h = self.coop_dark;
+	setdvar( "coop_qa_acdark" + self.coop_index, "on" ); // (QA)
+	h.alpha = 0.0;
+	h fadeOverTime( 0.2 );
+	h.alpha = 0.6;
+	wait 0.4;
+	h fadeOverTime( 0.8 );
+	h.alpha = 0.0;
+	wait 0.8;
+	setdvar( "coop_qa_acdark" + self.coop_index, "off" ); // (QA)
+}
+
+// _ac130's context lines: is origin within the cone (cosine) of either gunner's view (the game: level.player's)
+any_gunner_sees( origin, cosine )
+{
+	list = [];
+	list[ 0 ] = level.player;
+	if ( isdefined( level.players ) )
+		list = level.players;
+	for ( i = 0; i < list.size; i++ )
+	{
+		if ( within_fov( list[ i ] geteye(), list[ i ] getplayerangles(), origin, cosine ) )
+			return true;
+	}
+	return false;
 }
 
 // _ac130::ac130ShellShock
