@@ -1,0 +1,79 @@
+# Co-op patches of the game's maps/village_assault_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Safehouse for two (maps/_coop_village_assault.gsc): the Al-Asad capture waits for any player in the area, Price starts on
+# both players' look (8 s later on either one's), both are stripped, frozen and moved under the black screen (player 2 right
+# behind player 1), both frozen at the end
+@replace alasad_sequence_wait maps\_coop_village_assault::alasad_sequence_wait
+@replace removeWeaponFromPlayer maps\_coop_village_assault::removeWeaponFromPlayer
+
+@find
+level.price waittill_player_lookat( level.cosine[ "60" ] );
+@with
+level.price maps\_coop_village_assault::wait_price_seen();
+@end
+
+@find
+level.player NightVisionForceOff();
+@with
+maps\_coop_village_assault::players_night_vision_off();
+@end
+
+@find
+level.player freezeControls( true );
+	delete_dropped_weapons();
+	level.player takeAllWeapons();
+	movePlayerToLocation( struct.playerLocationSceneBTargetname );
+@with
+maps\_coop_village_assault::scene_b_players( struct.playerLocationSceneBTargetname );
+@end
+
+@find
+level.player freezeControls( false );
+@with
+maps\_coop_village_assault::players_freeze( false );
+@end
+
+@find
+level.player freezeControls( true );
+	thread goBlack( 60.0, 1.0, 0.5 );
+@with
+maps\_coop_village_assault::players_freeze( true );
+	thread goBlack( 60.0, 1.0, 0.5 );
+@end
+
+# developer start points (town, alasad_barn, alasad_house) move player 1: the others beside him
+@find
+level.player setPlayerAngles( ( 0, start.angles[ 1 ], 0 ) );
+@with
+level.player setPlayerAngles( ( 0, start.angles[ 1 ], 0 ) );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+# enemies sent after the player: the nearest standing one; the colour-hint trigger counts any player
+@find all
+self setgoalentity( level.player );
+@with
+self setgoalentity( maps\_coop_village_assault::nearest_player( self.origin ) );
+@end
+
+@find
+while( level.player isTouching( self ) )
+@with
+while( maps\_coop_village_assault::any_player_touching( self ) )
+@end
+
+# friendlies move on when no player sees them
+@find
+if ( within_fov( level.player.origin, level.player getPlayerAngles(), self.origin, level.cosine[ "60" ] ) )
+@with
+if ( maps\_coop_village_assault::any_player_fov( self.origin, level.cosine[ "60" ] ) )
+@end
+
+# a BMP's final explosion hurts every player near it (any player's shots on the friendly chopper and the BMPs count already:
+# CoopScripts.cpp's attacker != level.player rule)
+@find
+if ( distancesquared( self.origin, level.player.origin ) <= ( 256 * 256 ) )
+		level.player dodamage( level.player.health / 3, ( 0, 0, 0 ) );
+@with
+maps\_coop_village_assault::bmp_blast_players( self.origin );
+@end

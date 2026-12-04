@@ -1,0 +1,95 @@
+# Safehouse for two, the Al-Asad capture, pair, host side (partner: va_alasad_partner.txt), start "alasad_barn"
+# (maps/_coop_village_assault.gsc). Only player 2 goes into the barn's area (coop_qa_alasadarea "in ...") and to the start
+# trigger; only he looks at Price, player 1 looks away: Price starts 8 s after he is ready, on player 2's look
+# (coop_qa_priceseen "1/2 8xxx"). Under the black screen both are stripped and moved: player 2 behind player 1
+# (coop_qa_sceneb "<distance> behind ..."), frames of both views of the interrogation; the end for both.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alasad_barn
+coop_host village_assault
+waitlevel 3000
+god
+logdvar coop_qa_start
+coopqaset coop_qa_cmd flagwatch 0 alasad_sequence_started
+wait 300
+coopqaset coop_qa_cmd killaxis 0
+wait 2000
+logdvar coop_qa_alasadarea
+coopqaset coop_qa_cmd tpent 1 alasad_barn_area
+wait 3000
+logdvar coop_qa_alasadarea
+coopqaset coop_qa_cmd tpent 1 alasad_barn_trigger
+wait 500
+# (the start trigger with player 2 as its activator: put under its centre he was not inside it, run va1)
+coopqaset coop_qa_va firetrig 1 alasad_barn_trigger
+wait 500
+# (and by Price, in his sight: under the trigger a wall stood between them, run va2)
+waitdvar coop_qa_priceseen wait 60000
+coopqaset coop_qa_va away 0
+wait 400
+coopqaset coop_qa_va nearprice 1
+wait 500
+# (12 s: Price waits 8 s for player 1's look; a longer loop turned player 1 away after the black screen's move, run va4)
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+coopqaset coop_qa_va lookprice 1
+wait 400
+coopqaset coop_qa_va away 0
+wait 600
+logdvar coop_qa_priceseen
+logdvar coop_f_alasad_sequence_started
+waitdvar coop_f_alasad_sequence_started 1 60000
+logdvar coop_qa_priceseen
+wait 1000
+screenshotJPEG
+wait 22000
+logdvar coop_qa_sceneb
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 60000
+coop_status
+quit

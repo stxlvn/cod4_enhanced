@@ -565,7 +565,9 @@ body_follow( index )
 		// the player's weapon in the body's hand
 		weapon = self getcurrentweapon();
 		want_gun = "";
-		if ( isdefined( weapon ) && weapon != "none" && self.health > 0 )
+		// (hasweapon: after takeAllWeapons the current weapon still names the last one; Safehouse's interrogation showed player 1's
+		// body with his rifle, run va4)
+		if ( isdefined( weapon ) && weapon != "none" && self.health > 0 && self hasweapon( weapon ) )
 			want_gun = getweaponmodel( weapon );
 		if ( want_gun != gun )
 		{

@@ -73,6 +73,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   - Aftermath: both wake up in the crashed Sea Knight; each player crawls, limps, stumbles and falls on his own (his own
     tilt, blur, shell shock, heartbeat), both see each other, and the radiation kills both at the same moment; no last stand
     on this map.
+  - Safehouse: the squad goes to Al-Asad's door while either player is in the area; Price starts once both look at him (or
+    8 s later on either one's look); under the black screen both lose their weapons and are moved, the second one right
+    behind the first, facing the chair; enemies chase the nearer player.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
 - **Engine fixes for two players**: player 2 fires triggers, the actor pool keeps room for the second player's sentient,

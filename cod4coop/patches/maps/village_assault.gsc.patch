@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/village_assault.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# (QA steps of the Al-Asad scenes, maps/_coop_village_assault.gsc qa_va: idle unless a test sets coop_qa_va)
+@find
+maps\_load::main();
+@with
+maps\_load::main();
+	level thread maps\_coop_village_assault::qa_va();
+@end

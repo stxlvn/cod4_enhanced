@@ -1,0 +1,21 @@
+# Safehouse for two, the Al-Asad capture, partner side (see va_alasad_host.txt): goes where he is put, looks where he is turned.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alasad_barn
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_f_alasad_sequence_started 1 200000
+wait 5000
+screenshotJPEG
+wait 22000
+screenshotJPEG
+wait 6000
+screenshotJPEG
+wait 65000
+quit
