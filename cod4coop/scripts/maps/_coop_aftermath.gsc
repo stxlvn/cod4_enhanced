@@ -13,8 +13,6 @@
 // - no last stand on this map (Coop.cpp NoDownsLevel);
 // - the players see each other: their bodies take the look of the level's dead marines (there is no living ally to copy).
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -109,8 +107,8 @@ adjust_angles( stumble_angles )
 	fv = anglestoforward( self.angles );
 	rva = ( rv[ 0 ], 0, rv[ 1 ] * -1 );
 	fva = ( fv[ 0 ], 0, fv[ 1 ] * -1 );
-	angles = vector_multiply( rva, pa );
-	angles = angles + vector_multiply( fva, ra );
+	angles = maps\_utility::vector_multiply( rva, pa );
+	angles = angles + maps\_utility::vector_multiply( fva, ra );
 	return angles + ( 0, stumble_angles[ 1 ], 0 );
 }
 
@@ -189,7 +187,7 @@ restart_player_slowview()
 // him, the others on a free spot 48-64 units from him; the breathing on each one's PC (player 1's as in the game)
 player_wakeup()
 {
-	set_vision_set( "aftermath_glow", 0 );
+	maps\_utility::set_vision_set( "aftermath_glow", 0 );
 	list = players();
 	for ( i = 0; i < list.size; i++ )
 	{
@@ -231,14 +229,14 @@ player_wakeup()
 	wait 7;
 
 	partners_local_sound( "sprint_gasp" );
-	level.player play_sound_on_entity( "sprint_gasp" );
+	level.player maps\_utility::play_sound_on_entity( "sprint_gasp" );
 	wait .5;
 	for ( i = 0; i < list.size; i++ )
 		list[ i ] thread recover_player();
 	partners_local_sound( "breathing_hurt_start" );
-	level.player play_sound_on_entity( "breathing_hurt_start" );
+	level.player maps\_utility::play_sound_on_entity( "breathing_hurt_start" );
 	partners_local_sound( "breathing_better" );
-	level.player thread play_sound_on_entity( "breathing_better" );
+	level.player thread maps\_utility::play_sound_on_entity( "breathing_better" );
 
 	setsaveddvar( "cg_footsteps", 0 );
 	for ( i = 0; i < list.size; i++ )
@@ -247,8 +245,8 @@ player_wakeup()
 	for ( i = 0; i < list.size; i++ )
 		list[ i ] allowcrouch( true );
 
-	flag_set( "awake" );
-	set_vision_set( "aftermath", 10 );
+	common_scripts\utility::flag_set( "awake" );
+	maps\_utility::set_vision_set( "aftermath", 10 );
 	wait 10;
 	for ( i = 0; i < list.size; i++ )
 		list[ i ] allowstand( true );
@@ -321,7 +319,7 @@ recover_player()
 player_stumble( stumble_angles, stumble_time, recover_time, no_notify )
 {
 	self endon( "coop_stop_stumble" );
-	if ( flag( "collapse" ) )
+	if ( common_scripts\utility::flag( "collapse" ) )
 		return;
 	ent = self.coop_ground;
 	stumble_angles = self adjust_angles( stumble_angles );
@@ -363,7 +361,7 @@ player_limp()
 		r = randomfloatrange( 3, 7 );
 		y = randomfloatrange( -8, -2 );
 		stumble_angles = ( p, y, r );
-		stumble_angles = vector_multiply( stumble_angles, speed_multiplier );
+		stumble_angles = maps\_utility::vector_multiply( stumble_angles, speed_multiplier );
 		stumble_time = randomfloatrange( .35, .45 );
 		recover_time = randomfloatrange( .65, .8 );
 		self.coop_qa_stumbles++;
@@ -458,7 +456,7 @@ player_fall()
 	setdvar( "coop_qa_fall" + self getentitynumber(), self.coop_qa_falls ); // (QA)
 
 	self setstance( "prone" );
-	self thread play_sound_on_entity( "bodyfall_gravel_large" );
+	self thread maps\_utility::play_sound_on_entity( "bodyfall_gravel_large" );
 	self thread player_stumble( ( 20, 10, 30 ), .2, 1.5, true );
 	wait .2;
 	self coopvisionlocal( "aftermath_pain", 0 );
@@ -470,11 +468,11 @@ player_fall()
 	self notify( "coop_slowview", 3.5 );
 	wait 1.5;
 	self thread recover_player();
-	self play_sound_in_space( "sprint_gasp" );
-	self play_sound_in_space( "breathing_hurt_start" );
-	self play_sound_in_space( "breathing_better" );
+	self maps\_utility::play_sound_in_space( "sprint_gasp" );
+	self maps\_utility::play_sound_in_space( "breathing_hurt_start" );
+	self maps\_utility::play_sound_in_space( "breathing_better" );
 	self coopvisionlocal( "aftermath", 5 );
-	self play_sound_on_entity( "breathing_better" );
+	self maps\_utility::play_sound_on_entity( "breathing_better" );
 
 	self.coop_falling = false;
 	fall_flag();
@@ -491,11 +489,11 @@ fall_flag()
 	{
 		if ( list[ i ].coop_falling )
 		{
-			flag_set( "fall" );
+			common_scripts\utility::flag_set( "fall" );
 			return;
 		}
 	}
-	flag_clear( "fall" );
+	common_scripts\utility::flag_clear( "fall" );
 }
 
 // aftermath.gsc building_collapse (@replace): when any player looks at the building and nobody is falling; both views tilt
@@ -506,19 +504,19 @@ building_collapse()
 	fov = cos( 45 );
 	while ( !any_player_fov( center_ent.origin + ( 0, 0, -1000 ), fov ) )
 		wait 0.05;
-	flag_waitopen( "fall" );
+	common_scripts\utility::flag_waitopen( "fall" );
 
-	flag_set( "collapse" );
+	common_scripts\utility::flag_set( "collapse" );
 	list = players();
 	for ( i = 0; i < list.size; i++ )
 		list[ i ] notify( "coop_stop_stumble" );
-	thread play_sound_in_space( "exp_building_collapse_dist", level.player.origin );
+	thread maps\_utility::play_sound_in_space( "exp_building_collapse_dist", level.player.origin );
 
 	building = getentarray( center_ent.target, "targetname" );
-	array_thread( building, maps\aftermath::collapse, center_ent );
+	common_scripts\utility::array_thread( building, maps\aftermath::collapse, center_ent );
 	center_ent moveto( center_ent.origin + ( 0, 0, -3000 ), 7, 4, 0 );
 	wait 0.5;
-	exploder( 1 );
+	maps\_utility::exploder( 1 );
 	setdvar( "coop_qa_collapse", gettime() ); // (QA)
 
 	for ( i = 0; i < list.size; i++ )
@@ -532,8 +530,8 @@ building_collapse()
 		list[ i ].coop_ground rotateto( ( 0, 0, 0 ), 3, 1.5, 1.5 );
 	wait 2;
 
-	flag_clear( "collapse" );
-	flag_set( "collapse_done" );
+	common_scripts\utility::flag_clear( "collapse" );
+	common_scripts\utility::flag_set( "collapse_done" );
 	for ( i = 0; i < list.size; i++ )
 		list[ i ] notify( "coop_recovered" );
 	level notify( "recovered" );
@@ -545,7 +543,7 @@ any_player_fov( org, fov )
 	for ( i = 0; i < list.size; i++ )
 	{
 		p = list[ i ];
-		if ( isalive( p ) && within_fov( p.origin, p getplayerangles(), org, fov ) )
+		if ( isalive( p ) && maps\_utility::within_fov( p.origin, p getplayerangles(), org, fov ) )
 			return true;
 	}
 	return false;
@@ -554,7 +552,7 @@ any_player_fov( org, fov )
 // aftermath.gsc radiation_death (@replace): the game's death on every player at the same moment, then the end
 radiation_death()
 {
-	flag_wait( "radiation_death" );
+	common_scripts\utility::flag_wait( "radiation_death" );
 	level notify( "dying" );
 	setdvar( "coop_qa_rdeath", gettime() ); // (QA)
 	thread maps\aftermath::hud_hide();
@@ -565,12 +563,12 @@ radiation_death()
 		p = list[ i ];
 		p setstance( "prone" );
 		p freezeControls( true );
-		p thread play_sound_on_entity( "bodyfall_gravel_large" );
+		p thread maps\_utility::play_sound_on_entity( "bodyfall_gravel_large" );
 		p thread player_stumble( ( 20, 10, 30 ), .2, 1.5 );
 	}
 	wait .2;
-	set_vision_set( "aftermath_pain", 0 );
-	level.player waittill_notify_or_timeout( "coop_recovered", 4 );
+	maps\_utility::set_vision_set( "aftermath_pain", 0 );
+	level.player maps\_utility::waittill_notify_or_timeout( "coop_recovered", 4 );
 	stances = "";
 	for ( i = 0; i < list.size; i++ )
 		stances = stances + "p" + i + " " + list[ i ] getstance() + " ";
@@ -586,7 +584,7 @@ radiation_death()
 		p.coop_ground rotateto( angles, 6, 3, 1 );
 	}
 	wait 3;
-	set_vision_set( "aftermath_glow", 6 );
+	maps\_utility::set_vision_set( "aftermath_glow", 6 );
 	wait 3;
 	level notify( "stop_heart" );
 	wait 2;
@@ -600,5 +598,5 @@ radiation_death()
 	black_overlay.alpha = 1;
 	wait 2;
 	SetSavedDvar( "hud_showStance", 0 );
-	nextmission();
+	maps\_utility::nextmission();
 }

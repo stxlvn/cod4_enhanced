@@ -17,8 +17,6 @@
 //   dash sniper (absent when either player has a silenced weapon with ammo), the memory sound on every player's PC;
 // - the field's "left behind" fail only when both players are left behind (the "come on" nag when either lags).
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -154,8 +152,8 @@ field_waittill_player_passed_guards()
 	{
 		angles = ( 0, 225, 0 );
 		vec = anglestoforward( angles );
-		ai = get_living_ai_array( "field_guard", "script_noteworthy" );
-		ai = array_combine( ai, get_living_ai_array( "field_guard2", "script_noteworthy" ) );
+		ai = maps\_utility::get_living_ai_array( "field_guard", "script_noteworthy" );
+		ai = maps\_utility::array_combine( ai, maps\_utility::get_living_ai_array( "field_guard2", "script_noteworthy" ) );
 		stop = true;
 		list = players();
 		for ( k = 0; k < list.size; k++ )
@@ -294,10 +292,10 @@ cargo_insane_handle_use()
 	{
 		while ( !all_prone() )
 			wait .05;
-		self trigger_off();
+		self common_scripts\utility::trigger_off();
 		while ( all_prone() )
 			wait .05;
-		self trigger_on();
+		self common_scripts\utility::trigger_on();
 	}
 }
 
@@ -319,10 +317,10 @@ all_prone()
 // detection ranges only while every living player is within 160 (the game: player 1's distance for both)
 dash_fake_easy_mode()
 {
-	if ( flag( "_stealth_spotted" ) )
+	if ( common_scripts\utility::flag( "_stealth_spotted" ) )
 		return;
 	level endon( "_stealth_spotted" );
-	if ( flag( "dash_sniper" ) )
+	if ( common_scripts\utility::flag( "dash_sniper" ) )
 		return;
 	level endon( "dash_sniper" );
 
@@ -428,7 +426,7 @@ any_player_stinger()
 // set it on player 1's grenade key (notifyOnCommand, a key of this PC); here on each player's thrown grenade
 player_grenade_check()
 {
-	flag_init( "player_threw_nade" );
+	common_scripts\utility::flag_init( "player_threw_nade" );
 	level.player_nades = 0;
 	list = players();
 	for ( i = 0; i < list.size; i++ )
@@ -441,7 +439,7 @@ grenade_watch()
 	for ( ;; )
 	{
 		self waittill( "grenade_fire", grenade );
-		flag_set( "player_threw_nade" );
+		common_scripts\utility::flag_set( "player_threw_nade" );
 		thread maps\scoutsniper_code::player_grenade_check2( grenade );
 	}
 }
@@ -500,7 +498,7 @@ end_wait_all()
 
 // coop_qa_ss "<command> <player> [args]": "toprice <n> [dist]" player n on a free spot near Price (dist: put him that far
 // behind Price instead); "away <n> <dist>" player n dist units from Price, on a free spot near that point; "prone <n>";
-// "firetrig <n> <targetname>" that trigger fires with player n as its activator
+// "firetrig <n> <targetname>" that trigger fires with player n as its activator; "nearbmp <n>" by the field's first BMP
 qa_ss()
 {
 	setdvar( "coop_qa_ss", "" );
@@ -510,6 +508,7 @@ qa_ss()
 	setdvar( "coop_qa_bump", "" );
 	setdvar( "coop_qa_end", "" );
 	setdvar( "coop_qa_endbrought", "" );
+	setdvar( "coop_qa_bmptarget", "" );
 	for ( ;; )
 	{
 		wait 0.05;
@@ -526,6 +525,14 @@ qa_ss()
 			p setstance( "prone" );
 			continue;
 		}
+		if ( w[ 0 ] == "nearbmp" && isdefined( level.bmps ) && isdefined( level.bmps[ 0 ] ) )
+		{
+			spot = coopspotnear( level.bmps[ 0 ].origin, level.bmps[ 0 ].angles[ 1 ] );
+			if ( isdefined( spot ) )
+				p setorigin( spot );
+			setdvar( "coop_qa_sstp", "nearbmp " + int( distance( p.origin, level.bmps[ 0 ].origin ) ) );
+			continue;
+		}
 		if ( w[ 0 ] == "firetrig" && w.size >= 3 )
 		{
 			trig = getent( w[ 2 ], "targetname" );
@@ -535,10 +542,17 @@ qa_ss()
 		}
 		org = level.price.origin;
 		if ( w[ 0 ] == "away" && w.size >= 3 )
-			org = level.price.origin - vector_multiply( anglestoforward( ( 0, level.price.angles[ 1 ], 0 ) ), int( w[ 2 ] ) );
+			org = level.price.origin - maps\_utility::vector_multiply( anglestoforward( ( 0, level.price.angles[ 1 ], 0 ) ), int( w[ 2 ] ) );
 		spot = coopspotnear( org, level.price.angles[ 1 ] );
 		if ( isdefined( spot ) )
 			p setorigin( spot );
 		setdvar( "coop_qa_sstp", w[ 0 ] + " " + int( distance( p.origin, level.price.origin ) ) );
 	}
+}
+
+// QA: the BMP turret's player target (vehicle_turret_think) -> coop_qa_bmptarget; true
+qa_target( ent )
+{
+	setdvar( "coop_qa_bmptarget", ent getentitynumber() );
+	return true;
 }

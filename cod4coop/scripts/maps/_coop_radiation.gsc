@@ -7,14 +7,11 @@
 // Shared: the flag _radiation_poisoning (set while any player is poisoned: autosaves wait, MacMillan's warning plays) and
 // level.radiation_* / level.player_took_super_radiation_dose, which mirror player 1 for the level scripts that read them.
 
-#include maps\_hud_util;
-#include common_scripts\utility;
-#include maps\_utility;
 
 main()
 {
 	if ( !isdefined( level.flag[ "_radiation_poisoning" ] ) )
-		flag_init( "_radiation_poisoning" );
+		common_scripts\utility::flag_init( "_radiation_poisoning" );
 	precacheString( &"SCOUTSNIPER_MRHR" );
 	precacheString( &"SCRIPT_RADIATION_DEATH" );
 	precacheShellShock( "radiation_low" );
@@ -45,8 +42,8 @@ main()
 		p thread rad_blackout();
 	}
 
-	run_thread_on_targetname( "radiation", ::rad_trigger );
-	run_thread_on_targetname( "super_radiation", ::rad_super_trigger );
+	maps\_utility::run_thread_on_targetname( "radiation", ::rad_trigger );
+	maps\_utility::run_thread_on_targetname( "super_radiation", ::rad_super_trigger );
 	thread rad_flag();
 	thread maps\_radiation::first_radiation_dialogue();
 }
@@ -75,7 +72,7 @@ rad_track( trigger )
 	self.rad_triggers[ self.rad_triggers.size ] = trigger;
 	while ( isdefined( trigger ) && self istouching( trigger ) )
 		wait 0.05;
-	self.rad_triggers = array_remove( self.rad_triggers, trigger );
+	self.rad_triggers = maps\_utility::array_remove( self.rad_triggers, trigger );
 	self.rad_in[ key ] = undefined;
 }
 
@@ -288,9 +285,9 @@ rad_flag()
 				poisoned = true;
 		}
 		if ( poisoned )
-			flag_set( "_radiation_poisoning" );
+			common_scripts\utility::flag_set( "_radiation_poisoning" );
 		else
-			flag_clear( "_radiation_poisoning" );
+			common_scripts\utility::flag_clear( "_radiation_poisoning" );
 		wait 0.05;
 	}
 }

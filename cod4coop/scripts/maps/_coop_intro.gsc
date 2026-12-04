@@ -6,8 +6,6 @@
 // tag_origin down the same way at the same time, onto a free spot beside player 1's landing (coopspotnear: line of sight,
 // floor, room for a standing player), facing the same way. MW2 row "second rig beside".
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 flying_partners( origin, height, delay, angles )
 {
@@ -44,7 +42,7 @@ flying_partner( origin, height, delay, angles, index )
 	wait( 1.5 );
 	ent rotateto( ( ent.angles[ 0 ] - 89, ent.angles[ 1 ], 0 ), 0.5, 0.3, 0.2 );
 	wait( 0.5 );
-	flag_wait( "pullup_weapon" );
+	common_scripts\utility::flag_wait( "pullup_weapon" );
 	self enableweapons();
 	wait( 0.2 );
 	self unlink();

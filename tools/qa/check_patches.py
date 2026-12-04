@@ -268,6 +268,7 @@ def apply_patches(name, text, plist, problems):
 # ---- calls into the co-op scripts
 
 CALL = re.compile(r"maps\\(_coop\w*)::(\w+)")
+INCLUDE_LINE = re.compile(r"^[ \t]*#include[ \t]+([A-Za-z0-9_\\]+)", re.M | re.I)
 DEF = re.compile(r"^(\w+)\s*\(", re.M)
 
 
@@ -282,6 +283,11 @@ def check_calls(scripts_dir, patches, problems):
                 mod = os.path.splitext(n)[0].lower()
                 defined.setdefault(mod, set()).update(m.group(1).lower() for m in DEF.finditer(text))
                 sources.append((os.path.relpath(path, REPO).replace(os.sep, "/"), text))
+                # an #include costs the level's compile one script variable per function of the included file (maps\_utility:
+                # 467) until the scripts are linked; sniperescape ran out of them (QA 2026-12-04): write the calls in full
+                for m in INCLUDE_LINE.finditer(text):
+                    problems.append("%s: #include %s: call its functions by their full name instead "
+                                    "(tools/scripts/qualify_includes.py)" % (os.path.relpath(path, REPO).replace(os.sep, "/"), m.group(1)))
     for plist in patches.values():
         for p in plist:
             sources.append((p["where"], p["with"]))

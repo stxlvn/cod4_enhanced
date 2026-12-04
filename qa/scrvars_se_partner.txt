@@ -1,0 +1,10 @@
+# Script VM variable use of sniperescape in a co-op session, partner side.
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+coop_scrvars
+wait 3000
+quit

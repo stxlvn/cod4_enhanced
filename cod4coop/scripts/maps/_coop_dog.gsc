@@ -6,8 +6,6 @@
 // (coophudnext / coopsetsaveddvar). On the other PC his body plays the AI's attacked-by-dog animations (on the ground, then up or
 // down), also for player 1's game sequence. Started from text patches of animscripts\dog_combat and dog_init (CoopScripts.cpp).
 // All of it is simulation (both PCs alike); only the HUD bits act on one PC.
-#include common_scripts\utility;
-#include maps\_utility;
 
 #using_animtree( "dog" );
 
@@ -252,7 +250,7 @@ coop_dog_melee_death( p )
 						self notify( "melee_stop" );
 						self setflaggedanimknobrestart( "dog_death_anim", %german_shepherd_player_neck_snap, 1, 0.2, 1 );
 						self waittillmatch( "dog_death_anim", "dog_death" );
-						self thread play_sound_in_space( "dog_neckbreak", self gettagorigin( "tag_eye" ) );
+						self thread maps\_utility::play_sound_in_space( "dog_neckbreak", self gettagorigin( "tag_eye" ) );
 						self setcandamage( true );
 						self.a.nodeath = true;
 						dif = p.origin - self.origin;
@@ -379,7 +377,7 @@ coop_playerview_knockdown( dog )
 coop_playerview_check_interrupted()
 {
 	self endon( "pvd_melee_done" );
-	self.dog waittill_any( "death", "pain", "melee_stop" );
+	self.dog common_scripts\utility::waittill_any( "death", "pain", "melee_stop" );
 	p = self.coop_player;
 	if ( !isdefined( p.specialDeath ) && isAlive( p ) )
 	{
@@ -407,7 +405,7 @@ coop_playerview_end()
 			p thread coop_saved_notify();
 			self setflaggedanimrestart( "viewanim", %player_view_dog_knockdown_saved );
 		}
-		p delaythread( 3.0, ::coop_weapons_back );
+		p maps\_utility::delaythread( 3.0, ::coop_weapons_back );
 		self animscripts\shared::DoNoteTracks( "viewanim" );
 		p setcandamage( true );
 		p notify( "player_saved_from_dog" );

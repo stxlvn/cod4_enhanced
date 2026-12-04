@@ -18,8 +18,6 @@
 // - the final building's MGs, which now and then aim at the player until the IR beacon is planted: the nearest standing player;
 // - the tank briefing at the end starts once every player is at the tank; 30 s after the first, the others are put beside him.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -94,7 +92,7 @@ spawn_spare( spot, angles )
 	jav.angles = angles;
 	jav.coop_glow = true;
 	jav.coop_jav_id = 2;
-	jav thread add_jav_glow( "overpass_baddies_flee" );
+	jav thread maps\_utility::add_jav_glow( "overpass_baddies_flee" );
 	jav thread full_on_pickup();
 	level.coop_javweap2 = jav;
 }
@@ -226,7 +224,7 @@ qa_bog()
 			node = getnode( "friendly_javelin_node", "targetname" );
 			jav = spawn( "weapon_javelin", node.origin + anglestoforward( node.angles ) * 48 + ( 0, 0, 8 ), 1 );
 			jav.angles = ( 0, node.angles[ 1 ], 0 );
-			jav thread add_jav_glow( "overpass_baddies_flee" );
+			jav thread maps\_utility::add_jav_glow( "overpass_baddies_flee" );
 			level.javweap = jav;
 			jav second_javelin();
 			if ( !isdefined( level.javelin_helper ) )
@@ -385,7 +383,7 @@ dropped_javelin_objective( roof )
 			if ( !isdefined( weapons[ i ].coop_glow ) )
 			{
 				weapons[ i ].coop_glow = true;
-				weapons[ i ] thread add_jav_glow( "overpass_baddies_flee" );
+				weapons[ i ] thread maps\_utility::add_jav_glow( "overpass_baddies_flee" );
 			}
 		}
 		for ( i = 0; i < level.players.size; i++ )
@@ -418,7 +416,7 @@ shanty_run_drop_weapons()
 		self waittill( "trigger", other );
 		if ( !isalive( other ) )
 			continue;
-		other thread ignore_triggers( 1.0 );
+		other thread maps\_utility::ignore_triggers( 1.0 );
 		if ( !isplayer( other ) || isdefined( other.coop_shanty_done ) )
 			continue;
 		other.coop_shanty_done = true;
@@ -427,7 +425,7 @@ shanty_run_drop_weapons()
 		{
 			// the Javelins left on the ground go when the first player runs through, as in the game
 			removed = true;
-			array_thread( getentarray( "weapon_javelin", "classname" ), ::self_delete );
+			common_scripts\utility::array_thread( getentarray( "weapon_javelin", "classname" ), maps\_utility::self_delete );
 		}
 		other thread hand_in_javelin();
 	}
@@ -473,7 +471,7 @@ qa_has_javelin_wait()
 {
 	while ( !maps\bog_a_code::player_has_javelin() )
 		wait 0.05;
-	flag_set( "player_has_javelin" );
+	common_scripts\utility::flag_set( "player_has_javelin" );
 }
 
 // QA: keep this player's view on a target for a while (it moves)

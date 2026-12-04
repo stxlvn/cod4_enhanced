@@ -1,0 +1,8 @@
+# Script VM variable use of sniperescape in a co-op session (host side; partner: scrvars_se_partner.txt). Run with env
+# COD4COOP_SCRVARS=1: the log gets the free entries at every script load (the compile's low point) and after the load.
+set sv_allowCheats 1
+coop_host sniperescape
+waitlevel 3000
+coop_scrvars
+wait 500
+quit

@@ -1,7 +1,5 @@
 // Helpers shared by the co-op patches of many levels.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 // level.player playLocalSound( alias ) for every other player too. A local sound is an event in that player's playerState,
 // which only his own PC plays, so each PC hears it once. For radio and level-wide events (ac130 / bog_b playAliasOverRadio,
@@ -94,7 +92,7 @@ player_feet_from_view( player )
 	upvec = anglestoup( player getplayerangles() );
 	height = player getplayerviewheight();
 	player_eye = tagorigin + ( 0, 0, height );
-	player_eye_fake = tagorigin + vector_multiply( upvec, height );
+	player_eye_fake = tagorigin + maps\_utility::vector_multiply( upvec, height );
 	return tagorigin + ( player_eye - player_eye_fake );
 }
 
@@ -287,4 +285,20 @@ partners_beside_player1()
 		level.players[ i ] setplayerangles( angles );
 		setdvar( "coop_qa_start", int( distance( spot, level.player.origin ) ) ); // (QA)
 	}
+}
+
+// _helicopter_globals getEnemyTarget: every living player added to a target list (the game added level.player)
+add_players( list )
+{
+	if ( !isdefined( level.players ) )
+	{
+		list[ list.size ] = level.player;
+		return list;
+	}
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) )
+			list[ list.size ] = level.players[ i ];
+	}
+	return list;
 }

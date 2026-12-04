@@ -5,8 +5,6 @@
 // checks (every living player inside; after 30 s at the door / 60 s at the elevator a late one is brought beside Price).
 // kill_player_in_tubes killed only level.player: tubes_kill takes every player still in the tubes.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 tubes_kill( volume )
 {

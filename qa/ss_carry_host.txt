@@ -1,0 +1,31 @@
+# All Ghillied Up -> Sniper Escape for two, the weapons each player carries, pair, host side (partner: ss_carry_partner.txt),
+# start "end" (maps/_coop_loadout.gsc): player 2 is given an AK-47 and holds it; the hotel ends the mission; his weapons are
+# saved beside player 1's (coop_qa_carrysave1 "scoutsniper N ak47"); at Sniper Escape he gets his own back after the kit copy
+# (coop_qa_carry1 "scoutsniper N ak47"), not a copy of player 1's.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start end
+coop_host scoutsniper
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 level_complete
+waitlevel 8000
+coopqaset coop_qa_cmd give 1 ak47
+wait 2500
+coopqaset coop_qa_ss toprice 0
+wait 400
+coopqaset coop_qa_ss toprice 1
+wait 8000
+coopqaset coop_qa_ss toprice 0
+wait 400
+coopqaset coop_qa_ss toprice 1
+waitdvar coop_f_level_complete 1 90000
+wait 2000
+logdvar coop_qa_carrysave1
+wait 30000
+logdvar coop_qa_carry1
+logdvar coop_qa_kit
+coop_status
+wait 2000
+quit

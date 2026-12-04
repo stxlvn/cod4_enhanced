@@ -140,7 +140,7 @@ enemy_announce_spotted_bring_team( other.origin );
 @find
 (eTarget == level.player)
 @with
-(isplayer( eTarget ))
+(isplayer( eTarget ) && maps\_coop_scoutsniper::qa_target( eTarget ))
 @end
 
 @find

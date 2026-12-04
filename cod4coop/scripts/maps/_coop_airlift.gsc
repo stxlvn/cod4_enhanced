@@ -17,10 +17,6 @@
 // - the last take-off after the wounded pilot is put down waits for the other player in the cabin, at most 30 s, then he rides
 //   along anyway (seated).
 
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
-#include maps\jake_tools;
 
 coop_on()
 {
@@ -268,10 +264,10 @@ cobrapilot_think()
 {
 	self.useable = true;
 	self thread maps\airlift::cobrapilot_shoots_enemies();
-	level.crashnode thread anim_loop_solo( self, "wounded_cockpit_shoot", undefined, "stop_idle_pilot" );
+	level.crashnode thread maps\_anim::anim_loop_solo( self, "wounded_cockpit_shoot", undefined, "stop_idle_pilot" );
 
 	// pilot stops shooting and waves as a player approaches
-	flag_wait( "player_near_crash_site" );
+	common_scripts\utility::flag_wait( "player_near_crash_site" );
 	self.ignoreme = true;
 	self.grenadeawareness = 0;
 	self setthreatbiasgroup( "oblivious" );
@@ -298,7 +294,7 @@ cobrapilot_think()
 	level.coop_carrier = p;
 	setdvar( "coop_qa_carrier", p getentitynumber() ); // (QA)
 	p EnableInvulnerability();
-	flag_set( "pilot_taken_from_cockpit" );
+	common_scripts\utility::flag_set( "pilot_taken_from_cockpit" );
 	p allowprone( false );
 	p allowcrouch( false );
 	level.cobrapilot.useable = false;
@@ -310,14 +306,14 @@ cobrapilot_think()
 	p allowProne( false );
 	p allowsprint( false );
 	p allowjump( false );
-	level.ePlayerview = spawn_anim_model( "player_carry" );
+	level.ePlayerview = maps\_utility::spawn_anim_model( "player_carry" );
 	level.ePlayerview hide();
 	level.ePlayerview coopshowonlyto( p getentitynumber() );
-	level.crashnode anim_first_frame_solo( level.ePlayerview, "wounded_pullout" );
+	level.crashnode maps\_anim::anim_first_frame_solo( level.ePlayerview, "wounded_pullout" );
 	level.ePlayerview maps\_coop_common::lerp_view_to_tag( p, "tag_player", 0.5, 1, 35, 35, 45, 0 );
 	level.ePlayerview show();
-	level.crashnode thread anim_single_solo( level.ePlayerview, "wounded_pullout" );
-	level.crashnode anim_single_solo( self, "wounded_pullout" );
+	level.crashnode thread maps\_anim::anim_single_solo( level.ePlayerview, "wounded_pullout" );
+	level.crashnode maps\_anim::anim_single_solo( self, "wounded_pullout" );
 	level.ePlayerview delete();
 	p unlink();
 	self hide();
@@ -332,33 +328,33 @@ cobrapilot_think()
 // take-off
 nuke_flight()
 {
-	level.ePlayerview = spawn_anim_model( "player_carry" );
+	level.ePlayerview = maps\_utility::spawn_anim_model( "player_carry" );
 	level.ePlayerview hide();
 
 	// put the level.ePlayerview in the first frame so the tags are in the right place
 	arrayTemp = [];
 	arrayTemp[ 0 ] = level.ePlayerview;
-	anim_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
-	level.seaknight anim_first_frame_solo( level.ePlayerview, "wounded_putdown", "tag_detach" );
+	maps\_anim::anim_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
+	level.seaknight maps\_anim::anim_first_frame_solo( level.ePlayerview, "wounded_putdown", "tag_detach" );
 
 	if ( isdefined( level.cobrapilot ) )
 	{
 		if ( isdefined( level.cobrapilot.magic_bullet_shield ) )
-			level.cobrapilot stop_magic_bullet_shield();
+			level.cobrapilot maps\_utility::stop_magic_bullet_shield();
 		level.cobrapilot delete();
 	}
 	spawner = getent( "friendly_cobrapilot_2", "script_noteworthy" );
 	spawner.animname = "frnd";
 	arrayTemp = [];
 	arrayTemp[ 0 ] = spawner;
-	anim_spawner_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
-	level.cobrapilot = spawnDude( spawner, "stalingrad" );
+	maps\_anim::anim_spawner_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
+	level.cobrapilot = maps\jake_tools::spawnDude( spawner, "stalingrad" );
 	level.cobrapilot setcontents( 0 );
 	level.cobrapilot.ignoreme = true;
 	level.cobrapilot.grenadeawareness = 0;
 	level.cobrapilot setthreatbiasgroup( "oblivious" );
 	level.cobrapilot hide();
-	level.seaknight anim_first_frame_solo( level.cobrapilot, "wounded_putdown", "tag_detach" );
+	level.seaknight maps\_anim::anim_first_frame_solo( level.cobrapilot, "wounded_putdown", "tag_detach" );
 
 	// wait for the carrier to re-enter the Sea Knight
 	trig_pilot_putdown = getent( "trig_pilot_putdown", "targetname" );
@@ -372,12 +368,12 @@ nuke_flight()
 	}
 	setdvar( "coop_qa_carry", "putdown " + p getentitynumber() ); // (QA)
 
-	flag_set( "nuke_section_start" );
+	common_scripts\utility::flag_set( "nuke_section_start" );
 	thread maps\airlift::hud_hide( true );
 	thread maps\_utility::set_ambient( "amb_int_helicopter_intensity5" );
 
 	// place pilot and carrier
-	flag_set( "player_putting_down_pilot" );
+	common_scripts\utility::flag_set( "player_putting_down_pilot" );
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ] EnableInvulnerability();
 	level notify( "delete_pilots" );
@@ -388,8 +384,8 @@ nuke_flight()
 	level.cobrapilot show();
 	level.ePlayerview show();
 	p thread pilot_grunt();
-	level.seaknight thread anim_single_solo( level.ePlayerview, "wounded_putdown", "tag_detach", level.seaknight );
-	level.seaknight anim_single_solo( level.cobrapilot, "wounded_putdown", "tag_detach", level.seaknight );
+	level.seaknight thread maps\_anim::anim_single_solo( level.ePlayerview, "wounded_putdown", "tag_detach", level.seaknight );
+	level.seaknight maps\_anim::anim_single_solo( level.cobrapilot, "wounded_putdown", "tag_detach", level.seaknight );
 	level.ePlayerview hide();
 
 	// link the carrier to his place to see the nuke
@@ -400,42 +396,42 @@ nuke_flight()
 
 	wait 1;
 	if ( isdefined( level.cobrapilot.magic_bullet_shield ) )
-		level.cobrapilot stop_magic_bullet_shield();
+		level.cobrapilot maps\_utility::stop_magic_bullet_shield();
 	level.cobrapilot delete();
 
-	flag_set( "pilot_put_down_in_seaknight" );
+	common_scripts\utility::flag_set( "pilot_put_down_in_seaknight" );
 	final_boarding();
 
 	// nuke choppers
-	delaythread( 14, maps\_vehicle::create_vehicle_from_spawngroup_and_gopath, 36 );
+	maps\_utility::delaythread( 14, maps\_vehicle::create_vehicle_from_spawngroup_and_gopath, 36 );
 	wait 8;
 	level.seaknight setSpeed( 60 );
 	level.seaknight cleargoalyaw();
-	level.seaknight vehicle_liftoff();
-	level.seaknight vehicle_resumepath();
+	level.seaknight maps\_utility::vehicle_liftoff();
+	level.seaknight maps\_utility::vehicle_resumepath();
 	level.seaknight setmaxpitchroll( 25, 50 );
 	level.seaknight setAirResistance( 1 );
 	level.seaknight SetAcceleration( 5 );
 	level.seaknight SetJitterParams( ( 0, 0, 20 ), 0.5, 1.5 );
-	flag_set( "seaknight_leaving_cobrastreets" );
+	common_scripts\utility::flag_set( "seaknight_leaving_cobrastreets" );
 
-	delaythread( 1.5, maps\airlift::rpg_fake, "rpg_source_cobra_end" );
-	array_thread( level.fxCobrastreets, ::pauseEffect );
-	array_thread( level.fxSmoketown, ::pauseEffect );
-	array_thread( level.fxIntro, ::pauseEffect );
+	maps\_utility::delaythread( 1.5, maps\airlift::rpg_fake, "rpg_source_cobra_end" );
+	common_scripts\utility::array_thread( level.fxCobrastreets, maps\_utility::pauseEffect );
+	common_scripts\utility::array_thread( level.fxSmoketown, maps\_utility::pauseEffect );
+	common_scripts\utility::array_thread( level.fxIntro, maps\_utility::pauseEffect );
 
 	// kill off remaining AI
-	triggerActivate( "killspawner_cobra_end" );
-	thread autosave_by_name( "cobra_leave" );
+	maps\jake_tools::triggerActivate( "killspawner_cobra_end" );
+	thread maps\_utility::autosave_by_name( "cobra_leave" );
 	aAI_to_delete = getaiarray( "axis" );
-	thread AI_delete_when_out_of_sight( aAI_to_delete, 2048 );
+	thread maps\jake_tools::AI_delete_when_out_of_sight( aAI_to_delete, 2048 );
 }
 
 // cobrapilot_grunt on the carrier
 pilot_grunt()
 {
 	wait 1.5;
-	self thread play_sound_on_entity( level.scr_sound[ "airlift_fhp_pains" ] );
+	self thread maps\_utility::play_sound_on_entity( level.scr_sound[ "airlift_fhp_pains" ] );
 }
 
 // an escort's seat for the last flight: across the cabin from the carrier (his rig's tag mirrored over the cabin's middle line,
@@ -456,10 +452,10 @@ bench_ride( index )
 	if ( getdvar( "coop_qa_benchoff" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_benchoff" ), " " );
-		spot = base + vector_multiply( fwd, int( w[ 0 ] ) ) + vector_multiply( right, int( w[ 1 ] ) ) + ( 0, 0, int( w[ 2 ] ) );
+		spot = base + maps\_utility::vector_multiply( fwd, int( w[ 0 ] ) ) + maps\_utility::vector_multiply( right, int( w[ 1 ] ) ) + ( 0, 0, int( w[ 2 ] ) );
 	}
 	else
-		spot = bench_spot( base, right, index ) + vector_multiply( fwd, 56 );
+		spot = bench_spot( base, right, index ) + maps\_utility::vector_multiply( fwd, 56 );
 	anchor = spawn( "script_model", spot );
 	anchor setmodel( "tag_origin" );
 	anchor.angles = ( 0, baseAngles[ 1 ], 0 );
@@ -478,11 +474,11 @@ bench_spot( base, right, index )
 {
 	r = vectordot( base - level.seaknight.origin, right );
 	if ( r >= 16 || r <= -16 )
-		return base - vector_multiply( right, 2 * r + index * 8 );
+		return base - maps\_utility::vector_multiply( right, 2 * r + index * 8 );
 	side = 1;
 	if ( isdefined( level.coop_pilot_spot ) && vectordot( level.coop_pilot_spot - base, right ) > 0 )
 		side = -1;
-	return base + vector_multiply( right, side * ( 48 + index * 8 ) );
+	return base + maps\_utility::vector_multiply( right, side * ( 48 + index * 8 ) );
 }
 
 // nuke: from the blast on no player fires (the game: level.player only)
@@ -608,7 +604,7 @@ qa_airlift()
 			{
 				// closer along the line to him (an AI is usable within 72 units of the eye, KisakCOD player_use.cpp)
 				flat = ( spot[ 0 ] - level.cobrapilot.origin[ 0 ], spot[ 1 ] - level.cobrapilot.origin[ 1 ], 0 );
-				spot = level.cobrapilot.origin + vector_multiply( vectornormalize( flat ), int( w[ 2 ] ) );
+				spot = level.cobrapilot.origin + maps\_utility::vector_multiply( vectornormalize( flat ), int( w[ 2 ] ) );
 				spot = ( spot[ 0 ], spot[ 1 ], level.cobrapilot.origin[ 2 ] );
 			}
 			p setorigin( spot );
@@ -681,7 +677,7 @@ waittill_trigger_seaknight_gun()
 // airlift.gsc seaknight_player_mount_gun (@replace): the game's steps on the gunner, then the others ride in the cabin
 seaknight_player_mount_gun( lerp )
 {
-	flag_wait( "difficulty_initialized" );
+	common_scripts\utility::flag_wait( "difficulty_initialized" );
 	g = gunner();
 	thread maps\airlift::player_invulnerable_time_tweak();
 	level.mortarMaxInterval = 1;
@@ -722,7 +718,7 @@ seaknight_player_dismount_gun()
 	thread maps\airlift::seaknight_player_monitor();
 	level.seaknight thread maps\_vehicle::lights_on( "interior" );
 	level.onMark19 = false;
-	set_vision_set( "airlift_streets", 3 );
+	maps\_utility::set_vision_set( "airlift_streets", 3 );
 	thread maps\airlift::hud_hide( false );
 	level notify( "player_off_turret" );
 	level thread maps\airlift::overheat_disable();

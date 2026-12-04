@@ -17,9 +17,6 @@
 // (the best of four seats in QA frames). The take-off waits until every living player is aboard, at most 30 s after the first
 // (the late one is then seated), and comes at least the game's 10.5 s after the first boarding.
 
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
 
 coop_on()
 {
@@ -30,11 +27,11 @@ coop_on()
 rappel_all( trigger, node, rope, glow, rig )
 {
 	second = second_anchor( node );
-	rope2 = spawn_anim_model( "player_rope" );
-	second thread anim_first_frame_solo( rope2, "rappel_for_player" );
-	rig2 = spawn_anim_model( "player_rig" );
+	rope2 = maps\_utility::spawn_anim_model( "player_rope" );
+	second thread maps\_anim::anim_first_frame_solo( rope2, "rappel_for_player" );
+	rig2 = maps\_utility::spawn_anim_model( "player_rig" );
 	rig2 hide();
-	second anim_first_frame_solo( rig2, "rappel" );
+	second maps\_anim::anim_first_frame_solo( rig2, "rappel" );
 	anchors = [];
 	anchors[ 0 ] = node;
 	anchors[ 1 ] = second;
@@ -65,13 +62,13 @@ rappel_all( trigger, node, rope, glow, rig )
 // the level's steps at the first rope use
 first_use( glow )
 {
-	if ( flag( "player_rappels" ) )
+	if ( common_scripts\utility::flag( "player_rappels" ) )
 		return;
 	cliffhanger = getent( "cliffhanger", "targetname" );
 	if ( isdefined( cliffhanger ) )
 		cliffhanger delete();
 	glow hide();
-	flag_set( "player_rappels" );
+	common_scripts\utility::flag_set( "player_rappels" );
 }
 
 second_anchor( node )
@@ -104,8 +101,8 @@ rappel_one( anchor, rope, rig, index )
 	self allowcrouch( false );
 	self disableweapons();
 	rig maps\_coop_common::lerp_view_to_tag( self, "tag_player", 0.5, 0.9, 35, 35, 45, 0 );
-	anchor thread anim_single_solo( rig, "rappel" );
-	anchor thread anim_single_solo( rope, "rappel_for_player" );
+	anchor thread maps\_anim::anim_single_solo( rig, "rappel" );
+	anchor thread maps\_anim::anim_single_solo( rope, "rappel_for_player" );
 	anchor waittill( "rappel" );
 	self unlink();
 	rig delete();
@@ -114,14 +111,14 @@ rappel_one( anchor, rope, rig, index )
 	self allowcrouch( true );
 	self.ignoreme = false;
 	setdvar( "coop_rappel" + self getentitynumber(), "down" );
-	if ( !flag( "player_finishes_rappel" ) )
-		flag_set( "player_finishes_rappel" );
+	if ( !common_scripts\utility::flag( "player_finishes_rappel" ) )
+		common_scripts\utility::flag_set( "player_finishes_rappel" );
 }
 
 // a living player who has not hooked up 30 s after the first landed is hooked up on the free rope
 rappel_timeout( anchors, ropes, rigs )
 {
-	flag_wait( "player_finishes_rappel" );
+	common_scripts\utility::flag_wait( "player_finishes_rappel" );
 	for ( t = 0; t < 30; t += 0.25 )
 	{
 		if ( level.coop_rappel_used >= living_players() )
@@ -156,7 +153,7 @@ living_players()
 // the end of player_rappel_think: 15 s after the landing the unused machine gunner spawners go
 delete_mg_spawners()
 {
-	flag_wait( "player_finishes_rappel" );
+	common_scripts\utility::flag_wait( "player_finishes_rappel" );
 	wait 15;
 	spawners = getentarray( "mg_gunner", "script_noteworthy" );
 	for ( i = 0; i < spawners.size; i++ )
@@ -195,7 +192,7 @@ evac( blackhawk, model, trigger, node )
 		level.players[ i ] thread evac_watch( blackhawk, model, near );
 	thread evac_hint( near );
 
-	flag_wait( "player_gets_on_heli" );
+	common_scripts\utility::flag_wait( "player_gets_on_heli" );
 	trigger delete();
 	first = gettime();
 
@@ -203,8 +200,8 @@ evac( blackhawk, model, trigger, node )
 	guys[ guys.size ] = level.gaz;
 	guys[ guys.size ] = level.vip;
 	wait 2.5;
-	array_thread( guys, ::_linkto, blackhawk, "tag_detach" );
-	blackhawk thread anim_single( guys, "evac", "tag_detach" );
+	common_scripts\utility::array_thread( guys, maps\_utility::_linkto, blackhawk, "tag_detach" );
+	blackhawk thread maps\_anim::anim_single( guys, "evac", "tag_detach" );
 	wait 8;
 	// the take-off waits for every living player aboard, at most 30 s after the first boarding; then the late one is seated
 	while ( level.coop_evac < living_players() && gettime() - first < 30000 )
@@ -220,12 +217,12 @@ evac( blackhawk, model, trigger, node )
 	}
 	if ( gettime() - first < 10500 )
 		wait ( 10500 - ( gettime() - first ) ) / 1000;
-	flag_clear( "blackhawk_lands" );
+	common_scripts\utility::flag_clear( "blackhawk_lands" );
 	blackhawk notify( "stop_loop" ); // stop Price's loop
-	blackhawk thread anim_single_solo( level.price, "evac_flyaway", "tag_detach" );
+	blackhawk thread maps\_anim::anim_single_solo( level.price, "evac_flyaway", "tag_detach" );
 	node notify( "stop_loop" ); // stop the Blackhawk's idle
-	node thread anim_single_solo( blackhawk, "take_off" );
-	Objective_Complete( 8 );
+	node thread maps\_anim::anim_single_solo( blackhawk, "take_off" );
+	maps\_utility::Objective_Complete( 8 );
 }
 
 // the game's detect_player_mantle for this player: the jump key inside the trigger by the door
@@ -275,14 +272,14 @@ evac_board( heli, rig1 )
 	self.coop_evac = true;
 	index = level.coop_evac;
 	level.coop_evac++;
-	if ( !flag( "player_gets_on_heli" ) )
-		flag_set( "player_gets_on_heli" );
+	if ( !common_scripts\utility::flag( "player_gets_on_heli" ) )
+		common_scripts\utility::flag_set( "player_gets_on_heli" );
 	self allowcrouch( false );
 	self disableweapons();
 	if ( !index )
 	{
 		rig1 maps\_coop_common::lerp_view_to_tag_oldstyle( self, "tag_player", 0.5, 0.9, 90, 90, 90, 90 );
-		heli thread anim_single_solo( rig1, "player_evac", "tag_detach" );
+		heli thread maps\_anim::anim_single_solo( rig1, "player_evac", "tag_detach" );
 	}
 	else
 	{
@@ -300,12 +297,12 @@ evac_board( heli, rig1 )
 		anchor setmodel( "tag_origin" );
 		anchor.angles = angles;
 		anchor linkto( heli, "tag_detach" );
-		rig = spawn_anim_model( "player_rig" );
+		rig = maps\_utility::spawn_anim_model( "player_rig" );
 		rig hide();
-		anchor anim_first_frame_solo( rig, "player_evac", "tag_origin" );
+		anchor maps\_anim::anim_first_frame_solo( rig, "player_evac", "tag_origin" );
 		rig linkto( anchor, "tag_origin" );
 		rig maps\_coop_common::lerp_view_to_tag_oldstyle( self, "tag_player", 0.5, 0.9, 90, 90, 90, 90 );
-		anchor thread anim_single_solo( rig, "player_evac", "tag_origin" );
+		anchor thread maps\_anim::anim_single_solo( rig, "player_evac", "tag_origin" );
 	}
 	setdvar( "coop_evac" + self getentitynumber(), "aboard" + index );
 }

@@ -3,7 +3,6 @@
 // a script model dressed like a friendly soldier of this level, following its player every server frame with AI animations.
 // It is part of the simulation (both PCs run this script identically); the native side leaves a PC's own player's body
 // out of that PC's view (dvars coop_body0 / coop_body1 = entity numbers).
-#include maps\_utility;
 #using_animtree( "generic_human" );
 
 main()
@@ -112,6 +111,8 @@ loadout_mirror()
 		}
 	}
 	setdvar( "coop_qa_kit", list.size + " weapons, " + bad + " differ (" + detail + "), in hand " + current );
+	// a mission the weapons are carried into (sniperescape, launchfacility_a / _b): the others get their own back
+	maps\_coop_loadout::restore_partners();
 }
 
 // ---- Phase 4: a weapon in the other players' hands ----
@@ -414,7 +415,7 @@ down_draw_attention()
 {
 	self endon( "coop_revived" );
 	self endon( "damage" );
-	self waittill_notify_or_timeout( "weapon_fired", 4 );
+	self maps\_utility::waittill_notify_or_timeout( "weapon_fired", 4 );
 	self.ignoreme = false;
 	self.ignoreRandomBulletDamage = false;
 }
@@ -1301,7 +1302,7 @@ qa_commands()
 					target = ai[ k ];
 			}
 			if ( isdefined( mover ) && isdefined( target ) )
-				mover teleport( target.origin + vector_multiply( anglestoright( target.angles ), 40 ), target.angles );
+				mover teleport( target.origin + maps\_utility::vector_multiply( anglestoright( target.angles ), 40 ), target.angles );
 			continue;
 		}
 		if ( w[ 0 ] == "touchwatch" && w.size >= 3 )
@@ -1387,7 +1388,7 @@ qa_commands()
 			{
 				p = level.players[ int( w[ 1 ] ) ];
 				fwd = anglestoforward( ( 0, best.angles[ 1 ], 0 ) );
-				p setorigin( best.origin + vector_multiply( fwd, int( w[ 2 ] ) ) + ( 0, 0, int( w[ 3 ] ) ) );
+				p setorigin( best.origin + maps\_utility::vector_multiply( fwd, int( w[ 2 ] ) ) + ( 0, 0, int( w[ 3 ] ) ) );
 				p setplayerangles( ( 0, best.angles[ 1 ] + 180, 0 ) );
 				setdvar( "coop_qa_nearenemy", best getentitynumber() + " at " + best.origin );
 			}
@@ -1435,7 +1436,7 @@ qa_commands()
 			m = level.players[ int( w[ 2 ] ) ];
 			yaw = int( w[ 4 ] );
 			p unlink();
-			p setorigin( m.origin + vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), int( w[ 3 ] ) ) + ( 0, 0, 8 ) );
+			p setorigin( m.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), int( w[ 3 ] ) ) + ( 0, 0, 8 ) );
 			p setplayerangles( ( 15, yaw + 180, 0 ) );
 		}
 		else if ( w[ 0 ] == "give" && w.size >= 3 )
@@ -1689,7 +1690,7 @@ qa_anim_probe( key, frac )
 	}
 	m = level.coop_probe;
 	yaw = level.player getplayerangles()[ 1 ];
-	m.origin = level.player.origin + vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), 120 );
+	m.origin = level.player.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), 120 );
 	m.angles = ( 0, yaw + 180, 0 );
 	m notify( "coop_probe" );
 	m endon( "coop_probe" );

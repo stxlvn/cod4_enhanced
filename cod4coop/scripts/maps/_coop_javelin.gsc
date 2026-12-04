@@ -9,8 +9,6 @@
 // units, or a launch path blocked within 400 units (five traces around the tube), is shown as such; no missile in the tube
 // clears everything.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 start_players()
 {
@@ -21,7 +19,7 @@ start_players()
 		level thread maps\_javelin::JavelinToggleLoop();
 		return;
 	}
-	array_thread( level.players, ::clu_toggle );
+	common_scripts\utility::array_thread( level.players, ::clu_toggle );
 }
 
 clu_toggle()

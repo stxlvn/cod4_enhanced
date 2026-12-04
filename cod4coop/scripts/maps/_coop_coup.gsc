@@ -5,9 +5,6 @@
 // linked to the same rigs as player 1 (same place for triggers, sounds and the snapshot's visibility) with both bodies hidden.
 // Started by text patches of coup.gsc / coup_anim.gsc / coup_code.gsc (CoopScripts.cpp). All of it is simulation (both PCs alike);
 // coopspectate acts on player 2's PC only.
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
 
 // the players other than level.player
 coop_partners()

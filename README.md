@@ -80,9 +80,11 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   - All Ghillied Up: MacMillan moves on only when both players have caught up and runs at the farther one's pace; his
     "stay right behind me" easy mode holds only while both are behind him; the church door and the hotel wait for both;
     the patrol bump, the guards, the sleeper, the dog and the dash sniper react to either player; the Hind hunts the player
-    it spotted; the field's "left behind" fail only when both are left behind.
+    it spotted; the field's "left behind" fail only when both are left behind; the BMPs' and helicopters' turrets aim at
+    either player; each player carries his own weapons on to One Shot, One Kill.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
-  - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
+  - One Shot, One Kill loads in co-op (it ran out of script variables: the arcade mode is off in co-op, and the co-op scripts
+    no longer #include the game's utility scripts, about 520 variables each).
 - **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.

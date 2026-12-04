@@ -11,5 +11,7 @@ coop_skipbriefing
 waitlevel 3000
 god
 waitdvar coop_f_level_complete 1 120000
-wait 25000
+wait 5000
+waitlevel 15000
+logdvar mapname
 quit

@@ -11,8 +11,6 @@
 // other one's body as a double playing the seat's AI animations (bh_2_idle / bh_2_drop, what an AI in seat 3 plays), shown
 // only on the other PC (coopshowonlyto); the _coop bodies are hidden until each one has landed.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -210,7 +208,7 @@ landing_clear( anchor, heli )
 		for ( k = 1; k <= steps; k++ )
 		{
 			anchor unlink();
-			anchor linkto( heli, "tag_detach", vector_multiply( off, k / steps ), ( 0, 0, 0 ) );
+			anchor linkto( heli, "tag_detach", maps\_utility::vector_multiply( off, k / steps ), ( 0, 0, 0 ) );
 			wait 0.05;
 		}
 		return;
@@ -244,7 +242,7 @@ autosave_on_ground()
 	for ( t = 0; t < 200 && coop_on() && partner_on_rope(); t++ )
 		wait 0.1;
 	setdvar( "coop_qa_armsave", gettime() ); // (QA)
-	autosave_by_name( "on_the_ground" );
+	maps\_utility::autosave_by_name( "on_the_ground" );
 }
 
 // player_heli_ropeanimoverride lets the rope go when the rope's drop animation ends, as player 1 lands (it is timed for him as
@@ -313,7 +311,7 @@ move_seat( heli, off, delay, time )
 	{
 		f = 1 - k / steps;
 		self unlink();
-		self linkto( heli, "tag_detach", vector_multiply( off, f ), ( 0, 0, 0 ) );
+		self linkto( heli, "tag_detach", maps\_utility::vector_multiply( off, f ), ( 0, 0, 0 ) );
 		wait 0.05;
 	}
 }
@@ -337,10 +335,10 @@ rope_sounds()
 {
 	self endon( "death" );
 	wait 5.25; // (the player drop takes the rope 5.25 s in and lands 3.5 s later: QA probe)
-	self thread play_loop_sound_on_entity( "fastrope_loop_plr" );
+	self thread maps\_utility::play_loop_sound_on_entity( "fastrope_loop_plr" );
 	wait 3.5;
-	self stop_loop_sound_on_entity( "fastrope_loop_plr" );
-	self thread play_sound_on_entity( "fastrope_end_plr" );
+	self maps\_utility::stop_loop_sound_on_entity( "fastrope_loop_plr" );
+	self thread maps\_utility::play_sound_on_entity( "fastrope_end_plr" );
 }
 
 // landed where player 1 may still stand (the same rope): beside him

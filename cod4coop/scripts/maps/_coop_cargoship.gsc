@@ -13,9 +13,6 @@
 //   game; the Seaknight waits for the second, whom Gaz catches beside Price on the ramp; then it leaves. If the second does not
 //   jump in time it leaves without him: mission failed (never one player left behind).
 // Started by text patches of maps\cargoship and maps\cargoship_code (CoopScripts.cpp). All of it is simulation (both PCs alike).
-#include maps\_utility;
-#include common_scripts\utility;
-#include maps\_anim;
 
 coop_on()
 {
@@ -82,7 +79,7 @@ coop_feet_from_view( p )
 	upvec = anglestoup( p getplayerangles() );
 	height = p GetPlayerViewHeight();
 	player_eye = tagorigin + ( 0, 0, height );
-	player_eye_fake = tagorigin + vector_multiply( upvec, height );
+	player_eye_fake = tagorigin + maps\_utility::vector_multiply( upvec, height );
 	return tagorigin + ( player_eye - player_eye_fake );
 }
 
@@ -102,7 +99,7 @@ coop_heroes2()
 {
 	if ( !coop_on() )
 	{
-		array_thread( level.heroes3, maps\cargoship_code::escape_heroes2 );
+		common_scripts\utility::array_thread( level.heroes3, maps\cargoship_code::escape_heroes2 );
 		return;
 	}
 	keys = getarraykeys( level.heroes3 );
@@ -121,7 +118,7 @@ coop_escape_shellshock()
 	thread maps\cargoship_code::escape_shellshock_vision();
 	thread maps\cargoship_code::escape_shellshock_heartbeat();
 	coop_rumble_all( "tank_rumble" );
-	level thread notify_delay( "stop_heartbeat_sound", 18 );
+	level thread maps\_utility::notify_delay( "stop_heartbeat_sound", 18 );
 	SetSavedDvar( "hud_gasMaskOverlay", 0 );
 	clearallcorpses();
 
@@ -156,7 +153,7 @@ coop_knockdown( targetorigin, helper )
 	self.coop_scene_down = true;
 	setdvar( "coop_cs_knock" + self.coop_index, "start" ); // QA trace
 
-	dummy = spawn_anim_model( "end_hands" );
+	dummy = maps\_utility::spawn_anim_model( "end_hands" );
 	dummy.origin = coop_feet_from_view( self );
 	self setstance( "stand" );
 	dummy.angles = self getplayerangles();
@@ -168,13 +165,13 @@ coop_knockdown( targetorigin, helper )
 	org.angles = self getplayerangles();
 	org setmodel( "tag_origin" );
 	dummy linkto( org, "tag_origin" );
-	org thread play_loop_sound_on_entity( "shellshock_loop" );
+	org thread maps\_utility::play_loop_sound_on_entity( "shellshock_loop" );
 
-	dummy2 = spawn_anim_model( "end_hands" );
+	dummy2 = maps\_utility::spawn_anim_model( "end_hands" );
 	dummy2 hide();
 	node = spawn( "script_origin", targetorigin );
 	node.angles = ( 0, 180, 0 );
-	node anim_first_frame_solo( dummy2, "player_explosion" );
+	node maps\_anim::anim_first_frame_solo( dummy2, "player_explosion" );
 	waittillframeend;
 	angles = dummy2 gettagangles( "tag_player" );
 	pos = dummy2 gettagorigin( "tag_player" );
@@ -189,22 +186,22 @@ coop_knockdown( targetorigin, helper )
 	dummy unlink();
 	node = spawn( "script_origin", targetorigin );
 	node.angles = ( 0, 180, 0 );
-	origin = GetStartOrigin( node.origin, node.angles, dummy getanim( "player_explosion" ) );
+	origin = GetStartOrigin( node.origin, node.angles, dummy maps\_utility::getanim( "player_explosion" ) );
 	node.origin += dummy.origin - origin;
 	node.origin = ( node.origin[ 0 ], node.origin[ 1 ], -360 );
 	dummy show();
-	node anim_first_frame_solo( dummy, "player_explosion" );
+	node maps\_anim::anim_first_frame_solo( dummy, "player_explosion" );
 
 	if ( isdefined( helper ) && isalive( helper ) )
 	{
 		helper stopanimscripted();
 		helper unlink();
 		if ( helper == level.heroes3[ "price" ] )
-			node thread anim_generic( helper, "price_explosion" );
+			node thread maps\_anim::anim_generic( helper, "price_explosion" );
 		else
 			helper thread coop_helper_up( node );
 	}
-	node anim_single_solo( dummy, "player_explosion" );
+	node maps\_anim::anim_single_solo( dummy, "player_explosion" );
 
 	if ( self == level.player )
 		level notify( "escape_unlink_player" );
@@ -214,7 +211,7 @@ coop_knockdown( targetorigin, helper )
 	dummy delete();
 	node delete();
 	wait 13;
-	org stop_loop_sound_on_entity( "shellshock_loop" );
+	org maps\_utility::stop_loop_sound_on_entity( "shellshock_loop" );
 	org delete();
 }
 
@@ -222,10 +219,10 @@ coop_knockdown( targetorigin, helper )
 coop_helper_up( node )
 {
 	self.coop_oldanimname = self.animname;
-	self gun_remove();
+	self maps\_utility::gun_remove();
 	guys = [];
 	guys[ 0 ] = self;
-	node anim_single( guys, "coop_explosion", undefined, undefined, undefined, "coop_helper" );
+	node maps\_anim::anim_single( guys, "coop_explosion", undefined, undefined, undefined, "coop_helper" );
 	self animscripts\shared::placeWeaponOn( self.weapon, "right" );
 	self setgoalpos( self.origin );
 	self.goalradius = 16;
@@ -260,14 +257,14 @@ coop_escape_event_player()
 	self setstance( "crouch" );
 	self setvelocity( ( 0, 1, 0 ) );
 	thread maps\cargoship_code::player_speed_set( 135, .1 );
-	delayThread( .5, maps\cargoship_code::player_speed_set, 185, 2.5 );
+	maps\_utility::delayThread( .5, maps\cargoship_code::player_speed_set, 185, 2.5 );
 	self PlayRumbleOnEntity( "tank_rumble" );
-	delayThread( .05, maps\cargoship_code::blur_overlay, 2.4, .25 );
-	delayThread( .3, maps\cargoship_code::blur_overlay, 0, .5 );
-	self delayThread( .1, ::play_sound_on_entity, "breathing_hurt" );
+	maps\_utility::delayThread( .05, maps\cargoship_code::blur_overlay, 2.4, .25 );
+	maps\_utility::delayThread( .3, maps\cargoship_code::blur_overlay, 0, .5 );
+	self maps\_utility::delayThread( .1, maps\_utility::play_sound_on_entity, "breathing_hurt" );
 	setdvar( "coop_cs_stumble" + self.coop_index, gettime() ); // QA trace
 	level waittill( "let player up" );
-	self delayThread( .1, ::play_sound_on_entity, "breathing_better" );
+	self maps\_utility::delayThread( .1, maps\_utility::play_sound_on_entity, "breathing_better" );
 	self allowStand( true );
 	self allowProne( true );
 	self setstance( "stand" );
@@ -288,17 +285,17 @@ coop_escape_quakes()
 coop_escape_quake()
 {
 	self endon( "stopquake" );
-	while ( !flag( "escape_tilt_30" ) )
+	while ( !common_scripts\utility::flag( "escape_tilt_30" ) )
 	{
 		wait .1;
 		earthquake( 0.15, .1, self.origin, 256 );
 	}
-	while ( !flag( "escape_cargohold1_enter" ) )
+	while ( !common_scripts\utility::flag( "escape_cargohold1_enter" ) )
 	{
 		wait .1;
 		earthquake( 0.175, .1, self.origin, 256 );
 	}
-	while ( !flag( "escape_hallway_lower_flag" ) )
+	while ( !common_scripts\utility::flag( "escape_hallway_lower_flag" ) )
 	{
 		wait .1;
 		earthquake( 0.2, .1, self.origin, 256 );
@@ -329,7 +326,7 @@ coop_last_quake()
 	self setvelocity( ( 0, 90, 0 ) );
 	earthquake( 0.25, .75, self.origin, 1024 );
 	thread maps\cargoship_code::player_speed_set( 110, .1 );
-	delayThread( .25, maps\cargoship_code::player_speed_set, 160, 2 );
+	maps\_utility::delayThread( .25, maps\cargoship_code::player_speed_set, 160, 2 );
 	self PlayRumbleOnEntity( "tank_rumble" );
 }
 
@@ -385,7 +382,7 @@ coop_fastrope_partner( heli )
 	// his seat: the player's ride animation on an anchor beside player 1's (placed in tag_detach axes, then linked)
 	tagangles = heli.model gettagangles( "tag_detach" );
 	off = level.coop_cs_seat_offset;
-	org = heli.model gettagorigin( "tag_detach" ) + vector_multiply( anglestoforward( tagangles ), off[ 0 ] ) + vector_multiply( anglestoright( tagangles ), off[ 1 ] ) + vector_multiply( anglestoup( tagangles ), off[ 2 ] );
+	org = heli.model gettagorigin( "tag_detach" ) + maps\_utility::vector_multiply( anglestoforward( tagangles ), off[ 0 ] ) + maps\_utility::vector_multiply( anglestoright( tagangles ), off[ 1 ] ) + maps\_utility::vector_multiply( anglestoup( tagangles ), off[ 2 ] );
 	anchor = spawn( "script_model", org );
 	anchor setmodel( "tag_origin" );
 	anchor.angles = tagangles;
@@ -397,7 +394,7 @@ coop_fastrope_partner( heli )
 	camera UseAnimTree( #animtree );
 	camera hide();
 	self playerlinktodelta( camera, "tag_player", 1, 100, 100, 30, 60 );
-	anchor thread anim_single_solo( camera, "ride", "tag_origin" );
+	anchor thread maps\_anim::anim_single_solo( camera, "ride", "tag_origin" );
 	camera thread coop_ride_end();
 	self allowLean( false );
 	self allowcrouch( false );
@@ -411,7 +408,7 @@ coop_fastrope_partner( heli )
 		if ( heli.que[ i ] == level.player )
 			pos = i + 1;
 	}
-	heli.que = array_insert( heli.que, self, pos );
+	heli.que = maps\_utility::array_insert( heli.que, self, pos );
 	setdvar( "coop_cs_rope", "seated" ); // QA trace
 	wait 2;
 	self setplayerangles( ( 15, 70, 0 ) );
@@ -468,9 +465,9 @@ coop_fastrope_unload( heli, camera, anchor )
 	link.angles = camera.angles;
 	camera linkto( link );
 	time1 = 1;
-	back = vector_multiply( anglestoforward( ( 0, 233, 0 ) ), -50 );
+	back = maps\_utility::vector_multiply( anglestoforward( ( 0, 233, 0 ) ), -50 );
 
-	heli.que = array_remove( heli.que, self );
+	heli.que = maps\_utility::array_remove( heli.que, self );
 	heli thread maps\mo_fastrope::fastrope_que_check();
 	maps\mo_fastrope::fastrope_calc( self );
 	self.time += .5;
@@ -482,9 +479,9 @@ coop_fastrope_unload( heli, camera, anchor )
 	zfrac = zrange * timefrac;
 	link rotateto( ( 80, 233, 0 ), time1, time1 * .5, time1 * .5 );
 	link moveto( link.origin + back + ( 0, 0, zfrac ), time1 );
-	link thread anim_loop_solo( camera, "loop", undefined, "stopanimscripted" );
-	camera thread play_sound_on_entity( "fastrope_start_plr" );
-	camera thread play_loop_sound_on_entity( "fastrope_loop_plr" );
+	link thread maps\_anim::anim_loop_solo( camera, "loop", undefined, "stopanimscripted" );
+	camera thread maps\_utility::play_sound_on_entity( "fastrope_start_plr" );
+	camera thread maps\_utility::play_loop_sound_on_entity( "fastrope_loop_plr" );
 	self thread coop_rope_fx();
 	self.coop_scene_hide = undefined;
 	self.coop_scene_anim = coop_rope_slide_anim( heli );
@@ -493,13 +490,13 @@ coop_fastrope_unload( heli, camera, anchor )
 	time3 = .5;
 	time2 = self.time - time1 + .5 - time3;
 	zfrac = zrange - zfrac;
-	back = vector_multiply( back, -1 );
+	back = maps\_utility::vector_multiply( back, -1 );
 	link moveto( link.origin + back + ( 0, 0, zfrac ), ( self.time + .5 - time1 ) );
 	wait time2;
 	link rotateto( ( 10, 233, 0 ), time3, time3 * .5, time3 * .5 );
 	wait time3 - .25;
 	camera notify( "stop sound" + "fastrope_loop_plr" );
-	camera thread play_sound_on_entity( "fastrope_end_plr" );
+	camera thread maps\_utility::play_sound_on_entity( "fastrope_end_plr" );
 	link moveto( ( 3200, 225, 337 ) + level.coop_cs_land_offset, .5 );
 	link notify( "stopanimscripted" );
 	self EnableWeapons();
@@ -566,7 +563,7 @@ coop_end_jump_player( jump )
 	level.coop_jumped[ level.coop_jumped.size ] = self;
 	setdvar( "coop_cs_jumped", level.coop_jumped.size ); // QA trace
 	if ( level.coop_jumped.size == 1 )
-		flag_set( "end_start_player_anim" );
+		common_scripts\utility::flag_set( "end_start_player_anim" );
 	else
 		level notify( "coop_second_jump" );
 }
@@ -598,7 +595,7 @@ coop_end_nojump()
 	level endon( "end_seaknight_leaving" );
 	nojump = getent( "escape_player_nojump", "targetname" );
 	nojump waittill( "trigger" );
-	flag_set( "end_no_jump" );
+	common_scripts\utility::flag_set( "end_no_jump" );
 	while ( true )
 	{
 		for ( i = 0; i < level.players.size; i++ )
@@ -625,7 +622,7 @@ coop_end_rescue()
 	gaz = level.heroes3[ "grigsby" ];
 
 	level._sea_org rotateto( ( 0, 0, 0 ), .25 );
-	thread flag_clear_delayed( "_sea_viewbob", .25 ); // the view stops following the ship's roll
+	thread maps\_utility::flag_clear_delayed( "_sea_viewbob", .25 ); // the view stops following the ship's roll
 
 	level.coop_jumped[ 0 ] coop_rescue( heli, "tag_detach", price, "generic", "help_price" );
 
@@ -633,9 +630,9 @@ coop_end_rescue()
 		wait 0.05;
 	if ( level.coop_jumped.size < 2 )
 	{
-		flag_set( "end_seaknight_leaving" );
+		common_scripts\utility::flag_set( "end_seaknight_leaving" );
 		node notify( "stop_loop_heli" );
-		node thread anim_single_solo( heli, "out" );
+		node thread maps\_anim::anim_single_solo( heli, "out" );
 		setDvar( "ui_deadquote", level.missionFailedQuote[ "escape" ] );
 		maps\_utility::missionFailedWrapper();
 		return;
@@ -645,7 +642,7 @@ coop_end_rescue()
 	// beside the first one across the ramp: placed in the tag's own axes, then linked keeping that offset (linkto's offset
 	// argument put him 40 units off in world axes: outside the fuselage once pulled in)
 	tagangles = heli gettagangles( "tag_detach" );
-	anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + vector_multiply( anglestoright( tagangles ), level.coop_cs_ramp_side ) );
+	anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + maps\_utility::vector_multiply( anglestoright( tagangles ), level.coop_cs_ramp_side ) );
 	anchor setmodel( "tag_origin" );
 	anchor.angles = tagangles;
 	anchor linkto( heli, "tag_detach" );
@@ -661,24 +658,24 @@ coop_end_rescue()
 		gaz unlink();
 	level.coop_jumped[ 1 ] coop_rescue( anchor, "tag_origin", gaz, "coop_helper", "coop_help" );
 
-	flag_set( "end_linked_player_to_rig" );
+	common_scripts\utility::flag_set( "end_linked_player_to_rig" );
 	node notify( "stop_loop_heli" );
-	node thread anim_single_solo( heli, "out" );
+	node thread maps\_anim::anim_single_solo( heli, "out" );
 
 	setsaveddvar( "compass", 0 );
 	SetSavedDvar( "ammoCounterHide", "1" );
 	SetSavedDvar( "hud_showStance", 0 );
-	delayThread( .1, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 2, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 5, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 8, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 9, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 12, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 14, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
-	delayThread( 15, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( .1, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 2, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 5, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 8, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 9, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 12, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 14, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
+	maps\_utility::delayThread( 15, maps\_weather::lightningFlash, maps\cargoship_fx::normal, maps\cargoship_fx::flash );
 
-	flag_wait( "gotcha" );
-	flag_wait( "end_finished" );
+	common_scripts\utility::flag_wait( "gotcha" );
+	common_scripts\utility::flag_wait( "end_finished" );
 	setdvar( "coop_cs_endpos", level.coop_jumped[ 0 ].origin + " " + level.coop_jumped[ 1 ].origin + " heli " + heli.origin + " views " + level.coop_jumped[ 0 ] getplayerangles() + " " + level.coop_jumped[ 1 ] getplayerangles() + " tag " + heli gettagangles( "tag_detach" ) + " anchor " + level.coop_cs_anchor.angles ); // QA trace
 	thread maps\cargoship::end_screen();
 }
@@ -689,13 +686,13 @@ coop_rescue( ent, tag, helper, animname, anime )
 	self freezeControls( true );
 	self DisableWeapons(); // as since the explosion in the game's run (the "end" start point gives them back)
 	self.coop_scene_hide = true;
-	dummy = spawn_anim_model( "end_hands" );
+	dummy = maps\_utility::spawn_anim_model( "end_hands" );
 	dummy hide();
-	ent anim_first_frame_solo( dummy, "player_rescue", tag );
+	ent maps\_anim::anim_first_frame_solo( dummy, "player_rescue", tag );
 	dummy linkto( ent, tag );
 	dummy coopshowonlyto( self.coop_index );
 
-	camera = spawn_anim_model( "end_hands" );
+	camera = maps\_utility::spawn_anim_model( "end_hands" );
 	camera hide();
 	camera.origin = coop_feet_from_view( self );
 	camera.angles = self getplayerangles();
@@ -713,9 +710,9 @@ coop_rescue( ent, tag, helper, animname, anime )
 		helper linkto( ent, tag );
 		guys = [];
 		guys[ 0 ] = helper;
-		ent thread anim_single( guys, anime, tag, undefined, undefined, animname );
+		ent thread maps\_anim::anim_single( guys, anime, tag, undefined, undefined, animname );
 	}
-	ent thread anim_single_solo( dummy, "player_rescue", tag );
+	ent thread maps\_anim::anim_single_solo( dummy, "player_rescue", tag );
 }
 
 // level values (tuned in game: QA screenshots)

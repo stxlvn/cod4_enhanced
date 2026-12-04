@@ -8,9 +8,6 @@
 // player_made_it as the level does (friendlies board, the countdown stops); a patch in seaknight_departure_sequence holds the
 // take-off until every living player is aboard, at most 30 s after the friendlies, then seats the late one.
 
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
 
 heat_rescue( trigger )
 {
@@ -23,18 +20,18 @@ heat_rescue( trigger )
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ] thread heat_board_watch( trigger, i );
 
-	flag_wait( "player_made_it" );
+	common_scripts\utility::flag_wait( "player_made_it" );
 	thread maps\village_defend::rescue_teleport_friendlies();
 	thread maps\village_defend::rescue_failsafe();
 	if ( isdefined( level.hudelem ) )
 		level.hudelem destroy();
 
-	flag_wait( "outtahere" );
+	common_scripts\utility::flag_wait( "outtahere" );
 	wait 2;
 	//"Baseplate this is Gryphon Two-Seven. We got 'em and we're comin' home. Out."
-	radio_dialogue_queue( "cominhome" );
+	maps\_utility::radio_dialogue_queue( "cominhome" );
 	wait 1;
-	nextmission();
+	maps\_utility::nextmission();
 }
 
 heat_board_watch( trigger, index )
@@ -43,7 +40,7 @@ heat_board_watch( trigger, index )
 	level endon( "coop_board_seated" );
 	while ( distance( self.origin, trigger.origin ) >= trigger.radius )
 		wait 0.05;
-	if ( flag( "seaknight_unboardable" ) )
+	if ( common_scripts\utility::flag( "seaknight_unboardable" ) )
 	{
 		// too late, as in the game: the sniper
 		sniperSoundSource = getent( "intro_tank_tower_target", "targetname" );
@@ -61,8 +58,8 @@ heat_board( index )
 		return;
 	level.coop_boarded[ index ] = true;
 	setdvar( "coop_board" + index, "boarding" );
-	if ( !flag( "player_made_it" ) )
-		flag_set( "player_made_it" );
+	if ( !common_scripts\utility::flag( "player_made_it" ) )
+		common_scripts\utility::flag_set( "player_made_it" );
 	// what the level does for level.player at player_made_it (village_defend_code seaknight)
 	self enableinvulnerability();
 	self.attackeraccuracy = 0;
@@ -79,16 +76,16 @@ board_seaknight( heli, rigname, anime, side )
 {
 	self disableweapons();
 	tagangles = heli gettagangles( "tag_detach" );
-	anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + vector_multiply( anglestoright( tagangles ), side ) );
+	anchor = spawn( "script_model", heli gettagorigin( "tag_detach" ) + maps\_utility::vector_multiply( anglestoright( tagangles ), side ) );
 	anchor setmodel( "tag_origin" );
 	anchor.angles = tagangles;
 	anchor linkto( heli, "tag_detach" );
-	rig = spawn_anim_model( rigname );
+	rig = maps\_utility::spawn_anim_model( rigname );
 	rig hide();
-	anchor anim_first_frame_solo( rig, anime, "tag_origin" );
+	anchor maps\_anim::anim_first_frame_solo( rig, anime, "tag_origin" );
 	rig linkto( anchor, "tag_origin" );
 	rig maps\_coop_common::lerp_view_to_tag( self, "tag_player", 0.5, 0.9, 35, 35, 45, 0 );
-	anchor anim_single_solo( rig, anime, "tag_origin" );
+	anchor maps\_anim::anim_single_solo( rig, anime, "tag_origin" );
 	self enableweapons();
 	self playerlinktodelta( rig, "tag_player", 1, 20, 45, 5, 25 );
 }

@@ -14,8 +14,6 @@
 // - the developer start points put the other players beside player 1.
 // - air support for either player, one call at a time, the game's shared cooldown (see "air support" below).
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -56,7 +54,7 @@ any_player_fov( org, cosine )
 	for ( i = 0; i < level.players.size; i++ )
 	{
 		p = level.players[ i ];
-		if ( isalive( p ) && within_fov( p.origin, p getplayerangles(), org, cosine ) )
+		if ( isalive( p ) && maps\_utility::within_fov( p.origin, p getplayerangles(), org, cosine ) )
 			return true;
 	}
 	return false;
@@ -75,7 +73,7 @@ alasad_sequence_wait( struct )
 		if ( any_player_touching( struct.alasad_area ) )
 		{
 			// make all friendlies orange color group and send them to the door
-			array_thread( getAIArray( "allies" ), ::set_force_color, "o" );
+			common_scripts\utility::array_thread( getAIArray( "allies" ), maps\_utility::set_force_color, "o" );
 			struct.color_trigger notify( "trigger" );
 			setdvar( "coop_qa_alasadarea", "in " + gettime() ); // (QA)
 			thread maps\village_assault_code::alasad_sequence_ready( struct );
@@ -86,7 +84,7 @@ alasad_sequence_wait( struct )
 		{
 			level notify( "alasad_sequence_canceled" );
 			// make all friendlies red color group again because no player is in the area
-			array_thread( getAIArray( "allies" ), ::set_force_color, "r" );
+			common_scripts\utility::array_thread( getAIArray( "allies" ), maps\_utility::set_force_color, "r" );
 			while ( !any_player_touching( struct.alasad_area ) )
 				wait 0.05;
 		}
@@ -193,7 +191,7 @@ scene_b_spot( start, index )
 	for ( k = 0; k < offsets.size; k++ )
 	{
 		o = offsets[ k ];
-		c = start.origin + vector_multiply( fwd, o[ 0 ] - ( index - 1 ) * 40 ) + vector_multiply( right, o[ 1 ] );
+		c = start.origin + maps\_utility::vector_multiply( fwd, o[ 0 ] - ( index - 1 ) * 40 ) + maps\_utility::vector_multiply( right, o[ 1 ] );
 		// no wall between (bullet traces: a player hull from player 1's spot starts inside player 1, run va3)
 		if ( !bullettracepassed( start.origin + ( 0, 0, 12 ), c + ( 0, 0, 12 ), false, undefined ) )
 			continue;
@@ -343,7 +341,7 @@ chopper_air_support()
 {
 	level.lastUsedWeapon = undefined;
 	level.fake_chopper_ammo = 1;
-	flag_init( "ammo_cheat_for_chopper" );
+	common_scripts\utility::flag_init( "ammo_cheat_for_chopper" );
 	level.coop_air_dialog = 0;
 	while ( !isdefined( level.players ) )
 		wait 0.05;
@@ -386,11 +384,11 @@ air_support_watch()
 			continue;
 		}
 
-		if ( getdvar( "player_sustainAmmo" ) == "0" && !flag( "ammo_cheat_for_chopper" ) )
+		if ( getdvar( "player_sustainAmmo" ) == "0" && !common_scripts\utility::flag( "ammo_cheat_for_chopper" ) )
 			ammo = self getAmmoCount( "cobra_air_support" );
 		else
 		{
-			flag_set( "ammo_cheat_for_chopper" ); //once cheat has been called maintain fake ammo. going in and out breaks things. - Nate
+			common_scripts\utility::flag_set( "ammo_cheat_for_chopper" ); //once cheat has been called maintain fake ammo. going in and out breaks things. - Nate
 			ammo = level.fake_chopper_ammo;
 		}
 
@@ -402,18 +400,18 @@ air_support_watch()
 			// the cooldown: give him his weapon back
 			self air_give_back_weapon();
 			setdvar( "coop_qa_airrefused" + self getentitynumber(), gettime() ); // (QA)
-			if ( flag( "air_support_refueling" ) )
+			if ( common_scripts\utility::flag( "air_support_refueling" ) )
 			{
 				if ( level.coop_air_dialog == 0 )
 				{
 					// Negative, we are refueling at this time. Standby.
-					thread radio_dialogue_queue( "refueling" );
+					thread maps\_utility::radio_dialogue_queue( "refueling" );
 					level.coop_air_dialog = 1;
 				}
 				else
 				{
 					// We are rearming at this time. Standby.
-					thread radio_dialogue_queue( "rearming" );
+					thread maps\_utility::radio_dialogue_queue( "rearming" );
 					level.coop_air_dialog = 0;
 				}
 			}
@@ -490,11 +488,11 @@ chopper_air_support_paint_target()
 	maps\village_assault_code::chopper_air_support_deactive();
 
 	if ( level.chopperSupportCallNextAudio == 0 )
-		thread radio_dialogue_queue( "ontheway" );			// Mosin Two-Five here. We're on the way. Standby for air support.
+		thread maps\_utility::radio_dialogue_queue( "ontheway" );			// Mosin Two-Five here. We're on the way. Standby for air support.
 	else if ( level.chopperSupportCallNextAudio == 1 )
-		thread radio_dialogue_queue( "helicopteronway" );	// Helicopter is on the way. We'll handle it. Out.
+		thread maps\_utility::radio_dialogue_queue( "helicopteronway" );	// Helicopter is on the way. We'll handle it. Out.
 	else if ( level.chopperSupportCallNextAudio == 2 )
-		thread radio_dialogue_queue( "wehavetarget" );		// This is Mosin Two-Five, we have the target. Standby.
+		thread maps\_utility::radio_dialogue_queue( "wehavetarget" );		// This is Mosin Two-Five, we have the target. Standby.
 	level.chopperSupportCallNextAudio++;
 	if ( level.chopperSupportCallNextAudio > 2 )
 		level.chopperSupportCallNextAudio = 0;

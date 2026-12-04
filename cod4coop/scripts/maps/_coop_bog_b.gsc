@@ -13,8 +13,6 @@
 //   one was);
 // - the developer start points (arch, alley, ch46) put the other players beside player 1.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {
@@ -27,7 +25,7 @@ player_seeing( org, cosine )
 	for ( i = 0; i < level.players.size; i++ )
 	{
 		p = level.players[ i ];
-		if ( isalive( p ) && within_fov( p geteye(), p getplayerangles(), org, cosine ) )
+		if ( isalive( p ) && maps\_utility::within_fov( p geteye(), p getplayerangles(), org, cosine ) )
 			return p;
 	}
 	return undefined;
@@ -149,12 +147,12 @@ t72_kill_player()
 		wait 0.1;
 		if ( isdefined( level.t72 ) )
 		{
-			level.t72 thread play_sound_on_entity( "t72_fire" );
+			level.t72 thread maps\_utility::play_sound_on_entity( "t72_fire" );
 			self dodamage( dmgAmount, level.t72.origin );
 		}
 		else
 		{
-			thread play_sound_in_space( "t72_fire", ( 6105, -3475, -60 ) );
+			thread maps\_utility::play_sound_in_space( "t72_fire", ( 6105, -3475, -60 ) );
 			self dodamage( dmgAmount, self.origin );
 		}
 	}
@@ -234,8 +232,8 @@ cabin_spot( anchor )
 	eye = anchor geteye();
 	for ( k = 0; k < dists.size; k++ )
 	{
-		a = anchor.origin + vector_multiply( fwd, dists[ k ] );
-		b = anchor.origin - vector_multiply( fwd, dists[ k ] );
+		a = anchor.origin + maps\_utility::vector_multiply( fwd, dists[ k ] );
+		b = anchor.origin - maps\_utility::vector_multiply( fwd, dists[ k ] );
 		pair = [];
 		pair[ 0 ] = a;
 		pair[ 1 ] = b;
@@ -430,7 +428,7 @@ qa_exploder_probe( p )
 		level.player setplayerangles( ( 0, away[ 1 ] + 180, 0 ) );
 		wait 0.05;
 		pick = maps\bog_b::getNextExploder( g );
-		if ( isdefined( pick ) && within_fov( p geteye(), p getplayerangles(), group[ pick ].origin, level.cosine[ "35" ] ) )
+		if ( isdefined( pick ) && maps\_utility::within_fov( p geteye(), p getplayerangles(), group[ pick ].origin, level.cosine[ "35" ] ) )
 			viewOk++;
 		else
 			viewBad++;

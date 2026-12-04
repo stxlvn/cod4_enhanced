@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/_helicopter_globals.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# getEnemyTarget (enemy helicopters, BMP and tank turrets of many levels): every player is a possible target (the game added
+# level.player only, so a turret never aimed at player 2)
+@find
+possibleTargets[possibleTargets.size] = level.player;
+@with
+possibleTargets = maps\_coop_common::add_players( possibleTargets );
+@end

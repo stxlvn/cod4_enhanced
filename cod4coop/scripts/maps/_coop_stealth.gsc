@@ -5,8 +5,6 @@
 // shadow and the level's detection ranges allow, the same rules as the host. The level's per-sequence modifiers (movement
 // scale, movement detection cap) apply to both; kills, corpses and spotted reactions treat either player as "the player".
 // Started by text patches of those scripts (CoopScripts.cpp). All of it is simulation (both PCs alike).
-#include maps\_utility;
-#include common_scripts\utility;
 
 coop_list()
 {
@@ -69,7 +67,7 @@ coop_detection_cap( cap )
 coop_hind_spot_enemy()
 {
 	self endon( "death" );
-	if ( flag( "_stealth_spotted" ) )
+	if ( common_scripts\utility::flag( "_stealth_spotted" ) )
 		return;
 	level endon( "_stealth_spotted" );
 	trig = getent( "graveyard_inside_church_trig", "targetname" );

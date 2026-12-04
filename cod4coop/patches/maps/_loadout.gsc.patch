@@ -1,0 +1,6 @@
+# Co-op patches of the game's maps/_loadout.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the weapons each player carries to the next mission (maps/_coop_loadout.gsc): player 1's as the game saves them, the others'
+# beside them; the restore notes the slot, _coop's loadout_mirror gives the others theirs after the kit copy
+@replace SavePlayerWeaponStatePersistent maps\_coop_loadout::SavePlayerWeaponStatePersistent
+@replace RestorePlayerWeaponStatePersistent maps\_coop_loadout::RestorePlayerWeaponStatePersistent

@@ -9,8 +9,6 @@
 // a 2 s lock that holds while it stays inside 75; locked: the lock tone and rumble, too close under 1000 units, no clearance
 // when a trace of 400 units around the tube is blocked.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 start_players()
 {

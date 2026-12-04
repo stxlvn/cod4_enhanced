@@ -10,8 +10,6 @@
 // Started by text patches of maps\_ac130 (CoopScripts.cpp): each function there that is one player's hands over to the one here
 // when two players play the mission (not in the end credits, which reuse the level). All of it is simulation (both PCs run it
 // alike); only coopsetsaveddvar / coopvisionlocal act on one PC, and they change nothing the simulation reads.
-#include maps\_utility;
-#include common_scripts\utility;
 
 coop_on()
 {
@@ -115,8 +113,8 @@ coop_switch_loop()
 		if ( next == self.coop_gun )
 			continue;
 		self coop_set_gun( next, false );
-		self thread play_sound_on_entity( "ac130_weapon_switch" );
-		flag_set( "player_changed_weapons" );
+		self thread maps\_utility::play_sound_on_entity( "ac130_weapon_switch" );
+		common_scripts\utility::flag_set( "player_changed_weapons" );
 	}
 }
 
@@ -220,7 +218,7 @@ coop_fire_effects()
 	{
 		self waittill( "weapon_fired" );
 		name = level.ac130_weapon[ self.coop_gun ].name;
-		cleared = !( getdvar( "ac130_pre_engagement_mode" ) == "2" && !flag( "clear_to_engage" ) );
+		cleared = !( getdvar( "ac130_pre_engagement_mode" ) == "2" && !common_scripts\utility::flag( "clear_to_engage" ) );
 		if ( name == "105mm" && cleared )
 		{
 			thread maps\_ac130::gun_fired_and_ready_105mm();
@@ -257,7 +255,7 @@ coop_weapon_fired_loop()
 coop_set_ammo()
 {
 	count = 0;
-	if ( flag( "clear_to_engage" ) )
+	if ( common_scripts\utility::flag( "clear_to_engage" ) )
 		count = 1;
 	for ( i = 0; i < level.players.size; i++ )
 	{
@@ -421,7 +419,7 @@ any_gunner_sees( origin, cosine )
 		list = level.players;
 	for ( i = 0; i < list.size; i++ )
 	{
-		if ( within_fov( list[ i ] geteye(), list[ i ] getplayerangles(), origin, cosine ) )
+		if ( maps\_utility::within_fov( list[ i ] geteye(), list[ i ] getplayerangles(), origin, cosine ) )
 			return true;
 	}
 	return false;

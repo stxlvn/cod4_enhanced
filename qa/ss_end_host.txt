@@ -20,7 +20,10 @@ waitdvar coop_f_level_complete 1 90000
 wait 1000
 logdvar coop_qa_end
 logdvar coop_qa_endbrought
-wait 25000
+# Sniper Escape must load and run for both (it ran out of script variables while compiling, 12-04): its level time passes 15 s
+wait 5000
+waitlevel 15000
+logdvar mapname
 coop_status
-wait 2000
+wait 3000
 quit

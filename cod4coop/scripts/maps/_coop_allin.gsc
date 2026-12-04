@@ -7,9 +7,6 @@
 // own rig with the level's view lerp and animation. The squad follows the first as in the game; the fade waits until every
 // living player has been on his rope for the game's 5.2 s; a player who has not hooked up 20 s after the first is hooked up.
 
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
 
 coop_on()
 {
@@ -20,8 +17,8 @@ coop_on()
 rappel_all( trig, objModel, node, rope )
 {
 	second = second_anchor( node );
-	rope2 = spawn_anim_model( "player_rope" );
-	second thread anim_loop_solo( rope2, "rappel_idle_for_player", undefined, "stop_idle" );
+	rope2 = maps\_utility::spawn_anim_model( "player_rope" );
+	second thread maps\_anim::anim_loop_solo( rope2, "rappel_idle_for_player", undefined, "stop_idle" );
 	anchors = [];
 	anchors[ 0 ] = node;
 	anchors[ 1 ] = second;
@@ -41,7 +38,7 @@ rappel_all( trig, objModel, node, rope )
 		{
 			// the level's steps at the first rope use
 			objModel setmodel( "rope_coil" );
-			flag_set( "obj_rappel_complete" );
+			common_scripts\utility::flag_set( "obj_rappel_complete" );
 			thread squad_rappel();
 		}
 		k = level.coop_rappel_used;
@@ -49,7 +46,7 @@ rappel_all( trig, objModel, node, rope )
 		level.coop_rappel_used++;
 		who thread rappel_one( anchors[ k ], ropes[ k ], k );
 		if ( level.coop_rappel_used >= level.players.size )
-			trig trigger_off();
+			trig common_scripts\utility::trigger_off();
 	}
 }
 
@@ -84,14 +81,14 @@ rappel_one( anchor, rope, index )
 	setdvar( "coop_rappel" + self getentitynumber(), "rope" + index );
 	self enableinvulnerability();
 	self disableweapons();
-	model = spawn_anim_model( "player_rappel" );
+	model = maps\_utility::spawn_anim_model( "player_rappel" );
 	model hide();
-	anchor anim_first_frame_solo( model, "rappel" );
+	anchor maps\_anim::anim_first_frame_solo( model, "rappel" );
 	model maps\_coop_common::lerp_view_to_tag( self, "tag_player", 0.5, 0.9, 35, 35, 45, 0 );
-	anchor thread anim_single_solo( model, "rappel" );
+	anchor thread maps\_anim::anim_single_solo( model, "rappel" );
 	rope notify( "stop_idle" );
 	anchor notify( "stop_idle" );
-	anchor thread anim_single_solo( rope, "rappel_for_player" );
+	anchor thread maps\_anim::anim_single_solo( rope, "rappel_for_player" );
 	self thread rappel_down();
 }
 
@@ -144,11 +141,11 @@ squad_rappel()
 	level.price notify( "rappel_down_vent" );
 	wait 1;
 	level.grigsby notify( "rappel_down_vent" );
-	set_vision_set( "launchfacility_a_rappel", 4 );
+	maps\_utility::set_vision_set( "launchfacility_a_rappel", 4 );
 	wait 2;
-	level thread radio_dialogue( "launchfacility_a_price_inside_facility" );
+	level thread maps\_utility::radio_dialogue( "launchfacility_a_price_inside_facility" );
 	wait 1;
 	while ( level.coop_rappel_done < living_players() )
 		wait 0.05;
-	flag_set( "level_fade_out" );
+	common_scripts\utility::flag_set( "level_fade_out" );
 }

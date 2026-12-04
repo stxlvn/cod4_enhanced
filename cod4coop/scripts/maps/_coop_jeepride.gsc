@@ -8,8 +8,6 @@
 // with the same view influence; at the bridge (the black fade of bridge_transition) he is carried beside player 1's start spot
 // on a mover, as the game carries player 1 (put there at once, he fell through the bridge in QA), with the same shell shock.
 
-#include common_scripts\utility;
-#include maps\_utility;
 
 coop_on()
 {

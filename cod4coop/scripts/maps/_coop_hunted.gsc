@@ -26,9 +26,6 @@
 // - Dev start points put the other player beside player 1 (the game moved level.player only).
 // Stinger: _coop_stinger.gsc. QA: coop_qa_hunted "probe" logs the flight seats and the wake-up spots (coop_qa_log).
 
-#include common_scripts\utility;
-#include maps\_utility;
-#include maps\_anim;
 
 coop_on()
 {
@@ -91,7 +88,7 @@ flight_ride( heli, index )
 	self setplayerangles( ( 0, 35, 0 ) );
 	setdvar( "coop_qa_hflight" + index, "seat" );
 	self thread flight_qa_seat( heli, tag );
-	flag_wait( "blackhawk_down" );
+	common_scripts\utility::flag_wait( "blackhawk_down" );
 	if ( !isdefined( self.coop_wake_rig ) )
 		self unlink();
 	setdvar( "coop_qa_hflight" + index, "down" );
@@ -176,7 +173,7 @@ crash_wakeup()
 wakeup_anim_ent( anim_ent )
 {
 	off = wake_offset();
-	org = anim_ent.origin + vector_multiply( anglestoright( anim_ent.angles ), off[ 0 ] ) + vector_multiply( anglestoforward( anim_ent.angles ), off[ 1 ] );
+	org = anim_ent.origin + maps\_utility::vector_multiply( anglestoright( anim_ent.angles ), off[ 0 ] ) + maps\_utility::vector_multiply( anglestoforward( anim_ent.angles ), off[ 1 ] );
 	start1 = getstartorigin( anim_ent.origin, anim_ent.angles, %hunted_opening_player );
 	start2 = start1 + ( org - anim_ent.origin );
 	org = ( org[ 0 ], org[ 1 ], org[ 2 ] + ground_z( start2 ) - ground_z( start1 ) );
@@ -226,7 +223,7 @@ wakeup_player( anim_ent, index )
 	if ( index == 0 )
 	{
 		level thread maps\hunted::crash_wakeup_overlay();
-		flag_wait( "wakeup_start" );
+		common_scripts\utility::flag_wait( "wakeup_start" );
 	}
 	else if ( !isdefined( self.coop_wake_go ) )
 		self waittill( "coop_wake_go" );
@@ -248,7 +245,7 @@ wakeup_player( anim_ent, index )
 	self.coop_body_origin = undefined;
 	if ( index == 0 )
 	{
-		flag_set( "wakeup_done" );
+		common_scripts\utility::flag_set( "wakeup_done" );
 	}
 	else
 	{
@@ -288,7 +285,7 @@ body_rise()
 wake_timeout()
 {
 	self endon( "death" );
-	flag_wait( "wakeup_start" );
+	common_scripts\utility::flag_wait( "wakeup_start" );
 	wait 6;
 	if ( isdefined( self.coop_wake_go ) )
 		return;
@@ -331,12 +328,12 @@ gaz_helps( ent2, p )
 {
 	self endon( "death" );
 	level.scr_anim[ "mark" ][ "hunted_opening_price" ] = %hunted_opening_price;
-	flag_wait( "price_help" );
+	common_scripts\utility::flag_wait( "price_help" );
 	self notify( "stop_going_to_node" );
 	wait 7.5;
 	if ( getdvar( "coop_qa_hgaz" ) == "off" )
 		return; // (QA: the timeout path)
-	ent2 anim_reach_solo( self, "hunted_opening_price" );
+	ent2 maps\_anim::anim_reach_solo( self, "hunted_opening_price" );
 	if ( isdefined( p.coop_wake_go ) )
 	{
 		qa_mark( "coop_qa_hgaz", "late" );
@@ -345,7 +342,7 @@ gaz_helps( ent2, p )
 	p.coop_wake_go = true;
 	p notify( "coop_wake_go" );
 	qa_mark( "coop_qa_hgaz", "lifts" );
-	ent2 anim_single_solo( self, "hunted_opening_price" );
+	ent2 maps\_anim::anim_single_solo( self, "hunted_opening_price" );
 }
 
 // ---- stealth: every player ----
@@ -384,9 +381,9 @@ player_sprint_check()
 			old[ i ] = origin;
 		}
 		if ( any )
-			flag_set( "player_sprint" );
+			common_scripts\utility::flag_set( "player_sprint" );
 		else
-			flag_clear( "player_sprint" );
+			common_scripts\utility::flag_clear( "player_sprint" );
 	}
 }
 
@@ -421,10 +418,10 @@ road_axis_proximity()
 			{
 				self.spotter = true;
 				qa_seen( "guard " + i );
-				flag_set( "player_interruption" );
+				common_scripts\utility::flag_set( "player_interruption" );
 			}
 
-			if ( !within_fov( self.origin, self.angles, p.origin, fov ) )
+			if ( !maps\_utility::within_fov( self.origin, self.angles, p.origin, fov ) )
 				continue;
 
 			min_visible = dist / 1000;
@@ -434,7 +431,7 @@ road_axis_proximity()
 
 			self.spotter = true;
 			qa_seen( "guard " + i );
-			flag_set( "player_interruption" );
+			common_scripts\utility::flag_set( "player_interruption" );
 		}
 	}
 }
@@ -482,7 +479,7 @@ field_helicopter_spot()
 		if ( seen )
 			break;
 	}
-	flag_set( "field_spoted" );
+	common_scripts\utility::flag_set( "field_spoted" );
 }
 
 // the field helicopter's speed: timed by the player nearest to it (the game: level.player)
@@ -523,7 +520,7 @@ spotlight_interruption()
 			if ( distance( list[ i ].origin, self.dlight.origin ) <= self.dlight.spot_radius )
 			{
 				qa_seen( "spotlight " + i );
-				flag_set( "player_interruption" );
+				common_scripts\utility::flag_set( "player_interruption" );
 				return;
 			}
 		}
@@ -538,7 +535,7 @@ set_flag_on_player_action( flag_str, flash, grenade )
 	level endon( "kill_action_flag" );
 	level endon( flag_str );
 
-	if ( flag( flag_str ) )
+	if ( common_scripts\utility::flag( flag_str ) )
 		return;
 
 	waiter = spawnstruct();
@@ -547,7 +544,7 @@ set_flag_on_player_action( flag_str, flash, grenade )
 		list[ i ] thread action_watch( waiter, flag_str, flash, grenade, i );
 	waiter waittill( "action" );
 
-	flag_set( flag_str );
+	common_scripts\utility::flag_set( flag_str );
 }
 
 action_watch( waiter, flag_str, flash, grenade, index )
@@ -558,7 +555,7 @@ action_watch( waiter, flag_str, flash, grenade, index )
 
 	while ( true )
 	{
-		msg = self waittill_any_return( "weapon_fired", "fraggrenade", "flash_grenade" );
+		msg = self common_scripts\utility::waittill_any_return( "weapon_fired", "fraggrenade", "flash_grenade" );
 		if ( !isdefined( msg ) )
 			break;
 		if ( msg == "weapon_fired" )
@@ -725,7 +722,7 @@ dynamic_dog_threat()
 		setthreatbias( "dogs", "allies", -4000 );
 		p = any_player_waittill( "dog_attacks_player" );
 		setthreatbias( "dogs", "allies", 0 );
-		p waittill_any( "player_saved_from_dog", "death" );
+		p common_scripts\utility::waittill_any( "player_saved_from_dog", "death" );
 	}
 }
 
@@ -856,7 +853,7 @@ wakeup_probe( anim_ent, ent2 )
 	offs[ 5 ] = 120;
 	for ( i = 0; i < offs.size; i++ )
 	{
-		pos = anim_ent.origin + vector_multiply( anglestoright( anim_ent.angles ), offs[ i ] );
+		pos = anim_ent.origin + maps\_utility::vector_multiply( anglestoright( anim_ent.angles ), offs[ i ] );
 		qa_log( "hunted probe: ground right " + offs[ i ] + " z " + int( ground_z( pos ) - anim_ent.origin[ 2 ] ) );
 	}
 	if ( isdefined( ent2 ) )
@@ -987,12 +984,12 @@ ac130_kill_zone()
 	self endon( "death" );
 	for ( ;; )
 	{
-		if ( !flag( "ac130_barrage" ) )
+		if ( !common_scripts\utility::flag( "ac130_barrage" ) )
 		{
 			if ( distance2d( ( 6264, 12264, 232 ), self.origin ) < 1200 )
 				break;
 		}
-		else if ( !flag( "go_dazed" ) )
+		else if ( !common_scripts\utility::flag( "go_dazed" ) )
 		{
 			if ( distance2d( ( 5928, 12952, 200 ), self.origin ) < 1600 )
 				break;

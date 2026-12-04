@@ -1,0 +1,25 @@
+# All Ghillied Up for two, a BMP's turret target, pair, host side (partner: ss_bmp_partner.txt), start "field"
+# (_helicopter_globals getEnemyTarget with every player): player 1 lies prone where he starts, player 2 is put by the first BMP;
+# stealth is broken: the BMP's turret aims at player 2 (coop_qa_bmptarget 1; the game listed player 1 only).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start field
+coop_host scoutsniper
+waitlevel 3000
+god
+waitlevel 10000
+coopqaset coop_qa_ss prone 0
+wait 300
+coopqaset coop_qa_ss nearbmp 1
+wait 500
+logdvar coop_qa_sstp
+coopqaset coop_qa_cmd flagset 0 _stealth_spotted
+waitdvar coop_qa_bmptarget 1 20000
+logdvar coop_qa_bmptarget
+screenshotJPEG
+coopqaset coop_qa_ssdone 1
+wait 500
+coop_status
+wait 2000
+quit
