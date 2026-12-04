@@ -205,7 +205,7 @@ lane2_dummy_thread( mode )
 	lane2_wait_hit( self, mode );
 }
 
-// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, lane2_cover_raise)
+// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, plywood_copy)
 lane2_any_dummy( flagname )
 {
 	level.coop_lane2_hits = 0;
@@ -235,37 +235,21 @@ lane2_count_any()
 	self playsound( "killhouse_buzzer" );
 }
 
-// Station two's plywood in the penetration step. The map has one plywood sheet (script_brushmodel *105, script_noteworthy
-// "plywood"), at station one, so player 2's targets stood in the open (cod4_enhanced issue 1). A copy of that same sheet
-// (coopclonebrushmodel: a second entity on the same brush model, its look and its wood collision) lies one station over
-// (+104 in x, as station two and its targets) and is raised and lowered with the original, by the same roll. Cloned from the
-// original while it lies flat (before raisePlywoodWalls).
-lane2_cover_raise()
+// Station two's plywood. The map has one plywood sheet (script_brushmodel *105, script_noteworthy "plywood"), at station one, so
+// player 2's targets stood in the open in the penetration step (cod4_enhanced issue 1). A copy of that same sheet
+// (coopclonebrushmodel: a second entity on the same brush model, its look and its wood collision) stands one station over
+// (+104 in x, as station two and its targets) with the same script_noteworthy. A text patch makes it in killhouse's main right
+// before the level lays its sheet down (silently_lowerPlywoodWalls), so from there on the level's own functions lay down, raise
+// and lower both sheets alike, as the original script does with its one.
+plywood_copy()
 {
 	sheets = getentarray( "plywood", "script_noteworthy" );
-	if ( !sheets.size )
+	if ( sheets.size != 1 )
 		return;
 	sheet = sheets[ 0 ];
-	copy = sheet coopclonebrushmodel( sheet.origin + ( 104, 0, 0 ), sheet.angles );
-	if ( !isdefined( copy ) )
-		return;
-	level.coop_lane2_cover = copy;
-	copy rotateroll( 90, 0.25, 0.1, 0.1 );
-	copy playsound( "killhouse_target_up_wood" );
-	setdvar( "coop_qa_lane2cover", "up" ); // (QA)
-}
-
-lane2_cover_lower()
-{
-	if ( !isdefined( level.coop_lane2_cover ) )
-		return;
-	copy = level.coop_lane2_cover;
-	level.coop_lane2_cover = undefined;
-	copy rotateroll( -90, 0.25, 0.1, 0.1 );
-	copy playsound( "killhouse_target_up_wood" );
-	wait 0.3;
-	copy delete();
-	setdvar( "coop_qa_lane2cover", "down" ); // (QA)
+	copy = sheet coopclonebrushmodel( sheet.origin + ( 104, 0, 0 ), sheet.angles, true );
+	if ( isdefined( copy ) )
+		setdvar( "coop_qa_plywood2", copy getentitynumber() ); // (QA)
 }
 
 // the timed round (killhouse timedTargets for lane 2): one random target at a time, count the hits until "times_up"
@@ -456,8 +440,8 @@ coop_penetration_shooting()
 	//Now I'm going to block the targets with a sheet of plywood.
 	level.waters execDialog( "blocktargets" );
 	raiseTargetDummies( "rifle", undefined, undefined );
-	thread lane2_cover_raise(); // (cloned from the sheet still lying flat)
-	raisePlywoodWalls();
+	raisePlywoodWalls(); // (both sheets: plywood_copy)
+	setdvar( "coop_kh_plywood", "up" ); // (QA)
 	flag_init( "coop_pen2" );
 	thread lane2_any_dummy( "coop_pen2" );
 	setObjectiveString( "obj_rifle", &"KILLHOUSE_SHOOT_A_TARGET_THROUGH" );
@@ -473,7 +457,7 @@ coop_penetration_shooting()
 	level.waters execDialog( "good" );
 	setObjectiveState( "obj_rifle", "done" );
 	lowerPlywoodWalls();
-	thread lane2_cover_lower();
+	setdvar( "coop_kh_plywood", "down" ); // (QA)
 	lowerTargetDummies( "rifle", undefined, undefined );
 	for ( i = 0; i < 3; i++ )
 		lane2_lower( level.coop_lane2[ i ] );

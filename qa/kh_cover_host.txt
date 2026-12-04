@@ -1,9 +1,11 @@
-# Killhouse's penetration step for two (maps/_coop_killhouse.gsc lane2_cover_raise; cod4_enhanced issue 1: player 2's
-# targets had no plywood), pair, host side (partner: kh_cover_partner.txt). Gaz's range as kh_pen_host.txt; at the
-# penetration step a copy of station one's plywood sheet rises in front of station two's targets (coop_qa_lane2cover up):
-# frames from both stations; player 2 aims at each of the three targets (QA aimlane2) and fires a short burst through the
-# sheet: the hit must count (coop_qa_lane2hit; the copy is the same brush model, wood); then the automatic hits finish the
-# step and the copy goes down (coop_qa_lane2cover down).
+# Killhouse's plywood for two (maps/_coop_killhouse.gsc plywood_copy; cod4_enhanced issue 1: player 2's targets had no
+# plywood), pair, host side (partner: kh_cover_partner.txt). A copy of the level's sheet stands at station two from the
+# level's start (coop_qa_plywood2 = its entity) with the same script_noteworthy, so the level's own functions lay it down,
+# raise and lower it with the original. Gaz's range as kh_pen_host.txt: frames of both sheets lying (look step), raised
+# (penetration step, coop_kh_plywood up), player 2 aims at each of its three targets (QA aimlane2) and fires a short burst through its sheet:
+# the hit must count (coop_qa_lane2hit); the automatic hits end the step, both sheets lie again (frames). Then a checkpoint,
+# player 1 dies, both PCs load it: the copy must be there again (QA entlist: two script_brushmodel lines with sn plywood
+# in the console log; frames from both stations).
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1
@@ -21,6 +23,7 @@ wait 500
 coopqaset coop_qa_cmd tp 1 3656 -850 4 90
 coopqaset coop_qa_ads 1
 waitdvar coop_kh_step look 60000
+logdvar coop_qa_plywood2
 wait 1500
 screenshotJPEG
 coopqaset coop_qa_kh autohit 1
@@ -30,8 +33,8 @@ wait 4000
 screenshotJPEG
 waitdvar coop_kh_step penetration 60000
 coopqaset coop_qa_kh autohit 0
-waitdvar coop_qa_lane2cover up 10000
-wait 1500
+waitdvar coop_kh_plywood up 30000
+wait 800
 screenshotJPEG
 coopqaset coop_qa_khshot 1
 wait 1500
@@ -50,9 +53,21 @@ wait 2500
 logdvar coop_qa_lane2hit
 coopqaset coop_qa_kh autohit 1
 waitdvar coop_kh_step timed 30000
-waitdvar coop_qa_lane2cover down 10000
-wait 500
+coopqaset coop_qa_kh autohit 0
+waitdvar coop_kh_plywood down 10000
+wait 1500
 screenshotJPEG
+coopqaset coop_qa_khshot 5
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 5000
+logdvar coop_qa_checkpoint
+kill
+wait 10000
+wait 4000
+coopqaset coop_qa_cmd entlist 0 1600 script_brushmodel
+wait 1000
+screenshotJPEG
+coopqaset coop_qa_khshot 6
 coop_status
-wait 2000
+wait 3000
 quit

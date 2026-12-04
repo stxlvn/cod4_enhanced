@@ -39,3 +39,12 @@ level.player UploadTime( 19, final_time );
 if ( !isdefined( level.players ) || level.player == level.players[ 0 ] )
 				level.player UploadTime( 19, final_time );
 @end
+
+# station two's plywood (maps/_coop_killhouse.gsc plywood_copy): a copy of the level's sheet, made before the level lays it down,
+# with the same script_noteworthy, so the level's own plywood functions move both
+@find
+silently_lowerPlywoodWalls();
+@with
+maps\_coop_killhouse::plywood_copy();
+	silently_lowerPlywoodWalls();
+@end

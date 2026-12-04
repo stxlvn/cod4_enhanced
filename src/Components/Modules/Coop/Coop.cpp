@@ -1199,9 +1199,10 @@ namespace Components
 		return false;
 	}
 
-	// script method <brush model entity> coopclonebrushmodel( origin, angles ): a new script_brushmodel entity on the same brush model
-	// (the BSP's submodel: its look, its collision and surface types, so bullets go through wood as through the original) at
-	// origin / angles; returns it. A script cannot spawn one: script_brushmodel is a map-only class (KisakCOD g_spawn.cpp
+	// script method <brush model entity> coopclonebrushmodel( origin, angles [, sameNoteworthy] ): a new script_brushmodel entity on
+	// the same brush model (the BSP's submodel: its look, its collision and surface types, so bullets go through wood as through
+	// the original) at origin / angles; returns it. sameNoteworthy true: it gets the source's script_noteworthy too, so the level's
+	// own getentarray( <name>, "script_noteworthy" ) loops move both. A script cannot spawn one: script_brushmodel is a map-only class (KisakCOD g_spawn.cpp
 	// s_bspOnlySpawns). As GScr_Spawn 0x4C94C0 does it: G_Spawn 0x4EFCF0, the class name (the source's script string, one more
 	// reference as Scr_SetString), the origin, then the class's spawn function, SP_script_brushmodel 0x4DC870 (SV_SetBrushModel
 	// on s.index, InitScriptMover, link), and the entity to the script: Scr_GetEntityId 0x550C70 (number on the stack, class 0 in
@@ -1210,6 +1211,7 @@ namespace Components
 	void Coop::GScr_CloneBrushModel(Game::scr_entref_t entref)
 	{
 		static_assert(offsetof(Game::gentity_s, classname) == 0x11C, "gentity_s.classname");
+		static_assert(offsetof(Game::gentity_s, script_noteworthy) == 0x120, "gentity_s.script_noteworthy");
 		static_assert(offsetof(Game::gentity_s, r) + offsetof(Game::entityShared_t, currentOrigin) == 0xE0, "gentity_s.r.currentOrigin");
 		if (entref.classnum != 0 || entref.entnum >= 1024)
 			return;
@@ -1234,6 +1236,11 @@ namespace Components
 		if (classname)
 			InterlockedIncrement(reinterpret_cast<volatile LONG*>(*reinterpret_cast<DWORD*>(0xFDBBC4) + classname * 0xC));
 		ent->classname = classname;
+		if (Game::Scr_GetNumParam() > 2 && Game::Scr_GetInt(2) && src->script_noteworthy)
+		{
+			InterlockedIncrement(reinterpret_cast<volatile LONG*>(*reinterpret_cast<DWORD*>(0xFDBBC4) + src->script_noteworthy * 0xC));
+			ent->script_noteworthy = src->script_noteworthy;
+		}
 		for (int k = 0; k < 3; k++)
 		{
 			ent->r.currentOrigin[k] = origin[k];

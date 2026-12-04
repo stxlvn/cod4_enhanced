@@ -1,5 +1,5 @@
-# Killhouse's penetration step for two, pair, partner side (see kh_cover_host.txt): a frame of the sheet from station two,
-# a short burst at each of its three targets through it.
+# Killhouse's plywood for two, pair, partner side (see kh_cover_host.txt): frames from station two (lying, raised, lying,
+# after the checkpoint load), a short burst at each of its three targets through its sheet.
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1
@@ -11,6 +11,9 @@ wait 2000
 coop_skipbriefing
 waitlevel 3500
 god
+waitdvar coop_kh_step look 240000
+wait 2000
+screenshotJPEG
 waitdvar coop_kh_step penetration 240000
 waitdvar coop_qa_khshot 1 60000
 wait 300
@@ -30,9 +33,11 @@ wait 400
 +attack
 wait 150
 -attack
-wait 1000
+waitdvar coop_qa_khshot 5 60000
+wait 300
 screenshotJPEG
-logdvar coop_qa_lane2hit
-waitdvar coop_qa_lane2cover down 40000
+waitdvar coop_qa_khshot 6 90000
+wait 300
+screenshotJPEG
 wait 4000
 quit
