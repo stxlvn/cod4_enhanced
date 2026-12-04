@@ -1,0 +1,63 @@
+# Shock and Awe for two, the wounded pilot, pair, host side (partner: airlift_pilot_partner.txt), start "cobrastreets"
+# (maps/_coop_airlift.gsc): the Sea Knight lands, both get out; the 90 s timer is turned off (QA). Player 2 takes the pilot:
+# he is the carrier (coop_qa_carrier 1, coop_qa_carry "carrying 1"), player 1 is not moved. Player 1 waits 900 units away;
+# player 2 walks into trig_pilot_putdown: he puts the pilot down (coop_qa_carry "putdown 1"); the take-off waits; player 1
+# comes: he sits on the bench across the cabin (coop_air0 bench, coop_qa_bench0 offset, frame); the nuke relinks both
+# (coop_qa_nukelink "1 ..."), the level ends for both.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobrastreets
+coop_host airlift
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 pilot_put_down_in_seaknight
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 seaknight_leaving_cobrastreets
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 nuke_shockwave_hits
+waitdvar coop_air1 floor 240000
+wait 2500
+coopqaset coop_qa_air killtimer 0
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 player_near_crash_site
+wait 3000
+screenshotJPEG
+# (the pilot is usable once a player has passed the crash site's approach trigger)
+coopqaset coop_qa_cmd tpflag 1 player_near_crash_site
+waitdvar coop_f_player_near_crash_site 1 5000
+wait 3000
+coopqaset coop_qa_air tppilot 1 36
+wait 1500
+logdvar coop_qa_airpilot
+coop_status
+coopqaset coop_qa_airstep use1
+waitdvar coop_qa_carrier 1 20000
+logdvar coop_qa_carry
+wait 6000
+logdvar coop_qa_carry
+coop_status
+screenshotJPEG
+coopqaset coop_qa_cmd tpnear 0 1 900 180
+wait 1000
+coopqaset coop_qa_cmd tpent 1 trig_pilot_putdown
+waitdvar coop_f_pilot_put_down_in_seaknight 1 30000
+logdvar coop_qa_carry
+wait 6000
+logdvar coop_air0
+logdvar coop_f_seaknight_leaving_cobrastreets
+screenshotJPEG
+coopqaset coop_qa_cmd tpent 0 trig_pilot_putdown 40
+waitdvar coop_air0 bench 15000
+logdvar coop_qa_bench0
+wait 3000
+screenshotJPEG
+waitdvar coop_f_seaknight_leaving_cobrastreets 1 30000
+waitdvar coop_f_nuke_shockwave_hits 1 120000
+wait 1500
+logdvar coop_qa_nukelink
+screenshotJPEG
+coop_status
+wait 30000
+coop_status
+quit

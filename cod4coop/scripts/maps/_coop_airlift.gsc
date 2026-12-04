@@ -17,6 +17,8 @@
 
 #include common_scripts\utility;
 #include maps\_utility;
+#include maps\_anim;
+#include maps\jake_tools;
 
 coop_on()
 {
@@ -175,7 +177,7 @@ wait_all_near( dist, seconds )
 	setdvar( "coop_air_waitnear", "timeout" );
 }
 
-// after the wounded pilot is put down: the others at the helicopter (at most 30 s), then they ride in the cabin
+// after the wounded pilot is put down: the others at the helicopter (at most 30 s), then they sit on the bench across the cabin
 final_boarding()
 {
 	if ( !coop_on() )
@@ -183,7 +185,7 @@ final_boarding()
 	for ( t = 0; t < 30; t += 0.25 )
 	{
 		out = false;
-		list = others();
+		list = escorts();
 		for ( i = 0; i < list.size; i++ )
 		{
 			if ( distance( list[ i ].origin, level.seaknight gettagorigin( "tag_turret_exit" ) ) > 300 )
@@ -193,7 +195,422 @@ final_boarding()
 			break;
 		wait 0.25;
 	}
-	list = others();
+	list = escorts();
 	for ( i = 0; i < list.size; i++ )
-		list[ i ] thread cabin_ride();
+		list[ i ] thread bench_ride( i );
+}
+
+// ---- the wounded pilot (stage 3): whoever takes him carries him ----
+// The game ran the pull-out, the carry and the put-down on level.player: player 2's use of the pilot pulled player 1 into the
+// pull-out wherever he stood, and the first player into trig_pilot_putdown moved player 1 into the put-down. Now the player who
+// uses the pilot is the carrier (level.coop_carrier) for the pull-out, the carry, the put-down and his seat by the pilot; the
+// first-person hands rig is drawn on his PC only. The other player (the escort) keeps his weapons and his speed, and after the
+// put-down sits on the bench across the cabin (bench_ride). In the nuke both are relinked with the game's arcs and frozen.
+
+// the player carrying (or about to put down) the pilot: the one who took him, else player 1 (the start point "nuke")
+carrier()
+{
+	if ( isdefined( level.coop_carrier ) && isalive( level.coop_carrier ) )
+		return level.coop_carrier;
+	return level.player;
+}
+
+// the crew chief's waits (cover fire, waving in) on the carrier's distance
+carrier_far_from( ent )
+{
+	c = carrier();
+	return distancesquared( c.origin, ent.origin ) > level.crewchiefRangeSquared;
+}
+
+// every living player but the carrier
+escorts()
+{
+	out = [];
+	c = carrier();
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( level.players[ i ] != c && isalive( level.players[ i ] ) )
+			out[ out.size ] = level.players[ i ];
+	}
+	return out;
+}
+
+// AI_player_seek: the nearest standing player
+nearest_standing( org )
+{
+	best = level.player;
+	bestDist = undefined;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !isalive( p ) || isdefined( p.coop_isdown ) )
+			continue;
+		d = distancesquared( p.origin, org );
+		if ( !isdefined( bestDist ) || d < bestDist )
+		{
+			best = p;
+			bestDist = d;
+		}
+	}
+	return best;
+}
+
+seek_distance( org )
+{
+	target = nearest_standing( org );
+	return distance( org, target.origin );
+}
+
+// airlift.gsc cobrapilot_think (@replace): the game's steps on the player who used the pilot
+cobrapilot_think()
+{
+	self.useable = true;
+	self thread maps\airlift::cobrapilot_shoots_enemies();
+	level.crashnode thread anim_loop_solo( self, "wounded_cockpit_shoot", undefined, "stop_idle_pilot" );
+
+	// pilot stops shooting and waves as a player approaches
+	flag_wait( "player_near_crash_site" );
+	self.ignoreme = true;
+	self.grenadeawareness = 0;
+	self setthreatbiasgroup( "oblivious" );
+	self thread maps\airlift::cobrapilot_wave();
+
+	// a player activates the cockpit (a downed player cannot)
+	self SetCursorHint( "HINT_NOICON" );
+	self sethintstring( &"SCRIPT_PLATFORM_AIRLIFT_HINT_PICKUP_PILOT" );
+	p = undefined;
+	for ( ;; )
+	{
+		self waittill( "trigger", user );
+		if ( !isdefined( user ) )
+		{
+			p = level.player;
+			break;
+		}
+		if ( isplayer( user ) && isalive( user ) && !isdefined( user.coop_isdown ) )
+		{
+			p = user;
+			break;
+		}
+	}
+	level.coop_carrier = p;
+	setdvar( "coop_qa_carrier", p getentitynumber() ); // (QA)
+	p EnableInvulnerability();
+	flag_set( "pilot_taken_from_cockpit" );
+	p allowprone( false );
+	p allowcrouch( false );
+	level.cobrapilot.useable = false;
+
+	// the carrier plays the pull-out with the pilot
+	p disableweapons();
+	p SetMoveSpeedScale( 0.85 );
+	p allowCrouch( false );
+	p allowProne( false );
+	p allowsprint( false );
+	p allowjump( false );
+	level.ePlayerview = spawn_anim_model( "player_carry" );
+	level.ePlayerview hide();
+	level.ePlayerview coopshowonlyto( p getentitynumber() );
+	level.crashnode anim_first_frame_solo( level.ePlayerview, "wounded_pullout" );
+	level.ePlayerview maps\_coop_common::lerp_view_to_tag( p, "tag_player", 0.5, 1, 35, 35, 45, 0 );
+	level.ePlayerview show();
+	level.crashnode thread anim_single_solo( level.ePlayerview, "wounded_pullout" );
+	level.crashnode anim_single_solo( self, "wounded_pullout" );
+	level.ePlayerview delete();
+	p unlink();
+	self hide();
+	self setcontents( 0 );
+	p DisableInvulnerability();
+	setdvar( "coop_qa_carry", "carrying " + p getentitynumber() ); // (QA)
+	level thread maps\airlift::AA_nuke_init();
+}
+
+// airlift.gsc nuke_flight (@replace): the game's steps with the carrier in level.player's place (only he puts the pilot down);
+// every player is invulnerable from the put-down on (the nuke ends the level); the escorts' bench (final_boarding) before the
+// take-off
+nuke_flight()
+{
+	level.ePlayerview = spawn_anim_model( "player_carry" );
+	level.ePlayerview hide();
+
+	// put the level.ePlayerview in the first frame so the tags are in the right place
+	arrayTemp = [];
+	arrayTemp[ 0 ] = level.ePlayerview;
+	anim_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
+	level.seaknight anim_first_frame_solo( level.ePlayerview, "wounded_putdown", "tag_detach" );
+
+	if ( isdefined( level.cobrapilot ) )
+	{
+		if ( isdefined( level.cobrapilot.magic_bullet_shield ) )
+			level.cobrapilot stop_magic_bullet_shield();
+		level.cobrapilot delete();
+	}
+	spawner = getent( "friendly_cobrapilot_2", "script_noteworthy" );
+	spawner.animname = "frnd";
+	arrayTemp = [];
+	arrayTemp[ 0 ] = spawner;
+	anim_spawner_teleport( arrayTemp, "wounded_putdown", "tag_detach", undefined, level.seaknight );
+	level.cobrapilot = spawnDude( spawner, "stalingrad" );
+	level.cobrapilot setcontents( 0 );
+	level.cobrapilot.ignoreme = true;
+	level.cobrapilot.grenadeawareness = 0;
+	level.cobrapilot setthreatbiasgroup( "oblivious" );
+	level.cobrapilot hide();
+	level.seaknight anim_first_frame_solo( level.cobrapilot, "wounded_putdown", "tag_detach" );
+
+	// wait for the carrier to re-enter the Sea Knight
+	trig_pilot_putdown = getent( "trig_pilot_putdown", "targetname" );
+	p = carrier();
+	for ( ;; )
+	{
+		trig_pilot_putdown waittill( "trigger", who );
+		p = carrier();
+		if ( !isdefined( who ) || who == p )
+			break;
+	}
+	setdvar( "coop_qa_carry", "putdown " + p getentitynumber() ); // (QA)
+
+	flag_set( "nuke_section_start" );
+	thread maps\airlift::hud_hide( true );
+	thread maps\_utility::set_ambient( "amb_int_helicopter_intensity5" );
+
+	// place pilot and carrier
+	flag_set( "player_putting_down_pilot" );
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] EnableInvulnerability();
+	level notify( "delete_pilots" );
+
+	wait 0.05;
+	level.ePlayerview coopshowonlyto( p getentitynumber() );
+	level.ePlayerview maps\_coop_common::lerp_view_to_tag( p, "tag_player", 0.5, 1, 35, 35, 45, 0 );
+	level.cobrapilot show();
+	level.ePlayerview show();
+	p thread pilot_grunt();
+	level.seaknight thread anim_single_solo( level.ePlayerview, "wounded_putdown", "tag_detach", level.seaknight );
+	level.seaknight anim_single_solo( level.cobrapilot, "wounded_putdown", "tag_detach", level.seaknight );
+	level.ePlayerview hide();
+
+	// link the carrier to his place to see the nuke
+	p enableweapons();
+	level.ePlayerview linkto( level.seaknight );
+	p playerlinktodelta( level.ePlayerview, "tag_player", 1, 20, 45, 5, 25 );
+	level.coop_pilot_spot = level.cobrapilot.origin;
+
+	wait 1;
+	if ( isdefined( level.cobrapilot.magic_bullet_shield ) )
+		level.cobrapilot stop_magic_bullet_shield();
+	level.cobrapilot delete();
+
+	flag_set( "pilot_put_down_in_seaknight" );
+	final_boarding();
+
+	// nuke choppers
+	delaythread( 14, maps\_vehicle::create_vehicle_from_spawngroup_and_gopath, 36 );
+	wait 8;
+	level.seaknight setSpeed( 60 );
+	level.seaknight cleargoalyaw();
+	level.seaknight vehicle_liftoff();
+	level.seaknight vehicle_resumepath();
+	level.seaknight setmaxpitchroll( 25, 50 );
+	level.seaknight setAirResistance( 1 );
+	level.seaknight SetAcceleration( 5 );
+	level.seaknight SetJitterParams( ( 0, 0, 20 ), 0.5, 1.5 );
+	flag_set( "seaknight_leaving_cobrastreets" );
+
+	delaythread( 1.5, maps\airlift::rpg_fake, "rpg_source_cobra_end" );
+	array_thread( level.fxCobrastreets, ::pauseEffect );
+	array_thread( level.fxSmoketown, ::pauseEffect );
+	array_thread( level.fxIntro, ::pauseEffect );
+
+	// kill off remaining AI
+	triggerActivate( "killspawner_cobra_end" );
+	thread autosave_by_name( "cobra_leave" );
+	aAI_to_delete = getaiarray( "axis" );
+	thread AI_delete_when_out_of_sight( aAI_to_delete, 2048 );
+}
+
+// cobrapilot_grunt on the carrier
+pilot_grunt()
+{
+	wait 1.5;
+	self thread play_sound_on_entity( level.scr_sound[ "airlift_fhp_pains" ] );
+}
+
+// an escort's seat for the last flight: across the cabin from the carrier (his rig's tag mirrored over the cabin's middle line,
+// at the same height: linked the same way, the same eye height) and 56 units deeper (the crew chief stands at the mirrored
+// spot itself: run airp4 looked into his back), facing where the carrier faces (the ramp), with the carrier's
+// arcs. (A trace cannot tell inside from outside here: the Sea Knight's hull does not stop traces, and the first version
+// sat the escort outside, beside the hull: run airp3.) QA: coop_qa_benchoff "<forward> <right> <up>" from the carrier's tag.
+bench_ride( index )
+{
+	if ( isdefined( self.coop_cabin ) )
+		return;
+	heli = level.seaknight;
+	base = level.ePlayerview gettagorigin( "tag_player" );
+	baseAngles = level.ePlayerview gettagangles( "tag_player" );
+	fwd = anglestoforward( ( 0, heli.angles[ 1 ], 0 ) );
+	right = anglestoright( ( 0, heli.angles[ 1 ], 0 ) );
+	spot = undefined;
+	if ( getdvar( "coop_qa_benchoff" ) != "" )
+	{
+		w = strtok( getdvar( "coop_qa_benchoff" ), " " );
+		spot = base + vector_multiply( fwd, int( w[ 0 ] ) ) + vector_multiply( right, int( w[ 1 ] ) ) + ( 0, 0, int( w[ 2 ] ) );
+	}
+	else
+		spot = bench_spot( base, right, index ) + vector_multiply( fwd, 56 );
+	anchor = spawn( "script_model", spot );
+	anchor setmodel( "tag_origin" );
+	anchor.angles = ( 0, baseAngles[ 1 ], 0 );
+	anchor linkto( heli );
+	self.coop_cabin = anchor;
+	if ( distance( self.origin, spot ) < 600 )
+		anchor maps\_coop_common::lerp_view_to_tag( self, "tag_origin", 1, 1, 20, 45, 5, 25 );
+	else
+		self setorigin( spot );
+	self playerlinktodelta( anchor, "tag_origin", 1, 20, 45, 5, 25 );
+	setdvar( "coop_air" + self getentitynumber(), "bench" );
+	setdvar( "coop_qa_bench" + self getentitynumber(), int( vectordot( spot - heli.origin, fwd ) ) + " " + int( vectordot( spot - heli.origin, right ) ) + " carrier " + int( vectordot( base - heli.origin, fwd ) ) + " " + int( vectordot( base - heli.origin, right ) ) ); // (QA: heli frame)
+}
+
+bench_spot( base, right, index )
+{
+	r = vectordot( base - level.seaknight.origin, right );
+	if ( r >= 16 || r <= -16 )
+		return base - vector_multiply( right, 2 * r + index * 8 );
+	side = 1;
+	if ( isdefined( level.coop_pilot_spot ) && vectordot( level.coop_pilot_spot - base, right ) > 0 )
+		side = -1;
+	return base + vector_multiply( right, side * ( 48 + index * 8 ) );
+}
+
+// nuke: from the blast on no player fires (the game: level.player only)
+nuke_disable_weapons()
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		level.players[ i ] disableweapons();
+		level.players[ i ] EnableInvulnerability();
+	}
+}
+
+// nuke: when the shockwave hits, the carrier is relinked on his rig and every escort on his bench with the game's arcs
+nuke_relink()
+{
+	c = carrier();
+	c playerlinktodelta( level.ePlayerview, "tag_player", 1, 0, 55, 5, 25 );
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( p != c && isdefined( p.coop_cabin ) )
+			p playerlinktodelta( p.coop_cabin, "tag_origin", 1, 0, 55, 5, 25 );
+	}
+	setdvar( "coop_qa_nukelink", c getentitynumber() + " " + gettime() ); // (QA)
+}
+
+players_freeze()
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] freezeControls( true );
+}
+
+// ---- Cobra streets' kill zones, for whichever player is inside ----
+
+// airlift.gsc cobrastreets_kill (@replace): the street the game keeps the player out of (view kick and 50 damage every
+// 0.5-1.7 s while inside) for each player in it
+cobrastreets_kill()
+{
+	level endon( "obj_rescue_pilot_complete" );
+	trig_cobrastreets_kill = getent( "trig_cobrastreets_kill", "targetname" );
+	trig_cobrastreets_kill thread cobrastreets_instakill();
+	killVolume = getent( "cobrastreets_kill", "targetname" );
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread kill_volume_player( killVolume );
+}
+
+kill_volume_player( killVolume )
+{
+	level endon( "obj_rescue_pilot_complete" );
+	self endon( "death" );
+	for ( ;; )
+	{
+		wait 0.05;
+		if ( self istouching( killVolume ) )
+		{
+			fViewKick = randomintrange( 90, 127 );
+			self viewkick( fViewKick, self.origin );
+			self dodamage( 50, self.origin );
+			setdvar( "coop_qa_killvol" + self getentitynumber(), gettime() ); // (QA)
+			wait randomfloatrange( .5, 1.7 );
+		}
+	}
+}
+
+// airlift.gsc cobrastreets_instakill (@replace), self = its trigger: kills whoever walks in
+cobrastreets_instakill()
+{
+	level endon( "obj_rescue_pilot_complete" );
+	for ( ;; )
+	{
+		self waittill( "trigger", who );
+		if ( isplayer( who ) && isalive( who ) && !isdefined( who.coop_instakilled ) )
+		{
+			who.coop_instakilled = true;
+			who dodamage( who.health + 1000, who.origin );
+		}
+	}
+}
+
+// ---- QA ----
+
+// coop_qa_air "<command> <player>" (coopqaset: both PCs at one tick):
+//   "tppilot <n> [d]" player n on a free spot by the wounded pilot (d units from him), looking at him
+//   "killtimer <n>" the 90 s rescue timer off (airlift kill_timer)
+qa_airlift()
+{
+	setdvar( "coop_qa_air", "" );
+	setdvar( "coop_qa_carrier", "" );
+	setdvar( "coop_qa_carry", "" );
+	setdvar( "coop_qa_bench0", "" );
+	setdvar( "coop_qa_bench1", "" );
+	setdvar( "coop_qa_nukelink", "" );
+	setdvar( "coop_qa_airpilot", "" );
+	for ( ;; )
+	{
+		wait 0.05;
+		cmd = getdvar( "coop_qa_air" );
+		if ( cmd == "" )
+			continue;
+		setdvar( "coop_qa_air", "" );
+		w = strtok( cmd, " " );
+		if ( w.size < 2 || !isdefined( level.players ) || int( w[ 1 ] ) >= level.players.size )
+			continue;
+		p = level.players[ int( w[ 1 ] ) ];
+		if ( w[ 0 ] == "tppilot" )
+		{
+			if ( !isdefined( level.cobrapilot ) )
+			{
+				setdvar( "coop_qa_airpilot", "none" );
+				continue;
+			}
+			spot = coopspotnear( level.cobrapilot.origin, level.cobrapilot.angles[ 1 ] + 180 );
+			if ( !isdefined( spot ) )
+			{
+				setdvar( "coop_qa_airpilot", "nospot" );
+				continue;
+			}
+			if ( w.size >= 3 )
+			{
+				// closer along the line to him (an AI is usable within 72 units of the eye, KisakCOD player_use.cpp)
+				flat = ( spot[ 0 ] - level.cobrapilot.origin[ 0 ], spot[ 1 ] - level.cobrapilot.origin[ 1 ], 0 );
+				spot = level.cobrapilot.origin + vector_multiply( vectornormalize( flat ), int( w[ 2 ] ) );
+				spot = ( spot[ 0 ], spot[ 1 ], level.cobrapilot.origin[ 2 ] );
+			}
+			p setorigin( spot );
+			wait 0.05;
+			p setplayerangles( vectortoangles( level.cobrapilot geteye() - p geteye() ) );
+			setdvar( "coop_qa_airpilot", int( distance( spot, level.cobrapilot.origin ) ) );
+		}
+		else if ( w[ 0 ] == "killtimer" )
+			maps\airlift::kill_timer();
+	}
 }

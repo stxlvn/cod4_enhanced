@@ -1,0 +1,28 @@
+# Shock and Awe for two, the wounded pilot, partner side (see airlift_pilot_host.txt): uses the pilot when told.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobrastreets
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_airstep use1 400000
+wait 300
++activate
+wait 400
+-activate
+waitdvar coop_qa_carrier 1 5000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_pilot_put_down_in_seaknight 1 120000
+wait 3000
+screenshotJPEG
+waitdvar coop_f_nuke_shockwave_hits 1 200000
+wait 1500
+screenshotJPEG
+wait 40000
+quit

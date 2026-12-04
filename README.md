@@ -66,6 +66,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     spotlights, the road guards, a shot that gives you away) watch both players; the cellar door waits for both, the AC-130
     strike zones follow each player.
   - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
+    Whoever takes the wounded pilot carries her and puts her down (the other player keeps his weapons and speed); the last
+    take-off waits for both and seats the other player on the bench across the cabin; the street's kill zones hit whoever
+    walks in, enemies chase the nearer player.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
 - **Engine fixes for two players**: player 2 fires triggers, the actor pool keeps room for the second player's sentient,

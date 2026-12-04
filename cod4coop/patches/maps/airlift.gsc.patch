@@ -44,3 +44,59 @@ flag_set( "pilot_put_down_in_seaknight" );
 flag_set( "pilot_put_down_in_seaknight" );
 	maps\_coop_airlift::final_boarding();
 @end
+
+# (QA steps of the pilot scenes, maps/_coop_airlift.gsc qa_airlift: idle unless a test sets coop_qa_air)
+@find
+thread player_death();
+@with
+thread player_death();
+	level thread maps\_coop_airlift::qa_airlift();
+@end
+
+# the wounded pilot: whoever takes him carries him and puts him down; the other one sits on the bench across the cabin
+@replace cobrapilot_think maps\_coop_airlift::cobrapilot_think
+@replace nuke_flight maps\_coop_airlift::nuke_flight
+
+# the nuke: no player fires; each one relinked on his own place; both frozen at the crash
+@find
+flag_set( "nuke_explodes" );
+@with
+flag_set( "nuke_explodes" );
+	maps\_coop_airlift::nuke_disable_weapons();
+@end
+
+@find
+level.player playerlinktodelta( level.ePlayerview, "tag_player", 1, 0, 55, 5, 25 );
+@with
+maps\_coop_airlift::nuke_relink();
+@end
+
+@find
+level.player freezeControls(true);
+@with
+maps\_coop_airlift::players_freeze();
+@end
+
+# the crew chief covers and waves in the player bringing the pilot
+@find all
+while ( distancesquared( level.player.origin, level.crewchief.origin ) > level.crewchiefRangeSquared )
+@with
+while ( maps\_coop_airlift::carrier_far_from( level.crewchief ) )
+@end
+
+# Cobra streets' kill zones: whichever player is inside
+@replace cobrastreets_kill maps\_coop_airlift::cobrastreets_kill
+@replace cobrastreets_instakill maps\_coop_airlift::cobrastreets_instakill
+
+# enemies sent after the player: the nearest standing one
+@find
+newGoalRadius = distance( self.origin, level.player.origin );
+@with
+newGoalRadius = maps\_coop_airlift::seek_distance( self.origin );
+@end
+
+@find
+self setgoalentity ( level.player );
+@with
+self setgoalentity ( maps\_coop_airlift::nearest_standing( self.origin ) );
+@end
