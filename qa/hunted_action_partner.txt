@@ -1,0 +1,21 @@
+# Hunted's quiet parts for two, pair, partner side (see hunted_action_host.txt): one pistol shot when the host says.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start path
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_hfire 1 60000
++attack
+wait 200
+-attack
+waitdvar coop_f_player_interruption 1 15000
+wait 1000
+screenshotJPEG
+wait 4000
+quit

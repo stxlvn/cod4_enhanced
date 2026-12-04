@@ -1,0 +1,24 @@
+# Hunted's field spotlight for two (field_helicopter_spot, maps/_coop_hunted.gsc), pair, host side (partner:
+# hunted_spot_partner.txt), start "field". Player 1 lies prone; the field helicopter comes (field_cover) and player 2 stands
+# under its spotlight as soon as it is on (coop_qa_hspot 1): the helicopter must see player 2 (field_spoted, coop_qa_hseen
+# "field 1"; the game looked at level.player only, so a standing player 2 was never seen).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start field
+set coop_qa_hspot 1
+coop_host hunted
+waitlevel 3000
+god
++prone
+coopqaset coop_qa_cmd flagwatch 0 field_spoted
+wait 300
+coopqaset coop_qa_cmd flagset 0 field_cover
+waitdvar coop_f_field_spoted 1 40000
+logdvar coop_qa_hseen
+logdvar coop_qa_hspotdist
+wait 500
+screenshotJPEG
+coop_status
+wait 2000
+quit

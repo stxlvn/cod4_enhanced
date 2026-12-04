@@ -1,0 +1,26 @@
+# Hunted's quiet parts for two: a shot by player 2 breaks the quiet (set_flag_on_player_action, maps/_coop_hunted.gsc), pair,
+# host side (partner: hunted_action_partner.txt), start "path". The dev start puts player 2 beside player 1 (coop_qa_hstart).
+# The squad's run to the culvert starts (tunnel_rush); 3 s later the game listens for a shot or a grenade; player 2 fires the
+# pistol once, player 1 does not: player_interruption must be set by player 2's shot (coop_qa_hseen "action 1
+# player_interruption"; the game listened to level.player only).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start path
+coop_host hunted
+waitlevel 3000
+god
+logdvar coop_qa_hstart
+coopqaset coop_qa_cmd flagwatch 0 player_interruption
+wait 300
+coopqaset coop_qa_cmd flagset 0 tunnel_rush
+wait 5000
+logdvar coop_qa_hseen
+coopqaset coop_qa_hfire 1
+waitdvar coop_f_player_interruption 1 15000
+logdvar coop_qa_hseen
+wait 1000
+screenshotJPEG
+coop_status
+wait 2000
+quit

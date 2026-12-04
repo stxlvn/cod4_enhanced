@@ -68,3 +68,119 @@ while( distance2d( level.player.origin, self.origin ) > 350 )
 @with
 while( maps\_coop_hunted::nearest_player_dist2d( self.origin ) > 350 )
 @end
+
+# Hunted's flight and wake-up for two (maps/_coop_hunted.gsc): the other player rides the Blackhawk on a seat of their own,
+# the crash rumbles for both; crash_wakeup lays the other player beside player 1 and Gaz pulls them up; a second G36C
+@find
+level.player setplayerangles( (0,35,0) );
+@with
+level.player setplayerangles( (0,35,0) );
+	maps\_coop_hunted::flight_partners( blackhawk );
+@end
+
+@find
+level.player PlayRumbleOnEntity( "tank_rumble" );
+@with
+maps\_coop_hunted::players_rumble( "tank_rumble" );
+@end
+
+@replace crash_wakeup maps\_coop_hunted::crash_wakeup
+
+# stealth for both players: the road guards, the field and bridge spotlights, the sprint check, a shot or grenade in a
+# quiet part, the no-prone volumes
+@replace player_sprint_check maps\_coop_hunted::player_sprint_check
+@replace road_axis_proximity maps\_coop_hunted::road_axis_proximity
+@replace field_helicopter_spot maps\_coop_hunted::field_helicopter_spot
+@replace field_flyby_speed maps\_coop_hunted::field_flyby_speed
+@replace spotlight_interruption maps\_coop_hunted::spotlight_interruption
+@replace set_flag_on_player_action maps\_coop_hunted::set_flag_on_player_action
+@replace grenade_notifies maps\_coop_hunted::grenade_notifies
+@replace noprone maps\_coop_hunted::noprone
+@replace dynamic_dog_threat maps\_coop_hunted::dynamic_dog_threat
+
+# the helicopters and enemies that follow level.player follow the nearest player
+@find
+while ( distance( level.player.origin, self.origin ) > 7000 )
+@with
+while ( maps\_coop_hunted::nearest_player_dist( self.origin ) > 7000 )
+@end
+
+@find
+while ( self cansee( level.player ) )
+@with
+while ( self maps\_coop_hunted::sees_any_player() )
+@end
+
+@find
+else if ( distance2d( self.origin, level.player.origin ) < 900 )
+@with
+else if ( maps\_coop_hunted::nearest_player_dist2d( self.origin ) < 900 )
+@end
+
+@find
+else if ( isalive( self.heli_guy ) && !sighttracepassed( self.heli_guy geteye(), level.player geteye(), false, self.heli_guy ) )
+@with
+else if ( isalive( self.heli_guy ) && !maps\_coop_hunted::heli_guy_sees_any( self.heli_guy ) )
+@end
+
+@find
+if ( distance2d( points[i].origin, level.player.origin ) < 900 )
+@with
+if ( maps\_coop_hunted::nearest_player_dist2d( points[i].origin ) < 900 )
+@end
+
+@find
+if ( sighttracepassed( points[i].origin, level.player geteye(), false, undefined ) )
+@with
+if ( maps\_coop_hunted::point_sees_any( points[i].origin ) )
+@end
+
+@find
+if ( isdefined( struct.current_trigger ) && level.player istouching(struct.current_trigger) )
+@with
+if ( isdefined( struct.current_trigger ) && maps\_coop_hunted::any_player_touching( struct.current_trigger ) )
+@end
+
+@find
+while ( level.player istouching( volume ) || level.player istouching( trigger ) || level.player istouching( trigger2 ) )
+		wait 0.5;
+
+	self setgoalentity( level.player );
+@with
+while ( maps\_coop_hunted::all_players_in( volume, trigger, trigger2 ) )
+		wait 0.5;
+
+	self setgoalentity( maps\_coop_hunted::nearest_player_outside( self.origin, volume, trigger, trigger2 ) );
+@end
+
+@find all
+axis[i] setgoalentity( level.player );
+@with
+axis[i] setgoalentity( maps\_coop_hunted::nearest_player( axis[i].origin ) );
+@end
+
+@find
+self setgoalentity( level.player );
+@with
+self setgoalentity( maps\_coop_hunted::nearest_player( self.origin ) );
+@end
+
+@find
+level.player.maxflashedseconds = 3;
+@with
+maps\_coop_hunted::players_maxflashed( 3 );
+@end
+
+@find
+tank setturrettargetent( level.player );
+@with
+tank setturrettargetent( maps\_coop_hunted::nearest_player( tank.origin ) );
+@end
+
+# dev start points: the other player beside player 1
+@find
+level.player setplayerangles ( node.angles );
+@with
+level.player setplayerangles ( node.angles );
+	maps\_coop_hunted::partners_to_start();
+@end

@@ -1,0 +1,35 @@
+# Hunted's flight and wake-up for two (maps/_coop_hunted.gsc), pair, host side (partner: hunted_intro_partner.txt), the level's
+# own start. coop_qa_hunted probe logs the seats, the wake-up spots, the players and their bodies to the console log. Frames
+# from both on the flight (before the missile, the missile, the spin); then both lie in the grass, Price pulls player 1 up and
+# Gaz pulls player 2 up (coop_qa_hgaz lifts), both stand with weapons (coop_qa_hwake0 and coop_qa_hwake1 done); a second G36C
+# lies at the crash site (coop_qa_hg36). (The seat was chosen from four candidates with coopqaset coop_qa_hseat, run h1.)
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_hunted probe
+coop_host hunted
+waitlevel 5000
+screenshotJPEG
+waitlevel 10000
+screenshotJPEG
+waitlevel 14000
+screenshotJPEG
+logdvar coop_qa_hflight1
+waitdvar coop_qa_hwake1 lie 60000
+logdvar coop_qa_hwake0
+wait 6500
+screenshotJPEG
+waitdvar coop_qa_hgaz lifts 30000
+logdvar coop_qa_hgaz_t
+wait 2500
+screenshotJPEG
+waitdvar coop_qa_hwake1 done 30000
+logdvar coop_qa_hwake1_t
+logdvar coop_qa_hwake0
+logdvar coop_qa_hwake0_t
+logdvar coop_qa_hg36
+wait 1000
+screenshotJPEG
+coop_status
+wait 3000
+quit

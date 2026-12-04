@@ -1,0 +1,28 @@
+# Hunted's flight and wake-up for two, pair, partner side (see hunted_intro_host.txt): frames on the flight, lying in the grass,
+# while Gaz pulls this player up, and standing.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_hunted probe
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 5000
+screenshotJPEG
+waitlevel 10000
+screenshotJPEG
+waitlevel 14000
+screenshotJPEG
+waitdvar coop_qa_hwake1 lie 60000
+wait 6500
+screenshotJPEG
+waitdvar coop_qa_hgaz lifts 30000
+wait 2500
+screenshotJPEG
+waitdvar coop_qa_hwake1 done 30000
+wait 1000
+screenshotJPEG
+wait 6000
+quit

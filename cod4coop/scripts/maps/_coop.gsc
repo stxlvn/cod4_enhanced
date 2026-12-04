@@ -506,6 +506,10 @@ body_follow( index )
 	while ( true )
 	{
 		pos = self.origin;
+		// a scene can draw the body elsewhere than the player's origin (self.coop_body_origin: Hunted's wake-up, where the
+		// origin of a player linked to the lying view rig is under the grass)
+		if ( isdefined( self.coop_body_origin ) )
+			pos = self.coop_body_origin;
 		vel = ( pos - last ) * 20; // units per second (server frames are 50 ms)
 		speed = length( ( vel[ 0 ], vel[ 1 ], 0 ) );
 		last = pos;

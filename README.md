@@ -56,7 +56,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     it and does nothing while the other player is in the blast; the final building's guns pick the nearer player; the tank
     briefing waits for both (30 s, then the late one is brought).
   - Blackout and All In: each player ropes down on their own rope; both jump into Blackout's evac helicopter, which waits for both.
-  - Hunted: the cellar door waits for both, the AC-130 strike zones follow each player.
+  - Hunted: the partner flies in the same Blackhawk on a seat beside player 1; after the crash both lie in the grass, Price
+    pulls player 1 up and Gaz pulls player 2 up; a second G36C lies at the crash site; the quiet parts (the helicopters'
+    spotlights, the road guards, a shot that gives you away) watch both players; the cellar door waits for both, the AC-130
+    strike zones follow each player.
   - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill loads in co-op (it ran out of script variables; the arcade mode is off in co-op).
