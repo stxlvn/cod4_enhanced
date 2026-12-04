@@ -11,20 +11,6 @@ maps\_coop_common::local_sound_partners( "airlift_nuke_impact" ); maps\_coop_com
 # Shock and Awe for two (maps/_coop_airlift.gsc): the other player rides in the cabin while the gunner is on the
 # Mark 19, stands on the floor when he dismounts, the helicopter leaves only when both are out, the LZ gun and the
 # last take-off wait for both (30 s)
-@find
-level.seaknight thread seaknight_fire_turret();
-@with
-level.seaknight thread seaknight_fire_turret();
-	maps\_coop_airlift::ride_start();
-@end
-
-@find
-level notify ( "player_dismounted_from_gun" );
-@with
-maps\_coop_airlift::ride_end();
-	level notify ( "player_dismounted_from_gun" );
-@end
-
 @find all
 while ( level.playerInSeaknight == true )
 @with
@@ -99,4 +85,17 @@ newGoalRadius = maps\_coop_airlift::seek_distance( self.origin );
 self setgoalentity ( level.player );
 @with
 self setgoalentity ( maps\_coop_airlift::nearest_standing( self.origin ) );
+@end
+
+# the Mark 19: the player who uses the gun is the gunner (the others ride in the cabin and the rider can take the gun by holding
+# Use); the game's mount, dismount, per-shot shake and death on the gun act on him
+@replace waittill_trigger_seaknight_gun maps\_coop_airlift::waittill_trigger_seaknight_gun
+@replace seaknight_player_mount_gun maps\_coop_airlift::seaknight_player_mount_gun
+@replace seaknight_player_dismount_gun maps\_coop_airlift::seaknight_player_dismount_gun
+@replace player_death maps\_coop_airlift::player_death
+
+@find
+earthquake( 0.25, .13, level.player.origin, 200);
+@with
+earthquake( 0.25, .13, maps\_coop_airlift::gunner_origin(), 200);
 @end

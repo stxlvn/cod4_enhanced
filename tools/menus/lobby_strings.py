@@ -29,6 +29,8 @@ S = [
     # the host's saves: each playthrough (its own saves, the partners who played it), MW2 Enhanced's "Pick a save"
     ("COOP_MENU_PICK_SAVE", "Pick a save...", "Выбрать сохранение..."),
     ("COOP_MENU_SAVES", "Saves", "Сохранения"),
+    # in-game hints (the scripts' &"COOP_HINT_..."): Shock and Awe's gunner swap (maps/_coop_airlift.gsc)
+    ("COOP_HINT_TAKE_MARK19", "Hold [{+activate}] to take the Mark 19", "Удерживайте [{+activate}], чтобы встать за Mark 19"),
     # lines CoopLobby.cpp writes (printf formats)
     ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
     ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),

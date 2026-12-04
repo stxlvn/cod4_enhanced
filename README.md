@@ -65,7 +65,8 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     pulls player 1 up and Gaz pulls player 2 up; a second G36C lies at the crash site; the quiet parts (the helicopters'
     spotlights, the road guards, a shot that gives you away) watch both players; the cellar door waits for both, the AC-130
     strike zones follow each player.
-  - Shock and Awe: the partner rides in the Sea Knight's cabin while player 1 is on the gun; the helicopter waits for both.
+  - Shock and Awe: whoever uses the Mark 19 first is the gunner, the other player rides in the Sea Knight's cabin and takes
+    the gun by holding Use for 1 s (they swap places); the helicopter waits for both.
     Whoever takes the wounded pilot carries her and puts her down (the other player keeps his weapons and speed); the last
     take-off waits for both and seats the other player on the bench across the cabin; the street's kill zones hit whoever
     walks in, enemies chase the nearer player.

@@ -1,0 +1,43 @@
+# Shock and Awe for two, the Mark 19 gunner, pair, host side (partner: airlift_gun_partner.txt), start "cobraflight" (the Sea
+# Knight lands at the Smoketown LZ with nobody on the gun; maps/_coop_airlift.gsc). Player 2 uses the gun first: he is the
+# gunner (coop_qa_gunner 1), player 1 is carried into the cabin (coop_air0 cabin; frame: the hint on his screen); player 2's
+# fire counts (coop_qa_gunfires). Player 1 holds Use 1.5 s in the cabin: they swap (coop_qa_gunner 0, coop_qa_gunswaps 1,
+# coop_air1 cabin); player 1's fire counts; frames of both views.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobraflight
+coop_host airlift
+waitlevel 3000
+god
+wait 6000
+coopqaset coop_qa_cmd tpent 1 trigger_seaknight_gun
+wait 800
+coopqaset coop_qa_airstep gun1
+waitdvar coop_qa_gunner 1 10000
+waitdvar coop_air0 cabin 10000
+wait 2500
+screenshotJPEG
+coopqaset coop_qa_air countfires 0
+wait 300
+coopqaset coop_qa_airstep fire1
+wait 3500
+logdvar coop_qa_gunfires
++activate
+wait 1500
+-activate
+waitdvar coop_qa_gunner 0 5000
+logdvar coop_qa_gunswaps
+waitdvar coop_air1 cabin 5000
+wait 1500
+coopqaset coop_qa_air countfires 0
+wait 300
++attack
+wait 2000
+-attack
+wait 500
+logdvar coop_qa_gunfires
+screenshotJPEG
+coop_status
+wait 3000
+quit

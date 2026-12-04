@@ -7,6 +7,8 @@
 // - every time the gunner mounts the gun (the start, the Smoketown LZ), the other player rides in the cabin behind him on a spot
 //   of his own (linked to the helicopter near tag_turret_exit, standing behind the pilots, free to look around): carried in with a
 //   view lerp when he is near, put there when he is not (the first ride starts with him at his spawn);
+// - the gunner is the player who uses the gun (player 1 at the level's start); a cabin rider takes the gun by holding Use for
+//   1 s (see "the Mark 19" below);
 // - when the gunner dismounts (Smoketown, Cobra streets) the other player stands on the cabin floor and walks out himself;
 // - the helicopter leaves only when every living player is out: each one is aboard after a dismount until he touches the rear
 //   door trigger or walks 400 units from the gun (the game left when level.playerInSeaknight went false, which that trigger set
@@ -30,7 +32,7 @@ others()
 	out = [];
 	for ( i = 0; i < level.players.size; i++ )
 	{
-		if ( level.players[ i ] != level.player && isalive( level.players[ i ] ) )
+		if ( level.players[ i ] != gunner() && isalive( level.players[ i ] ) )
 			out[ out.size ] = level.players[ i ];
 	}
 	return out;
@@ -565,6 +567,7 @@ cobrastreets_instakill()
 // coop_qa_air "<command> <player>" (coopqaset: both PCs at one tick):
 //   "tppilot <n> [d]" player n on a free spot by the wounded pilot (d units from him), looking at him
 //   "killtimer <n>" the 90 s rescue timer off (airlift kill_timer)
+//   "countfires <n>" count the Mark 19's shots from now (coop_qa_gunfires)
 qa_airlift()
 {
 	setdvar( "coop_qa_air", "" );
@@ -574,6 +577,9 @@ qa_airlift()
 	setdvar( "coop_qa_bench1", "" );
 	setdvar( "coop_qa_nukelink", "" );
 	setdvar( "coop_qa_airpilot", "" );
+	setdvar( "coop_qa_gunner", "" );
+	setdvar( "coop_qa_gunswaps", "" );
+	setdvar( "coop_qa_gunfires", "" );
 	for ( ;; )
 	{
 		wait 0.05;
@@ -612,5 +618,241 @@ qa_airlift()
 		}
 		else if ( w[ 0 ] == "killtimer" )
 			maps\airlift::kill_timer();
+		else if ( w[ 0 ] == "countfires" )
+		{
+			level.coop_qa_gunfires = 0;
+			level.seaknight notify( "coop_qa_gunprobe_end" );
+			level.seaknight thread qa_count_fires();
+		}
 	}
+}
+
+// QA countfires: the Mark 19's shots (its "turret_fire") -> coop_qa_gunfires
+qa_count_fires()
+{
+	self endon( "coop_qa_gunprobe_end" );
+	for ( ;; )
+	{
+		self waittill( "turret_fire" );
+		level.coop_qa_gunfires++;
+		setdvar( "coop_qa_gunfires", level.coop_qa_gunfires );
+	}
+}
+
+// ---- the Mark 19 (stage 3): the first player at the gun is the gunner; the cabin rider takes it by holding Use ----
+// The game mounted and dismounted level.player on every ride, whoever pressed Use on the gun. Now the player who uses the gun
+// trigger is the gunner (level.coop_gunner; player 1 at the level's start), the others ride in the cabin, and a cabin rider who
+// holds Use for 1 s takes the gun while the gunner goes to the rider's cabin spot (MW2's Team Player swap). The game's gun code
+// runs on the gunner: mount, dismount, the per-shot shake, the view held on the gun when he dies on it.
+
+gunner()
+{
+	if ( isdefined( level.coop_gunner ) && isalive( level.coop_gunner ) )
+		return level.coop_gunner;
+	return level.player;
+}
+
+gunner_origin()
+{
+	g = gunner();
+	return g.origin;
+}
+
+// airlift.gsc waittill_trigger_seaknight_gun (@replace): the player who uses the gun becomes the gunner
+waittill_trigger_seaknight_gun()
+{
+	trig = getent( "trigger_seaknight_gun", "targetname" );
+	for ( ;; )
+	{
+		trig waittill( "trigger", who );
+		if ( !isdefined( who ) )
+		{
+			level.coop_gunner = undefined;
+			return;
+		}
+		if ( isplayer( who ) && isalive( who ) && !isdefined( who.coop_isdown ) )
+		{
+			level.coop_gunner = who;
+			return;
+		}
+	}
+}
+
+// airlift.gsc seaknight_player_mount_gun (@replace): the game's steps on the gunner, then the others ride in the cabin
+seaknight_player_mount_gun( lerp )
+{
+	flag_wait( "difficulty_initialized" );
+	g = gunner();
+	thread maps\airlift::player_invulnerable_time_tweak();
+	level.mortarMaxInterval = 1;
+	level.mortar_max_dist = 4000;
+	level.mortarWithinFOV = level.cosine[ "35" ];
+	level thread maps\airlift::overheat_enable();
+	level.onMark19 = true;
+	thread maps\airlift::hud_hide( true );
+	g allowprone( false );
+	g allowcrouch( false );
+	thread maps\airlift::shotFired();
+	thread maps\airlift::view_kick_change();
+	if ( isdefined( lerp ) )
+	{
+		g disableWeapons();
+		level.seaknight maps\_coop_common::lerp_view_to_tag( g, "tag_player", 1, 1, 0, 0, 0, 0 );
+	}
+	level.seaknight useby( g );
+	level.seaknight thread maps\airlift::seaknight_fire_turret();
+	ride_start();
+	tagAngles = level.seaknight gettagangles( "tag_player" );
+	g setplayerangles( tagAngles );
+	setdvar( "coop_qa_gunner", g getentitynumber() ); // (QA)
+	if ( coop_on() )
+		level thread gun_swap_watch();
+}
+
+// airlift.gsc seaknight_player_dismount_gun (@replace): the game's steps on the gunner; the cabin riders stand on the floor
+seaknight_player_dismount_gun()
+{
+	level notify( "coop_gun_swap_watch" );
+	while ( isdefined( level.coop_gun_swapping ) )
+		wait 0.05;
+	g = gunner();
+	level.mortarMaxInterval = undefined;
+	level.mortar_max_dist = undefined;
+	level.mortarWithinFOV = undefined;
+	thread maps\airlift::seaknight_player_monitor();
+	level.seaknight thread maps\_vehicle::lights_on( "interior" );
+	level.onMark19 = false;
+	set_vision_set( "airlift_streets", 3 );
+	thread maps\airlift::hud_hide( false );
+	level notify( "player_off_turret" );
+	level thread maps\airlift::overheat_disable();
+
+	level.seaknight useby( g );
+	g unlink();
+	g playerlinktodelta( level.seaknight, "tag_player", 1, 50, 50, 30, 45 );
+	wait 0.05;
+	level.seaknight maps\airlift::turret_reset();
+	level.seaknight maps\_coop_common::lerp_view_to_tag( g, "tag_turret_exit", 1, 0.9, 25, 25, 45, 0 );
+	g unlink();
+	g enableWeapons();
+	g allowprone( true );
+	g allowcrouch( true );
+	thread maps\airlift::seaknight_player_triggers();
+	ride_end();
+	level notify( "player_dismounted_from_gun" );
+}
+
+// airlift.gsc player_death (@replace): the gunner who dies on the gun keeps his view on it (the game: level.player)
+player_death()
+{
+	while ( !isdefined( level.players ) )
+		wait 0.05;
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread gunner_death();
+}
+
+gunner_death()
+{
+	self waittill( "death" );
+	if ( !isdefined( level.onMark19 ) || !level.onMark19 || self != gunner() )
+		return;
+	level.seaknight maps\_coop_common::lerp_view_to_tag_oldstyle( self, "tag_player", 0.05, 0.5, 90, 90, 90, 90 );
+}
+
+// while the gun is manned: a cabin rider holding Use for 1 s swaps places with the gunner; the hint shows for the first 8 s of
+// each ride on the riders' screens
+gun_swap_watch()
+{
+	level notify( "coop_gun_swap_watch" );
+	level endon( "coop_gun_swap_watch" );
+	level endon( "player_off_turret" );
+	wait 1.5; // (the riders' lerp into the cabin)
+	start = gettime();
+	for ( ;; )
+	{
+		wait 0.05;
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			p = level.players[ i ];
+			rider = p != gunner() && isdefined( p.coop_cabin ) && isalive( p ) && !isdefined( p.coop_isdown );
+			if ( rider && gettime() - start < 8000 )
+				gun_hint_on( p );
+			else
+				gun_hint_off( p );
+			if ( !rider || isdefined( level.coop_gun_swapping ) || !( p usebuttonpressed() ) )
+			{
+				p.coop_usehold = 0;
+				continue;
+			}
+			if ( !isdefined( p.coop_usehold ) )
+				p.coop_usehold = 0;
+			p.coop_usehold += 0.05;
+			if ( p.coop_usehold >= 1 )
+			{
+				p.coop_usehold = 0;
+				gun_hint_off( p );
+				level thread gun_swap( p );
+			}
+		}
+	}
+}
+
+gun_hint_on( p )
+{
+	if ( isdefined( p.coop_gunhint ) )
+		return;
+	p coophudnext();
+	h = newHudElem();
+	h.x = 0;
+	h.y = 90;
+	h.alignX = "center";
+	h.alignY = "middle";
+	h.horzAlign = "center";
+	h.vertAlign = "middle";
+	h.fontScale = 1.4;
+	h settext( &"COOP_HINT_TAKE_MARK19" );
+	h.alpha = 0.85;
+	p.coop_gunhint = h;
+}
+
+gun_hint_off( p )
+{
+	if ( !isdefined( p.coop_gunhint ) )
+		return;
+	p.coop_gunhint destroy();
+	p.coop_gunhint = undefined;
+}
+
+// the swap: the gunner off the gun and into the rider's cabin spot, the rider onto the gun (both lerped over 1 s)
+gun_swap( newg )
+{
+	level.coop_gun_swapping = true;
+	oldg = gunner();
+	heli = level.seaknight;
+	anchor = newg.coop_cabin;
+	newg.coop_cabin = undefined;
+	newg unlink();
+	if ( isdefined( anchor ) )
+		anchor delete();
+
+	heli useby( oldg );
+	oldg unlink();
+	oldg enableWeapons();
+	oldg allowprone( true );
+	oldg allowcrouch( true );
+	oldg thread cabin_ride();
+
+	newg disableWeapons();
+	newg allowprone( false );
+	newg allowcrouch( false );
+	heli maps\_coop_common::lerp_view_to_tag( newg, "tag_player", 1, 1, 0, 0, 0, 0 );
+	heli useby( newg );
+	newg setplayerangles( heli gettagangles( "tag_player" ) );
+	level.coop_gunner = newg;
+	if ( !isdefined( level.coop_gun_swaps ) )
+		level.coop_gun_swaps = 0;
+	level.coop_gun_swaps++;
+	setdvar( "coop_qa_gunner", newg getentitynumber() ); // (QA)
+	setdvar( "coop_qa_gunswaps", level.coop_gun_swaps ); // (QA)
+	level.coop_gun_swapping = undefined;
 }

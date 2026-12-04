@@ -1,0 +1,28 @@
+# Shock and Awe for two, the Mark 19 gunner, partner side (see airlift_gun_host.txt): uses the gun, fires, is swapped out.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start cobraflight
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_airstep gun1 60000
+wait 300
++activate
+wait 400
+-activate
+waitdvar coop_qa_airstep fire1 30000
++attack
+wait 2000
+-attack
+wait 500
+screenshotJPEG
+waitdvar coop_qa_gunner 0 20000
+wait 2500
+screenshotJPEG
+wait 8000
+quit
