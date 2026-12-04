@@ -1,0 +1,50 @@
+# War Pig for two, pair, host side (partner: bogb_alley_partner.txt), start "alley" (maps/_coop_bog_b.gsc):
+# - the start point puts player 2 beside player 1 (coop_qa_start = distance);
+# - the dumpster push starts on player 2's look at the marine while player 1 looks away (coop_qa_dumpsterlook "1 <time>",
+#   dumpster_pushed);
+# - the T-72 kill zone acts on player 2 when he walks in (coop_qa_t72kill1 set, he goes down: coop_hits1 "... down 1");
+#   player 1 stays out of it (coop_qa_t72kill0 empty).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alley
+coop_host bog_b
+waitlevel 1500
+god
+logdvar coop_qa_start
+coopqaset coop_qa_cmd flagwatch 0 dumpster_pushed
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 start_dumpster_push
+wait 300
+coopqaset coop_qa_bogb tptrig 1 start_dumpster_sequence
+wait 500
+logdvar coop_qa_bogbtp
+waitdvar coop_qa_dguy 1 60000
+coopqaset coop_qa_bogb away 0 dumpster
+wait 300
+coopqaset coop_qa_bogb tpguy 1
+wait 300
+logdvar coop_qa_bogbtp
+coopqaset coop_qa_bogb look 1 dumpster
+waitdvar coop_f_start_dumpster_push 1 10000
+logdvar coop_qa_dumpsterlook
+wait 500
+screenshotJPEG
+waitdvar coop_f_dumpster_pushed 1 30000
+logdvar coop_qa_dumpsterlook
+coopqaset coop_qa_keephealth 0
+wait 300
+coopqaset coop_qa_bogb tptrig 1 t72_kill_player_trigger
+wait 300
+logdvar coop_qa_bogbtp
+wait 3000
+logdvar coop_qa_t72kill0
+logdvar coop_qa_t72kill1
+logdvar coop_hits1
+logdvar coop_hits0
+screenshotJPEG
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

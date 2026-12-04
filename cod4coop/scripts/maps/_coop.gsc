@@ -444,7 +444,8 @@ get_up()
 	self.coop_preincap_weapon = undefined;
 	self.maxhealth = self.coop_maxhealth;
 	self.health = self.coop_maxhealth;
-	self.ignoreme = false;
+	// (a level that hides every player from the AI, War Pig's dark building: _coop_common players_ignoreme)
+	self.ignoreme = isdefined( level.coop_players_ignoreme ) && level.coop_players_ignoreme;
 	self.ignoreRandomBulletDamage = false;
 	self allowstand( true );
 	self allowprone( true );

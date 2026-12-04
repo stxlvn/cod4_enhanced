@@ -1,0 +1,39 @@
+# War Pig for two, pair, host side (partner: bogb_heli_partner.txt), start "ch46" (maps/_coop_bog_b.gsc seaknight_board):
+# player 1 stands where it lands (inside: coop_qa_seaknight first0), player 2 is far away (the alley): the level waits (still first0 30 s later);
+# 60 s after player 1, player 2 is put inside beside him (coop_qa_heliseat1, coop_qa_seaknightin "p0 1 p1 1"; frame: in the cabin), then the
+# level ends for both (nextmission). (The ch46 start spawns no squad: friendlies spawns the alley's, for Vasquez's line.)
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start ch46
+coop_host bog_b
+waitlevel 1500
+god
+logdvar coop_qa_start
+coopqaset coop_qa_bogb friendlies 0 friendly_starting_spawner_alley
+wait 500
+logdvar coop_qa_bogbtp
+coopqaset coop_qa_cmd flagwatch 0 seaknight_dialog_done
+# (after the start's slam zoom: a linked player is not moved)
+waitlevel 10000
+# player 2 far away (the alley start), player 1 stays at the landing spot, inside player_in_seaknight
+coopqaset coop_qa_cmd tp 1 2912 -3601 -130 90
+wait 1000
+coop_status
+waitdvar coop_qa_seaknight first0 150000
+wait 1000
+screenshotJPEG
+wait 30000
+logdvar coop_qa_seaknight
+logdvar coop_f_seaknight_dialog_done
+screenshotJPEG
+waitdvar coop_qa_seaknight all 40000
+logdvar coop_qa_heliseat1
+logdvar coop_qa_seaknightin
+wait 1000
+screenshotJPEG
+coop_status
+wait 20000
+coop_status
+wait 2000
+quit

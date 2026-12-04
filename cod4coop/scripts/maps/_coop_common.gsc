@@ -258,3 +258,33 @@ players_thread( func )
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ] thread [[ func ]]();
 }
+
+// "level.player.ignoreme = <value>" in a level's script (War Pig: its first 6 s and the dark building before the T-72): every
+// player. A downed player keeps the last stand's own value; get_up (_coop.gsc) gives him level.coop_players_ignoreme.
+players_ignoreme( value )
+{
+	level.coop_players_ignoreme = value;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( !isdefined( level.players[ i ].coop_isdown ) )
+			level.players[ i ].ignoreme = value;
+	}
+	setdvar( "coop_qa_ignoreme", value + " " + gettime() ); // (QA)
+}
+
+// a developer start point that moves level.player (setorigin): the other players on free spots beside him, facing his way
+partners_beside_player1()
+{
+	if ( !isdefined( level.players ) )
+		return;
+	angles = level.player getplayerangles();
+	for ( i = 1; i < level.players.size; i++ )
+	{
+		spot = coopspotnear( level.player.origin, angles[ 1 ] );
+		if ( !isdefined( spot ) )
+			continue;
+		level.players[ i ] setorigin( spot );
+		level.players[ i ] setplayerangles( angles );
+		setdvar( "coop_qa_start", int( distance( spot, level.player.origin ) ) ); // (QA)
+	}
+}

@@ -1,0 +1,20 @@
+# War Pig for two, pair, partner side (see bogb_crush_host.txt): stands where he is put, looks where he is turned.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 1500
+god
+waitdvar coop_f_truck_crush_tank_in_position 1 200000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_aa_bog_b_zone_streets 1 40000
+wait 300
+screenshotJPEG
+coop_status
+wait 8000
+quit

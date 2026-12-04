@@ -1,0 +1,21 @@
+# War Pig for two, pair, partner side (see bogb_alley_host.txt): no god (the T-72 must reach him), health kept full until then.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alley
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 1500
+screenshotJPEG
+waitdvar coop_qa_dguy 1 60000
+wait 1200
+screenshotJPEG
+waitdvar coop_f_dumpster_pushed 1 40000
+wait 3200
+screenshotJPEG
+coop_status
+wait 6000
+quit

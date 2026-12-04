@@ -56,6 +56,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     and Hunted); the rush punishment hits the player who ran ahead; the ZPU's C4 detonator belongs to the player who planted
     it and does nothing while the other player is in the blast; the final building's guns pick the nearer player; the tank
     briefing waits for both (30 s, then the late one is brought).
+  - War Pig: both players are hidden from the enemies at the start and in the dark building; the tank's crush and the
+    dumpster push start on either player's look, the tank never shells a building a player stands in, the T-72's machine
+    gun hits whoever walks into its zone, enemies chase the nearer player; the Sea Knight waits for both (60 s, then the
+    late one is put in the cabin).
   - Blackout and All In: each player ropes down on their own rope; both jump into Blackout's evac helicopter, which waits for both.
   - Hunted: the partner flies in the same Blackhawk on a seat beside player 1; after the crash both lie in the grass, Price
     pulls player 1 up and Gaz pulls player 2 up; a second G36C lies at the crash site; the quiet parts (the helicopters'

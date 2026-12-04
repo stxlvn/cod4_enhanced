@@ -7,3 +7,88 @@ level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
 maps\_coop_common::local_sound_partners( soundAlias );
 	level.player playLocalSound( soundAlias, "playSoundOverRadio_done" );
 @end
+
+# (QA steps of War Pig, maps/_coop_bog_b.gsc qa_bogb: idle unless a test sets coop_qa_bogb)
+@find
+thread player_passed_dumpster();
+@with
+thread player_passed_dumpster();
+	level thread maps\_coop_bog_b::qa_bogb();
+@end
+
+# the player's 6 s of ignoreme at the start, and the dark building from the friendlies' advance until the T-72 blows: every player
+@find all
+level.player.ignoreme = true;
+@with
+maps\_coop_common::players_ignoreme( true );
+@end
+
+@find all
+level.player.ignoreme = false;
+@with
+maps\_coop_common::players_ignoreme( false );
+@end
+
+# developer start points (arch, alley, ch46) move player 1: the others beside him
+@find all
+level.player setPlayerAngles( ( 0, start.angles[1], 0 ) );
+@with
+level.player setPlayerAngles( ( 0, start.angles[1], 0 ) );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+# enemies sent after the player: the nearest standing one
+@find
+enemies[ i ] setgoalentity( level.player );
+@with
+enemies[ i ] setgoalentity( maps\_coop_bog_b::chase_target( enemies[ i ].origin ) );
+@end
+
+@find
+newGoalRadius = distance( self.origin, level.player.origin );
+@with
+newGoalRadius = maps\_coop_bog_b::chase_distance( self.origin );
+@end
+
+@find
+self setgoalentity ( level.player );
+@with
+self setgoalentity ( maps\_coop_bog_b::chase_target( self.origin ) );
+@end
+
+# the tank's shots at buildings: never into an area a player stands in; first the exploder in any player's view
+@find
+level.player isTouching( level.exploderArray[ exploderGroup ][ i ].areaTrig )
+@with
+maps\_coop_bog_b::any_player_touching( level.exploderArray[ exploderGroup ][ i ].areaTrig )
+@end
+
+@find
+qInFOV = within_fov( level.player getEye(), level.player getPlayerAngles(), level.exploderArray[ exploderGroup ][ validIndicies[ i ] ].origin, level.cosine[ "35" ] );
+@with
+qInFOV = maps\_coop_bog_b::any_player_fov( level.exploderArray[ exploderGroup ][ validIndicies[ i ] ].origin, level.cosine[ "35" ] );
+@end
+
+# the first tank crush: any player's look at the truck
+@find
+if ( within_fov( level.player getEye(), level.player getPlayerAngles(), truck.origin, level.cosine[ "65" ] ) )
+@with
+if ( maps\_coop_bog_b::crush_seen( truck ) )
+@end
+
+# the dumpster push: any player's look at the marine
+@find
+guy waittill_player_lookat( level.cosine[ "65" ] );
+@with
+guy maps\_coop_bog_b::waittill_any_player_lookat( level.cosine[ "65" ] );
+@end
+
+# the T-72's kill zone: whichever player walks in
+@replace t72_kill_player_trigger maps\_coop_bog_b::t72_kill_player_trigger
+
+# the Sea Knight: every living player inside, or 60 s after the first one the others are put in the cabin
+@find
+getent( "player_in_seaknight", "targetname" ) waittill( "trigger" );
+@with
+maps\_coop_bog_b::seaknight_board( getent( "player_in_seaknight", "targetname" ) );
+@end
