@@ -174,14 +174,34 @@ void modtex_max_size(void* tex, int* w, int* h)
 	}
 }
 
-IDirect3DTexture9* modtex_create(void* like, UINT w, UINT h, UINT levels, D3DFORMAT format)
+// IID_IDirect3DDevice9Ex (d3d9.h; here so no GUID library is needed)
+static const GUID IID_Device9Ex = {0xb18b10ce, 0x2649, 0x405a, {0x87, 0x0f, 0x95, 0xf7, 0x77, 0xd4, 0x31, 0x3a}};
+
+// A texture like the game's. With r_d3d9ex 1 the game's device is a D3D9Ex device, which has no managed pool (CreateTexture
+// there fails with D3DERR_INVALIDCALL: the Russian fonts never loaded and the atlas was rebuilt on every font asset, an
+// owner's log of 6 December): a dynamic texture in the default pool, as the D3D9Ex module does for the game's own textures
+// (an Ex device is never lost, so the default pool needs no reset handling).
+IDirect3DTexture9* modtex_create(void* like, UINT w, UINT h, UINT levels, D3DFORMAT format, HRESULT* out_hr)
 {
 	IDirect3DDevice9* dev = nullptr;
 	IDirect3DTexture9* tex = nullptr;
+	if (out_hr)
+		*out_hr = E_POINTER;
 	if (!like || FAILED(static_cast<IDirect3DTexture9*>(like)->GetDevice(&dev)) || !dev)
 		return nullptr;
-	const HRESULT hr = dev->CreateTexture(w, h, levels, 0, format, D3DPOOL_MANAGED, &tex, nullptr);
+	DWORD usage = 0;
+	D3DPOOL pool = D3DPOOL_MANAGED;
+	void* ex = nullptr;
+	if (SUCCEEDED(dev->QueryInterface(IID_Device9Ex, &ex)) && ex)
+	{
+		static_cast<IUnknown*>(ex)->Release();
+		usage = D3DUSAGE_DYNAMIC;
+		pool = D3DPOOL_DEFAULT;
+	}
+	const HRESULT hr = dev->CreateTexture(w, h, levels, usage, format, pool, &tex, nullptr);
 	dev->Release();
+	if (out_hr)
+		*out_hr = hr;
 	return FAILED(hr) ? nullptr : tex;
 }
 
@@ -1239,6 +1259,10 @@ static int finish_job(FontJob *j, const char *name)
 	return 1;
 }
 
+// failed tries to create the atlas texture; at ATLAS_CREATE_TRIES the replacement is given up (fonts_seen)
+#define ATLAS_CREATE_TRIES 3
+static int atlas_create_failures = 0;
+
 static void free_bitmaps(void)
 {
 	for (int i = 0; i < bitmap_count; i++)
@@ -1476,10 +1500,14 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 			memcpy(alpha + (size_t)(b->y + y) * atlas_width + b->x, b->alpha + (size_t)y * b->w, (size_t)b->w);
 	}
 	// Create the texture on the game's own device.
-	IDirect3DTexture9 *tex = modtex_create(old_tex, atlas_width, atlas_h, ATLAS_MIPS, D3DFMT_DXT5);
-	const HRESULT hr = tex ? S_OK : E_FAIL;
+	HRESULT hr = E_FAIL;
+	IDirect3DTexture9 *tex = modtex_create(old_tex, atlas_width, atlas_h, ATLAS_MIPS, D3DFMT_DXT5, &hr);
 	if (FAILED(hr) || !tex) {
-		log_printf("fonts: cannot create the replacement atlas texture (hr=0x%08lx); will retry on the next font asset", (unsigned long)hr);
+		// (each try renders every glyph again: after a few the game's own fonts stay, instead of a rebuild on every font asset)
+		if (++atlas_create_failures >= ATLAS_CREATE_TRIES)
+			log_printf("fonts: cannot create the replacement atlas texture (hr=0x%08lx); %d tries failed, the game's own fonts stay", (unsigned long)hr, atlas_create_failures);
+		else
+			log_printf("fonts: cannot create the replacement atlas texture (hr=0x%08lx); will retry on the next font asset", (unsigned long)hr);
 		free(alpha);
 		free(unique);
 		free_jobs(jobs, njobs);
@@ -1675,6 +1703,8 @@ void fonts_seen(void *font, const char *name, void *(*find)(int, const char *))
 	if (!image || !*(void **)(image + IMAGE_TEX))
 		return;
 	if (!settings_fonts() || !localize_is_russian())
+		return;
+	if (atlas_create_failures >= ATLAS_CREATE_TRIES)
 		return;
 	// Font lookups can be frequent while zones are loading. The state is published with
 	// InterlockedExchange after the patch is complete, so an acquire load is sufficient;
