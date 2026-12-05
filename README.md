@@ -26,6 +26,7 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).
 - **Last stand and revive** in the IW4 Spec Ops style (pistol on the ground, bleed-out timer, hold Use next to the partner).
+  The red low-health overlay is on the hurt player's own screen only.
 - **Checkpoints and saves for two** (the MW2 Enhanced way): the game's own checkpoints, taken on both PCs in the same frame, only
   when it is safe for both players (health, ammo, nobody under fire, nobody down). Co-op saves live apart from your own
   (`players/profiles/<you>/save/coop`): a session never overwrites a single-player save, and the main menu's Resume keeps
@@ -84,10 +85,14 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     either player; each player carries his own weapons on to One Shot, One Kill.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
   - One Shot, One Kill: who takes the Barrett is chosen in a menu at the start of the level, on both screens (Use: me, Melee:
-    my partner; the first answer wins, the host after 15 s); only the chosen player can get on the Barrett, the other lies
-    at the next window with his own rifle and his hits do not count; both rappel out of the hotel on their own ropes and it
-    blows after the second; whoever uses MacMillan carries him, only the carrier can put him down, and a carrier who goes
-    down drops him where he lies; at the Sea Knight the carrier puts MacMillan down and the other player sits on the bench
+    my partner; the first answer wins, the host after 15 s); only the chosen player can get on the Barrett, the other
+    crouches behind MacMillan and watches through his own scope, his hits do not count; both rappel out of the hotel on their own ropes and it
+    blows after the second (a player still on the roof 10 s after the first goes down his rope); whoever uses MacMillan
+    carries him, only the carrier can put him down, a carrier who goes down drops him where he lies, and the other player
+    sees MacMillan leaning on the carrier (the level's unused carry walk: the game has no third-person carry over the
+    shoulders); at the fairground each player gets the claymore or C4 hint for what he carries on his own screen, MacMillan
+    waits for both to get ready, the enemies see each player by his own stance, and "you left your spotter" fails only when
+    nobody is near MacMillan; at the Sea Knight the carrier puts MacMillan down and the other player sits on the bench
     across the cabin for the flight out; the 20-minute timer is on both screens. (The level loads in co-op: the arcade mode
     is off in co-op, and the co-op scripts no longer #include the game's utility scripts, about 520 variables each.)
 - **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,

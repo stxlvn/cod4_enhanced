@@ -138,12 +138,12 @@ weapon_watch()
 // maps\_gameskill::playerHealthRegen runs for level.player only (checked: player 2 stayed at 50 health, player 1 went back to
 // 100 in 8 s). The same rules for the others: full health after playerHealth_RegularRegenDelay when not very hurt, slow regen
 // (0.1 a frame after longRegenTime) when very hurt, and the difficulty's short protection after a big enough hit
-// (playerInvul: attackerAccuracy 0 + ignoreRandomBulletDamage). Not ported: the red overlay, blur and breathing, which are
-// level.player's script HUD and sounds (CoD4 SP has no per-client HUD elements: both PCs would show them).
+// (playerInvul: attackerAccuracy 0 + ignoreRandomBulletDamage). The red overlay: red_overlay. Not ported: blur and breathing.
 player_regen()
 {
 	while ( !isdefined( level.playerHealth_RegularRegenDelay ) || !isdefined( level.healthOverlayCutoff ) )
 		wait 0.05;
+	self thread red_overlay();
 	self thread maps\_gameskill::playerHurtcheck(); // self.hurtAgain on damage
 	regenRate = 0.1;
 	oldratio = 1;
@@ -229,6 +229,52 @@ player_regen()
 		lastinvulratio = self.health / self.maxhealth;
 		self thread player_invul( invulTime );
 	}
+}
+
+// the game's red low-health overlay (maps\_gameskill healthOverlay: level.player's, on his screen only in co-op,
+// patches/maps/_gameskill.gsc.patch) for this player on his own screen: it pulses (redFlashingOverlay's 0.8 s beat) while
+// his health is at or under the difficulty's cutoff (level.healthOverlayCutoff; down: 2 health) and fades out after.
+// coop_qa_redov<n>: "on" / "off".
+red_overlay()
+{
+	self coophudnext();
+	overlay = newHudElem();
+	overlay.x = 0;
+	overlay.y = 0;
+	overlay setshader( "overlay_low_health", 640, 480 );
+	overlay.alignX = "left";
+	overlay.alignY = "top";
+	overlay.horzAlign = "fullscreen";
+	overlay.vertAlign = "fullscreen";
+	overlay.alpha = 0;
+	on = false;
+	for ( ;; )
+	{
+		wait 0.05;
+		if ( self.health <= 0 )
+			break;
+		if ( self.health > self.maxhealth * level.healthOverlayCutoff )
+		{
+			if ( on )
+			{
+				overlay fadeovertime( 0.5 );
+				overlay.alpha = 0;
+				on = false;
+				setdvar( "coop_qa_redov" + self.coop_index, "off" );
+			}
+			continue;
+		}
+		if ( !on )
+			setdvar( "coop_qa_redov" + self.coop_index, "on" );
+		on = true;
+		overlay fadeovertime( 0.08 );
+		overlay.alpha = 1;
+		wait 0.3;
+		overlay fadeovertime( 0.42 );
+		overlay.alpha = 0.55;
+		wait 0.42;
+	}
+	overlay destroy();
 }
 
 // maps\_gameskill::playerInvul for this player

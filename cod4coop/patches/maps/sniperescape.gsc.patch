@@ -27,3 +27,18 @@ level.player setorigin( player_org.origin );
 level.player setorigin( player_org.origin );
 	maps\_coop_common::partners_beside_player1();
 @end
+
+# The fair's claymore / C4 hints: each player's by what he carries, on his screen (maps/_coop_sniperescape.gsc fair_hints); the
+# game's hints (by a dvar and player 1's ammo) only in a single-player game
+@find
+if ( getdvar( "claymore_hint" ) == "" )
+@with
+maps\_coop_sniperescape::fair_hints();
+	if ( !maps\_coop_sniperescape::coop_on() && getdvar( "claymore_hint" ) == "" )
+@end
+
+@find
+if ( getdvar( "claymore_hint" ) == "claymore" )
+@with
+if ( !maps\_coop_sniperescape::coop_on() && getdvar( "claymore_hint" ) == "claymore" )
+@end

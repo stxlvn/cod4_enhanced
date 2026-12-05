@@ -1,0 +1,26 @@
+# One Shot, One Kill for two, a late player at the rope, pair, host side (partner: se_raptime_partner.txt;
+# maps/_coop_sniperescape.gsc rappel_timeout): dev start "rappel"; only player 1 hooks up (coop_qa_serappel0 rope0); player 2
+# does nothing and is hooked up on the second rope 10 s later (coop_qa_serappel_timeout 1, coop_qa_serappel1 rope1); the
+# hotel blows 1.2 s after that (coop_qa_seboom about 11200); both reach the ground; frames from both PCs.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start rappel
+coop_host sniperescape
+waitlevel 4000
+screenshotJPEG
+coopqaset coop_qa_se rappel 0
+waitdvar coop_qa_serappel0 rope0 5000
+logdvar coop_qa_serappel1
+waitdvar coop_qa_serappel_timeout 1 15000
+waitdvar coop_qa_serappel1 rope1 3000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_serappel1 down 20000
+logdvar coop_qa_serappel0
+logdvar coop_qa_seboom
+wait 500
+screenshotJPEG
+coop_status
+wait 3000
+quit

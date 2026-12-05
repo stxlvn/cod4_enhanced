@@ -1,0 +1,50 @@
+# One Shot, One Kill for two, choosing the other player's spot by MacMillan, pair, host side (partner: se_bay2_partner.txt):
+# player 1 shoots; player 2 is placed again (coop_qa_sebayoff, QA rebay) at each candidate spot; partner frames plain and
+# through his scope. A survey, not a pass/fail test.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host sniperescape
+waitlevel 2500
+coopqaset coop_qa_se_pick 0
+waitdvar coop_qa_shooter 0 20000
+waitlevel 9000
+logdvar coop_qa_sebay
+coopqaset coop_qa_sebayoff 0 40 crouch 60
+wait 200
+coopqaset coop_qa_se rebay 1
+wait 900
+logdvar coop_qa_sebay
+coopqaset coop_qa_seview v1
+wait 3500
+coopqaset coop_qa_sebayoff 0 40 prone 60
+wait 200
+coopqaset coop_qa_se rebay 1
+wait 900
+logdvar coop_qa_sebay
+coopqaset coop_qa_seview v2
+wait 3500
+coopqaset coop_qa_sebayoff -18 48 crouch 60
+wait 200
+coopqaset coop_qa_se rebay 1
+wait 900
+logdvar coop_qa_sebay
+coopqaset coop_qa_seview v3
+wait 3500
+coopqaset coop_qa_sebayoff 0 40 crouch 600
+wait 200
+coopqaset coop_qa_se rebay 1
+wait 900
+logdvar coop_qa_sebay
+coopqaset coop_qa_seview v4
+wait 3500
+coopqaset coop_qa_sebayoff 20 30 crouch 60
+wait 200
+coopqaset coop_qa_se rebay 1
+wait 900
+logdvar coop_qa_sebay
+coopqaset coop_qa_seview v5
+wait 3500
+coop_status
+wait 1500
+quit

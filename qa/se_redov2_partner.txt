@@ -1,0 +1,20 @@
+# One Shot, One Kill for two, the red low-health overlay, pair 2, partner side (host: se_redov2_host.txt).
+set coop_qa_keephealth 0
+set start burnt
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_seview up 40000
+wait 300
+screenshotJPEG
+coophurt 100000
+waitdvar coop_qa_seview down 15000
+wait 300
+screenshotJPEG
+wait 400
+screenshotJPEG
+logdvar coop_qa_redov1
+wait 3000
+quit

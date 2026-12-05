@@ -1,0 +1,19 @@
+# One Shot, One Kill for two, a late player at the rope, partner side (host: se_raptime_host.txt): stays where he is.
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start rappel
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+screenshotJPEG
+waitdvar coop_qa_serappel1 rope1 30000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_serappel1 down 25000
+wait 500
+screenshotJPEG
+wait 3500
+quit

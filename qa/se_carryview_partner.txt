@@ -1,0 +1,26 @@
+# One Shot, One Kill for two, MacMillan seen on the carrier, partner side (host: se_carryview_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start burnt
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_seview front 40000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview side 10000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview moved 10000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview walking 10000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview down 25000
+wait 300
+screenshotJPEG
+wait 3000
+quit

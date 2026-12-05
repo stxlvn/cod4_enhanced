@@ -1,0 +1,23 @@
+# One Shot, One Kill for two, the fairground, partner side (host: se_fair_host.txt). Frames: the hints (his C4 hint), the
+# throw hint, the battle.
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_senoclay 1
+set start fair_battle
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_seview hints 40000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview throw 20000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview vis 120000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview end 60000
+wait 1500
+quit

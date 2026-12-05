@@ -1,0 +1,22 @@
+# One Shot, One Kill for two, the red low-health overlay, pair 1, host side (partner: se_redov1_partner.txt; patch
+# maps/_gameskill.gsc.patch, maps/_coop.gsc red_overlay): dev start "burnt"; player 1 goes down (coophurt). Pass: the host's
+# frames after it show the red overlay, the partner's frames none, coop_qa_redov1 (player 2's overlay) stays empty.
+set sv_allowCheats 1
+set coop_qa_keephealth 0
+set start burnt
+coop_host sniperescape
+waitlevel 4000
+coopqaset coop_qa_seview up
+wait 500
+screenshotJPEG
+coophurt 100000
+wait 2500
+coopqaset coop_qa_seview down
+wait 300
+screenshotJPEG
+wait 400
+screenshotJPEG
+logdvar coop_qa_redov1
+coop_status
+wait 2500
+quit

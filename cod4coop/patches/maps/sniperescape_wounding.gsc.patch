@@ -34,3 +34,14 @@ maps\_coop_sniperescape::players_stop_rumble( "tank_rumble" );
 # ramp or at the take-off; every player is safe from then on
 @replace player_boards_seaknight maps\_coop_sniperescape::player_boards_seaknight
 @replace player_cant_die maps\_coop_sniperescape::player_cant_die
+
+# MacMillan's "plant a claymore by the door" when either player has claymores (the game: player 1's)
+@find
+claymoreCount = getPlayerClaymores();
+	if ( claymoreCount > 0 )
+	{
+@with
+claymoreCount = maps\_coop_sniperescape::most_claymores();
+	if ( claymoreCount > 0 )
+	{
+@end

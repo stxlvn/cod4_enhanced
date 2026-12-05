@@ -1,0 +1,45 @@
+# One Shot, One Kill for two, choosing the other player's spot, partner side (host: se_bay2_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_seview v1 60000
+wait 300
+screenshotJPEG
++speed_throw
+wait 1300
+screenshotJPEG
+-speed_throw
+waitdvar coop_qa_seview v2 60000
+wait 300
+screenshotJPEG
++speed_throw
+wait 1300
+screenshotJPEG
+-speed_throw
+waitdvar coop_qa_seview v3 60000
+wait 300
+screenshotJPEG
++speed_throw
+wait 1300
+screenshotJPEG
+-speed_throw
+waitdvar coop_qa_seview v4 60000
+wait 300
+screenshotJPEG
++speed_throw
+wait 1300
+screenshotJPEG
+-speed_throw
+waitdvar coop_qa_seview v5 60000
+wait 300
+screenshotJPEG
++speed_throw
+wait 1300
+screenshotJPEG
+-speed_throw
+wait 2500
+quit

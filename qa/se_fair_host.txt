@@ -1,0 +1,76 @@
+# One Shot, One Kill for two, the fairground, pair, host side (partner: se_fair_partner.txt; maps/_coop_sniperescape.gsc):
+# dev start "fair_battle", player 2's claymores taken before the hints (coop_qa_senoclay 1, on both PCs). Pass:
+# - hints by each player's own kit on his own screen: coop_qa_sehint "claymore c4", sehint0 and sehint1 "on"; player 2
+#   takes out his C4: his hint goes ("off"), 1.5 s later the throw hint ("on"), back to his rifle: gone ("off");
+# - the claymore wait: player 1 prone with none left does not end it while player 2 stands (coop_qa_seclaywait
+#   "waiting"), player 2 prone ends it (seconds waited);
+# - the fair AI's sight by each player's stance once the battle begins (flag faiground_battle_begins): coop_qa_sevis
+#   "128 128" with both prone, "1800 128" with player 1 standing (unless fairbattle_detected is 1: then 8192);
+# - an enemy near player 2 (coop_qa_seacc "<distance> <baseaccuracy>");
+# - "you left your spotter": no failure while player 2 is by MacMillan, the failure once nobody is.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_senoclay 1
+set start fair_battle
+coop_host sniperescape
+waitlevel 9000
+logdvar coop_qa_sehint
+logdvar coop_qa_sehint0
+logdvar coop_qa_sehint1
+coopqaset coop_qa_seview hints
+wait 300
+screenshotJPEG
+coopqaset coop_qa_se c4 1
+waitdvar coop_qa_sehint1 off 6000
+waitdvar coop_qa_sehint1 on 6000
+coopqaset coop_qa_seview throw
+wait 300
+logdvar coop_qa_sehint0
+coopqaset coop_qa_se primary 1
+waitdvar coop_qa_sehint1 off 6000
+coopqaset coop_qa_se prone 0
+wait 200
+coopqaset coop_qa_se noclaymores 0
+wait 6000
+logdvar coop_qa_seclaywait
+logdvar coop_qa_sehint0
+coopqaset coop_qa_cmd flagwatch 0 faiground_battle_begins
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 fairbattle_detected
+wait 200
+coopqaset coop_qa_se prone 1
+wait 3000
+logdvar coop_qa_seclaywait
+waitdvar coop_f_faiground_battle_begins 1 60000
+wait 800
+coopqaset coop_qa_se vis 0
+wait 300
+logdvar coop_qa_sevis
+logdvar coop_f_fairbattle_detected
+coopqaset coop_qa_se stand 0
+wait 800
+coopqaset coop_qa_se vis 0
+wait 300
+logdvar coop_qa_sevis
+logdvar coop_f_fairbattle_detected
+coopqaset coop_qa_seview vis
+wait 300
+screenshotJPEG
+wait 15000
+coopqaset coop_qa_se tpenemy 1
+wait 1000
+logdvar coop_qa_seacc
+coopqaset coop_qa_se tpprice 1
+wait 500
+coopqaset coop_qa_se faircheck 1
+wait 4000
+logdvar ui_deadquote
+coopqaset coop_qa_se tpaway 1
+wait 2500
+logdvar ui_deadquote
+screenshotJPEG
+coop_status
+coopqaset coop_qa_seview end
+wait 2000
+quit

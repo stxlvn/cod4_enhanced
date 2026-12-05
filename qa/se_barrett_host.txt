@@ -1,7 +1,7 @@
 # One Shot, One Kill for two, the Barrett to the rappel, pair, host side (partner: se_barrett_partner.txt;
 # maps/_coop_sniperescape.gsc): player 2 is picked as the shooter (coop_qa_shooter 1); player 1 uses the Barrett's trigger
-# first and nothing happens (the owner's bug), then player 2 uses it and is on the turret (coop_qa_seturret 1); player 1 lies
-# at the next bay (coop_qa_sebay). Once the wind dies down player 2 aims at Zakhaev and fires (QA shot angles: setplayerangles
+# first and nothing happens (the owner's bug), then player 2 uses it and is on the turret (coop_qa_seturret 1); player 1
+# crouches behind MacMillan (coop_qa_sebay; where exactly: se_bay). Once the wind dies down player 2 aims at Zakhaev and fires (QA shot angles: setplayerangles
 # does not turn a turret user), the hit (coop_qa_sehit 1, the attacker in coop_qa_zakhit), then he shoots the attack chopper's
 # pilots (coop_qa_sepilot), gets off the turret (coop_qa_seoff 1); both rappel (player 2 first), the hotel blows after the
 # second (coop_qa_seboom); frames from both PCs.

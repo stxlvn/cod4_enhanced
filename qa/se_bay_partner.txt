@@ -1,0 +1,21 @@
+# One Shot, One Kill for two, where the other player lies, partner side (host: se_bay_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_seview bay 40000
+wait 300
+screenshotJPEG
+waitdvar coop_qa_seview scope 10000
++speed_throw
+wait 1500
+screenshotJPEG
+-speed_throw
+waitdvar coop_qa_seview later 60000
+wait 300
+screenshotJPEG
+wait 2500
+quit

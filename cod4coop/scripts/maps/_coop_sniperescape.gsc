@@ -266,19 +266,57 @@ barrett_intro()
 	common_scripts\utility::flag_set( "can_use_turret" );
 }
 
-// the other player: prone at the next window bay, left of the shooter's view, with his own weapons
+// the other player: crouched right behind MacMillan, 95 units back from the window (the owner: "рядом с МакМилланом"; the
+// next window bay, where he used to lie, was on its edge and a player fell out of it in run sef5), looking out of the
+// shooter's window over the shooter (the line straight to the target is behind the pillar from there), with his own weapons.
+// coop_qa_sebay: "<x y z> price <x y z>"
 at_the_bay( view )
 {
-	left = anglestoright( ( 0, view.angles[ 1 ], 0 ) ) * -1;
-	want = ( view.origin[ 0 ], view.origin[ 1 ], 998 ) + left * 64;
+	fwd = anglestoforward( ( 0, view.angles[ 1 ], 0 ) );
+	side = anglestoright( ( 0, view.angles[ 1 ], 0 ) ) * -1;
+	base = ( view.origin[ 0 ], view.origin[ 1 ], 998 );
+	if ( isalive( level.price ) )
+	{
+		base = level.price.origin;
+		d = level.price.origin - view.origin;
+		d = ( d[ 0 ], d[ 1 ], 0 );
+		if ( length( d ) > 8 )
+			side = vectornormalize( d );
+	}
+	want = base + side * qa_bay_dist( 0, 0 ) - fwd * qa_bay_dist( 1, 95 );
 	spot = coopspotnear( want, view.angles[ 1 ] );
 	if ( !isdefined( spot ) )
 		spot = want;
 	self setorigin( spot );
-	self setplayerangles( ( 5, view.angles[ 1 ], 0 ) );
-	self setstance( "prone" );
+	stance = "crouch";
+	if ( getdvar( "coop_qa_sebayoff" ) != "" )
+	{
+		w = strtok( getdvar( "coop_qa_sebayoff" ), " " );
+		if ( w.size > 2 )
+			stance = w[ 2 ];
+	}
+	self setstance( stance );
+	// he looks through the shooter's window, over the shooter: towards a point just outside it, slightly down
+	look = view.origin + fwd * qa_bay_dist( 3, 60 );
+	ang = vectortoangles( look - spot );
+	self setplayerangles( ( 5, ang[ 1 ], 0 ) );
 	self enableweapons();
-	setdvar( "coop_qa_sebay", int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
+	p = "-";
+	if ( isalive( level.price ) )
+		p = int( level.price.origin[ 0 ] ) + " " + int( level.price.origin[ 1 ] ) + " " + int( level.price.origin[ 2 ] );
+	setdvar( "coop_qa_sebay", int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) + " price " + p );
+}
+
+// QA (coopqaset, both PCs): coop_qa_sebayoff "<away from the shooter> <back from the window> [stance] [look distance]", units
+// from MacMillan / in front of the shooter's view
+qa_bay_dist( k, def )
+{
+	if ( getdvar( "coop_qa_sebayoff" ) == "" )
+		return def;
+	w = strtok( getdvar( "coop_qa_sebayoff" ), " " );
+	if ( w.size <= k )
+		return def;
+	return int( w[ k ] );
 }
 
 // sniperescape_exchange exchange_barrett_trigger (@replace): only the shooter's Use; the glide, the turret and the scope text
@@ -825,6 +863,7 @@ player_carries_price_until_he_drops_him()
 		common_scripts\utility::flag_set( "can_save" );
 	if ( !common_scripts\utility::flag( "enter_burnt" ) && !common_scripts\utility::flag( "to_the_pool" ) )
 		maps\_utility::autosave_by_name( "on_the_run" );
+	carried_body_on( c );
 	level.price delete();
 	setdvar( "coop_qa_secarry", "carrying_" + c getentitynumber() );
 
@@ -1035,6 +1074,7 @@ carrier_picks_up_price( c )
 // without the scene
 carrier_puts_down_price( c, quick )
 {
+	carried_body_off();
 	org = spawn( "script_origin", ( 0, 0, 0 ) );
 	org.origin = c.origin;
 	org.angles = ( 0, c.angles[ 1 ], 0 );
@@ -1104,6 +1144,99 @@ carrier_puts_down_price( c, quick )
 	thread maps\sniperescape_code::price_asks_to_be_picked_up_when_its_safe();
 }
 
+#using_animtree( "generic_human" );
+// MacMillan on the carrier for the other player's PC (the game deletes him while he is carried; the carrier sees nothing of
+// him either): a model with his look and attachments (not his rifle) playing the game's unused third-person carry loop
+// (sniperescape_anim: scr_anim[ "price" ][ "wounded_carry" ], %sniper_escape_price_walk) on the carrier's body (_coop's body
+// for the other PC, level.coop_bodies), shown only to the other player: he leans on the carrier and hobbles while the carrier
+// moves, the pose held while he stands (the game has no third-person carry over the shoulders). coop_qa_secarried: "<entity>
+// on <carrier>".
+carried_body_on( c )
+{
+	carried_body_off();
+	if ( !coop_on() || !isdefined( level.coop_bodies ) || !isdefined( level.coop_bodies[ c.coop_index ] ) || !isalive( level.price ) )
+		return;
+	body = level.coop_bodies[ c.coop_index ];
+	m = spawn( "script_model", body.origin );
+	m setmodel( level.price.model );
+	m useanimtree( #animtree );
+	count = level.price getattachsize();
+	for ( k = 0; k < count; k++ )
+	{
+		tag = level.price getattachtagname( k );
+		if ( tag == "tag_weapon_right" || tag == "tag_weapon_left" || tag == "tag_inhand" )
+			continue;
+		m attach( level.price getattachmodelname( k ), tag );
+	}
+	m notsolid();
+	m thread keep_shown_to( partner_of( c ) getentitynumber() );
+	// an anchor on the body carries the offset (QA can move it)
+	anchor = spawn( "script_model", body.origin );
+	anchor setmodel( "tag_origin" );
+	anchor linkto( body, "tag_origin", carried_offset(), ( 0, 0, 0 ) );
+	m.coop_anchor = anchor;
+	m linkto( anchor, "tag_origin", ( 0, 0, 0 ), ( 0, 0, 0 ) );
+	m thread carried_loop( c );
+	level.coop_carried_body = m;
+	setdvar( "coop_qa_secarried", m getentitynumber() + " on " + c getentitynumber() );
+}
+
+// QA: coop_qa_secarryoff "<forward> <right> <up>" moves the model on the carrier's body
+carried_offset()
+{
+	if ( getdvar( "coop_qa_secarryoff" ) == "" )
+		return ( 0, 0, 0 );
+	w = strtok( getdvar( "coop_qa_secarryoff" ), " " );
+	return ( int( w[ 0 ] ), int( w[ 1 ] ) * -1, int( w[ 2 ] ) );
+}
+
+// the walk loop in place (setanim plays no root motion on a script model), at rate 1 while the carrier c moves (over 20
+// units a second), held while he stands
+carried_loop( c )
+{
+	self endon( "death" );
+	walk = level.scr_anim[ "price" ][ "wounded_carry" ][ 0 ];
+	self setanim( walk, 1, 0, 0 );
+	rate = 0;
+	last = c.origin;
+	for ( ;; )
+	{
+		wait 0.05;
+		if ( !isdefined( c ) )
+			return;
+		r = 0;
+		if ( distancesquared( c.origin, last ) > 1 )
+			r = 1;
+		last = c.origin;
+		if ( r != rate )
+		{
+			self setanim( walk, 1, 0.2, r );
+			rate = r;
+		}
+	}
+}
+
+carried_body_off()
+{
+	if ( isdefined( level.coop_carried_body ) )
+	{
+		level.coop_carried_body.coop_anchor delete();
+		level.coop_carried_body delete();
+	}
+	level.coop_carried_body = undefined;
+}
+
+// coopshowonlyto again every 0.25 s (as _coop_armada's doubles)
+keep_shown_to( n )
+{
+	self endon( "death" );
+	for ( ;; )
+	{
+		self coopshowonlyto( n );
+		wait 0.25;
+	}
+}
+
 // ---- the fairground ----
 
 // the first living player touching trig
@@ -1130,6 +1263,13 @@ check_for_price()
 		return;
 	if ( !isalive( level.price ) )
 		return;
+	price_left_check();
+}
+
+// the failure of check_for_price; in co-op once MacMillan lies on the ground with nobody within 1500 units, checked each second
+// while he is alive (QA: coop_qa_se "faircheck <n>" starts it in a developer start)
+price_left_check()
+{
 	if ( coop_on() )
 	{
 		while ( isalive( level.price ) )
@@ -1148,18 +1288,178 @@ check_for_price()
 // claymores a player still holds (the game's getPlayerClaymores, for one player)
 player_claymores( p )
 {
+	return player_clip( p, "claymore" );
+}
+
+// C4 a player still holds (the game's getPlayerC4, for one player)
+player_c4( p )
+{
+	return player_clip( p, "c4" );
+}
+
+player_clip( p, weapon )
+{
 	weapons = p getweaponslist();
 	for ( i = 0; i < weapons.size; i++ )
 	{
-		if ( weapons[ i ] == "claymore" )
+		if ( weapons[ i ] == weapon )
 		{
-			n = p getWeaponAmmoClip( "claymore" );
+			n = p getWeaponAmmoClip( weapon );
 			if ( n > 0 )
 				return n;
 			return 0;
 		}
 	}
 	return 0;
+}
+
+// the most claymores one living player holds (MacMillan's "take the rest of my claymores" line: under 9)
+most_claymores()
+{
+	n = 0;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && player_claymores( level.players[ i ] ) > n )
+			n = player_claymores( level.players[ i ] );
+	}
+	return n;
+}
+
+// the fair's claymore / C4 hints (sniperescape.gsc fairgrounds_after_prep, text patch). The game showed the claymore hint the
+// first time (a dvar remembered it over checkpoint loads) and the C4 hint after a load, both judged by player 1's ammo, on every
+// screen. In co-op the dvar is not used (a value left from an earlier game on one PC would split the PCs' scripts): each
+// player gets the hint for what he carries, on his screen: claymores, else C4; MacMillan's claymore line as the game's first
+// time. coop_qa_sehint: "<player 1's hint> <player 2's>" (claymore, c4 or none).
+fair_hints()
+{
+	if ( !coop_on() )
+		return;
+	// QA (set on both PCs): coop_qa_senoclay "<n>" takes player n's claymores first (his hint is then the C4 one)
+	if ( getdvar( "coop_qa_senoclay" ) != "" && int( getdvar( "coop_qa_senoclay" ) ) < level.players.size )
+		level.players[ int( getdvar( "coop_qa_senoclay" ) ) ] setweaponammoclip( "claymore", 0 );
+	n = most_claymores();
+	if ( n )
+	{
+		if ( n < 9 )
+			thread maps\sniperescape_code::price_line( "take_my_claymores" );
+		else
+			thread maps\sniperescape_code::price_line( "use_claymores" );
+	}
+	kinds = "";
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		kind = "none";
+		if ( isalive( p ) && player_claymores( p ) > 0 )
+		{
+			kind = "claymore";
+			p thread hint_print_for( level.trigger_hint_string[ "claymore_plant" ], ::claymore_hint_done );
+		}
+		else if ( isalive( p ) && player_c4( p ) > 0 )
+		{
+			kind = "c4";
+			p thread c4_hint_for();
+		}
+		if ( i )
+			kinds += " ";
+		kinds += kind;
+	}
+	setdvar( "coop_qa_sehint", kinds );
+	if ( n )
+		wait( 4 );
+}
+
+// sniperescape_code c4_hint on one player: the C4 hint until he takes his C4 out, then the throw hint if he holds it unthrown
+c4_hint_for()
+{
+	n = player_c4( self );
+	if ( !n )
+		return;
+	self hint_print_for( level.trigger_hint_string[ "c4" ], ::c4_hint_done );
+	wait( 1.5 );
+	self.coop_c4_count = player_c4( self );
+	if ( self.coop_c4_count == n && self getcurrentweapon() == "c4" && isdefined( level.trigger_hint_string[ "c4_throw" ] ) )
+		self hint_print_for( level.trigger_hint_string[ "c4_throw" ], ::c4_throw_hint_done );
+}
+
+// the game's should_break_claymores / should_break_c4 / should_break_c4_throw for the player they are called on
+claymore_hint_done()
+{
+	if ( player_claymores( self ) <= 0 || common_scripts\utility::flag( "beacon_placed" ) )
+		return true;
+	return self getcurrentweapon() == "claymore";
+}
+
+c4_hint_done()
+{
+	if ( player_c4( self ) <= 0 || common_scripts\utility::flag( "beacon_placed" ) )
+		return true;
+	return self getcurrentweapon() == "c4";
+}
+
+c4_throw_hint_done()
+{
+	if ( player_c4( self ) < self.coop_c4_count || common_scripts\utility::flag( "beacon_placed" ) )
+		return true;
+	return self getcurrentweapon() != "c4";
+}
+
+where_is_he_done()
+{
+	return common_scripts\utility::flag( "price_picked_up" );
+}
+
+// the game's HintPrint (the flashing hint above the middle of the screen) on this player's screen only, until self
+// [[ breakfunc ]]() is true; one at a time per player. coop_qa_sehint<n>: "on", then "off".
+hint_print_for( text, breakfunc )
+{
+	if ( !isdefined( text ) || self [[ breakfunc ]]() )
+		return;
+	while ( isdefined( self.coop_hint_on ) )
+		wait 0.05;
+	self.coop_hint_on = true;
+	setdvar( "coop_qa_sehint" + self getentitynumber(), "on" );
+	self coophudnext();
+	h = maps\_hud_util::createFontString( "objective", 2 );
+	h.x = 0;
+	h.y = -68;
+	h.alignx = "center";
+	h.aligny = "middle";
+	h.horzAlign = "center";
+	h.vertAlign = "middle";
+	h.foreground = false;
+	h.hidewhendead = true;
+	h settext( text );
+	h.alpha = 0;
+	h fadeovertime( 1 );
+	h.alpha = 0.95;
+	wait 1;
+	for ( ;; )
+	{
+		h fadeovertime( 0.75 );
+		h.alpha = 0.4;
+		if ( self hint_wait( breakfunc ) )
+			break;
+		h fadeovertime( 0.75 );
+		h.alpha = 0.95;
+		if ( self hint_wait( breakfunc ) )
+			break;
+	}
+	h destroy();
+	self.coop_hint_on = undefined;
+	setdvar( "coop_qa_sehint" + self getentitynumber(), "off" );
+}
+
+// 0.75 s, or less once self [[ breakfunc ]]() is true (its result)
+hint_wait( breakfunc )
+{
+	for ( i = 0; i < 15; i++ )
+	{
+		if ( self [[ breakfunc ]]() )
+			return true;
+		wait 0.05;
+	}
+	return self [[ breakfunc ]]();
 }
 
 all_claymores()
@@ -1186,8 +1486,17 @@ all_prone_and_placed()
 }
 
 // sniperescape_wounding wait_for_player_to_place_claymores (@replace): the game waited for player 1 prone with his claymores
-// placed (30 s, more for each one placed); now for every living player, the claymores counted together
+// placed (30 s, more for each one placed); now for every living player, the claymores counted together. coop_qa_seclaywait:
+// "<seconds waited>"
 wait_for_player_to_place_claymores()
+{
+	setdvar( "coop_qa_seclaywait", "waiting" );
+	start = gettime();
+	claymore_wait();
+	setdvar( "coop_qa_seclaywait", int( ( gettime() - start ) / 1000 ) );
+}
+
+claymore_wait()
 {
 	bonus = 0;
 	old = all_claymores();
@@ -1464,7 +1773,7 @@ player_boards_seaknight( seaknight, trigger )
 		{
 			thread maps\sniperescape_code::price_line( "where_is_he" );
 			asked_for_macmillan = true;
-			level thread maps\_utility::delaythread( 2, maps\_utility::display_hint, "where_is_he" );
+			at_ramp thread where_is_he_hint();
 		}
 	}
 	if ( common_scripts\utility::flag( "seaknight_leaves" ) )
@@ -1473,6 +1782,7 @@ player_boards_seaknight( seaknight, trigger )
 	thread player_cant_die();
 	common_scripts\utility::flag_set( "player_made_it_to_seaknight" );
 	setdvar( "coop_qa_seboard", "carrier " + c getentitynumber() );
+	carried_body_off();
 	maps\_hud_util::stance_carry_icon_disable();
 	for ( i = 0; i < level.players.size; i++ )
 	{
@@ -1509,6 +1819,13 @@ player_boards_seaknight( seaknight, trigger )
 	c enableweapons();
 	c playerlinktodelta( ePlayerview, "tag_player", 1, 20, 45, 5, 25 );
 	setdvar( "coop_qa_seboard", "seated " + c getentitynumber() );
+}
+
+// the game's "where is he?" hint (2 s after the crew chief's line) on the screen of the player who came to the ramp alone
+where_is_he_hint()
+{
+	wait 2;
+	self hint_print_for( level.trigger_hint_string[ "where_is_he" ], ::where_is_he_done );
 }
 
 // the other player's bench seat: when he reaches the ramp, or when the Sea Knight takes off wherever he is. Across the cabin from
@@ -1663,7 +1980,11 @@ players_stop_rumble( name )
 // ---- QA ----
 
 // coop_qa_se "<command> <player>": usebarrett, aimzak, aimpilot, tpramp (to the Sea Knight's ramp), tpprice (beside
-// MacMillan), pickprice, dropprice, rappel
+// MacMillan), tpaway (beside the other player), tpenemy (beside the nearest enemy; coop_qa_seacc "<distance> <its
+// baseaccuracy>" 0.3 s later), pickprice, dropprice, rappel, faircheck (price_left_check), prone / stand, noclaymores, vis
+// (coop_qa_sevis "<player 1's maxvisibledist> <player 2's>"), face (looks at the other player), c4 / primary (takes out
+// his C4 / his first primary), rebay (at_the_bay again, after coop_qa_sebayoff), tpfront / tpside
+// (150 units in front of / right of the other player, looking at him)
 qa_se()
 {
 	setdvar( "coop_qa_se", "" );
@@ -1683,6 +2004,13 @@ qa_se()
 	setdvar( "coop_qa_bench0", "" );
 	setdvar( "coop_qa_bench1", "" );
 	setdvar( "coop_qa_selz", "" );
+	setdvar( "coop_qa_seclaywait", "" );
+	setdvar( "coop_qa_sehint", "" );
+	setdvar( "coop_qa_sehint0", "" );
+	setdvar( "coop_qa_sehint1", "" );
+	setdvar( "coop_qa_sevis", "" );
+	setdvar( "coop_qa_seacc", "" );
+	setdvar( "coop_qa_secarried", "" );
 	level thread qa_watch_boom();
 	level thread qa_watch_lz();
 	for ( ;; )
@@ -1710,11 +2038,7 @@ qa_se()
 		if ( w[ 0 ] == "tpramp" && isdefined( level.seaknight ) )
 			p setorigin( level.seaknight gettagorigin( "tag_door_rear" ) );
 		if ( w[ 0 ] == "tpprice" && isalive( level.price ) )
-		{
-			spot = coopspotnear( level.price.origin, 0 );
-			if ( isdefined( spot ) )
-				p setorigin( spot );
-		}
+			qa_tp( p, level.price.origin );
 		if ( w[ 0 ] == "pickprice" && isalive( level.price ) )
 			level.price notify( "trigger", p );
 		if ( w[ 0 ] == "dropprice" )
@@ -1729,7 +2053,65 @@ qa_se()
 			if ( isdefined( trig ) )
 				trig notify( "trigger", p );
 		}
+		if ( w[ 0 ] == "faircheck" )
+			level thread price_left_check();
+		if ( w[ 0 ] == "prone" || w[ 0 ] == "stand" )
+			p setstance( w[ 0 ] );
+		if ( w[ 0 ] == "noclaymores" )
+			p setweaponammoclip( "claymore", 0 );
+		if ( w[ 0 ] == "vis" )
+			setdvar( "coop_qa_sevis", level.players[ 0 ].maxvisibledist + " " + level.players[ level.players.size - 1 ].maxvisibledist );
+		if ( w[ 0 ] == "tpfront" || w[ 0 ] == "tpside" )
+		{
+			o = partner_of( p );
+			yaw = o.angles[ 1 ];
+			if ( w[ 0 ] == "tpside" )
+				yaw -= 90;
+			qa_tp( p, o.origin + anglestoforward( ( 0, yaw, 0 ) ) * 150 );
+			wait 0.05;
+		}
+		if ( w[ 0 ] == "face" || w[ 0 ] == "tpfront" || w[ 0 ] == "tpside" )
+			p setplayerangles( vectortoangles( partner_of( p ) geteye() - p geteye() ) );
+		if ( w[ 0 ] == "rebay" && isdefined( level.view_org ) )
+			p at_the_bay( level.view_org );
+		if ( w[ 0 ] == "c4" )
+			p switchtoweapon( "c4" );
+		if ( w[ 0 ] == "primary" )
+		{
+			list = p getweaponslistprimaries();
+			if ( list.size )
+				p switchtoweapon( list[ 0 ] );
+		}
+		if ( w[ 0 ] == "tpaway" )
+			qa_tp( p, partner_of( p ).origin );
+		if ( w[ 0 ] == "tpenemy" )
+		{
+			ai = getaiarray( "axis" );
+			if ( ai.size )
+				qa_tp( p, maps\_utility::getClosest( p.origin, ai ).origin );
+			level thread qa_acc( p );
+		}
 	}
+}
+
+qa_tp( p, org )
+{
+	spot = coopspotnear( org, 0 );
+	if ( isdefined( spot ) )
+		p setorigin( spot );
+}
+
+qa_acc( p )
+{
+	wait 0.3;
+	ai = getaiarray( "axis" );
+	if ( !ai.size )
+	{
+		setdvar( "coop_qa_seacc", "noai" );
+		return;
+	}
+	guy = maps\_utility::getClosest( p.origin, ai );
+	setdvar( "coop_qa_seacc", int( distance( guy.origin, p.origin ) ) + " " + guy.baseaccuracy );
 }
 
 // QA: coop_qa_seboom "<ms after the first rappel>" when the hotel blows

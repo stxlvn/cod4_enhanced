@@ -1,0 +1,47 @@
+# One Shot, One Kill for two, MacMillan seen on the carrier, pair, host side (partner: se_carryview_partner.txt;
+# maps/_coop_sniperescape.gsc carried_body_on): dev start "burnt"; player 1 picks MacMillan up (coop_qa_secarried "<entity>
+# on 0"); player 2 is put in front of him, then beside him, looking at him; then player 1 is moved next to player 2 (the
+# model goes with his body), then walks forward (the walk loop plays; held while he stands). Pass: the partner's frames
+# show MacMillan leaning on player 1's body (the game's unused third-person carry walk), the host's frame shows no such
+# model; after player 1 puts him down the model is gone.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start burnt
+coop_host sniperescape
+waitlevel 4000
+coopqaset coop_qa_se pickprice 0
+waitdvar coop_qa_secarry carrying_0 15000
+logdvar coop_qa_secarried
+coopqaset coop_qa_se tpfront 1
+wait 600
+coopqaset coop_qa_seview front
+wait 400
+screenshotJPEG
+wait 1500
+coopqaset coop_qa_se tpside 1
+wait 600
+coopqaset coop_qa_seview side
+wait 2000
+coopqaset coop_qa_se tpaway 0
+wait 300
+coopqaset coop_qa_se face 1
+wait 500
+coopqaset coop_qa_seview moved
+wait 1500
++forward
+wait 700
+coopqaset coop_qa_se face 1
+wait 300
+coopqaset coop_qa_seview walking
+wait 600
+-forward
+wait 1000
+coopqaset coop_qa_se dropprice 0
+waitdvar coop_qa_secarry down_0 15000
+wait 1000
+coopqaset coop_qa_seview down
+wait 2000
+coop_status
+wait 1000
+quit

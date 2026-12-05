@@ -1,0 +1,39 @@
+# Co-op patches of the game's maps/_gameskill.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# level.player's red low-health overlay, its compass overlay and the "get to cover" warning were HUD elements of every screen:
+# with player 1 hurt or down, the healthy player's screen flashed red too (run seb7, se_carry). Now on player 1's screen only;
+# the other players have their own overlay (maps/_coop.gsc red_overlay).
+@find
+overlay = newHudElem();
+	overlay.x = 0;
+	overlay.y = 0;
+	overlay setshader( "overlay_low_health", 640, 480 );
+@with
+level.player coophudnext();
+	overlay = newHudElem();
+	overlay.x = 0;
+	overlay.y = 0;
+	overlay setshader( "overlay_low_health", 640, 480 );
+@end
+
+@find
+overlay = newHudElem();
+	overlay.x = 0;
+	overlay.y = 35;
+	overlay setshader( "overlay_low_health_compass", 336, 168 );
+@with
+level.player coophudnext();
+	overlay = newHudElem();
+	overlay.x = 0;
+	overlay.y = 35;
+	overlay setshader( "overlay_low_health_compass", 336, 168 );
+@end
+
+@find
+hudelem = newHudElem();
+	hudelem add_hudelm_position_internal();
+@with
+level.player coophudnext();
+	hudelem = newHudElem();
+	hudelem add_hudelm_position_internal();
+@end
