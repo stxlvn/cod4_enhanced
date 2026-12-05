@@ -1,0 +1,19 @@
+# The owner's screen settings of 6 December 01:19 (a frozen game right after the font rebuild that followed "apply"), one copy,
+# main menu, started fullscreen 640x480 60 Hz without anti-aliasing, r_d3d9ex 1 (their profile STALIN). Then their profile
+# stxlvn's values, 1920x1080, 144 Hz, anti-aliasing 8x, and a vid_restart as the graphics menu's "apply". Pass: the game quits
+# by itself (no hang until the timeout, no "hang:" line), a "7 fonts now use the mod's glyphs" after the restart.
+wait 6000
+screenshotJPEG
+set r_mode 1920x1080
+set r_displayRefresh "144 Hz"
+set r_aaSamples 8
+vid_restart
+wait 6000
+screenshotJPEG
+logdvar r_displayRefresh
+logdvar r_aaSamples
+vid_restart
+wait 6000
+screenshotJPEG
+wait 1000
+quit

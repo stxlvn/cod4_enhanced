@@ -1,0 +1,12 @@
+# The game's errors in coop.log (CoopWatchdog.cpp LogError), one copy, main menu: a Com_Error ERR_DROP (back to the menu
+# with its message), then a fatal Sys_Error, whose dialog stops the game (the run ends at the timeout). Pass: coop.log has
+# "error: Com_Error 1: QA drop test" and "error: Sys_Error (fatal): QA fatal test", then "hang: the main thread has run no
+# frame for 3 s" with the main thread in Sys_Error.
+wait 6000
+screenshotJPEG
+coop_qa_error 1 QA drop test
+wait 4000
+screenshotJPEG
+coop_qa_error -1 QA fatal test
+wait 20000
+quit

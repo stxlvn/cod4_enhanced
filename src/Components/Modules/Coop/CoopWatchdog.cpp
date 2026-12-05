@@ -7,6 +7,8 @@
 // Hang detector. An owner's game froze on 6 December (a still frame after a change of the screen settings; no log line, no
 // dump, no Windows event) and the same settings on the test copies did not freeze it. A thread of its own watches the main
 // thread's frames (Scheduler MAIN; the RENDERER pipeline runs on the main thread too, a test of 6 December):
+//   - no frame for 3 s: the main thread's stack (one line; the owner's second freeze, 01:19, left nothing: the game was closed
+//     before 15 s);
 //   - no frame for 15 s: coop.log gets every thread of the game, each with its instruction pointer and the return addresses
 //     found on its stack (module+offset; the exe's as absolute addresses, as the decompilations have them); again at 60 s;
 //   - no frame for 30 s: a minidump, iw3sp_data\minidumps\hang-<time>.dmp (the threads, their stacks and the handles: what
@@ -17,7 +19,9 @@
 // from the game, and it said "not ready" in the main menu.)
 // While a thread is suspended the watchdog only reads its context and copies its stack into a static buffer (no heap, no
 // lock the suspended thread could hold); it reads the module list through psapi, not the loader lock.
-// QA: coop_qa_hang <ms> stops the main thread (only in a QA run, COD4COOP_QA set).
+// Also the game's errors (Com_Error, Sys_Error) go to coop.log, "error:" lines (LogError).
+// QA (only in a QA run, COD4COOP_QA set): coop_qa_hang <ms> stops the main thread; coop_qa_error <code> <text> calls
+// Com_Error(code), or Sys_Error for code -1.
 
 namespace Components
 {
@@ -227,6 +231,78 @@ namespace Components
 			Coop::LogFileOnly(ok ? Utils::String::VA("hang: minidump %s", name) : Utils::String::VA("hang: minidump %s failed (%lu)", name, err));
 		}
 
+		// The game's errors, into coop.log before the game handles them. A fatal one (Sys_Error) shows its dialog behind a
+		// fullscreen game's last frame: the player sees a frozen game, and a key or Alt+F4 closes it, with no dump and no event.
+		void LogError(const char* kind, int code, const char* fmt, va_list ap)
+		{
+			char buf[1024];
+			vsnprintf(buf, sizeof(buf), fmt ? fmt : "(null)", ap);
+			size_t n = strlen(buf);
+			while (n && (buf[n - 1] == '\n' || buf[n - 1] == '\r'))
+				buf[--n] = 0;
+			if (code >= 0)
+				Coop::LogFileOnly(Utils::String::VA("error: %s %d: %s", kind, code, buf));
+			else
+				Coop::LogFileOnly(Utils::String::VA("error: %s: %s", kind, buf));
+		}
+
+		void __cdecl LogComError(int code, const char* fmt, va_list ap)
+		{
+			LogError("Com_Error", code, fmt, ap);
+		}
+
+		void __cdecl LogSysError(const char* fmt, va_list ap)
+		{
+			LogError("Sys_Error (fatal)", -1, fmt, ap);
+			// fullscreen: the game's window down, so that the error's dialog is seen instead of a frozen frame
+			const auto* fullscreen = Dvars::Functions::Dvar_FindVar("r_fullscreen");
+			const HWND w = Window::GetWindow();
+			if (w && IsWindow(w) && fullscreen && fullscreen->current.enabled)
+			{
+				ShowWindow(w, SW_MINIMIZE);
+				Coop::LogFileOnly("error: the fullscreen game window minimized for the error's dialog");
+			}
+		}
+
+		// Com_Error(int code, const char* fmt, ...) 0x533580: push ebp; mov ebp, esp; and esp, -8 (6 bytes), then 0x533586
+		__declspec(naked) void Com_Error_Stub()
+		{
+			static const DWORD back = 0x533586;
+			__asm
+			{
+				pushad
+				lea eax, [esp + 44]          // the varargs (return address at +32, code +36, fmt +40)
+				push eax
+				push dword ptr [esp + 44]    // fmt
+				push dword ptr [esp + 44]    // code
+				call LogComError
+				add esp, 12
+				popad
+				push ebp
+				mov ebp, esp
+				and esp, 0xFFFFFFF8
+				jmp back
+			}
+		}
+
+		// Sys_Error(const char* fmt, ...) 0x5951C0: mov eax, 0x101C (5 bytes), then 0x5951C5 (call __chkstk)
+		__declspec(naked) void Sys_Error_Stub()
+		{
+			static const DWORD back = 0x5951C5;
+			__asm
+			{
+				pushad
+				lea eax, [esp + 40]          // the varargs (return address at +32, fmt +36)
+				push eax
+				push dword ptr [esp + 40]    // fmt
+				call LogSysError
+				add esp, 8
+				popad
+				mov eax, 0x101C
+				jmp back
+			}
+		}
+
 		void Run()
 		{
 			watchdogThreadId = GetCurrentThreadId();
@@ -250,23 +326,31 @@ namespace Components
 				if (!m || quitting.load())
 					continue;
 				const ULONGLONG stall = now - mainSince;
-				if (stage == 0 && stall >= 15000)
+				if (stage == 0 && stall >= 3000)
 				{
+					// the main thread alone, early (a player may close a frozen game long before 15 s; a level load gives one line)
 					stage = 1;
-					Report(Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
+					ReadModules();
+					const std::string line = ThreadLine(mainThreadId.load());
+					Coop::LogFileOnly(Utils::String::VA("hang: the main thread has run no frame for %llu s: %s", stall / 1000, line.c_str()));
 				}
-				if (stage == 1 && stall >= 30000)
+				if (stage == 1 && stall >= 15000)
 				{
 					stage = 2;
+					Report(Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
+				}
+				if (stage == 2 && stall >= 30000)
+				{
+					stage = 3;
 					if (dumps < 2)
 					{
 						dumps++;
 						Dump();
 					}
 				}
-				if (stage == 2 && stall >= 60000)
+				if (stage == 3 && stall >= 60000)
 				{
-					stage = 3;
+					stage = 4;
 					Report(Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
 				}
 			}
@@ -285,6 +369,8 @@ namespace Components
 			quitting = true;
 		});
 		Utils::Thread::CreateNamedThread("Hang Watchdog", Run).detach();
+		Utils::Hook(0x533580, Com_Error_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x5951C0, Sys_Error_Stub, HOOK_JUMP).install()->quick();
 
 		Command::Add("coop_qa_hang", [](Command::Params* params)
 		{
@@ -294,6 +380,19 @@ namespace Components
 			const int ms = std::clamp(std::atoi(params->get(1)), 0, 120000);
 			Coop::Log("hang: QA: the main thread sleeps %d ms", ms);
 			Sleep(static_cast<DWORD>(ms));
+		});
+
+		Command::Add("coop_qa_error", [](Command::Params* params)
+		{
+			char qa[8];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || params->size() < 3)
+				return;
+			const int code = std::atoi(params->get(1));
+			const std::string text = params->join(2);
+			if (code < 0)
+				reinterpret_cast<void(__cdecl*)(const char*, ...)>(0x5951C0)("%s", text.c_str());
+			else
+				Game::Com_Error(code, "%s", text.c_str());
 		});
 	}
 }
