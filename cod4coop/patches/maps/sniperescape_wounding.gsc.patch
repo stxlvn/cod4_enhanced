@@ -1,0 +1,36 @@
+# Co-op patches of the game's maps/sniperescape_wounding.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# One Shot, One Kill for two (maps/_coop_sniperescape.gsc), the Mi-28 crash: its blades, its body and the wreck's clip kill
+# every player they touch, not only player 1; the crash's rumble on every player's pad
+@replace kill_player_on_touch maps\_coop_sniperescape::kill_player_on_touch
+@replace final_heli_clip maps\_coop_sniperescape::final_heli_clip
+
+@find
+level.player PlayRumbleOnEntity( "damage_heavy" );
+@with
+maps\_coop_sniperescape::players_rumble( "damage_heavy" );
+@end
+
+@find
+level.player PlayRumbleLoopOnEntity( "tank_rumble" );
+@with
+maps\_coop_sniperescape::players_rumble_loop( "tank_rumble" );
+@end
+
+@find
+level.player StopRumble( "tank_rumble" );
+@with
+maps\_coop_sniperescape::players_stop_rumble( "tank_rumble" );
+@end
+
+# The fairground: entering it without MacMillan fails only when nobody is with him; the claymore wait is for both players; the
+# grenades go to the player who hides at the bus or in the trigger
+@replace check_for_price maps\_coop_sniperescape::check_for_price
+@replace wait_for_player_to_place_claymores maps\_coop_sniperescape::wait_for_player_to_place_claymores
+@replace bus_grenade_think maps\_coop_sniperescape::bus_grenade_think
+@replace fair_grenade_trigger_think maps\_coop_sniperescape::fair_grenade_trigger_think
+
+# The Sea Knight: the carrier brings MacMillan to the ramp and plays the put-down; the other player takes a bench seat at the
+# ramp or at the take-off; every player is safe from then on
+@replace player_boards_seaknight maps\_coop_sniperescape::player_boards_seaknight
+@replace player_cant_die maps\_coop_sniperescape::player_cant_die

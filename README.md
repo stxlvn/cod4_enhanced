@@ -83,8 +83,13 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     it spotted; the field's "left behind" fail only when both are left behind; the BMPs' and helicopters' turrets aim at
     either player; each player carries his own weapons on to One Shot, One Kill.
   - Game Over: the partner rides in the back of the truck and is carried onto the bridge beside player 1.
-  - One Shot, One Kill loads in co-op (it ran out of script variables: the arcade mode is off in co-op, and the co-op scripts
-    no longer #include the game's utility scripts, about 520 variables each).
+  - One Shot, One Kill: who takes the Barrett is chosen in a menu at the start of the level, on both screens (Use: me, Melee:
+    my partner; the first answer wins, the host after 15 s); only the chosen player can get on the Barrett, the other lies
+    at the next window with his own rifle and his hits do not count; both rappel out of the hotel on their own ropes and it
+    blows after the second; whoever uses MacMillan carries him, only the carrier can put him down, and a carrier who goes
+    down drops him where he lies; at the Sea Knight the carrier puts MacMillan down and the other player sits on the bench
+    across the cabin for the flight out; the 20-minute timer is on both screens. (The level loads in co-op: the arcade mode
+    is off in co-op, and the co-op scripts no longer #include the game's utility scripts, about 520 variables each.)
 - **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.

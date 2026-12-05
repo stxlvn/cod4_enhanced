@@ -1,0 +1,15 @@
+# One Shot, One Kill for two, choosing the shooter with the real buttons, pair, host side (partner: se_pick_partner.txt;
+# maps/_coop_sniperescape.gsc choose_shooter): the menu is on both screens; player 2 presses Use ("me") on his own PC, so he
+# is the shooter (coop_qa_shooter 1) and the menu goes away; frames from both PCs.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host sniperescape
+waitlevel 4500
+screenshotJPEG
+waitdvar coop_qa_shooter 1 20000
+wait 1500
+screenshotJPEG
+coop_status
+wait 2000
+quit

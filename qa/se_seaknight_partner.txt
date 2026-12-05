@@ -1,0 +1,18 @@
+# One Shot, One Kill for two, the Sea Knight, partner side (host: se_seaknight_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start seaknight
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_selz 1 120000
+screenshotJPEG
+waitdvar coop_qa_secarry carrying_0 25000
+wait 9000
+screenshotJPEG
+wait 16000
+screenshotJPEG
+wait 6000
+quit

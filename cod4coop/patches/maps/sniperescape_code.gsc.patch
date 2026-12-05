@@ -1,0 +1,41 @@
+# Co-op patches of the game's maps/sniperescape_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# One Shot, One Kill for two (maps/_coop_sniperescape.gsc), carrying MacMillan: the player who uses him carries him (pick-up,
+# carry, put-down, prompt, icon on that player); only his Use puts MacMillan down; a carrier who goes down drops him
+@replace price_should_be_useable maps\_coop_sniperescape::price_should_be_useable
+@replace price_decides_if_he_can_be_picked_up maps\_coop_sniperescape::price_decides_if_he_can_be_picked_up
+@replace player_carries_price_until_he_drops_him maps\_coop_sniperescape::player_carries_price_until_he_drops_him
+
+# MacMillan's voice while he is carried comes from the carrier
+@find
+self linkto( level.player, "", (0,0,60), (0,0,0) );
+@with
+self linkto( maps\_coop_sniperescape::carrier(), "", (0,0,60), (0,0,0) );
+@end
+
+# he asks to be put down when an enemy sees the carrier
+@find all
+if ( guy cansee( level.player ) )
+@with
+if ( guy cansee( maps\_coop_sniperescape::carrier() ) )
+@end
+
+# "This'll be fine": the carrier near the fairground spot
+@find
+if ( distance( level.player.origin, price_fair_defendspot() ) < level.price_gnoll_dist )
+@with
+if ( distance( maps\_coop_sniperescape::carrier_origin(), price_fair_defendspot() ) < level.price_gnoll_dist )
+@end
+
+# MacMillan left behind: "don't get too far ahead" and the failure count the nearest player
+@find all
+distance( level.player.origin, level.price.origin )
+@with
+maps\_coop_sniperescape::nearest_dist( level.price.origin )
+@end
+
+# The fairground: how far the AI see each player (his stance), when a fair guy may fire (the nearest or seen player), and the
+# enemies' accuracy (near or looked at by either player)
+@replace fairground_player_visibility maps\_coop_sniperescape::fairground_player_visibility
+@replace fairground_guy_modify_attack_based_on_player maps\_coop_sniperescape::fairground_guy_modify_attack_based_on_player
+@replace enemy_accuracy_assignment maps\_coop_sniperescape::enemy_accuracy_assignment

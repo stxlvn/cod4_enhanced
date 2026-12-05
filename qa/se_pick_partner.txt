@@ -1,0 +1,19 @@
+# One Shot, One Kill for two, choosing the shooter with the real buttons, partner side (host: se_pick_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 4500
+screenshotJPEG
+waitlevel 6000
++activate
+wait 400
+-activate
+waitdvar coop_qa_shooter 1 15000
+wait 1500
+screenshotJPEG
+wait 3000
+quit

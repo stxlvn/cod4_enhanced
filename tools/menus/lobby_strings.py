@@ -32,6 +32,13 @@ S = [
     # in-game hints (the scripts' &"COOP_HINT_..."): Shock and Awe's gunner swap (maps/_coop_airlift.gsc)
     ("COOP_HINT_TAKE_MARK19", "Hold [{+activate}] to take the Mark 19", "Удерживайте [{+activate}], чтобы встать за Mark 19"),
     ("COOP_HINT_AIR_SUPPORT_BUSY", "Your partner is calling in the air support", "Авиаподдержку уже вызывает напарник"),
+    # One Shot, One Kill: who takes the Barrett, chosen at the level start (maps/_coop_sniperescape.gsc)
+    ("COOP_HINT_BARRETT_CHOOSE", "Who takes the Barrett?", "Кто будет за снайперкой?"),
+    ("COOP_HINT_BARRETT_ME", "[{+activate}]  Me", "[{+activate}]  Я"),
+    ("COOP_HINT_BARRETT_PARTNER", "[{+melee}]  My partner", "[{+melee}]  Напарник"),
+    ("COOP_HINT_BARRETT_DEFAULT", "No answer in 15 seconds: the host", "Без ответа через 15 секунд: хост"),
+    ("COOP_HINT_BARRETT_YOU", "You take the Barrett", "За снайперкой вы"),
+    ("COOP_HINT_BARRETT_WATCH", "Your partner takes the Barrett: watch through your scope", "За снайперкой напарник: смотрите в свой прицел"),
     # lines CoopLobby.cpp writes (printf formats)
     ("T_JOIN_IDLE", "Join a game", "Присоединиться к игре"),
     ("T_JOIN_SEARCHING", "Searching the network...", "Поиск игр в сети..."),

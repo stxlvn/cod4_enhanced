@@ -1,0 +1,33 @@
+# One Shot, One Kill for two, the Sea Knight, pair, host side (partner: se_seaknight_partner.txt; maps/_coop_sniperescape.gsc):
+# dev start "seaknight" (both players stand where it lands); once it has landed (coop_qa_selz 1) player 1 is put beside
+# MacMillan (tpprice), picks him up ("carrying_0") and is put at the ramp
+# (tpramp): he plays the put-down (coop_qa_seboard "carrier 0", then "seated 0"); player 2, at the ramp, gets his bench seat
+# once the carrier sits (coop_qa_bench1 "ramp_<fwd>_<right>_<up> carrier ...", the Sea Knight frame); frames from both PCs.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start seaknight
+coop_host sniperescape
+waitlevel 3000
+logdvar ui_deadquote
+waitdvar coop_qa_selz 1 120000
+screenshotJPEG
+coopqaset coop_qa_se tpprice 0
+wait 1000
+coopqaset coop_qa_se pickprice 0
+waitdvar coop_qa_secarry carrying_0 20000
+logdvar coop_qa_secarrier
+wait 1000
+coopqaset coop_qa_se tpramp 0
+wait 1500
+logdvar coop_qa_seboard
+wait 6000
+logdvar coop_qa_seboard
+screenshotJPEG
+wait 16000
+logdvar coop_qa_bench1
+screenshotJPEG
+coop_status
+wait 8000
+coop_status
+quit

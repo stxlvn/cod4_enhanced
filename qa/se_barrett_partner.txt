@@ -1,0 +1,25 @@
+# One Shot, One Kill for two, the Barrett to the rappel, partner side (host: se_barrett_host.txt).
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 2500
+screenshotJPEG
+waitdvar coop_qa_seturret 1 40000
+wait 2500
+screenshotJPEG
+waitdvar coop_qa_seaim fired 150000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_seoff 1 110000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_serappel1 rope1 15000
+wait 1500
+screenshotJPEG
+waitdvar coop_qa_serappel0 down 30000
+wait 3000
+quit

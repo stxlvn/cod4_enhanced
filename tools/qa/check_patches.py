@@ -301,6 +301,47 @@ def check_calls(scripts_dir, patches, problems):
     return sum(len(v) for v in defined.values())
 
 
+GAME_CALL = re.compile(r"((?:maps|common_scripts)(?:\\\w+)+)::(\w+)")
+BARE_CALL = re.compile(r"(?<![\w:\\])(\w+)\s*\(")
+UTILITY_SCRIPTS = ("maps/_utility.gsc", "common_scripts/utility.gsc", "maps/_anim.gsc", "maps/_hud_util.gsc",
+                   "maps/_vehicle.gsc", "maps/_spawner.gsc")
+
+
+def check_game_calls(scripts_dir, originals, problems):
+    """Co-op scripts have no #include: a call of a game script's function without its path does not compile ("unknown
+    function", the level does not load: vectorscale, QA 2026-12-05), and a full path must name a function of that script."""
+    game_defs = {}
+    for name, text in originals.items():
+        if name.endswith(".gsc"):
+            game_defs[name[:-4].lower()] = {m.group(1).lower() for m in DEF.finditer(text)}
+    utility = set()
+    for u in UTILITY_SCRIPTS:
+        utility |= game_defs.get(u[:-4].lower(), set())
+    for dp, _, names in os.walk(scripts_dir):
+        for n in names:
+            if not n.endswith(".gsc"):
+                continue
+            path = os.path.join(dp, n)
+            rel = os.path.relpath(path, REPO).replace(os.sep, "/")
+            text = read_latin1(path)
+            code = re.sub(r'"[^"\n]*"', '""', re.sub(r"//[^\n]*", "", text))
+            own = {m.group(1).lower() for m in DEF.finditer(text)}
+            seen = set()
+            for m in BARE_CALL.finditer(code):
+                fn = m.group(1).lower()
+                if fn in utility and fn not in own and fn not in seen:
+                    seen.add(fn)
+                    problems.append("%s: calls %s() without its script's path (co-op scripts have no #include)" % (rel, m.group(1)))
+            for m in GAME_CALL.finditer(code):
+                mod = m.group(1).replace("\\", "/").lower()
+                if mod.startswith("maps/_coop"):
+                    continue
+                fns = game_defs.get(mod)
+                if fns is not None and m.group(2).lower() not in fns and (mod, m.group(2).lower()) not in seen:
+                    seen.add((mod, m.group(2).lower()))
+                    problems.append("%s: calls %s::%s, which that game script does not define" % (rel, m.group(1), m.group(2)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--original", help="without it only the patch files, the calls and the co-op side of @replace are checked")
@@ -331,6 +372,8 @@ def main():
         t, n5 = apply_patches(name, t, patches.get(name, []), problems)
         results[name] = (t, (n1, n2, n3, n4, n5))
     fns = check_calls(a.scripts, patches, problems)
+    if a.original:
+        check_game_calls(a.scripts, originals, problems)
     # @replace: the game's function must exist in its script, the co-op one in the co-op scripts
     own = {}
     for dp, _, names in os.walk(a.scripts):

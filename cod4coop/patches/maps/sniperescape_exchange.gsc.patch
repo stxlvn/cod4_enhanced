@@ -1,0 +1,79 @@
+# Co-op patches of the game's maps/sniperescape_exchange.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# One Shot, One Kill for two (maps/_coop_sniperescape.gsc), the Barrett: one shooter, chosen at the level start (the owner);
+# the intro, the trigger (his Use only), the turret, the scope HUD and the shots are his; the other player lies at the next bay
+@replace barrett_intro maps\_coop_sniperescape::barrett_intro
+@replace exchange_barrett_trigger maps\_coop_sniperescape::exchange_barrett_trigger
+@replace exchange_turret maps\_coop_sniperescape::exchange_turret
+@replace exchange_trace_converter maps\_coop_sniperescape::exchange_trace_converter
+@replace player_learns_to_zoom maps\_coop_sniperescape::player_learns_to_zoom
+
+@find
+level.player shellshock( "barrett", 1.3 );
+@with
+maps\_coop_sniperescape::shooter() shellshock( "barrett", 1.3 );
+@end
+
+@find all
+angles = level.player getplayerangles();
+@with
+angles = maps\_coop_sniperescape::shot_angles();
+@end
+
+@find all
+start = level.player geteye();
+@with
+start = maps\_coop_sniperescape::shooter() geteye();
+@end
+
+@find
+level.player SetDepthOfField( 0, 0, 0, 0, 8, 8 );
+@with
+maps\_coop_sniperescape::shooter() SetDepthOfField( 0, 0, 0, 0, 8, 8 );
+@end
+
+@find
+level.player SetDepthOfField( 0, 0, far_min, depthdist, 8, 8 );
+@with
+maps\_coop_sniperescape::shooter() SetDepthOfField( 0, 0, far_min, depthdist, 8, 8 );
+@end
+
+@find
+setblur( level.blur, 0.05 );
+@with
+maps\_coop_sniperescape::shooter() coopsetblur( level.blur, 0.05 );
+@end
+
+# The shots that count: Zakhaev and the attack chopper's pilots take the Barrett's hit, not the other player's rifle (the owner:
+# he watches through his own scope; his shots don't count)
+@find
+self waittill_either( "damage", "fake_damage" );
+@with
+self maps\_coop_sniperescape::zak_waits_for_the_shot();
+@end
+
+@find
+pilot waittill( "damage" );
+@with
+pilot waittill( "damage", coop_amount, coop_attacker );
+		if ( maps\_coop_sniperescape::not_the_shooters( coop_attacker ) )
+			continue;
+@end
+
+# The falling floor (blow_up_hotel): it hurts every player who touches it, and the wave no longer stops when player 1 dies
+@replace deathtouch maps\_coop_sniperescape::deathtouch
+
+@find
+level.player endon( "death" );
+	timer = 2.2 / 7;
+@with
+timer = 2.2 / 7;
+@end
+
+# (QA: where the Barrett bullet stopped, maps/_coop_sniperescape.gsc qa_shot_end; sets a dvar only)
+@find
+println( "hittime " + gettime() );
+@with
+println( "hittime " + gettime() );
+	maps\_coop_sniperescape::qa_shot_end( final_origin, trace );
+@end

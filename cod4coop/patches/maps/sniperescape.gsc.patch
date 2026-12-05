@@ -1,0 +1,29 @@
+# Co-op patches of the game's maps/sniperescape.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# (QA steps, maps/_coop_sniperescape.gsc qa_se: idle unless a test sets coop_qa_se)
+@find
+thread player_learns_to_zoom();
+@with
+thread player_learns_to_zoom();
+	level thread maps\_coop_sniperescape::qa_se();
+@end
+
+# The rappel out of the hotel: one rope per player (the second beside the level's), the hotel blows after the last player's
+# rappel, a late player is hooked up 10 s after the first (maps/_coop_sniperescape.gsc player_rappel)
+@replace player_rappel maps\_coop_sniperescape::player_rappel
+
+# developer start points (run, apart, wounding, crash, wounded, burnt, pool, fair, fair_battle, seaknight) move player 1: the
+# others beside him
+@find
+level.player setorigin( org.origin );
+@with
+level.player setorigin( org.origin );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find all
+level.player setorigin( player_org.origin );
+@with
+level.player setorigin( player_org.origin );
+	maps\_coop_common::partners_beside_player1();
+@end
