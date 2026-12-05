@@ -1616,6 +1616,11 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 		log_printf("fonts: %d glyphs have a vertical offset outside the game's glyph record range and were clamped", yoff_clamped);
 	free_jobs(jobs, njobs);
 	*(IDirect3DTexture9 **)(image + IMAGE_TEX) = tex;
+	// The texture the image had (the game's, or this module's from an earlier patch) is in nothing of the game's now; it was
+	// never released, and it held its device: after each vid_restart the old device stayed alive with it. Released a second
+	// later, when no frame that was being drawn can still use it.
+	if (old_tex && old_tex != tex)
+		Components::Scheduler::Once([old_tex] { modtex_release(old_tex); }, Components::Scheduler::Pipeline::MAIN, 1000ms);
 	*(uint16_t *)(image + IMAGE_DIMS) = (uint16_t)atlas_width;
 	*(uint16_t *)(image + IMAGE_DIMS + 2) = (uint16_t)atlas_h;
 	uint32_t texture_bytes = (uint32_t)atlas_width * (uint32_t)atlas_h;

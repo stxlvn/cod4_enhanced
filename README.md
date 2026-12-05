@@ -113,6 +113,9 @@ The other missions run in co-op but their scripted scenes still follow player 1 
    the host's game or type the host's address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
    map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
   newest playthrough's last co-op checkpoint (console sessions without a playthrough save into `save/coop` itself).
+4. If the game freezes, wait 30 seconds before you close it. After 15 s without a frame, `cod4coop\coop.log` gets every
+   thread's stack ("hang:" lines). At 30 s a dump goes to `iw3sp_data\minidumps\hang-<time>.dmp`. Send both with the bug
+   report.
 
 ## Building
 

@@ -1,0 +1,24 @@
+# Russian fonts across the settings menus' other "apply" commands, one copy, main menu (an owner's hang of 6 December: a
+# frozen frame after changing settings, after the UI's fourth load). Texture quality (r_applyPicmip, which reloads the images
+# without a vid_restart) down and back, then snd_restart. Pass: the game quits by itself (no hang until the timeout), each
+# frame shows the Russian main menu.
+wait 6000
+screenshotJPEG
+r_picmip_manual 1
+r_picmip 2
+r_applyPicmip
+wait 4000
+screenshotJPEG
+r_picmip 0
+r_applyPicmip
+wait 4000
+screenshotJPEG
+r_picmip_manual 0
+r_applyPicmip
+wait 4000
+screenshotJPEG
+snd_restart
+wait 5000
+screenshotJPEG
+wait 1000
+quit

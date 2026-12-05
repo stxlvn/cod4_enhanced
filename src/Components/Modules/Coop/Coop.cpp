@@ -4,6 +4,7 @@
 #include "CoopNet.hpp"
 #include "CoopMenus.hpp"
 #include "CoopLobby.hpp"
+#include "CoopWatchdog.hpp"
 
 // Co-op Phase 1: a second player in one SP process.
 // Addresses are for iw3sp_mod.exe of IW3SP-MOD v4.1.5 (image base 0x400000). Reverse engineering notes: local/cod4/PORT-PLAN.md,
@@ -817,6 +818,17 @@ namespace Components
 		}
 		if (consoleReady)
 			Game::Com_Printf(0, "^5coop^7: %s\n", buf);
+	}
+
+	// coop.log only, never the game's console (the hang watchdog's thread: Com_Printf is the main thread's)
+	void Coop::LogFileOnly(const char* text)
+	{
+		if (!logFile)
+			return;
+		SYSTEMTIME st;
+		GetLocalTime(&st);
+		fprintf(logFile, "%02d:%02d:%02d.%03d %s\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, text);
+		fflush(logFile);
 	}
 
 	int Coop::Players()
@@ -2066,6 +2078,7 @@ namespace Components
 		CoopNet::Install();
 		CoopMenus::Install();
 		CoopLobby::Install();
+		CoopWatchdog::Install();
 
 		Log("playerState_s layout %s (size 0x%x, ammo +0x%x, weapons +0x%x)", psLayoutOk ? "matches the exe" : "DOES NOT MATCH",
 			static_cast<int>(sizeof(Game::playerState_s)), static_cast<int>(offsetof(Game::playerState_s, ammo)),

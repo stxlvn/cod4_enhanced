@@ -1,0 +1,36 @@
+# Russian fonts across the graphics menu's video modes, one copy, main menu, started fullscreen 1920x1080 (an owner's hang of
+# 6 December: a frozen frame after changing the resolution or screen mode, with r_d3d9ex 1). The menu's applyVideoMode sets
+# r_fullscreen / r_noborder, then vid_restart: borderless window, fullscreen, borderless, windowed, borderless, fullscreen.
+# Pass: the game quits by itself (no hang until the timeout), a "7 fonts now use the mod's glyphs" after each restart.
+wait 6000
+screenshotJPEG
+set r_fullscreen 0
+set r_noborder 1
+vid_restart
+wait 5000
+screenshotJPEG
+set r_noborder 0
+set r_fullscreen 1
+vid_restart
+wait 5000
+screenshotJPEG
+set r_fullscreen 0
+set r_noborder 1
+vid_restart
+wait 5000
+screenshotJPEG
+set r_noborder 0
+vid_restart
+wait 5000
+screenshotJPEG
+set r_noborder 1
+vid_restart
+wait 5000
+screenshotJPEG
+set r_noborder 0
+set r_fullscreen 1
+vid_restart
+wait 6000
+screenshotJPEG
+wait 1000
+quit

@@ -1,0 +1,20 @@
+# Russian fonts across UI restarts, one copy, main menu (an owner's hang of 6 December: the game froze right after the UI's
+# fourth load, with r_d3d9ex 1, fullscreen 1920x1080, Russian). Four vid_restarts, a frame after each. Pass: the game quits by
+# itself (no hang until the timeout), coop.log has five "7 fonts now use the mod's glyphs" and no "cannot create", the frames
+# show the Russian main menu.
+wait 6000
+screenshotJPEG
+vid_restart
+wait 5000
+screenshotJPEG
+vid_restart
+wait 5000
+screenshotJPEG
+vid_restart
+wait 5000
+screenshotJPEG
+vid_restart
+wait 6000
+screenshotJPEG
+wait 1000
+quit

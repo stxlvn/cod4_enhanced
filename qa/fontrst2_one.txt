@@ -1,0 +1,24 @@
+# Russian fonts when D3D9Ex is switched on and off in the main menu, one copy (an owner's hang of 6 December after the UI's
+# fourth load; their fresh profile ended with r_d3d9ex 1, whose default is 0: switched on in the options). Start with
+# r_d3d9ex 0; on with a vid_restart, a vid_restart, off with a vid_restart, on again. Pass: the game quits by itself, coop.log
+# has five "7 fonts now use the mod's glyphs", no "cannot create", the frames show the Russian main menu.
+wait 6000
+screenshotJPEG
+r_d3d9ex 1
+vid_restart
+wait 5000
+screenshotJPEG
+vid_restart
+wait 5000
+screenshotJPEG
+r_d3d9ex 0
+vid_restart
+wait 5000
+screenshotJPEG
+r_d3d9ex 1
+vid_restart
+wait 6000
+screenshotJPEG
+logdvar r_d3d9ex
+wait 1000
+quit

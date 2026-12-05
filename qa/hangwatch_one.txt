@@ -1,0 +1,11 @@
+# The hang watchdog (CoopWatchdog.cpp), one copy, main menu: coop_qa_hang stops the main thread for 35 s. Pass: coop.log has
+# "hang: the main thread has run no frame for 15 s" with a line per thread (the main one first, its stack through Sleep and the
+# command), "hang: minidump iw3sp_data\minidumps\hang-*.dmp" at about 30 s, then "runs frames again after 3x s"; the game goes
+# on and quits by itself.
+wait 6000
+screenshotJPEG
+coop_qa_hang 35000
+wait 3000
+screenshotJPEG
+wait 1000
+quit

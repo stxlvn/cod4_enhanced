@@ -1,0 +1,24 @@
+# Russian fonts across screen mode changes, one copy, main menu, started fullscreen 1920x1080 (an owner's hang of 6 December:
+# a frozen frame after changing settings, with r_d3d9ex 1, fullscreen 1920x1080). Resolution down and back, windowed and
+# back, each with a vid_restart as the graphics menu's "apply" does. Pass: the game quits by itself (no hang until the
+# timeout), five "7 fonts now use the mod's glyphs" after the start, each frame shows the Russian main menu.
+wait 6000
+screenshotJPEG
+r_mode 1280x720
+vid_restart
+wait 5000
+screenshotJPEG
+r_mode 1920x1080
+vid_restart
+wait 5000
+screenshotJPEG
+r_fullscreen 0
+vid_restart
+wait 5000
+screenshotJPEG
+r_fullscreen 1
+vid_restart
+wait 6000
+screenshotJPEG
+wait 1000
+quit
