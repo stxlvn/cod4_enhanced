@@ -1,0 +1,22 @@
+# The owner's crash of 6 December (NVIDIA driver worker, nvd3dum.dll+2099e8, 1-4 s after a vid_restart) with Discord's overlay
+# hook, which Discord injects only into the owner's registered game and which the crash needs (none without Discord):
+# coop_qa_discordhook loads it into this test copy, then three vid_restarts with other anti-aliasing (windowed; the
+# fullscreen variant: run_test -GameArgs with r_fullscreen 1). Pass: the game quits by itself, no "crash:" or "hang:" line.
+# Loaded this way into a copy Discord does not know, the hook starts only its "HookEvents" thread, not the graphics part
+# ("GraphicsHook"): it did not reproduce the crash; dhrst_one with the copy registered in Discord does. It still checks the
+# workaround's trigger (the "renderer: Discord's overlay hook" line right after the load).
+wait 6000
+coop_qa_discordhook
+wait 8000
+screenshotJPEG
+set r_aaSamples 8
+vid_restart
+wait 8000
+set r_aaSamples 1
+vid_restart
+wait 8000
+set r_aaSamples 4
+vid_restart
+wait 8000
+screenshotJPEG
+quit

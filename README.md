@@ -119,6 +119,10 @@ The other missions run in co-op but their scripted scenes still follow player 1 
    lines). A fatal error minimizes a fullscreen game, so that its message shows instead of a frozen frame. A crash ("Fatal
    error (0xC0000005)...") writes its "crash:" lines and `iw3sp_data\minidumps\iw3sp_mod-<version>-<time>.dmp` before its
    message appears, so the game can be closed right away; send coop.log and that dump.
+5. Discord puts its overlay hook into the games it knows, even with the overlay switched off, and with an NVIDIA card that
+   hook froze or crashed the game when the screen settings changed. The mod keeps the hook out (coop.log: "discord: kept
+   Discord's overlay hook ... out"), so Discord's overlay does not show in the game. `coop_discord_overlay 1` lets it in
+   again, with that risk.
 
 ## Building
 

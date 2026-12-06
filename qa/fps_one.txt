@@ -1,0 +1,34 @@
+# What the render thread costs: the frame rate in The Bog (player 1 alone, god mode, standing at the start) with the
+# renderer's back end on its own thread (r_smp_backend 1, the game's default) and on the main thread (0), three times each,
+# alternating. Run with +set r_vsync 0 (latched) on a copy without Discord's hook. Pass: six "qa: fps" lines.
+set sv_allowCheats 1
+set com_maxfps 0
+devmap bog_a
+waitlevel 15000
+god
+wait 8000
+set r_smp_backend 1
+wait 1000
+coop_qa_fps 6000
+wait 6500
+set r_smp_backend 0
+wait 1000
+coop_qa_fps 6000
+wait 6500
+set r_smp_backend 1
+wait 1000
+coop_qa_fps 6000
+wait 6500
+set r_smp_backend 0
+wait 1000
+coop_qa_fps 6000
+wait 6500
+set r_smp_backend 1
+wait 1000
+coop_qa_fps 6000
+wait 6500
+set r_smp_backend 0
+wait 1000
+coop_qa_fps 6000
+wait 6500
+quit

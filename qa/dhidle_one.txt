@@ -1,0 +1,6 @@
+# Idle 60 s in the main menu, then a 16.5 s stop of the main thread for the watchdog's thread list (is Discord's hook
+# there: "GraphicsHook" thread, the render thread in Present through DiscordHook.dll). For the Discord overlay crash.
+wait 60000
+coop_qa_hang 16500
+wait 1000
+quit

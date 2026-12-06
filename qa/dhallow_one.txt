@@ -1,0 +1,10 @@
+# coop_discord_overlay 1 lets Discord's overlay hook in: coop_qa_discordhook loads it (on a copy Discord does not know only
+# its "HookEvents" part starts), then the setting goes back to 0 (it is saved in the config). Run with
+# +set coop_discord_overlay 1. Pass: "qa: DiscordHook.dll loaded", "discord: let Discord's overlay hook ... in", no
+# "kept ... out" line, the game quits by itself.
+wait 6000
+coop_qa_discordhook
+wait 3000
+set coop_discord_overlay 0
+wait 500
+quit

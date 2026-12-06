@@ -1,0 +1,19 @@
+# The Discord overlay crash (NVIDIA driver worker, nvd3dum.dll+2099e8; or a deadlock in d3d9, or a null write at 00649f7a)
+# with Discord's hook in the test copy. Needs Discord running and this copy's iw3sp_mod.exe in Discord's registered games
+# (Discord injects the hook's graphics part only into games it knows, ~35 s after the start): 40 s for the hook to get in,
+# three vid_restarts with other anti-aliasing (the owner's graphics "apply"), then the watchdog's thread list (is the
+# "GraphicsHook" thread there). Pass: the "renderer: Discord's overlay hook" line (the render back end on the main thread),
+# no "crash:" line, the game quits by itself. Before the workaround 3 of 4 runs broke.
+wait 40000
+set r_aaSamples 8
+vid_restart
+wait 8000
+set r_aaSamples 1
+vid_restart
+wait 8000
+set r_aaSamples 4
+vid_restart
+wait 8000
+coop_qa_hang 16500
+wait 1000
+quit

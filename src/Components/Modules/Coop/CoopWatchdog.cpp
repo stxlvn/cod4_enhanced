@@ -23,7 +23,11 @@
 // Also the game's errors (Com_Error, Sys_Error) go to coop.log, "error:" lines (LogError), and a crash, "crash:" lines (Crash,
 // from Exception::ExceptionFilter, before its minidump and its dialog; each thread line says where the thread started).
 // QA (only in a QA run, COD4COOP_QA set): coop_qa_hang <ms> stops the main thread; coop_qa_error <code> <text> calls
-// Com_Error(code), or Sys_Error for code -1; coop_qa_crash [thread] makes an access violation.
+// Com_Error(code), or Sys_Error for code -1; coop_qa_crash [thread] makes an access violation; coop_qa_fps <ms> logs the
+// frame rate; coop_qa_discordhook loads Discord's overlay hook as Discord would (refused unless coop_discord_overlay 1; a
+// copy Discord does not know gets only its "HookEvents" part, see Install).
+// And one cause of such freezes and crashes, Discord's overlay hook, is kept out of the game (Install; coop_discord_overlay 1
+// lets it in).
 
 namespace Components
 {
@@ -33,6 +37,95 @@ namespace Components
 		std::atomic<bool> quitting{ false };
 		std::atomic<DWORD> mainThreadId{ 0 };
 		DWORD watchdogThreadId = 0;
+		ULONGLONG fpsUntil = 0, fpsSince = 0; // coop_qa_fps, main thread only
+		unsigned fpsBeat = 0;
+
+		// Discord's overlay hook (see Install)
+		Game::dvar_s* coop_discord_overlay = nullptr;
+		std::atomic<Game::dvar_s*> discordOverlay{ nullptr };
+		std::atomic<unsigned> discordRefused{ 0 }, discordLetIn{ 0 };
+		unsigned discordRefusedLogged = 0, discordLetInLogged = 0; // main thread
+		ULONGLONG discordLoggedAt = 0;
+
+		struct DllNotification
+		{
+			ULONG flags;
+			const UNICODE_STRING* fullName;
+			const UNICODE_STRING* baseName;
+			void* base;
+			ULONG size;
+		};
+
+		bool IsDiscordHook(const UNICODE_STRING* name)
+		{
+			static const wchar_t hook[] = L"discordhook.dll";
+			constexpr USHORT length = ARRAYSIZE(hook) - 1;
+			if (!name || !name->Buffer || name->Length != length * sizeof(wchar_t))
+				return false;
+			for (USHORT i = 0; i < length; i++)
+			{
+				wchar_t c = name->Buffer[i];
+				if (c >= L'A' && c <= L'Z')
+					c += L'a' - L'A';
+				if (c != hook[i])
+					return false;
+			}
+			return true;
+		}
+
+		void PatchCode(uint8_t* at, const uint8_t* code, size_t size)
+		{
+			DWORD old = 0;
+			if (!VirtualProtect(at, size, PAGE_EXECUTE_READWRITE, &old))
+				return;
+			for (size_t i = 0; i < size; i++)
+				at[i] = code[i];
+			VirtualProtect(at, size, old, &old);
+			FlushInstructionCache(GetCurrentProcess(), at, size);
+		}
+
+		// The loader's callback, on the loading thread (Discord's injecting thread) under the loader lock, after the DLL is
+		// mapped and relocated and before any of its code runs (TLS callbacks, DllMain): no lock, no heap, no CRT, no game
+		// function. Keeping the hook out: its TLS callbacks return at once and its entry point returns FALSE, so the loader
+		// fails the load (ERROR_DLL_INIT_FAILED) and unmaps the DLL again.
+		void CALLBACK OnDllLoaded(ULONG reason, const DllNotification* data, void*)
+		{
+			if (reason != 1 || !data || !data->base || !IsDiscordHook(data->baseName))
+				return;
+			if (const Game::dvar_s* allow = discordOverlay.load(); allow && allow->current.enabled)
+			{
+				discordLetIn++;
+				return;
+			}
+			auto* image = static_cast<uint8_t*>(data->base);
+			const uintptr_t begin = reinterpret_cast<uintptr_t>(image), end = begin + data->size;
+			const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+			if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || static_cast<ULONG>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS32) > data->size)
+				return;
+			const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(image + dos->e_lfanew);
+			if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC)
+				return;
+			static const uint8_t tlsReturn[] = { 0xC2, 0x0C, 0x00 }; // ret 0Ch (VOID NTAPI callback(PVOID, DWORD, PVOID))
+			static const uint8_t mainFails[] = { 0x33, 0xC0, 0xC2, 0x0C, 0x00 }; // xor eax, eax; ret 0Ch (DllMain: FALSE)
+			const IMAGE_DATA_DIRECTORY& tlsDir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_TLS];
+			if (tlsDir.VirtualAddress && tlsDir.Size >= sizeof(IMAGE_TLS_DIRECTORY32) && tlsDir.VirtualAddress + sizeof(IMAGE_TLS_DIRECTORY32) <= data->size)
+			{
+				const auto* tls = reinterpret_cast<const IMAGE_TLS_DIRECTORY32*>(image + tlsDir.VirtualAddress);
+				for (auto cb = static_cast<uintptr_t>(tls->AddressOfCallBacks); cb >= begin && cb + 4 <= end; cb += 4)
+				{
+					const uintptr_t f = *reinterpret_cast<const uint32_t*>(cb);
+					if (!f)
+						break;
+					if (f >= begin && f + sizeof(tlsReturn) <= end)
+						PatchCode(reinterpret_cast<uint8_t*>(f), tlsReturn, sizeof(tlsReturn));
+				}
+			}
+			const ULONG entry = nt->OptionalHeader.AddressOfEntryPoint;
+			if (!entry || entry + sizeof(mainFails) > data->size)
+				return;
+			PatchCode(image + entry, mainFails, sizeof(mainFails));
+			discordRefused++;
+		}
 
 		struct Module
 		{
@@ -480,12 +573,57 @@ namespace Components
 		{
 			mainThreadId = GetCurrentThreadId();
 			mainBeat++;
+			// Discord retries: the first refusal at once, then the count at most once a minute
+			if (const unsigned refused = discordRefused.load(); refused != discordRefusedLogged && (!discordRefusedLogged || GetTickCount64() - discordLoggedAt >= 60000))
+			{
+				Coop::Log("discord: kept Discord's overlay hook (DiscordHook.dll) out of the game (%u time(s)); with it the game froze or crashed on a change of the screen settings; coop_discord_overlay 1 lets it in", refused);
+				discordRefusedLogged = refused;
+				discordLoggedAt = GetTickCount64();
+			}
+			if (const unsigned letIn = discordLetIn.load(); letIn != discordLetInLogged)
+			{
+				Coop::Log("discord: let Discord's overlay hook (DiscordHook.dll) into the game (coop_discord_overlay 1)");
+				discordLetInLogged = letIn;
+			}
+			if (fpsUntil && GetTickCount64() >= fpsUntil)
+			{
+				const unsigned frames = mainBeat.load() - fpsBeat;
+				const ULONGLONG ms = GetTickCount64() - fpsSince;
+				const auto* backend = Dvars::Functions::Dvar_FindVar("r_smp_backend");
+				Coop::Log("qa: fps %.1f (%u frames in %llu ms, r_smp_backend %d)", ms ? frames * 1000.0 / ms : 0.0, frames, ms, backend ? backend->current.enabled : -1);
+				fpsUntil = 0;
+			}
 		}, Scheduler::Pipeline::MAIN);
 		Scheduler::OnGameShutdown([]
 		{
 			quitting = true;
 		});
 		Utils::Thread::CreateNamedThread("Hang Watchdog", Run).detach();
+
+		// Discord's overlay hook froze or crashed the game on the owner's PC (NVIDIA driver 32.0.16.2140) on a change of the
+		// screen settings (vid_restart) and once when it hooked in (about 35 s after the start, into games Discord knows;
+		// switching the overlay off in Discord did not keep it out, quitting Discord did): its Present hook
+		// (DiscordHook.dll+5d56, which also runs window messages and d3d9 calls in there) while the loader thread creates
+		// textures for the new device, then a deadlock in d3d9's device lock, an access violation in an NVIDIA worker thread
+		// (nvd3dum.dll+2099e8) or a failed LockRect (null write at 00649f7a on the loader thread). Test copy A registered in
+		// Discord: 3 of 4 runs with three vid_restarts broke. The renderer's back end on the main thread (r_smp_backend 0)
+		// is no cure: 3 clean runs with it from the start, then a run switched to it when the hook loaded crashed the same
+		// way (Present on the main thread in the hook, LockRect on the loader thread), and it costs frames (The Bog,
+		// 1280x720, uncapped: ~160 fps against ~250). So the hook stays out: the loader tells when DiscordHook.dll is
+		// mapped, before any of its code runs (OnDllLoaded). Other overlays: not seen, not tested.
+		Events::OnDvarInit([]
+		{
+			coop_discord_overlay = Dvars::Register::Dvar_RegisterBool("coop_discord_overlay", "Let Discord's overlay into the game (its hook froze or crashed the game on a change of the screen settings)", false, Game::saved);
+			discordOverlay = coop_discord_overlay;
+		});
+		using Register = LONG(NTAPI*)(ULONG, decltype(&OnDllLoaded), void*, void**);
+		static void* cookie = nullptr;
+		const auto reg = reinterpret_cast<Register>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "LdrRegisterDllNotification"));
+		const LONG status = reg ? reg(0, OnDllLoaded, nullptr, &cookie) : -1;
+		if (status != 0)
+			Coop::Log("discord: no DLL load notification (%08lx): Discord's overlay hook cannot be kept out", static_cast<unsigned long>(status));
+		if (GetModuleHandleA("DiscordHook.dll"))
+			Coop::Log("discord: Discord's overlay hook (DiscordHook.dll) was in the game before the co-op module");
 		Utils::Hook(0x533580, Com_Error_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x5951C0, Sys_Error_Stub, HOOK_JUMP).install()->quick();
 
@@ -510,6 +648,54 @@ namespace Components
 				reinterpret_cast<void(__cdecl*)(const char*, ...)>(0x5951C0)("%s", text.c_str());
 			else
 				Game::Com_Error(code, "%s", text.c_str());
+		});
+
+		// the frame rate over <ms> (a QA log line when it ends): what the render thread's setting costs
+		Command::Add("coop_qa_fps", [](Command::Params* params)
+		{
+			char qa[8];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || params->size() < 2)
+				return;
+			fpsSince = GetTickCount64();
+			fpsBeat = mainBeat.load();
+			fpsUntil = fpsSince + std::clamp(std::atoi(params->get(1)), 100, 60000);
+		});
+
+		// Discord's overlay hook in a test copy (Discord injects it only into the owner's registered game): the newest
+		// %LOCALAPPDATA%\Discord\app-*\modules\discord_hook-*\discord_hook\*\DiscordHook.dll, loaded as Discord would
+		Command::Add("coop_qa_discordhook", [](Command::Params*)
+		{
+			char qa[8], local[MAX_PATH];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || !GetEnvironmentVariableA("LOCALAPPDATA", local, sizeof(local)))
+				return;
+			std::string found;
+			std::filesystem::file_time_type newest{};
+			std::error_code ec;
+			const std::filesystem::path root = std::filesystem::path(local) / "Discord";
+			for (const auto& app : std::filesystem::directory_iterator(root, ec))
+			{
+				if (app.path().filename().string().rfind("app-", 0) != 0)
+					continue;
+				for (const auto& f : std::filesystem::recursive_directory_iterator(app.path() / "modules", ec))
+				{
+					if (_stricmp(f.path().filename().string().c_str(), "DiscordHook.dll") != 0)
+						continue;
+					const auto t = std::filesystem::last_write_time(f.path(), ec);
+					if (found.empty() || t > newest)
+					{
+						found = f.path().string();
+						newest = t;
+					}
+				}
+			}
+			if (found.empty())
+			{
+				Coop::Log("qa: no DiscordHook.dll under %%LOCALAPPDATA%%\\Discord");
+				return;
+			}
+			const HMODULE h = LoadLibraryA(found.c_str());
+			const DWORD error = h ? 0 : GetLastError();
+			Coop::Log("qa: DiscordHook.dll %s (%s; error %lu)", h ? "loaded" : "not loaded", std::filesystem::path(found).parent_path().filename().string().c_str(), error);
 		});
 
 		// an access violation on the main thread, or ("thread") on a thread of its own while the main thread waits, like the
