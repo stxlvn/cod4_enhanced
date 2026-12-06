@@ -32,9 +32,10 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x21; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x22; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
-		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough)
+		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
+		                               // 0x22: usercmds as the bytes that changed (PutCmds)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -47,10 +48,14 @@ namespace Components
 		constexpr DWORD LEVEL_TIME = 0xE18E50;
 		constexpr DWORD STEP_ACCUM = 0x14B10FC;
 		constexpr DWORD HOLDRAND = 0x6DDAAC;
-		constexpr int MAX_BEHIND = 10;
-		constexpr int MIN_BEHIND = 5;
+		// The host holds at MAX_BEHIND unacked frames until fewer than MIN_BEHIND are. Unacked frames are about the round trip
+		// over 50 ms: 10 (as first) held the game at a 500 ms round trip, the relay's hell profile (200 +-150 ms each way, 8 %
+		// loss) ran at 88 % with 44 holds, and an owner's session with a friend was much like it (87 %, 6 December). 40 = 2 s.
+		constexpr int MAX_BEHIND = 40;
+		constexpr int MIN_BEHIND = 30;
 		constexpr int MAX_CMDS_PER_BLOCK = 8;
 		constexpr int MAX_PACKET = 1400;
+		constexpr size_t FRESH_PACKETS = 2; // host: a new frame goes out with the unacked ones before it, in this many packets
 
 		using Cmd = std::array<std::uint8_t, USERCMD>;
 
@@ -61,6 +66,7 @@ namespace Components
 			std::vector<Cmd> cmds[2];
 			std::vector<std::pair<int, std::string>> rel[2]; // reliable client commands (seq, text): menu responses, cheats
 			std::vector<std::uint8_t> bytes;
+			ULONGLONG sentAt = 0;          // host: last time it went out
 		};
 
 		constexpr int MAX_REL_PER_BLOCK = 16;
@@ -111,6 +117,10 @@ namespace Components
 		std::vector<Cmd> partnerQueue; // host: partner cmds not yet in a frame
 		int partnerQueuedTime = INT_MIN;
 		int lastLocalCmd = 0;          // cl.cmdNumber already taken from the local client
+		int lastSentCmd = 0;           // partner: cl.cmdNumber already sent to the host
+		// presses of the attack button (status line): made on this PC, and run by the frames for each player
+		int localPresses = 0, localCounted = 0, execPresses[2] = {};
+		bool localDown = false, execDown[2] = {};
 		std::vector<std::pair<int, std::string>> partnerRelQueue; // host: partner's reliable commands not yet in a frame
 		int partnerRelQueued = INT_MIN;
 		int execRelSeq[2] = { INT_MIN, INT_MIN }; // newest reliable command executed per player
@@ -204,6 +214,16 @@ namespace Components
 		Game::dvar_s* coop_droptest = nullptr;
 		std::uint32_t dropRng = 12345;
 		int droppedPackets = 0, sentPackets = 0;
+		// link figures for the status line (each 2 s, then reset): bytes both ways, coopRtt round trip (includes both PCs' frame
+		// times), this PC's frames and longest frame, the host's time held; and the other PC's own (coopStat), so one PC's log
+		// tells a slow network from a slow PC (an owner's first two-PC session ran at 27-75 % speed, 6 December, cause unknown)
+		std::uint64_t sentBytes = 0, recvBytes = 0;
+		int rttMax = -1;
+		int srtt = 0, rttVar = 0; // smoothed coopRtt round trip and its deviation (host: ResendAfter)
+		ULONGLONG rttFrom = 0;     // since when both PCs run the level (round trip samples from then on)
+		int pumpFrames = 0;
+		ULONGLONG lastPump = 0, longestFrame = 0, heldMs = 0, holdSince = 0;
+		ULONGLONG waitSince = 0, waitMax = 0; // partner: longest time with no frame to run (the picture stands, then catches up)
 		ULONGLONG cutUntil = 0; // QA coop_qa_cut: all co-op traffic of this PC (session and lobby, both ways) is lost until then
 
 		void SendRaw(const void* data, int len)
@@ -224,6 +244,7 @@ namespace Components
 				}
 			}
 			sendto(sock, static_cast<const char*>(data), len, 0, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer));
+			sentBytes += static_cast<unsigned>(len);
 		}
 
 		void SendOOB(const std::string& text)
@@ -245,6 +266,11 @@ namespace Components
 			hashOk = hashBad = missing = 0;
 			firstBad = -1;
 			lastLocalCmd = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			lastSentCmd = localCounted = lastLocalCmd;
+			localPresses = execPresses[0] = execPresses[1] = 0;
+			localDown = execDown[0] = execDown[1] = false;
+			heldMs = 0;
+			srtt = rttVar = 0;
 			partnerRelQueue.clear();
 			partnerRelQueued = INT_MIN;
 			execRelSeq[0] = execRelSeq[1] = INT_MIN;
@@ -280,6 +306,57 @@ namespace Components
 			return h;
 		}
 
+		// usercmds on the wire: [n] then each command as a 7-byte mask of which of its 56 bytes differ from the command before it
+		// in the block (the first: from zeros) and those bytes. Consecutive commands differ in the time, the view angles and little
+		// else: ~10-20 bytes a command instead of 56. (Whole commands made a frame of 16 ~900 bytes, one per packet; at a 190 ms
+		// round trip the host sent ~170 kB/s, 6 December.)
+		void PutCmds(std::vector<std::uint8_t>& b, const std::vector<Cmd>& cmds)
+		{
+			b.push_back(static_cast<std::uint8_t>(cmds.size()));
+			Cmd prev{};
+			for (const auto& c : cmds)
+			{
+				std::uint64_t mask = 0;
+				for (int i = 0; i < USERCMD; i++)
+					if (c[i] != prev[i])
+						mask |= 1ull << i;
+				for (int k = 0; k < USERCMD / 8; k++)
+					b.push_back(static_cast<std::uint8_t>(mask >> (8 * k)));
+				for (int i = 0; i < USERCMD; i++)
+					if (mask >> i & 1)
+						b.push_back(c[i]);
+				prev = c;
+			}
+		}
+
+		bool GetCmds(const std::uint8_t* d, int len, int& at, std::vector<Cmd>& out)
+		{
+			out.clear();
+			if (at >= len)
+				return false;
+			const int n = d[at++];
+			if (n > MAX_CMDS_PER_BLOCK)
+				return false;
+			Cmd c{};
+			for (int k = 0; k < n; k++)
+			{
+				if (at + USERCMD / 8 > len)
+					return false;
+				std::uint64_t mask = 0;
+				for (int j = 0; j < USERCMD / 8; j++)
+					mask |= static_cast<std::uint64_t>(d[at++]) << (8 * j);
+				for (int i = 0; i < USERCMD; i++)
+					if (mask >> i & 1)
+					{
+						if (at >= len)
+							return false;
+						c[i] = d[at++];
+					}
+				out.push_back(c);
+			}
+			return true;
+		}
+
 		void Serialize(Frame& f)
 		{
 			auto& b = f.bytes;
@@ -289,9 +366,7 @@ namespace Components
 			put32(f.hash);
 			for (int p = 0; p < 2; p++)
 			{
-				b.push_back(static_cast<std::uint8_t>(f.cmds[p].size()));
-				for (const auto& c : f.cmds[p])
-					b.insert(b.end(), c.begin(), c.end());
+				PutCmds(b, f.cmds[p]);
 				b.push_back(static_cast<std::uint8_t>(f.rel[p].size()));
 				for (const auto& [seq, text] : f.rel[p])
 				{
@@ -313,18 +388,8 @@ namespace Components
 			int at = 8;
 			for (int p = 0; p < 2; p++)
 			{
-				if (at >= len)
+				if (!GetCmds(d, len, at, f.cmds[p]))
 					return false;
-				const int n = d[at++];
-				if (n > MAX_CMDS_PER_BLOCK || at + n * USERCMD > len)
-					return false;
-				f.cmds[p].clear();
-				for (int i = 0; i < n; i++, at += USERCMD)
-				{
-					Cmd c;
-					std::memcpy(c.data(), d + at, USERCMD);
-					f.cmds[p].push_back(c);
-				}
 				if (at >= len)
 					return false;
 				const int nr = d[at++];
@@ -345,9 +410,50 @@ namespace Components
 			return true;
 		}
 
-		// host -> partner: [0x1d][1][serverId][n] n x { u16 len, frame }, oldest unacked frames first, as many as fit
-		void SendFrames()
+		// Time after which the host takes an unacked frame that no longer goes with the new ones for lost: the round trip
+		// (coopRtt) plus two deviations and 50 ms, at most 600 ms.
+		ULONGLONG ResendAfter()
 		{
+			if (!srtt)
+				return 250;
+			return static_cast<ULONGLONG>(std::clamp(srtt + 2 * rttVar + 50, 100, 600));
+		}
+
+		// host -> partner: [proto][1][serverId][n] n x { u16 len, frame }, oldest first, as many as fit (4 packets at most).
+		// fresh (a new frame was made): the newest unacked frames, as many as fit in FRESH_PACKETS packets (~12 frames, ~600 ms:
+		// a lost packet, or a burst of them, heals with the next frame); else (Pump, each 30 ms): the unacked frames last sent
+		// longer ago than ResendAfter (older than that, or the host holds or hitches). (All unacked frames with each new frame and
+		// every 30 ms: at a 190 ms round trip ~170 kB/s from the host, which a 1 Mbit/s link held to 63 % speed; only the newest
+		// 4: lost frames waited up to a second, the partner froze and jumped, 6 December.)
+		void SendFrames(bool fresh)
+		{
+			const ULONGLONG now = GetTickCount64();
+			std::vector<Frame*> list;
+			if (fresh)
+			{
+				size_t room = FRESH_PACKETS * (MAX_PACKET - 7);
+				auto it = frames.end();
+				while (it != frames.begin())
+				{
+					auto prev = std::prev(it);
+					const size_t need = prev->second.bytes.size() + 2;
+					if (it != frames.end() && need > room)
+						break;
+					room -= std::min(need, room);
+					it = prev;
+				}
+				for (; it != frames.end(); ++it)
+					list.push_back(&it->second);
+			}
+			else
+			{
+				const ULONGLONG after = ResendAfter();
+				for (auto& [t, f] : frames)
+					if (now - f.sentAt >= after)
+						list.push_back(&f);
+			}
+			if (list.empty())
+				return;
 			std::vector<std::uint8_t> pkt;
 			auto start = [&pkt]()
 			{
@@ -358,22 +464,58 @@ namespace Components
 			};
 			start();
 			int packets = 0;
-			for (auto& [t, f] : frames)
+			for (Frame* f : list)
 			{
-				if (pkt.size() + 2 + f.bytes.size() > MAX_PACKET || pkt[6] == 20)
+				if (pkt.size() + 2 + f->bytes.size() > MAX_PACKET || pkt[6] == 20)
 				{
 					SendRaw(pkt.data(), static_cast<int>(pkt.size()));
 					if (++packets >= 4)
 						return;
 					start();
 				}
-				pkt.push_back(static_cast<std::uint8_t>(f.bytes.size()));
-				pkt.push_back(static_cast<std::uint8_t>(f.bytes.size() >> 8));
-				pkt.insert(pkt.end(), f.bytes.begin(), f.bytes.end());
+				pkt.push_back(static_cast<std::uint8_t>(f->bytes.size()));
+				pkt.push_back(static_cast<std::uint8_t>(f->bytes.size() >> 8));
+				pkt.insert(pkt.end(), f->bytes.begin(), f->bytes.end());
 				pkt[6]++;
+				f->sentAt = now;
 			}
 			if (pkt[6])
 				SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+		}
+
+		int CmdButtons(const Cmd& c)
+		{
+			return *reinterpret_cast<const int*>(c.data() + 4);
+		}
+
+		// More usercmds than a block holds: a frame rate above 160 fps makes more than 8 in a 50 ms tick (an owner played with
+		// com_maxfps 0), and the older ones were dropped, so a short click could vanish (player 2's shots at the range "did not
+		// count", 6 December). The newest MAX_CMDS_PER_BLOCK stay; the buttons of the older ones go into the first of them, so a
+		// press inside the dropped part still happens (one command later).
+		void FoldCmds(std::vector<Cmd>& cmds)
+		{
+			if (cmds.size() <= MAX_CMDS_PER_BLOCK)
+				return;
+			const size_t drop = cmds.size() - MAX_CMDS_PER_BLOCK;
+			int buttons = 0;
+			for (size_t i = 0; i < drop; i++)
+				buttons |= CmdButtons(cmds[i]);
+			*reinterpret_cast<int*>(cmds[drop].data() + 4) |= buttons;
+			cmds.erase(cmds.begin(), cmds.begin() + drop);
+		}
+
+		// attack presses made on this PC (each command of the client's ring once)
+		void CountLocalPresses()
+		{
+			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			for (int n = std::max(localCounted + 1, number - 63); n <= number; n++)
+			{
+				const bool down = (*reinterpret_cast<int*>(CL_CMDS + (n & 63) * USERCMD + 4) & 1) != 0;
+				if (down && !localDown)
+					localPresses++;
+				localDown = down;
+			}
+			localCounted = number;
 		}
 
 		// The local player's new usercmds from the client's ring (test bot fills them when coop_localbot is set).
@@ -381,9 +523,10 @@ namespace Components
 		{
 			std::vector<Cmd> out;
 			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			CountLocalPresses();
 			int from = lastLocalCmd + 1;
-			if (number - from + 1 > MAX_CMDS_PER_BLOCK)
-				from = number - MAX_CMDS_PER_BLOCK + 1;
+			if (number - from + 1 > 63)
+				from = number - 63 + 1; // the ring holds 64
 			const char* bot = coop_localbot ? coop_localbot->current.string : "";
 			for (int n = from; n <= number; n++)
 			{
@@ -395,6 +538,7 @@ namespace Components
 			}
 			lastLocalCmd = number;
 			*reinterpret_cast<int*>(CL_CMDACK) = number;
+			FoldCmds(out);
 			return out;
 		}
 
@@ -420,7 +564,7 @@ namespace Components
 			return out;
 		}
 
-		// partner -> host: [0x1d][0][serverId][ackTime][n] n x usercmd (its newest cmds; the host keeps the new ones)
+		// partner -> host: [proto][0][serverId][ackTime] its newest cmds (PutCmds; the host keeps the new ones)
 		//                  then [m] m x { u32 seq, u16 len, text } (its reliable commands not yet executed)
 		void SendInput()
 		{
@@ -432,11 +576,15 @@ namespace Components
 			while (frames.count(ack + TICK))
 				ack += TICK;
 			put32(static_cast<std::uint32_t>(ack));
-			// newest cmds of the ring (resent each packet: losses heal, the host drops duplicates by serverTime)
+			// newest cmds of the ring (resent each packet: losses heal, the host drops duplicates by serverTime); more new ones
+			// since the last packet than a packet holds (above ~500 fps): all of them, folded (FoldCmds)
 			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			CountLocalPresses();
 			std::vector<Cmd> cmds;
 			const char* bot = coop_localbot ? coop_localbot->current.string : "";
-			for (int n = std::max(number - MAX_CMDS_PER_BLOCK + 1, 1); n <= number; n++)
+			const int cmdFrom = number - lastSentCmd > MAX_CMDS_PER_BLOCK ? std::max(lastSentCmd + 1, number - 63) : number - MAX_CMDS_PER_BLOCK + 1;
+			lastSentCmd = number;
+			for (int n = std::max(cmdFrom, 1); n <= number; n++)
 			{
 				Cmd c;
 				std::memcpy(c.data(), reinterpret_cast<std::uint8_t*>(CL_CMDS) + (n & 63) * USERCMD, USERCMD);
@@ -444,10 +592,9 @@ namespace Components
 					Coop::FillBotCmd(1, 0, c.data(), bot, coop_localbotfire && coop_localbotfire->current.enabled);
 				cmds.push_back(c);
 			}
+			FoldCmds(cmds);
 			*reinterpret_cast<int*>(CL_CMDACK) = number;
-			pkt.push_back(static_cast<std::uint8_t>(cmds.size()));
-			for (const auto& c : cmds)
-				pkt.insert(pkt.end(), c.begin(), c.end());
+			PutCmds(pkt, cmds);
 			const int seq = *reinterpret_cast<int*>(CL_RELSEQ);
 			const int relAck = *reinterpret_cast<int*>(CL_RELACK); // set when a frame with the command runs here
 			const int from = std::max(relAck + 1, seq - 7);
@@ -634,7 +781,13 @@ namespace Components
 				{
 					const int st = *reinterpret_cast<const int*>(c.data());
 					if (st > *reinterpret_cast<int*>(Coop::ServerClient(p) + 0x2410))
+					{
+						const bool down = (CmdButtons(c) & 1) != 0;
+						if (down && !execDown[p])
+							execPresses[p]++;
+						execDown[p] = down;
 						Coop::Think(p, c.data());
+					}
 				}
 			}
 		}
@@ -663,15 +816,14 @@ namespace Components
 				{
 					return *reinterpret_cast<const int*>(a.data()) < *reinterpret_cast<const int*>(b.data());
 				});
-				if (partnerQueue.size() > MAX_CMDS_PER_BLOCK)
-					partnerQueue.erase(partnerQueue.begin(), partnerQueue.end() - MAX_CMDS_PER_BLOCK);
+				FoldCmds(partnerQueue);
 				f.cmds[1] = partnerQueue;
 				partnerQueue.clear();
 				Serialize(f);
 				Execute(f);
 				lastTickTime = GetTickCount64();
 				frames[t] = std::move(f);
-				SendFrames();
+				SendFrames(true);
 				if (reloadTick && t >= reloadTick && !reloadPending)
 				{
 					reloadPending = true; // the host reloads once the partner holds this tick (Pump)
@@ -747,11 +899,13 @@ namespace Components
 				if (!hostHolding && behind >= MAX_BEHIND)
 				{
 					hostHolding = true;
+					holdSince = GetTickCount64();
 					Coop::Log("net: host holds at tick %d, partner %d frame(s) behind (acked %d)", t, behind, partnerAck);
 				}
 				else if (hostHolding && behind < MIN_BEHIND)
 				{
 					hostHolding = false;
+					heldMs += GetTickCount64() - holdSince;
 					Coop::Log("net: host resumes at tick %d", t);
 				}
 				skip = !partnerLoaded || hostHolding || reloadPending;
@@ -761,6 +915,15 @@ namespace Components
 				int held = 0;
 				while (frames.count(t + held * TICK))
 					held++;
+				if (!held && hostSawFrames && !reloadPending)
+				{
+					const ULONGLONG now = GetTickCount64();
+					if (!waitSince)
+						waitSince = now;
+					waitMax = std::max(waitMax, now - waitSince);
+				}
+				else
+					waitSince = 0;
 				if (!held || reloadPending)
 					skip = true;
 				else
@@ -1586,6 +1749,45 @@ namespace Components
 			}
 			if (cmd == "coopHb")
 				return;
+			if (cmd == "coopRtt")
+			{
+				std::string stamp;
+				in >> stamp;
+				SendOOB("coopRttEcho " + stamp);
+				return;
+			}
+			if (cmd == "coopRttEcho")
+			{
+				unsigned long long stamp = 0;
+				in >> stamp;
+				const ULONGLONG now = GetTickCount64();
+				// only stamps sent once both PCs ran the level (a load stops this PC's or the other's Pump for seconds: 2.5 s "round trips")
+				if (rttFrom && stamp >= rttFrom && stamp <= now && now - stamp < 60000)
+				{
+					const int sample = static_cast<int>(now - stamp);
+					rttMax = std::max(rttMax, sample);
+					if (!srtt)
+					{
+						srtt = std::max(sample, 1);
+						rttVar = sample / 2;
+					}
+					else
+					{
+						rttVar = (3 * rttVar + std::abs(srtt - sample)) / 4;
+						srtt = std::max((7 * srtt + sample) / 8, 1);
+					}
+				}
+				return;
+			}
+			if (cmd == "coopStat")
+			{
+				std::string rest;
+				std::getline(in, rest);
+				if (rest.size() > 200)
+					rest.resize(200);
+				Coop::Log("net: the other PC:%s", rest.c_str());
+				return;
+			}
 			if (cmd == "coopNick")
 			{
 				std::string rest;
@@ -1638,18 +1840,18 @@ namespace Components
 					partnerAck = ack;
 					frames.erase(frames.begin(), frames.upper_bound(ack));
 				}
-				const int n = d[10];
-				for (int i = 0, at = 11; i < n && at + USERCMD <= len; i++, at += USERCMD)
+				int at = 10;
+				std::vector<Cmd> got;
+				if (!GetCmds(d, len, at, got))
+					return;
+				for (const auto& c : got)
 				{
-					const int st = *reinterpret_cast<const int*>(d + at);
+					const int st = *reinterpret_cast<const int*>(c.data());
 					if (st <= partnerQueuedTime)
 						continue;
-					Cmd c;
-					std::memcpy(c.data(), d + at, USERCMD);
 					partnerQueue.push_back(c);
 					partnerQueuedTime = st;
 				}
-				int at = 11 + n * USERCMD;
 				if (at < len)
 				{
 					const int m = d[at++];
@@ -1705,6 +1907,13 @@ namespace Components
 			snapshotOffset = (CoopNet::Active() && role == CoopNet::ROLE_PARTNER) ? 0xD728 : 0;
 			if (role == CoopNet::ROLE_OFF || sock == INVALID_SOCKET)
 				return;
+			{
+				const ULONGLONG t0 = GetTickCount64();
+				if (lastPump)
+					longestFrame = std::max(longestFrame, t0 - lastPump);
+				lastPump = t0;
+				pumpFrames++;
+			}
 			std::uint8_t buf[65536];
 			for (;;)
 			{
@@ -1716,6 +1925,7 @@ namespace Components
 				if (CoopNet::LinkCut())
 					continue;
 				lastRecv = GetTickCount64();
+				recvBytes += static_cast<unsigned>(len);
 				if (len >= 4 && *reinterpret_cast<std::uint32_t*>(buf) == 0xFFFFFFFF)
 					HandleOOB(from, std::string(reinterpret_cast<char*>(buf) + 4, len - 4));
 				else if (havePeer && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port == peer.sin_port)
@@ -1755,6 +1965,10 @@ namespace Components
 					PlayerStart_Hook();
 				}
 				const bool started = role == CoopNet::ROLE_HOST ? partnerLoaded : hostSawFrames;
+				if (!started)
+					rttFrom = 0;
+				else if (!rttFrom)
+					rttFrom = now;
 				if (localBriefDone && !started && now - lastBriefSend > 500)
 				{
 					lastBriefSend = now;
@@ -1772,6 +1986,7 @@ namespace Components
 				{
 					lastHb = now;
 					SendOOB("coopHb");
+					SendOOB(Utils::String::VA("coopRtt %llu", now));
 					SendOOB(std::string("coopNick ") + CoopNet::OwnNickUtf8());
 					if (role == CoopNet::ROLE_HOST)
 					{
@@ -1829,7 +2044,7 @@ namespace Components
 				if (!frames.empty() && now - lastResend >= 30)
 				{
 					lastResend = now;
-					SendFrames();
+					SendFrames(false);
 				}
 			}
 			if (launched && LevelRunning() && now - lastStatus >= 2000)
@@ -1856,6 +2071,22 @@ namespace Components
 					role == CoopNet::ROLE_HOST ? "host" : "partner", LevelTime(), frames.size(), role == CoopNet::ROLE_HOST ? partnerAck : lastExecuted,
 					hostHolding, hashOk, hashBad, missing, o0[0], o0[1], o0[2], *reinterpret_cast<int*>(Coop::Entity(0) + 0x144),
 					o1[0], o1[1], o1[2], *reinterpret_cast<int*>(Coop::Entity(1) + 0x144), lastRecv ? now - lastRecv : 0ULL, droppedPackets, sentPackets);
+				static ULONGLONG statSince = 0;
+				const double secs = statSince && now > statSince ? (now - statSince) / 1000.0 : 2.0;
+				statSince = now;
+				if (hostHolding)
+				{
+					heldMs += now - holdSince;
+					holdSince = now;
+				}
+				const std::string stat = Utils::String::VA(" fps %.0f, longest frame %llu ms, held %llu ms, longest wait for a frame %llu ms, up %.1f kB/s, down %.1f kB/s, round trip %d ms",
+					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
+				Coop::Log("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d", stat.c_str(), localPresses, execPresses[0], execPresses[1]);
+				SendOOB("coopStat" + stat);
+				pumpFrames = 0;
+				longestFrame = heldMs = waitMax = 0;
+				sentBytes = recvBytes = 0;
+				rttMax = -1;
 			}
 		}
 

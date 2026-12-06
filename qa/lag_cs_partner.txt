@@ -1,0 +1,17 @@
+# A pair over a slow network, partner side (see lag_cs_host.txt): connects through the chaos relay on port 28970.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set com_maxfps 0
+set coop_port 28961
+coop_connect 127.0.0.1:28970
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_cs_rope sliding 90000
+waitdvar coop_cs_rope x 15000
+wait 20000
+coop_status
+wait 8000
+quit

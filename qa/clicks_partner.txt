@@ -1,0 +1,97 @@
+# Short clicks of player 2 at an uncapped frame rate, partner side (see clicks_host.txt): 20 clicks of a few ms, 300 ms apart.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitlevel 8000
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 300
++attack
+wait 4
+-attack
+wait 3000
+coop_status
+wait 6000
+quit

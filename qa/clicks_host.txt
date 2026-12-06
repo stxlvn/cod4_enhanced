@@ -1,0 +1,21 @@
+# Short clicks of player 2 at an uncapped frame rate (host side; partner: clicks_partner.txt). An owner played with com_maxfps 0
+# and at the range player 2's shots "did not count" (6 December): at more than 160 fps a 50 ms tick has more than 8 usercmds,
+# and the older ones were dropped (CoopNet FoldCmds now folds their buttons into the first kept one). The partner clicks 20
+# times for a few ms each. Pass: the status lines "attack presses: made here N, run p1 .. p2 M" give the partner's M = N on both
+# PCs, and the "this PC: fps" figures are above 160 (else the test proves nothing). The state hash stays equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 6000
+coopqaset coop_qa_cmd give 1 usp
+waitlevel 30000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

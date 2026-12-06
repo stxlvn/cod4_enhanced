@@ -1,0 +1,23 @@
+# A pair over a slow network (host side; partner: lag_cs_partner.txt): the partner connects through the hub's chaos relay,
+#   python -I <hub>/tools/chaos/chaos.py relay --target 127.0.0.1:28960 --listen 28970 --profile <profile> --seconds 300
+# Crew Expendable's opening (Blackhawk ride, fast-rope, the first cabins) as in an owner's first two-PC session of 6 December,
+# whose partner side ran at 27-75 % of real time for long stretches with no desync. Measures: game time per 2 s in the
+# "net: ... tick" lines of both PCs, the host's "host holds" lines, the "this PC:" lines (kB/s, held ms, round trip).
+# Both copies run uncapped (com_maxfps 0, as that owner played: the most usercmds and so the most traffic). A bandwidth
+# limit: the relay's --rpc-port and "chaos.py call --rpc-port P set_params '{\"params\":{\"bandwidth_bps\":N}}'".
+# Pass: the hash stays equal; the speed is the result.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set com_maxfps 0
+coop_host cargoship
+waitlevel 3000
+god
+waitdvar coop_cs_rope seated 20000
+waitdvar coop_cs_rope sliding 80000
+waitdvar coop_cs_rope x 15000
+wait 20000
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit
