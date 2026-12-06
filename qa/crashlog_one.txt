@@ -1,0 +1,10 @@
+# A crash in coop.log before the dialog (CoopWatchdog::Crash from Exception::ExceptionFilter), one copy, fullscreen main menu:
+# an access violation on a thread of its own while the main thread waits for it (like the owner's crash in the NVIDIA
+# driver of 6 December). Pass: the game ends by itself with code c0000005, coop.log has "crash: exception c0000005 at
+# game.dll+..., writing 00000010; thread N from game.dll+...", its registers and stack, "crash: minidump ..." (the file
+# exists), "crash: the other threads" with the main thread in coop_qa_crash, and the request to minimize the window.
+wait 6000
+screenshotJPEG
+coop_qa_crash thread
+wait 20000
+quit

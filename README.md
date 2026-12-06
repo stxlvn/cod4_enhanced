@@ -116,7 +116,9 @@ The other missions run in co-op but their scripted scenes still follow player 1 
 4. If the game freezes, wait 30 seconds before you close it. `cod4coop\coop.log` gets the main thread's stack after 3 s
    without a frame and every thread's after 15 s ("hang:" lines). At 30 s a dump goes to
    `iw3sp_data\minidumps\hang-<time>.dmp`. Send both with the bug report. The game's errors go to coop.log too ("error:"
-   lines). A fatal error minimizes a fullscreen game, so that its message shows instead of a frozen frame.
+   lines). A fatal error minimizes a fullscreen game, so that its message shows instead of a frozen frame. A crash ("Fatal
+   error (0xC0000005)...") writes its "crash:" lines and `iw3sp_data\minidumps\iw3sp_mod-<version>-<time>.dmp` before its
+   message appears, so the game can be closed right away; send coop.log and that dump.
 
 ## Building
 

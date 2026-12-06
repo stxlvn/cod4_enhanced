@@ -1,0 +1,22 @@
+# The owner's crash of 6 December 14:28 (an access violation in the NVIDIA driver about 4 s after the graphics menu's "apply"),
+# one copy, main menu, started like their profile stxlvn: fullscreen 1920x1080 144 Hz, anti-aliasing 8x, r_d3d9ex 1,
+# r_multiGpu 1 (their two profiles have it; the earlier attempts ran with 0). Then their new values, 60 Hz without
+# anti-aliasing, and back and forth, each followed by a vid_restart and 8 s of frames. Pass: the game quits by itself (no
+# "crash:" or "hang:" line, no new dump in iw3sp_data\minidumps).
+wait 6000
+screenshotJPEG
+set r_displayRefresh "60 Hz"
+set r_aaSamples 1
+vid_restart
+wait 8000
+screenshotJPEG
+set r_displayRefresh "144 Hz"
+set r_aaSamples 8
+vid_restart
+wait 8000
+set r_displayRefresh "60 Hz"
+set r_aaSamples 1
+vid_restart
+wait 8000
+screenshotJPEG
+quit

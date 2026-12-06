@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Exception.hpp"
+#include "Coop/CoopWatchdog.hpp"
 #include <version.hpp>
 
 namespace Components
@@ -106,10 +107,13 @@ namespace Components
 
 		// co-op fork: automated test runs (COD4COOP_QA set) write the dump without asking (the dialog blocked unattended runs)
 		const bool unattended = GetEnvironmentVariableA("COD4COOP_QA", nullptr, 0) > 0;
-		// Message should be copied to the keyboard if no button is pressed
-		if (!unattended && MessageBoxA(nullptr, error, nullptr, MB_YESNO | MB_ICONERROR) == IDYES)
+		// co-op fork: coop.log and the minidump before the dialog. A crash on another thread (6 December: in the NVIDIA driver after
+		// a change of the screen settings) leaves the fullscreen game frozen with the dialog behind it, and a player who closes the
+		// game then lost the dump, which was written only after the dialog. (Not on a stack overflow: too little stack left.)
+		const bool overflow = ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_STACK_OVERFLOW;
+		if (!overflow)
 		{
-			CopyMessageToClipboard(Utils::String::VA("0x%08X", ExceptionInfo->ExceptionRecord->ExceptionAddress));
+			CoopWatchdog::Crash(ExceptionInfo);
 		}
 
 		if (Flags::HasFlag("bigminidumps"))
@@ -139,14 +143,30 @@ namespace Components
 		constexpr auto fileShare = FILE_SHARE_READ | FILE_SHARE_WRITE;
 		HANDLE hFile = CreateFileA(filename, GENERIC_WRITE | GENERIC_READ, fileShare, nullptr, (fileShare & FILE_SHARE_WRITE) > 0 ? OPEN_ALWAYS : OPEN_EXISTING, NULL, nullptr);
 		MINIDUMP_EXCEPTION_INFORMATION ex = { GetCurrentThreadId(), ExceptionInfo, FALSE };
-		if (!MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), hFile, static_cast<MINIDUMP_TYPE>(MiniDumpType), &ex, nullptr, nullptr))
+		const BOOL dumped = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), hFile, static_cast<MINIDUMP_TYPE>(MiniDumpType), &ex, nullptr, nullptr);
+		const DWORD dumpError = dumped ? 0 : GetLastError();
+		if (hFile != INVALID_HANDLE_VALUE)
 		{
-			MessageBoxA(nullptr, Utils::String::Format("There was an error creating the minidump ({})! Hit OK to close the program.", Utils::GetLastWindowsError()), "ERROR", MB_OK | MB_ICONERROR);
+			CloseHandle(hFile);
+		}
+		if (!overflow)
+		{
+			CoopWatchdog::LogLine(dumped ? Utils::String::VA("crash: minidump %s", filename) : Utils::String::VA("crash: minidump %s failed (%lu)", filename, dumpError));
+			CoopWatchdog::CrashThreads();
+			CoopWatchdog::LowerFullscreenWindow("crash");
+		}
+		if (!dumped)
+		{
 #ifdef _DEBUG
 			OutputDebugStringA("Failed to create new minidump!");
 			Utils::OutputDebugLastError();
 #endif
-			TerminateProcess(GetCurrentProcess(), ExceptionInfo->ExceptionRecord->ExceptionCode);
+		}
+
+		// Message should be copied to the keyboard if no button is pressed
+		if (!unattended && MessageBoxA(nullptr, error, nullptr, MB_YESNO | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
+		{
+			CopyMessageToClipboard(Utils::String::VA("0x%08X", ExceptionInfo->ExceptionRecord->ExceptionAddress));
 		}
 
 		{

@@ -1,0 +1,9 @@
+# A crash on the main thread in coop.log before the dialog, one copy, fullscreen main menu. Pass: the game ends by itself
+# with code c0000005, coop.log has "crash: exception c0000005 at game.dll+..., writing 00000010; thread N main from ...",
+# its stack through the console command, "crash: minidump ...", "crash: the other threads", and "crash: the fullscreen
+# game window minimized".
+wait 6000
+screenshotJPEG
+coop_qa_crash
+wait 20000
+quit

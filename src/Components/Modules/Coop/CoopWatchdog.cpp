@@ -3,6 +3,7 @@
 #include <tlhelp32.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "version.lib")
 
 // Hang detector. An owner's game froze on 6 December (a still frame after a change of the screen settings; no log line, no
 // dump, no Windows event) and the same settings on the test copies did not freeze it. A thread of its own watches the main
@@ -19,9 +20,10 @@
 // from the game, and it said "not ready" in the main menu.)
 // While a thread is suspended the watchdog only reads its context and copies its stack into a static buffer (no heap, no
 // lock the suspended thread could hold); it reads the module list through psapi, not the loader lock.
-// Also the game's errors (Com_Error, Sys_Error) go to coop.log, "error:" lines (LogError).
+// Also the game's errors (Com_Error, Sys_Error) go to coop.log, "error:" lines (LogError), and a crash, "crash:" lines (Crash,
+// from Exception::ExceptionFilter, before its minidump and its dialog; each thread line says where the thread started).
 // QA (only in a QA run, COD4COOP_QA set): coop_qa_hang <ms> stops the main thread; coop_qa_error <code> <text> calls
-// Com_Error(code), or Sys_Error for code -1.
+// Com_Error(code), or Sys_Error for code -1; coop_qa_crash [thread] makes an access violation.
 
 namespace Components
 {
@@ -123,12 +125,64 @@ namespace Components
 			return name;
 		}
 
+		// where a thread started (ThreadQuerySetWin32StartAddress): tells the game's threads from a driver's or an overlay's
+		uintptr_t StartOf(HANDLE t)
+		{
+			using Query = LONG(WINAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+			static const auto query = reinterpret_cast<Query>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread"));
+			uintptr_t start = 0;
+			if (!query || query(t, 9, &start, sizeof(start), nullptr) != 0)
+				return 0;
+			return start;
+		}
+
+		std::string Who(DWORD tid, HANDLE t)
+		{
+			const char* role = tid == mainThreadId.load() ? " main" : "";
+			const std::string name = ThreadName(t);
+			const uintptr_t start = StartOf(t);
+			return Utils::String::VA("thread %u%s%s%s%s%s%s", static_cast<unsigned>(tid), role, name.empty() ? "" : " \"", name.c_str(),
+				name.empty() ? "" : "\"", start ? " from " : "", start ? Where(start).c_str() : "");
+		}
+
+		// the return addresses among a stack's words (a copy of a suspended thread's top, or the crashing thread's own)
+		std::string Frames(const uint8_t* stack, size_t size, int max)
+		{
+			std::string out;
+			int frames = 0;
+			uintptr_t last = 0;
+			for (size_t i = 0; i + 4 <= size && frames < max; i += 4)
+			{
+				const uintptr_t v = *reinterpret_cast<const uint32_t*>(stack + i);
+				const Module* m = ModuleOf(v);
+				if (!m || v == last || !AfterCall(v, m))
+					continue;
+				out += " " + Where(v);
+				last = v;
+				frames++;
+			}
+			return frames ? out : " (no return address found)";
+		}
+
+		// the copy of a stack's top: from esp to the end of its committed region
+		size_t CopyStack(uintptr_t esp, uint8_t* to, size_t room)
+		{
+			MEMORY_BASIC_INFORMATION mbi{};
+			if (!VirtualQuery(reinterpret_cast<void*>(esp), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT)
+				return 0;
+			const uintptr_t top = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+			const size_t n = std::min<size_t>(room, top - esp) & ~static_cast<size_t>(3);
+			memcpy(to, reinterpret_cast<void*>(esp), n);
+			return n;
+		}
+
 		uint8_t stackCopy[32 * 1024];
+		std::timed_mutex reportLock; // stackCopy: the watchdog's reports and a crash's
 
 		// one thread: suspended only for the context and the copy of its stack's top
 		std::string ThreadLine(DWORD tid)
 		{
-			HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
+			HANDLE t = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, tid);
 			if (!t)
 				return Utils::String::VA("thread %u: cannot open it (%lu)", static_cast<unsigned>(tid), GetLastError());
 			CONTEXT ctx{};
@@ -145,44 +199,23 @@ namespace Components
 				else
 				{
 					ok = true;
-					MEMORY_BASIC_INFORMATION mbi{};
-					if (VirtualQuery(reinterpret_cast<void*>(static_cast<uintptr_t>(ctx.Esp)), &mbi, sizeof(mbi)) && mbi.State == MEM_COMMIT)
-					{
-						const uintptr_t top = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-						copied = std::min<size_t>(sizeof(stackCopy), top - ctx.Esp) & ~static_cast<size_t>(3);
-						memcpy(stackCopy, reinterpret_cast<void*>(static_cast<uintptr_t>(ctx.Esp)), copied);
-					}
+					copied = CopyStack(ctx.Esp, stackCopy, sizeof(stackCopy));
 				}
 				ResumeThread(t);
 			}
 			std::string line = Utils::String::VA("thread %u: no context (%lu)", static_cast<unsigned>(tid), err);
 			if (ok)
-			{
-				const char* role = tid == mainThreadId.load() ? " main" : "";
-				const std::string name = ThreadName(t);
-				line = Utils::String::VA("thread %u%s%s%s%s: at %s, stack", static_cast<unsigned>(tid), role, name.empty() ? "" : " \"",
-					name.c_str(), name.empty() ? "" : "\"", Where(ctx.Eip).c_str());
-				int frames = 0;
-				uintptr_t last = 0;
-				for (size_t i = 0; i + 4 <= copied && frames < 28; i += 4)
-				{
-					const uintptr_t v = *reinterpret_cast<const uint32_t*>(stackCopy + i);
-					const Module* m = ModuleOf(v);
-					if (!m || v == last || !AfterCall(v, m))
-						continue;
-					line += " " + Where(v);
-					last = v;
-					frames++;
-				}
-				if (!frames)
-					line += " (no return address found)";
-			}
+				line = Who(tid, t) + ": at " + Where(ctx.Eip) + ", stack" + Frames(stackCopy, copied, 28);
 			CloseHandle(t);
 			return line;
 		}
 
-		void Report(const char* why)
+		// every thread but this one and the watchdog (a thread cannot suspend itself to read its stack)
+		void Report(const char* prefix, const char* why)
 		{
+			std::unique_lock<std::timed_mutex> lock(reportLock, std::defer_lock);
+			if (!lock.try_lock_for(std::chrono::seconds(3)))
+				return;
 			ReadModules();
 			DWORD tids[256];
 			int n = 0;
@@ -191,11 +224,11 @@ namespace Components
 			{
 				THREADENTRY32 te{ sizeof(te) };
 				for (BOOL more = Thread32First(snap, &te); more && n < 256; more = Thread32Next(snap, &te))
-					if (te.th32OwnerProcessID == GetCurrentProcessId() && te.th32ThreadID != watchdogThreadId)
+					if (te.th32OwnerProcessID == GetCurrentProcessId() && te.th32ThreadID != watchdogThreadId && te.th32ThreadID != GetCurrentThreadId())
 						tids[n++] = te.th32ThreadID;
 				CloseHandle(snap);
 			}
-			std::string head = Utils::String::VA("hang: %s; %d thread(s); modules:", why, n);
+			std::string head = Utils::String::VA("%s: %s; %d thread(s); modules:", prefix, why, n);
 			for (int i = 0; i < moduleCount; i++)
 				if (_stricmp(modules[i].name, "game.dll") == 0 || _stricmp(modules[i].name, "d3d9.dll") == 0 || modules[i].base == reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr)))
 					head += Utils::String::VA(" %s %08x", modules[i].name, static_cast<unsigned>(modules[i].base));
@@ -254,14 +287,7 @@ namespace Components
 		void __cdecl LogSysError(const char* fmt, va_list ap)
 		{
 			LogError("Sys_Error (fatal)", -1, fmt, ap);
-			// fullscreen: the game's window down, so that the error's dialog is seen instead of a frozen frame
-			const auto* fullscreen = Dvars::Functions::Dvar_FindVar("r_fullscreen");
-			const HWND w = Window::GetWindow();
-			if (w && IsWindow(w) && fullscreen && fullscreen->current.enabled)
-			{
-				ShowWindow(w, SW_MINIMIZE);
-				Coop::LogFileOnly("error: the fullscreen game window minimized for the error's dialog");
-			}
+			CoopWatchdog::LowerFullscreenWindow("error");
 		}
 
 		// Com_Error(int code, const char* fmt, ...) 0x533580: push ebp; mov ebp, esp; and esp, -8 (6 bytes), then 0x533586
@@ -330,14 +356,18 @@ namespace Components
 				{
 					// the main thread alone, early (a player may close a frozen game long before 15 s; a level load gives one line)
 					stage = 1;
-					ReadModules();
-					const std::string line = ThreadLine(mainThreadId.load());
-					Coop::LogFileOnly(Utils::String::VA("hang: the main thread has run no frame for %llu s: %s", stall / 1000, line.c_str()));
+					std::unique_lock<std::timed_mutex> lock(reportLock, std::defer_lock);
+					if (lock.try_lock_for(std::chrono::seconds(3)))
+					{
+						ReadModules();
+						const std::string line = ThreadLine(mainThreadId.load());
+						Coop::LogFileOnly(Utils::String::VA("hang: the main thread has run no frame for %llu s: %s", stall / 1000, line.c_str()));
+					}
 				}
 				if (stage == 1 && stall >= 15000)
 				{
 					stage = 2;
-					Report(Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
+					Report("hang", Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
 				}
 				if (stage == 2 && stall >= 30000)
 				{
@@ -351,9 +381,96 @@ namespace Components
 				if (stage == 3 && stall >= 60000)
 				{
 					stage = 4;
-					Report(Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
+					Report("hang", Utils::String::VA("the main thread has run no frame for %llu s", stall / 1000));
 				}
 			}
+		}
+
+		uint8_t crashStack[64 * 1024];
+		std::atomic<bool> crashed{ false };
+
+		std::string FileVersion(const char* module)
+		{
+			char path[MAX_PATH];
+			const HMODULE h = GetModuleHandleA(module);
+			if (!h || !GetModuleFileNameA(h, path, sizeof(path)))
+				return {};
+			DWORD ignored = 0;
+			const DWORD size = GetFileVersionInfoSizeA(path, &ignored);
+			if (!size)
+				return {};
+			std::vector<uint8_t> data(size);
+			VS_FIXEDFILEINFO* fixed = nullptr;
+			UINT len = 0;
+			if (!GetFileVersionInfoA(path, 0, size, data.data()) || !VerQueryValueA(data.data(), "\\", reinterpret_cast<void**>(&fixed), &len) || !fixed)
+				return {};
+			return Utils::String::VA("%u.%u.%u.%u", HIWORD(fixed->dwFileVersionMS), LOWORD(fixed->dwFileVersionMS), HIWORD(fixed->dwFileVersionLS), LOWORD(fixed->dwFileVersionLS));
+		}
+	}
+
+	void CoopWatchdog::LogLine(const char* text)
+	{
+		Coop::LogFileOnly(text);
+	}
+
+	// A crash, before the game's dialog: an owner's game crashed on 6 December in the NVIDIA driver on a thread of the driver,
+	// about 4 s after a change of the screen settings, and its dialog came up behind the frozen fullscreen frame (the main thread
+	// waits for the render thread, which waits in the driver); the watchdog's report at 15 s told nothing of the crashed thread
+	// (its stack was all the dialog). Here: the exception, where (module+offset), the thread and where it started, the
+	// registers, and the return addresses on its stack from the faulting esp.
+	void CoopWatchdog::Crash(EXCEPTION_POINTERS* info)
+	{
+		if (crashed.exchange(true) || !info || !info->ExceptionRecord || !info->ContextRecord)
+			return;
+		std::unique_lock<std::timed_mutex> lock(reportLock, std::defer_lock);
+		static_cast<void>(lock.try_lock_for(std::chrono::seconds(3))); // the module table is the watchdog's too; after 3 s without it
+		ReadModules();
+		const EXCEPTION_RECORD* r = info->ExceptionRecord;
+		const CONTEXT* c = info->ContextRecord;
+		const auto at = reinterpret_cast<uintptr_t>(r->ExceptionAddress);
+		std::string access;
+		if (r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2)
+		{
+			const auto kind = r->ExceptionInformation[0];
+			access = Utils::String::VA(", %s %08x", kind == 0 ? "reading" : kind == 8 ? "executing" : "writing", static_cast<unsigned>(r->ExceptionInformation[1]));
+		}
+		const DWORD tid = GetCurrentThreadId();
+		Coop::LogFileOnly(Utils::String::VA("crash: exception %08x at %s%s; %s", static_cast<unsigned>(r->ExceptionCode), Where(at).c_str(), access.c_str(), Who(tid, GetCurrentThread()).c_str()));
+		if (const Module* m = ModuleOf(at))
+		{
+			const std::string version = FileVersion(m->name);
+			Coop::LogFileOnly(Utils::String::VA("crash: in %s %s (at %08x, %x bytes)", m->name, version.empty() ? "(no version)" : version.c_str(), static_cast<unsigned>(m->base), static_cast<unsigned>(m->end - m->base)));
+		}
+		Coop::LogFileOnly(Utils::String::VA("crash: eax %08x ebx %08x ecx %08x edx %08x esi %08x edi %08x ebp %08x esp %08x", static_cast<unsigned>(c->Eax),
+			static_cast<unsigned>(c->Ebx), static_cast<unsigned>(c->Ecx), static_cast<unsigned>(c->Edx), static_cast<unsigned>(c->Esi), static_cast<unsigned>(c->Edi),
+			static_cast<unsigned>(c->Ebp), static_cast<unsigned>(c->Esp)));
+		const size_t n = CopyStack(c->Esp, crashStack, sizeof(crashStack));
+		Coop::LogFileOnly(("crash: stack" + Frames(crashStack, n, 48)).c_str());
+	}
+
+	// after the minidump: every other thread (what the main thread and the renderer wait on)
+	void CoopWatchdog::CrashThreads()
+	{
+		Report("crash", "the other threads");
+	}
+
+	// fullscreen: the game's window down, so that the error's dialog is seen instead of a frozen frame
+	void CoopWatchdog::LowerFullscreenWindow(const char* why)
+	{
+		const auto* fullscreen = Dvars::Functions::Dvar_FindVar("r_fullscreen");
+		const HWND w = Window::GetWindow();
+		if (!w || !IsWindow(w) || !fullscreen || !fullscreen->current.enabled)
+			return;
+		if (GetWindowThreadProcessId(w, nullptr) == GetCurrentThreadId())
+		{
+			ShowWindow(w, SW_MINIMIZE);
+			Coop::LogFileOnly(Utils::String::VA("%s: the fullscreen game window minimized for the error's dialog", why));
+		}
+		else
+		{
+			// the window's thread (the main thread) may be the one that waits: only a request it takes when it runs again
+			ShowWindowAsync(w, SW_MINIMIZE);
+			Coop::LogFileOnly(Utils::String::VA("%s: asked the fullscreen game window to minimize for the error's dialog", why));
 		}
 	}
 
@@ -393,6 +510,32 @@ namespace Components
 				reinterpret_cast<void(__cdecl*)(const char*, ...)>(0x5951C0)("%s", text.c_str());
 			else
 				Game::Com_Error(code, "%s", text.c_str());
+		});
+
+		// an access violation on the main thread, or ("thread") on a thread of its own while the main thread waits, like the
+		// owner's crash in the driver
+		Command::Add("coop_qa_crash", [](Command::Params* params)
+		{
+			char qa[8];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+				return;
+			const bool other = params->size() >= 2 && std::strcmp(params->get(1), "thread") == 0;
+			Coop::Log("crash: QA: an access violation on %s", other ? "a thread of its own" : "the main thread");
+			if (!other)
+			{
+				*reinterpret_cast<volatile int*>(0x10) = 1;
+				return;
+			}
+			const HANDLE t = CreateThread(nullptr, 0, [](LPVOID) -> DWORD
+			{
+				*reinterpret_cast<volatile int*>(0x10) = 1;
+				return 0;
+			}, nullptr, 0, nullptr);
+			if (t)
+			{
+				WaitForSingleObject(t, 20000);
+				CloseHandle(t);
+			}
 		});
 	}
 }
