@@ -1718,6 +1718,35 @@ namespace Components
 			}
 			Action(params->get(1), params->size() > 2 ? params->get(2) : "");
 		});
+		// QA: a menu item's own action, as a click runs it (Item_RunScript, 0x56a990; KisakCOD ui_shared.cpp): the first item of
+		// <menu> whose action holds <text>. The other QA scripts call coop_lobby from the console, which missed that every
+		// menu click handed the co-op actions ";" as their argument (6 December).
+		Command::Add("coop_qa_menuitem", [](Command::Params* params)
+		{
+			char qa[8];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || params->size() < 3)
+				return;
+			const std::string menuName = params->get(1), text = params->join(2);
+			Game::UiContext& dc = Game::uiInfo->uiDC;
+			for (int m = 0; m < dc.menuCount && m < 640; m++)
+			{
+				Game::menuDef_t* menu = dc.Menus[m];
+				if (!menu || !menu->window.name || _stricmp(menu->window.name, menuName.c_str()) != 0)
+					continue;
+				for (int i = 0; i < menu->itemCount; i++)
+				{
+					Game::itemDef_s* item = menu->items[i];
+					if (!item || !item->action || !std::strstr(item->action, text.c_str()))
+						continue;
+					Coop::Log("qa: menu %s item %d: %s", menu->window.name, i, item->action);
+					reinterpret_cast<void(__cdecl*)(Game::UiContext*, Game::itemDef_s*, const char*)>(0x56A990)(&dc, item, item->action);
+					return;
+				}
+				Coop::Log("qa: menu %s has no item with \"%s\" in its action", menu->window.name, text.c_str());
+				return;
+			}
+			Coop::Log("qa: no menu %s", menuName.c_str());
+		});
 		Scheduler::Loop(Tick, Scheduler::Pipeline::MAIN);
 		Scheduler::OnGameShutdown([]
 		{

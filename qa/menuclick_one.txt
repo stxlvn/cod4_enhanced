@@ -1,0 +1,18 @@
+# Menu clicks reach the co-op actions as a player's click does: coop_qa_menuitem runs a menu item's own action through the
+# game's Item_RunScript. On 6 December an owner's nickname became ";" and a mission pick did nothing: every menu click handed
+# the co-op actions the script's separator ";" as their argument (UIScript::Token); the other QA scripts call coop_lobby from
+# the console and missed it. Run on copy B (its nickname Bravo is set again at the end).
+# Pass: coop_name becomes the typed nickname; the mission pick hosts a lobby on Crew Expendable and a second pick changes it
+# to The Coup (no "NOT reached" line); the game quits by itself. Without the fix: coop_name ";", ui_coop_map stays killhouse.
+set ui_coop_nick QaNick
+coop_qa_menuitem coop_nick coop_lobby_nicksave
+waitdvar coop_name QaNick 3000
+coop_qa_menuitem coop_act_pre cargoship
+waitdvar ui_coop_map cargoship 3000
+coop_qa_menuitem coop_act_pre coup
+waitdvar ui_coop_map coup 3000
+coop_lobby leave
+wait 1000
+set coop_name Bravo
+wait 500
+quit

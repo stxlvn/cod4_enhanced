@@ -50,7 +50,16 @@ namespace Components
 	{
 		if (args)
 		{
+			// Item_RunScript splits a menu's script into tokens, so after "uiScript name;" the next one is the separator
+			// ";": not an argument (a script without one took ";" as its argument: the co-op mission pick looked for a
+			// mission ";", the nickname popup saved ";"); left for Item_RunScript
+			const char* at = *args;
 			this->token = Game::Com_Parse(args);
+			if (this->token && this->token[0] == ';' && this->token[1] == '\0')
+			{
+				*args = at;
+				this->token = nullptr;
+			}
 		}
 	}
 
