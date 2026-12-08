@@ -32,11 +32,12 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x23; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x24; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
-		                               // press counts (SendInput, InjectPresses)
+		                               // press counts (SendInput, InjectPresses); 0x24: a link test before the level (coopAccept's
+		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -268,6 +269,146 @@ namespace Components
 			SendRaw(p.data(), static_cast<int>(p.size()));
 		}
 
+		// Link test before a session's level (MW2 does one: iw4sp 0x1400d6590, "bwres"). For BW_MS both PCs send the other packets
+		// of random bytes (the host BW_HOST_BYTES, the partner BW_PARTNER_BYTES, spread over that time); each counts what arrives in
+		// BW_MS from the first of them, so it knows the other PC's upload towards it. The host waits for the partner's count
+		// (coopBwRes, BW_WAIT at most), launches the level and tells the partner the host's count (coopLaunch). Both log the counts.
+		// Send limits, only with coop_linklimits 1 on the host (off by default, see below), for a link under BW_SLOW of the test:
+		// - the host's frame resends get a byte budget (BW_SHARE of its upload, BW_BURST_MS of it saved up at most); new frames
+		//   always go out as before (FRESH_PACKETS: they also heal short losses). (First try: new frames in one packet below
+		//   56 kB/s and a 250 ms burst: through the relay's hell profile, whose loss alone brings the test to 314 of 512 kbit/s,
+		//   the host held 0.6-1.4 s in each of 4 runs and the partner waited up to 1.6-2.4 s; none of 3 runs without limits held.)
+		// - the partner's input goes out less often (BW_INPUT_SHARE of its upload: every 10 ms up to every 50 ms).
+		// Off by default: no QA run showed a gain. Through hell the partner waited up to 0.8-1.0 s with these limits, 0.7-0.9 s
+		// without (3 + 3 runs), and with a 256 kbit/s lossy link (bad_wifi) they changed nothing (2 + 2 runs).
+		// coop_linktest 0 on the host: no test.
+		constexpr int BW_MS = 500;
+		constexpr size_t BW_HOST_BYTES = 128 * 1024;   // ~2 Mbit/s at most: above what the host's frames take at worst (~1.5)
+		constexpr size_t BW_PARTNER_BYTES = 32 * 1024; // ~512 kbit/s at most: the partner's input takes ~200 at most
+		constexpr int BW_PACKET = 1200;
+		constexpr int BW_WAIT = 3000;
+		constexpr int UDP_OVERHEAD = 28;               // IPv4 + UDP header bytes of a packet (in the test's counts and the budgets)
+		constexpr double BW_SLOW = 0.5, BW_SHARE = 0.7, BW_INPUT_SHARE = 0.5;
+		constexpr int BW_BURST_MS = 1000;
+		Game::dvar_s* coop_linktest = nullptr;
+		Game::dvar_s* coop_linklimits = nullptr;
+		bool linkLimits = false;    // the send limits are on in this session (host: coop_linklimits; partner: coopLaunch's 10th field)
+		int bwPhase = 0;            // 0 no test, 1 running, 2 over
+		ULONGLONG bwStart = 0;      // this PC's test packets: since then
+		size_t bwSent = 0;          // their bytes so far (with UDP_OVERHEAD)
+		size_t bwGot = 0;           // bytes of the other PC's test packets after the first of them
+		ULONGLONG bwGotFirst = 0;   // that first one's arrival
+		int bwDown = 0;             // bits/s from the other PC to this one (this PC's count), 0 = not known
+		int bwUp = 0;               // bits/s from this PC to the other (the other PC's count: coopBwRes, coopLaunch), 0 = not known
+		ULONGLONG lastBwRes = 0;
+		std::uint32_t bwRng = 0x9E3779B9u; // own generator for the random bytes (never the game's: both PCs must keep it equal)
+		int hostUpBudget = 0;       // host: bytes a second its frame packets may take (0: no limit)
+		double sendTokens = 0;      // host: bytes of the budget left (refilled with time, BW_BURST_MS of it at most)
+		ULONGLONG tokensAt = 0;
+		int inputBudget = 0;        // partner: bytes a second its input packets may take (0: one every 10 ms)
+		double inputAvg = 0;        // partner: average input packet (with UDP_OVERHEAD)
+
+		void ResetLinkTest()
+		{
+			bwPhase = 0;
+			bwStart = bwGotFirst = lastBwRes = tokensAt = 0;
+			bwSent = bwGot = 0;
+			bwDown = bwUp = 0;
+			hostUpBudget = inputBudget = 0;
+			linkLimits = false;
+			sendTokens = inputAvg = 0;
+		}
+
+		void StartLinkTest(const char* with)
+		{
+			ResetLinkTest();
+			bwPhase = 1;
+			bwStart = GetTickCount64();
+			Coop::Log("net: link test with the %s (%d ms)", with, BW_MS);
+		}
+
+		// this PC's test packets due by now ([proto][2][random bytes]), total bytes over BW_MS
+		void LinkTestSend(size_t total, ULONGLONG now)
+		{
+			const ULONGLONG elapsed = now - bwStart;
+			const size_t due = elapsed >= static_cast<ULONGLONG>(BW_MS) ? total : static_cast<size_t>(total * elapsed / BW_MS);
+			std::vector<std::uint8_t> pkt(BW_PACKET);
+			while (bwSent < due && sock != INVALID_SOCKET && havePeer)
+			{
+				pkt[0] = static_cast<std::uint8_t>(PROTOCOL);
+				pkt[1] = 2;
+				for (size_t i = 2; i < pkt.size(); i++)
+				{
+					bwRng ^= bwRng << 13;
+					bwRng ^= bwRng >> 17;
+					bwRng ^= bwRng << 5;
+					pkt[i] = static_cast<std::uint8_t>(bwRng);
+				}
+				SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+				bwSent += pkt.size() + UDP_OVERHEAD;
+			}
+		}
+
+		// a test packet of the other PC arrived (HandleBinary)
+		void LinkTestGot(int len)
+		{
+			if (bwPhase != 1 || bwDown)
+				return;
+			if (!bwGotFirst)
+				bwGotFirst = GetTickCount64();
+			else
+				bwGot += static_cast<size_t>(len) + UDP_OVERHEAD;
+		}
+
+		// BW_MS after the other PC's first test packet: what arrived since, as bits a second
+		void LinkTestCount(ULONGLONG now, const char* from)
+		{
+			if (bwPhase != 1 || bwDown || !bwGotFirst || now - bwGotFirst < static_cast<ULONGLONG>(BW_MS))
+				return;
+			bwDown = std::max(1, static_cast<int>(static_cast<unsigned long long>(bwGot) * 8000ull / (now - bwGotFirst)));
+			Coop::Log("net: link test: %s -> this PC %d kbit/s", from, bwDown / 1000);
+		}
+
+		// host: the budget of its frame packets from the partner's count of this PC's upload (bwUp)
+		void ApplyHostLimits()
+		{
+			sentBytes = recvBytes = 0; // (the test's packets are not the session's traffic: the status line's kB/s)
+			const double cap = BW_HOST_BYTES * 8000.0 / BW_MS;
+			linkLimits = coop_linklimits && coop_linklimits->current.enabled;
+			const bool slow = bwUp > 0 && bwUp < cap * BW_SLOW;
+			if (slow && linkLimits)
+			{
+				hostUpBudget = static_cast<int>(bwUp / 8.0 * BW_SHARE);
+				sendTokens = hostUpBudget * BW_BURST_MS / 1000.0;
+			}
+			Coop::Log("net: link test over: this PC -> partner %s kbit/s, partner -> this PC %s kbit/s: %s",
+				bwUp ? std::to_string(bwUp / 1000).c_str() : "unknown", bwDown ? std::to_string(bwDown / 1000).c_str() : "unknown",
+				hostUpBudget ? Utils::String::VA("frame resends up to %d kB/s", hostUpBudget / 1024)
+					: slow ? "slow link, send limits off (coop_linklimits 0)" : "no send limits");
+		}
+
+		// partner: how often its input may go out, from the host's count of this PC's upload (bwUp)
+		void ApplyInputLimit()
+		{
+			sentBytes = recvBytes = 0; // (as ApplyHostLimits)
+			const double cap = BW_PARTNER_BYTES * 8000.0 / BW_MS;
+			const bool slow = bwUp > 0 && bwUp < cap * BW_SLOW;
+			if (slow && linkLimits)
+				inputBudget = static_cast<int>(bwUp / 8.0 * BW_INPUT_SHARE);
+			Coop::Log("net: link test over: this PC -> host %s kbit/s, host -> this PC %s kbit/s: %s",
+				bwUp ? std::to_string(bwUp / 1000).c_str() : "unknown", bwDown ? std::to_string(bwDown / 1000).c_str() : "unknown",
+				inputBudget ? Utils::String::VA("input up to %d B/s (every 10-50 ms)", inputBudget)
+					: slow ? "slow link, send limits off (the host's coop_linklimits 0)" : "no send limits");
+		}
+
+		// partner: ms between input packets
+		int InputEvery()
+		{
+			if (!inputBudget || inputAvg <= 0)
+				return 10;
+			return std::clamp(static_cast<int>(std::ceil(1000.0 * inputAvg / inputBudget)), 10, 50);
+		}
+
 		void ResetSession()
 		{
 			frames.clear();
@@ -447,9 +588,19 @@ namespace Components
 		// longer ago than ResendAfter (older than that, or the host holds or hitches). (All unacked frames with each new frame and
 		// every 30 ms: at a 190 ms round trip ~170 kB/s from the host, which a 1 Mbit/s link held to 63 % speed; only the newest
 		// 4: lost frames waited up to a second, the partner froze and jumped, 6 December.)
+		// A slow link (the link test, hostUpBudget): new frames still go out each time, resends only while the budget has bytes
+		// left (a resend round stops at an empty budget; the frames not sent wait for the next round).
 		void SendFrames(bool fresh)
 		{
 			const ULONGLONG now = GetTickCount64();
+			if (hostUpBudget)
+			{
+				if (tokensAt)
+					sendTokens = std::min(sendTokens + hostUpBudget * static_cast<double>(now - tokensAt) / 1000.0, hostUpBudget * BW_BURST_MS / 1000.0);
+				tokensAt = now;
+				if (!fresh && sendTokens <= 0)
+					return;
+			}
 			std::vector<Frame*> list;
 			if (fresh)
 			{
@@ -485,13 +636,19 @@ namespace Components
 				pkt.push_back(0);
 			};
 			start();
+			auto send = [&pkt]()
+			{
+				SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+				if (hostUpBudget)
+					sendTokens -= static_cast<double>(pkt.size() + UDP_OVERHEAD);
+			};
 			int packets = 0;
 			for (Frame* f : list)
 			{
 				if (pkt.size() + 2 + f->bytes.size() > MAX_PACKET || pkt[6] == 20)
 				{
-					SendRaw(pkt.data(), static_cast<int>(pkt.size()));
-					if (++packets >= 4)
+					send();
+					if (++packets >= 4 || (!fresh && hostUpBudget && sendTokens <= 0))
 						return;
 					start();
 				}
@@ -502,7 +659,7 @@ namespace Components
 				f->sentAt = now;
 			}
 			if (pkt[6])
-				SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+				send();
 		}
 
 		// A map name the other PC sent goes into a console command (devmap, spmap, the level exit's map): letters, digits and '_'
@@ -727,6 +884,8 @@ namespace Components
 				pkt.insert(pkt.end(), text.begin(), text.end());
 			}
 			SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+			const double bytes = static_cast<double>(pkt.size() + UDP_OVERHEAD);
+			inputAvg = inputAvg > 0 ? (7 * inputAvg + bytes) / 8 : bytes; // (InputEvery)
 		}
 
 		const DWORD clientCommandEnt0[] = { 0x4AD915, 0x4AD98D, 0x4AD9B9, 0x4AD9E5, 0x4ADA0E, 0x4ADA37, 0x4ADA60, 0x4ADA89, 0x4ADAB2,
@@ -1673,6 +1832,7 @@ namespace Components
 			havePeer = false;
 			snapshotOffset = 0;
 			frames.clear();
+			ResetLinkTest();
 			Close();
 			const bool lobby = CoopLobby::OnSessionEnd(endedRole, reason ? reason : remoteReason, !reason, map, endedPeer.sin_addr.s_addr,
 				endedPeer.sin_port);
@@ -1703,8 +1863,10 @@ namespace Components
 		std::string LaunchMessage()
 		{
 			const std::string key = Coop::Playthrough();
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
-				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str());
+			// (last two: the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
+				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(), bwDown,
+				linkLimits ? 1 : 0);
 		}
 
 		void Launch()
@@ -1776,7 +1938,7 @@ namespace Components
 					havePeer = false;
 					return;
 				}
-				if (havePeer && (peer.sin_addr.s_addr != from.sin_addr.s_addr || peer.sin_port != from.sin_port) && launched)
+				if (havePeer && (peer.sin_addr.s_addr != from.sin_addr.s_addr || peer.sin_port != from.sin_port) && (launched || bwPhase == 1))
 				{
 					const sockaddr_in keep = peer;
 					peer = from;
@@ -1787,7 +1949,16 @@ namespace Components
 				peer = from;
 				havePeer = true;
 				Coop::Log("net: coopConnect from %s", Addr(from));
-				SendOOB(Utils::String::VA("coopAccept 1 %s %u", mapName.c_str(), serverId));
+				// the link test first (the last field: 1 = test), the level once it is over (Pump); a repeated coopConnect (its
+				// coopAccept was lost) gets the coopAccept again
+				const bool test = !launched && (bwPhase == 1 || (bwPhase == 0 && (!coop_linktest || coop_linktest->current.enabled)));
+				SendOOB(Utils::String::VA("coopAccept 1 %s %u %d", mapName.c_str(), serverId, test ? 1 : 0));
+				if (test)
+				{
+					if (bwPhase == 0)
+						StartLinkTest("partner");
+					return;
+				}
 				SendOOB(LaunchMessage());
 				if (!launched)
 					Launch();
@@ -1820,11 +1991,29 @@ namespace Components
 				}
 				return;
 			}
+			if (role == CoopNet::ROLE_HOST && cmd == "coopBwRes")
+			{
+				// the partner's count of this PC's test packets (LinkTestCount there)
+				int bits = 0;
+				in >> bits;
+				if (bwPhase == 1 && bits > 0 && !bwUp)
+				{
+					bwUp = bits;
+					Coop::Log("net: link test: this PC -> partner %d kbit/s (the partner's count)", bwUp / 1000);
+				}
+				return;
+			}
 			if (role == CoopNet::ROLE_PARTNER && cmd == "coopAccept")
 			{
+				int one = 0, test = 0;
+				std::string map;
+				std::uint32_t id = 0;
+				in >> one >> map >> id >> test;
 				if (!accepted)
 					Coop::Log("net: accepted by %s", Addr(from));
 				accepted = true;
+				if (test == 1 && bwPhase == 0 && !launched)
+					StartLinkTest("host");
 				return;
 			}
 			if (role == CoopNet::ROLE_PARTNER && cmd == "coopLaunch")
@@ -1837,7 +2026,9 @@ namespace Components
 				std::string save;
 				std::string tag;
 				std::string key;
-				in >> map >> id >> s >> skill >> lang >> save >> tag >> key;
+				int up = 0;
+				int limits = 0;
+				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits;
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -1867,6 +2058,14 @@ namespace Components
 				}
 				// both PCs keep this session's saves under the same playthrough (before the level's scripts load: SetSaveFolder)
 				Coop::SetPlaythrough(key == "-" ? "" : key);
+				// the link test is over (the host's count of this PC's upload; none: no test or nothing arrived)
+				if (bwPhase == 1 || up > 0)
+				{
+					bwPhase = 2;
+					bwUp = std::max(up, 0);
+					linkLimits = limits == 1;
+					ApplyInputLimit();
+				}
 				Launch();
 				return;
 			}
@@ -1967,7 +2166,15 @@ namespace Components
 
 		void HandleBinary(const std::uint8_t* d, int len)
 		{
-			if (len < 6 || d[0] != PROTOCOL)
+			if (len < 2 || d[0] != PROTOCOL)
+				return;
+			if (d[1] == 2) // a link test packet (before the level only)
+			{
+				if (!launched)
+					LinkTestGot(len);
+				return;
+			}
+			if (len < 6)
 				return;
 			const std::uint32_t id = static_cast<std::uint32_t>(d[2] | (d[3] << 8) | (d[4] << 16) | (d[5] << 24));
 			if (id != LifeId())
@@ -2174,10 +2381,34 @@ namespace Components
 					lastLaunchSend = now;
 					SendOOB(Utils::String::VA("coopLoaded %u", LifeId()));
 				}
-				if (launched && LevelRunning() && now - lastInputSend >= 10)
+				// the link test (LinkTestSend): this PC's packets, its count of the host's, sent until the host launches
+				if (bwPhase == 1 && !launched)
+				{
+					LinkTestSend(BW_PARTNER_BYTES, now);
+					LinkTestCount(now, "host");
+					if (bwDown && now - lastBwRes >= 250)
+					{
+						lastBwRes = now;
+						SendOOB(Utils::String::VA("coopBwRes %d", bwDown));
+					}
+				}
+				if (launched && LevelRunning() && now - lastInputSend >= static_cast<ULONGLONG>(InputEvery()))
 				{
 					lastInputSend = now;
 					SendInput();
+				}
+			}
+			else if (role == CoopNet::ROLE_HOST && !launched && havePeer && bwPhase == 1)
+			{
+				// the link test: this PC's packets and its count of the partner's; the level once both counts are in (or BW_WAIT)
+				LinkTestSend(BW_HOST_BYTES, now);
+				LinkTestCount(now, "partner");
+				if ((bwDown && bwUp) || now - bwStart >= static_cast<ULONGLONG>(BW_WAIT))
+				{
+					bwPhase = 2;
+					ApplyHostLimits();
+					SendOOB(LaunchMessage());
+					Launch();
 				}
 			}
 			else if (role == CoopNet::ROLE_HOST && launched && havePeer)
@@ -2703,6 +2934,8 @@ namespace Components
 			coop_localbot = Dvars::Register::Dvar_RegisterString("coop_localbot", "Test: a bot drives this PC's player in a session (follow, front, walk, stand; empty = off)", "", Game::none);
 			coop_localbotfire = Dvars::Register::Dvar_RegisterBool("coop_localbotfire", "Test: this PC's bot fires every 4 s", false, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
+			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);
+			coop_linklimits = Dvars::Register::Dvar_RegisterBool("coop_linklimits", "Host, test: send limits on a link the link test finds slow (frame resend budget, the partner's input pacing); off: no gain in QA", false, Game::none);
 			coop_testgod = Dvars::Register::Dvar_RegisterBool("coop_testgod", "Test, set on both PCs: both players keep full health", false, Game::none);
 			coop_name = Dvars::Register::Dvar_RegisterString("coop_name", "Your nickname in co-op (empty: your Steam name, else Player 1 / Player 2)", "", Game::saved);
 		});
@@ -2728,6 +2961,7 @@ namespace Components
 			serverId = static_cast<std::uint32_t>(seed) * 2654435761u | 1;
 			launched = false;
 			havePeer = false;
+			ResetLinkTest();
 			Coop::Log("net: hosting %s, waiting for a partner (seed %d)", mapName.c_str(), seed);
 		});
 
@@ -2822,6 +3056,7 @@ namespace Components
 			launched = false;
 			lastConnectSend = 0;
 			peerNick.clear();
+			ResetLinkTest();
 			Coop::Log("net: connecting to %s", Addr(peer));
 		});
 
