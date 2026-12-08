@@ -1,0 +1,179 @@
+# Short clicks of player 2 over a lossy link, partner side (see clicksnet_host.txt): through the relay on port 28970,
+# 40 clicks of a few ms, 250 ms apart.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+set coop_port 28961
+coop_connect 127.0.0.1:28970
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitlevel 8000
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
++attack
+wait 4
+-attack
+wait 250
+wait 4000
+coop_status
+wait 6000
+quit

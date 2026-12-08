@@ -32,10 +32,11 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x22; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x23; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
-		                               // 0x22: usercmds as the bytes that changed (PutCmds)
+		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
+		                               // press counts (SendInput, InjectPresses)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -118,6 +119,19 @@ namespace Components
 		int partnerQueuedTime = INT_MIN;
 		int lastLocalCmd = 0;          // cl.cmdNumber already taken from the local client
 		int lastSentCmd = 0;           // partner: cl.cmdNumber already sent to the host
+		// Presses (down edges) of each button bit: counted over each PC's own commands (CountMade) and over each player's commands
+		// in frames that run (InjectPresses). Lost: while the partner waits for a frame its game time stands, so all its commands
+		// of the wait carry one serverTime and only the first runs (the host keeps a newer serverTime only; ExecuteInputs too);
+		// and a loss burst longer than the 8 commands a packet holds. On the relay's hell profile 2-8 of 40 clicks of player 2
+		// ran (8 December). The host adds the missing presses to the next commands that run, on both PCs alike (they are in the frame).
+		int madePresses[32] = {};      // this PC: presses in its own commands this level life
+		int madeCmd = 0, madeButtons = 0; // this PC: cl.cmdNumber counted up to, and its buttons
+		int partnerPresses[32] = {};   // host: the partner's madePresses, newest of those it sent
+		int framedPresses[2][32] = {}; // host: presses in each player's commands in frames that run
+		int framedButtons[2] = {};     // host: buttons of each player's last command in a frame that runs
+		int framedTime[2] = { INT_MIN, INT_MIN }; // host: its serverTime (an older or equal one does not run: ExecuteInputs)
+		int injected = 0;              // host: presses added (InjectPresses)
+		constexpr int MAX_PRESS_DEBT = 16; // presses still to add per button bit at most (more: dropped, not a burst of them)
 		// presses of the attack button (status line): made on this PC, and run by the frames for each player
 		int localPresses = 0, localCounted = 0, execPresses[2] = {};
 		bool localDown = false, execDown[2] = {};
@@ -271,6 +285,12 @@ namespace Components
 			localDown = execDown[0] = execDown[1] = false;
 			heldMs = 0;
 			srtt = rttVar = 0;
+			std::fill(std::begin(madePresses), std::end(madePresses), 0);
+			std::fill(std::begin(partnerPresses), std::end(partnerPresses), 0);
+			std::fill(&framedPresses[0][0], &framedPresses[0][0] + 64, 0);
+			madeCmd = lastLocalCmd - MAX_CMDS_PER_BLOCK; // the first input packet carries up to 8 commands from before: count those too
+			madeButtons = framedButtons[0] = framedButtons[1] = injected = 0;
+			framedTime[0] = framedTime[1] = INT_MIN;
 			partnerRelQueue.clear();
 			partnerRelQueued = INT_MIN;
 			execRelSeq[0] = execRelSeq[1] = INT_MIN;
@@ -504,6 +524,76 @@ namespace Components
 			cmds.erase(cmds.begin(), cmds.begin() + drop);
 		}
 
+		// command number n of this PC (taken or sent in number order): its presses into madePresses
+		void CountMade(const Cmd& c, int n)
+		{
+			if (n <= madeCmd)
+				return;
+			madeCmd = n;
+			const int down = CmdButtons(c) & ~madeButtons;
+			for (int bit = 0; bit < 32; bit++)
+				if (down >> bit & 1)
+					madePresses[bit]++;
+			madeButtons = CmdButtons(c);
+		}
+
+		// host: player p's commands of the frame being built. Only a command newer than the last that ran runs (ExecuteInputs);
+		// presses made (made) but not in those that ran go into the next commands that run: a command without the button between
+		// two without it gets it (an exact new press; the last command's next is not known yet, a press there that merges with
+		// one in the next tick shows up as missing again and is added later).
+		void InjectPresses(std::vector<Cmd>& cmds, int p, const int* made)
+		{
+			std::vector<size_t> run;
+			int t = framedTime[p];
+			for (size_t i = 0; i < cmds.size(); i++)
+			{
+				const int st = *reinterpret_cast<const int*>(cmds[i].data());
+				if (st > t)
+				{
+					run.push_back(i);
+					t = st;
+				}
+			}
+			if (run.empty())
+				return;
+			auto buttons = [&](size_t j) { return CmdButtons(cmds[run[j]]); };
+			auto presses = [&](int bit)
+			{
+				int n = 0, prev = framedButtons[p];
+				for (size_t j = 0; j < run.size(); j++)
+				{
+					n += (buttons(j) & ~prev) >> bit & 1;
+					prev = buttons(j);
+				}
+				return n;
+			};
+			for (int bit = 0; bit < 32; bit++)
+			{
+				int debt = made[bit] - framedPresses[p][bit] - presses(bit);
+				if (debt > MAX_PRESS_DEBT)
+				{
+					framedPresses[p][bit] += debt - MAX_PRESS_DEBT;
+					debt = MAX_PRESS_DEBT;
+				}
+				const int b = 1 << bit;
+				for (size_t j = 0; j < run.size() && debt > 0; j++)
+				{
+					const int prev = j ? buttons(j - 1) : framedButtons[p];
+					const int next = j + 1 < run.size() ? buttons(j + 1) : 0;
+					if (!((prev | buttons(j) | next) & b))
+					{
+						*reinterpret_cast<int*>(cmds[run[j]].data() + 4) |= b;
+						debt--;
+						injected++;
+					}
+				}
+			}
+			for (int bit = 0; bit < 32; bit++)
+				framedPresses[p][bit] = std::min(framedPresses[p][bit] + presses(bit), std::max(made[bit], framedPresses[p][bit]));
+			framedButtons[p] = buttons(run.size() - 1);
+			framedTime[p] = t;
+		}
+
 		// attack presses made on this PC (each command of the client's ring once)
 		void CountLocalPresses()
 		{
@@ -534,6 +624,7 @@ namespace Components
 				std::memcpy(c.data(), reinterpret_cast<std::uint8_t*>(CL_CMDS) + (n & 63) * USERCMD, USERCMD);
 				if (bot && bot[0])
 					Coop::FillBotCmd(self, 1 - self, c.data(), bot, coop_localbotfire && coop_localbotfire->current.enabled);
+				CountMade(c, n);
 				out.push_back(c);
 			}
 			lastLocalCmd = number;
@@ -565,6 +656,8 @@ namespace Components
 		}
 
 		// partner -> host: [proto][0][serverId][ackTime] its newest cmds (PutCmds; the host keeps the new ones)
+		//                  then [k] k x { u8 button bit, u16 presses }: how many times each button went down in its commands
+		//                  this level life, low 16 bits (madePresses; bits never pressed left out; the host: InjectPresses)
 		//                  then [m] m x { u32 seq, u16 len, text } (its reliable commands not yet executed)
 		void SendInput()
 		{
@@ -590,11 +683,25 @@ namespace Components
 				std::memcpy(c.data(), reinterpret_cast<std::uint8_t*>(CL_CMDS) + (n & 63) * USERCMD, USERCMD);
 				if (bot && bot[0])
 					Coop::FillBotCmd(1, 0, c.data(), bot, coop_localbotfire && coop_localbotfire->current.enabled);
+				CountMade(c, n);
 				cmds.push_back(c);
 			}
 			FoldCmds(cmds);
 			*reinterpret_cast<int*>(CL_CMDACK) = number;
 			PutCmds(pkt, cmds);
+			{
+				int k = 0;
+				for (int bit = 0; bit < 32; bit++)
+					k += madePresses[bit] > 0;
+				pkt.push_back(static_cast<std::uint8_t>(k));
+				for (int bit = 0; bit < 32; bit++)
+					if (madePresses[bit] > 0)
+					{
+						pkt.push_back(static_cast<std::uint8_t>(bit));
+						pkt.push_back(static_cast<std::uint8_t>(madePresses[bit]));
+						pkt.push_back(static_cast<std::uint8_t>(madePresses[bit] >> 8));
+					}
+			}
 			const int seq = *reinterpret_cast<int*>(CL_RELSEQ);
 			const int relAck = *reinterpret_cast<int*>(CL_RELACK); // set when a frame with the command runs here
 			const int from = std::max(relAck + 1, seq - 7);
@@ -809,6 +916,7 @@ namespace Components
 				f.time = t;
 				f.hash = StateHash();
 				f.cmds[0] = TakeLocalCmds(0);
+				InjectPresses(f.cmds[0], 0, madePresses); // its commands taken after a hold share one serverTime
 				f.rel[0] = TakeLocalReliable();
 				f.rel[1] = partnerRelQueue;
 				partnerRelQueue.clear();
@@ -817,6 +925,7 @@ namespace Components
 					return *reinterpret_cast<const int*>(a.data()) < *reinterpret_cast<const int*>(b.data());
 				});
 				FoldCmds(partnerQueue);
+				InjectPresses(partnerQueue, 1, partnerPresses);
 				f.cmds[1] = partnerQueue;
 				partnerQueue.clear();
 				Serialize(f);
@@ -1844,6 +1953,19 @@ namespace Components
 				std::vector<Cmd> got;
 				if (!GetCmds(d, len, at, got))
 					return;
+				if (at >= len)
+					return;
+				const int k = d[at++];
+				if (k > 32 || at + 3 * k > len)
+					return;
+				for (int i = 0; i < k; i++, at += 3)
+				{
+					const int bit = d[at] & 31;
+					// low 16 bits of a count that only grows: forward from the one held (packets may come out of order)
+					const int delta = static_cast<std::uint16_t>((d[at + 1] | (d[at + 2] << 8)) - partnerPresses[bit]);
+					if (delta < 0x8000)
+						partnerPresses[bit] += delta;
+				}
 				for (const auto& c : got)
 				{
 					const int st = *reinterpret_cast<const int*>(c.data());
@@ -2081,7 +2203,8 @@ namespace Components
 				}
 				const std::string stat = Utils::String::VA(" fps %.0f, longest frame %llu ms, held %llu ms, longest wait for a frame %llu ms, up %.1f kB/s, down %.1f kB/s, round trip %d ms",
 					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
-				Coop::Log("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d", stat.c_str(), localPresses, execPresses[0], execPresses[1]);
+				Coop::Log("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
+					localPresses, execPresses[0], execPresses[1], injected);
 				SendOOB("coopStat" + stat);
 				pumpFrames = 0;
 				longestFrame = heldMs = waitMax = 0;
