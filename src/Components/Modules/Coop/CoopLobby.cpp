@@ -1124,7 +1124,9 @@ namespace Components
 
 			if (mode == Mode::Host)
 			{
-				if (partner.joined && now - partner.lastSeen > 6000)
+				// (lastSeen is read from the clock while the packets are handled, after now: now - lastSeen would wrap to a huge
+				// number when the clock ticked in between, a partner who just spoke counted as silent for 6 s; back_hquit guard1)
+				if (partner.joined && now > partner.lastSeen + 6000)
 				{
 					partner = {};
 					SetStatus(T("T_PLAYERLEFT"));
@@ -1194,7 +1196,7 @@ namespace Components
 						lastPingSend = now;
 						SendPing();
 					}
-					if (now - lastLobbyRecv > 6000)
+					if (now > lastLobbyRecv + 6000) // (not now - lastLobbyRecv: see partner.lastSeen above)
 					{
 						SetStatus("");
 						Stop();
