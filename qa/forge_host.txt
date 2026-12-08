@@ -1,0 +1,19 @@
+# Forged co-op messages (host side; partner: forge_partner.txt). While the level runs, tools/qa/forge_oob.py sends both copies
+# coopDis, coopReject, coopLaunch and coopMap from a port of its own (a third machine), and with --as-peer coopLaunch and coopMap
+# from this copy's own address (127.0.0.1:28960), each with a map name "killhouse;quit":
+#   python -I tools/qa/forge_oob.py --after 25 --seconds 10 --as-peer      (started with the pair)
+# Pass: both PCs log "ignored ... not the other player's address" and the partner "not a map name, ignored"; the session runs
+# on to the status lines below (no "coopDis FORGED", no early quit, no new launch); the state hash stays equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 45000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

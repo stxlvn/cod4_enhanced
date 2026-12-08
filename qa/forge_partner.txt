@@ -1,0 +1,16 @@
+# Forged co-op messages, partner side (see forge_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitlevel 44000
+coop_status
+wait 6000
+quit

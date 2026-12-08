@@ -131,6 +131,7 @@ namespace Components
 		int framedButtons[2] = {};     // host: buttons of each player's last command in a frame that runs
 		int framedTime[2] = { INT_MIN, INT_MIN }; // host: its serverTime (an older or equal one does not run: ExecuteInputs)
 		int injected = 0;              // host: presses added (InjectPresses)
+		int ignoredOOB = 0;            // co-op messages from an address not the other PC's (HandleOOB; logged up to 10 a level life)
 		constexpr int MAX_PRESS_DEBT = 16; // presses still to add per button bit at most (more: dropped, not a burst of them)
 		// presses of the attack button (status line): made on this PC, and run by the frames for each player
 		int localPresses = 0, localCounted = 0, execPresses[2] = {};
@@ -291,6 +292,7 @@ namespace Components
 			madeCmd = lastLocalCmd - MAX_CMDS_PER_BLOCK; // the first input packet carries up to 8 commands from before: count those too
 			madeButtons = framedButtons[0] = framedButtons[1] = injected = 0;
 			framedTime[0] = framedTime[1] = INT_MIN;
+			ignoredOOB = 0;
 			partnerRelQueue.clear();
 			partnerRelQueued = INT_MIN;
 			execRelSeq[0] = execRelSeq[1] = INT_MIN;
@@ -501,6 +503,14 @@ namespace Components
 			}
 			if (pkt[6])
 				SendRaw(pkt.data(), static_cast<int>(pkt.size()));
+		}
+
+		// A map name the other PC sent goes into a console command (devmap, spmap, the level exit's map): letters, digits and '_'
+		// only, as the game's maps have. A ';' or a line break would end the command there and run the rest as console commands.
+		bool ValidMapName(const std::string& map)
+		{
+			return !map.empty() && map.size() < 64 &&
+				map.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") == std::string::npos;
 		}
 
 		int CmdButtons(const Cmd& c)
@@ -845,7 +855,7 @@ namespace Components
 					// QA (cheats only): "coopexit <map>" = what the script changelevel(map) does (GScr_ChangeLevel 0x4D2ED0), on both PCs
 					// at this tick: map name 0xE0D988, flag 0xE198FC for G_RunFrame's level exit 0x4B9C60 -> 0x4B9E40 -> 0x4B9DC0
 					const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
-					if (text.rfind("coopexit ", 0) == 0 && cheats && cheats->current.enabled)
+					if (text.rfind("coopexit ", 0) == 0 && cheats && cheats->current.enabled && ValidMapName(text.substr(9)))
 					{
 						strncpy_s(reinterpret_cast<char*>(0xE0D988), 64, text.c_str() + 9, _TRUNCATE);
 						*reinterpret_cast<int*>(0xE19908) = 0;
@@ -1731,6 +1741,16 @@ namespace Components
 			std::istringstream in(text);
 			std::string cmd;
 			in >> cmd;
+			// (MW2 Enhanced's netguard) Co-op messages come from the other PC only: the partner knows the host's address from the start,
+			// the host learns the partner's from its coopConnect. Any address could send coopDis (the session ends), coopLaunch or
+			// coopMap (a level loads), coopDesync (a checkpoint reloads) and the rest; the game's packets already came from it only.
+			if (!(havePeer && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port == peer.sin_port) &&
+				!(role == CoopNet::ROLE_HOST && cmd == "coopConnect"))
+			{
+				if (ignoredOOB++ < 10)
+					Coop::Log("net: ignored \"%s\" from %s: not the other player's address", cmd.substr(0, 32).c_str(), Addr(from));
+				return;
+			}
 			if (role == CoopNet::ROLE_HOST && cmd == "coopConnect")
 			{
 				int proto = 0;
@@ -1818,6 +1838,11 @@ namespace Components
 				std::string tag;
 				std::string key;
 				in >> map >> id >> s >> skill >> lang >> save >> tag >> key;
+				if (!ValidMapName(map))
+				{
+					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
+					return;
+				}
 				accepted = true;
 				UseHostSkill(skill);
 				if (lang >= 0 && lang != hostLanguage)
@@ -1909,6 +1934,12 @@ namespace Components
 				std::string map;
 				std::uint32_t life = 0;
 				in >> map >> life;
+				if (!ValidMapName(map))
+				{
+					if (ignoredOOB++ < 10)
+						Coop::Log("net: coopMap names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
+					return;
+				}
 				if (life > hostMapLife)
 				{
 					hostMap = map;
