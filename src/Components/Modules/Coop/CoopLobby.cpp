@@ -3,6 +3,7 @@
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
 #include "CoopScripts.hpp"
+#include "CoopSplit.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
@@ -1091,9 +1092,15 @@ namespace Components
 				found.push_back(f);
 		}
 
+		namespace Split
+		{
+			void Tick(ULONGLONG now);
+		}
+
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
+			Split::Tick(now);
 			if (mode != Mode::Off || !LevelRunning()) // (not in a mission: the folders are not listed every second while one runs)
 				RefreshProgress(now);
 			// single player's last save back in sv_lastSaveGame once no session and no level runs (Coop::KeepSoloLastSave)
@@ -1437,6 +1444,320 @@ namespace Components
 			return true;
 		}
 
+		// ---- the split screen lobby (coop_split.menu; split screen phase F: MW2 Enhanced's split screen lobby) ----
+		// The main menu's "Split screen" opens it: Start (once both players chose a device), Mission select, Difficulty, the
+		// mission's panel, the two players on the right (player 1 plays in the top half, player 2 in the bottom one).
+		// Devices, MW2's rules (mw2coop devices.c): polled every 30 ms while the lobby is open; the first device pressed plays
+		// player 1, the next other one player 2; a gamepad's Back or the keyboard's Backspace gives that player's device back;
+		// a key or button held when the lobby opened counts once it was let go; the keyboard counts only while the game's window
+		// is in front, the mouse never (it works the menu). A press: a button, a trigger over 100, a stick past 20000.
+		// Player 2 reads a gamepad only (CoopSplit's ReadPad2), so the keyboard and mouse are always player 1's: a keyboard
+		// press after a gamepad took player 1 moves that gamepad to player 2.
+		// Difficulty: one for both (MW2 has one per player; CoD4's g_gameskill is the level's).
+		// Start: CoopSplit::Begin (coop_split 1, two players, player 1's and player 2's pads), the difficulty, devmap <map>.
+		// Back at the main menu after the levels: CoopSplit::End gives the dvars back.
+		namespace Split
+		{
+			constexpr int KEYBOARD = -1, NONE = -2;
+			bool open = false;
+			int device[2] = { NONE, NONE }; // player 1: KEYBOARD or a gamepad's port; player 2: a gamepad's port
+			int map = 0;
+			int skill = 1;
+			std::string eventKey;
+			int eventArg = 0;
+			bool starting = false;
+			ULONGLONG lastPoll = 0, lastScan = 0;
+			bool kbWas[256] = {}, kbHeld[256] = {};   // kbHeld: down when the lobby opened, not a press until let go
+			DWORD padWas[4] = {}, padHeld[4] = {};
+			bool padHere[4] = {};
+			ULONGLONG menuSince = 0;   // the main menu without a level since (CoopSplit::End)
+			ULONGLONG startedAt = 0;
+			bool sawLevel = false;     // a level ran since Start
+
+			constexpr DWORD PAD_BACK = XINPUT_GAMEPAD_BACK;
+
+			DWORD PadBits(const XINPUT_GAMEPAD& g)
+			{
+				const auto past = [](SHORT v) { return v > 20000 || v < -20000; };
+				DWORD b = g.wButtons;
+				if (g.bLeftTrigger > 100)
+					b |= 0x10000;
+				if (g.bRightTrigger > 100)
+					b |= 0x20000;
+				if (past(g.sThumbLX) || past(g.sThumbLY))
+					b |= 0x40000;
+				if (past(g.sThumbRX) || past(g.sThumbRY))
+					b |= 0x80000;
+				return b;
+			}
+
+			bool GameInFront()
+			{
+				DWORD pid = 0;
+				const HWND w = GetForegroundWindow();
+				return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
+			}
+
+			void Event(const char* key, int arg = 0)
+			{
+				eventKey = key;
+				eventArg = arg;
+				Coop::Log("split lobby: %s %d (player 1: %d, player 2: %d)", key, arg, device[0], device[1]);
+			}
+
+			std::string DeviceName(int d)
+			{
+				return d == KEYBOARD ? T("T_SPLIT_KEYBOARD") : FormatInt("T_SPLIT_PAD", d + 1);
+			}
+
+			// a press of a device (KEYBOARD or a gamepad's port) that is not its Back / Backspace
+			void Press(int d)
+			{
+				if (starting)
+					return;
+				if (d == KEYBOARD)
+				{
+					if (device[0] == KEYBOARD)
+						return;
+					if (device[0] == NONE)
+					{
+						device[0] = KEYBOARD;
+						Event("T_SPLIT_EV_KB");
+					}
+					else if (device[1] == NONE)
+					{
+						device[1] = device[0]; // (player 2 reads only a gamepad)
+						device[0] = KEYBOARD;
+						Event("T_SPLIT_EV_MOVED", device[1] + 1);
+					}
+					return; // (both play on gamepads: the keyboard only works the menu)
+				}
+				if (device[0] == d || device[1] == d)
+					return;
+				if (device[0] == NONE)
+				{
+					device[0] = d;
+					Event("T_SPLIT_EV_PAD1", d + 1);
+				}
+				else if (device[1] == NONE)
+				{
+					device[1] = d;
+					Event("T_SPLIT_EV_PAD2", d + 1);
+				}
+			}
+
+			// a device's Back (a gamepad) or Backspace (the keyboard): its player gives it back
+			void Release(int d)
+			{
+				if (starting)
+					return;
+				for (int p = 0; p < 2; p++)
+				{
+					if (device[p] == d)
+					{
+						device[p] = NONE;
+						Event(p ? "T_SPLIT_EV_BACK2" : "T_SPLIT_EV_BACK1");
+					}
+				}
+			}
+
+			void Poll(bool first)
+			{
+				const ULONGLONG now = GetTickCount64();
+				// which ports have a gamepad: every 2 s (XInput stalls on empty ports)
+				if (first || now - lastScan > 2000)
+				{
+					lastScan = now;
+					for (int i = 0; i < 4; i++)
+					{
+						XINPUT_STATE s;
+						padHere[i] = XInputGetState(i, &s) == ERROR_SUCCESS;
+						if (!padHere[i])
+							padWas[i] = padHeld[i] = 0;
+					}
+				}
+				for (int i = 0; i < 4; i++)
+				{
+					if (!padHere[i])
+						continue;
+					XINPUT_STATE s;
+					if (XInputGetState(i, &s) != ERROR_SUCCESS)
+					{
+						padHere[i] = false;
+						padWas[i] = padHeld[i] = 0;
+						continue;
+					}
+					const DWORD bits = PadBits(s.Gamepad);
+					if (first)
+						padHeld[i] = bits;
+					padHeld[i] &= bits; // (let go: no longer held)
+					const DWORD pressed = bits & ~padWas[i] & ~padHeld[i];
+					padWas[i] = bits;
+					if (pressed & PAD_BACK)
+						Release(i);
+					else if (pressed)
+						Press(i);
+				}
+				const bool front = GameInFront();
+				for (int vk = 8; vk < 256; vk++) // (1..6: the mouse buttons and VK_CANCEL)
+				{
+					const bool down = front && (GetAsyncKeyState(vk) & 0x8000) != 0;
+					if (first)
+						kbHeld[vk] = down;
+					if (!down)
+						kbHeld[vk] = false;
+					const bool pressed = down && !kbWas[vk] && !kbHeld[vk];
+					kbWas[vk] = down;
+					if (!pressed)
+						continue;
+					if (vk == VK_BACK)
+						Release(KEYBOARD);
+					else
+						Press(KEYBOARD);
+				}
+			}
+
+			bool Ready()
+			{
+				return device[0] != NONE && device[1] >= 0;
+			}
+
+			void UpdateUi()
+			{
+				SetDvar("ui_coop_split_start_line", starting ? Format("T_SPLIT_STARTING", Translate(MissionKey(map).c_str())) :
+					T(Ready() ? "T_START_GO" : "T_START_NEED_DEVICES"));
+				SetDvar("ui_coop_split_canstart", Ready() && !starting ? "1" : "0");
+				SetDvar("ui_coop_split_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
+				SetDvar("ui_coop_split_skill_name", Translate(SKILL_KEYS[skill & 3]));
+				SetDvar("ui_coop_split_map", MISSIONS[map]);
+				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
+				SetDvar("ui_coop_split_mission_desc", Translate(MissionKey(map, "_DESC").c_str()));
+				for (int p = 0; p < 2; p++)
+				{
+					const int d = device[p];
+					const std::string n = std::to_string(p + 1);
+					SetDvar(("ui_coop_split_p" + n + "_set").c_str(), d != NONE ? "1" : "0");
+					SetDvar(("ui_coop_split_p" + n + "_dev").c_str(), d != NONE ? DeviceName(d) : T(p ? "T_SPLIT_PRESS_PAD" : "T_SPLIT_PRESS"));
+					SetDvar(("ui_coop_split_p" + n + "_hint").c_str(), d == NONE ? "" : T(d == KEYBOARD ? "T_SPLIT_CANCEL_KB" : "T_SPLIT_CANCEL_PAD"));
+				}
+				SetDvar("ui_coop_split_status", eventKey.empty() ? "" : eventArg ? FormatInt(eventKey.c_str(), eventArg) : T(eventKey.c_str()));
+			}
+
+			void Open()
+			{
+				if (mode == Mode::Find)
+					Stop();
+				CoopSplit::End(); // (a split screen left over from levels that did not end at the main menu)
+				open = true;
+				starting = false;
+				device[0] = device[1] = NONE;
+				eventKey.clear();
+				const int cont = ContinueIndex();
+				map = cont >= 0 ? cont : 0;
+				const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
+				skill = gs ? (gs->current.integer & 3) : 1;
+				std::memset(kbWas, 0, sizeof(kbWas));
+				std::memset(padWas, 0, sizeof(padWas));
+				Poll(true);
+				UpdateUi();
+				Coop::Log("split lobby: open on %s, difficulty %d", MISSIONS[map], skill);
+				OpenMenu("coop_split");
+			}
+
+			void Leave()
+			{
+				if (open)
+					Coop::Log("split lobby: left");
+				open = false;
+				starting = false;
+			}
+
+			void Pick(int index)
+			{
+				if (index < 0)
+					return;
+				map = index;
+				for (const char* m : LEVEL_MENUS)
+					CloseMenu(m);
+				Coop::Log("split lobby: mission %s", MISSIONS[map]);
+			}
+
+			void Start()
+			{
+				if (!open || starting || !Ready())
+				{
+					Coop::Log("split lobby: start refused (open %d, devices %d %d)", open ? 1 : 0, device[0], device[1]);
+					return;
+				}
+				starting = true;
+				UpdateUi();
+				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on pad %d", MISSIONS[map], skill, device[0], device[1]);
+				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1]);
+				Command::Execute(SKILL_COMMANDS[skill & 3], true);
+				open = false;
+				menuSince = 0;
+				startedAt = GetTickCount64();
+				sawLevel = false;
+				Command::Execute(Utils::String::VA("devmap %s", MISSIONS[map]), false);
+			}
+
+			void Tick(ULONGLONG now)
+			{
+				if (open && now - lastPoll >= 30)
+				{
+					lastPoll = now;
+					Poll(false);
+					UpdateUi();
+				}
+				// the split screen's levels are over once the game's main menu is up with no level for a second (after a level
+				// ran: not while the first one loads; a minute if none ever did)
+				if (LevelRunning())
+					sawLevel = true;
+				if (CoopSplit::Active() && !open && (sawLevel || now - startedAt > 60000))
+				{
+					const int menuType = *reinterpret_cast<int*>(UI_MENU_TYPE);
+					if (LevelRunning() || menuType != 1)
+						menuSince = 0;
+					else if (!menuSince)
+						menuSince = now;
+					else if (now - menuSince > 1000)
+					{
+						menuSince = 0;
+						starting = false;
+						CoopSplit::End();
+					}
+				}
+			}
+
+			void Action(const std::string& name, const std::string& arg)
+			{
+				Coop::Log("split lobby: action %s %s", name.c_str(), arg.c_str());
+				if (name == "open")
+					Open();
+				else if (name == "leave")
+					Leave();
+				else if (name == "pick")
+					Pick(MissionIndex(arg.empty() ? DvarString(ui_coop_pick) : arg));
+				else if (name == "mission")
+				{
+					const int d = arg.empty() ? 1 : std::atoi(arg.c_str());
+					map = ((map + d) % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
+				}
+				else if (name == "skill")
+					skill = arg.empty() ? (skill + 1) & 3 : std::atoi(arg.c_str()) & 3;
+				else if (name == "start")
+					Start();
+				else if (name == "press" || name == "back")
+				{
+					// QA: a device's press or Back as the poll sees it ("kb" or a gamepad's port 0..3)
+					const int d = arg == "kb" ? KEYBOARD : std::atoi(arg.c_str());
+					if (d == KEYBOARD || (d >= 0 && d < 4))
+						name == "press" ? Press(d) : Release(d);
+				}
+				UpdateUi();
+			}
+		}
+
 		// ---- actions (uiScript coop_lobby_<name> and console coop_lobby <name> [arg]) ----
 		void Action(const std::string& name, const std::string& arg)
 		{
@@ -1504,7 +1825,10 @@ namespace Components
 			}
 			else if (name == "pick")
 			{
-				Pick(MissionIndex(arg.empty() ? DvarString(ui_coop_pick) : arg));
+				if (Split::open) // (the act pages are the split screen lobby's Mission select)
+					Split::Action("pick", arg);
+				else
+					Pick(MissionIndex(arg.empty() ? DvarString(ui_coop_pick) : arg));
 			}
 			else if (name == "mission" && mode == Mode::Host)
 			{
@@ -1737,6 +2061,27 @@ namespace Components
 				Action(name, arg);
 			});
 		}
+		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "start", "press", "back" };
+		for (const char* a : splitActions)
+		{
+			const std::string name = a;
+			UIScript::Add(std::string("coop_split_") + a, [name](const UIScript::Token& token, const Game::uiInfo_s*)
+			{
+				std::string arg;
+				if (token.isValid())
+					arg = token.get<const char*>();
+				Split::Action(name, arg);
+			});
+		}
+		Command::Add("coop_split", [](Command::Params* params)
+		{
+			if (params->size() < 2)
+			{
+				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|start|press|back> [arg]");
+				return;
+			}
+			Split::Action(params->get(1), params->size() > 2 ? params->get(2) : "");
+		});
 		Command::Add("coop_lobby", [](Command::Params* params)
 		{
 			if (params->size() < 2)

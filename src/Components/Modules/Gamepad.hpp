@@ -79,6 +79,9 @@ namespace Components
 		~Gamepad();
 		static void OnMouseMove(int x, int y, int dx, int dy);
 		static bool IsGamePadInUse();
+		// co-op fork, split screen: player 1's pad is the port the split screen lobby gave him (-1: none, the keyboard and
+		// mouse; -2: as the game picks it, the first connected pad)
+		static void SetSplitPort(int port);
 	private:
 		static Game::ButtonToCodeMap_t buttonList[];
 		static Game::StickToCodeMap_t analogStickList[4];

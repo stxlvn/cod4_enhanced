@@ -18,5 +18,10 @@ namespace Components
 		// a server command as the server sends it (player: the one a targeted command is for, -1 the level's): player 2's
 		// cgame in the split screen takes copies of those his own view needs
 		static void ServerCommand(int player, const char* text);
+		// the split screen lobby's mode (coop_split): Begin at its Start (player 1's device: -1 the keyboard and mouse, else
+		// his pad's port; player 2's pad port), End back at the main menu (the dvars it changed are restored)
+		static bool Active();
+		static void Begin(int player1Device, int player2Pad);
+		static void End();
 	};
 }

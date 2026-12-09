@@ -1246,8 +1246,26 @@ namespace Components
 		return false;
 	}
 
+	namespace
+	{
+		int splitPort = -2; // co-op fork: Gamepad::SetSplitPort
+	}
+
+	void Gamepad::SetSplitPort(int port)
+	{
+		splitPort = port;
+	}
+
 	void Gamepad::GPad_RefreshAll()
 	{
+		if (splitPort != -2)
+		{
+			// co-op fork, split screen: player 1 reads only the pad the lobby gave him (the other pads are player 2's)
+			if (splitPort < 0 || !GPad_Check(0, splitPort))
+				gamePads[0].enabled = false;
+			return;
+		}
+
 		auto currentGamePadNum = 0;
 		for (auto currentPort = 0; currentPort < XUSER_MAX_COUNT && currentGamePadNum < Game::MAX_GPAD_COUNT; currentPort++)
 		{

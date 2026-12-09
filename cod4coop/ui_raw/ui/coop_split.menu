@@ -1,0 +1,119 @@
+// The split screen lobby (two players on this PC), laid out like MW2 Enhanced's split screen lobby and our co-op lobby: the rows
+// on the left (Start: <state>, Mission select, Difficulty), the mission's name, picture and description under them, the two
+// players on the right (each player's device: the first device pressed plays player 1, the next other one player 2; a
+// gamepad's Back or the keyboard's Backspace gives it back), the last event in yellow at the bottom right, Back (Esc) leaves.
+// Texts: dvars ui_coop_split_* that CoopLobby.cpp fills (its namespace Split); actions: uiScript coop_split_*.
+#include "ui/coop_style.inc"
+
+// the mission panel under the rows (as in coop_lobby.menu)
+#define MISSION_X			40
+#define MISSION_Y			136
+#define MISSION_W			260
+#define PIC_W				150
+#define PIC_H				145
+#define PANEL_ALIGN			HORIZONTAL_ALIGN_LEFT VERTICAL_ALIGN_TOP
+
+// the players on the right
+#define PLAYER_X			-300
+#define PLAYER_W			280
+#define PLAYER_H			66
+#define PLAYER1_Y			62
+#define PLAYER2_Y			136
+#define PLAYER_ALIGN		HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_TOP
+#define COLOR_READY			0.55 0.85 0.45 1
+#define COLOR_DIM			0.69 0.69 0.69 1
+
+// a player: "Player N" and his half of the screen, his device (green once chosen; else what to press), how to give it back
+#define SPLIT_PANEL( py, nameStr, halfStr, devDvar, setDvar, hintDvar ) \
+	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W PLAYER_H PLAYER_ALIGN, 0 0, "white", 0.9 0.9 1 0.07, 0, 0, 0 0 0 0 ) \
+	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W 24 PLAYER_ALIGN, 0 0, "gradient_fadein", 0.9 0.95 1 0.3, 0, 0, 0 0 0 0 ) \
+	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_DEFAULT \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( locString( nameStr ) ); visible 1 decoration } \
+	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin -10 0 textalign ITEM_ALIGN_MIDDLE_RIGHT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( locString( halfStr ) ); visible 1 decoration } \
+	itemDef { rect PLAYER_X (py+28) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_READY exp text( dvarString( devDvar ) ); visible when( dvarInt( setDvar ) == 1 ); decoration } \
+	itemDef { rect PLAYER_X (py+28) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( devDvar ) ); visible when( dvarInt( setDvar ) != 1 ); decoration } \
+	itemDef { rect PLAYER_X (py+46) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( dvarString( hintDvar ) ); visible when( dvarInt( setDvar ) == 1 ); decoration }
+
+{
+	menuDef
+	{
+		name			coop_split
+		fullScreen		1
+		rect			0 0 640 480
+		focusColor		COLOR_FOCUSED
+		style			WINDOW_STYLE_FILLED
+		soundloop		"music_mainmenu_mp"
+		onOpen			{ focusfirst; }
+		onEsc			{ uiScript coop_split_leave; close self; }
+
+		#include "ui/blurredbg.inc"
+		#include "ui_mp/navcontrols.inc"
+
+		CHOICE_MENU_TITLE( "@COOP_MENU_SPLIT_TITLE" )
+
+		// ---- the rows (MW2: Start: <state>, Mission select, Difficulty) ----
+		CHOICE_BUTTON_VIS( 1, dvarString( ui_coop_split_start_line ), uiScript coop_split_start;, when( dvarInt( ui_coop_split_canstart ) == 1 ) )
+		CHOICE_DBUTTON_VIS( 1, dvarString( ui_coop_split_start_line ), when( dvarInt( ui_coop_split_canstart ) != 1 ) )
+		CHOICE_BUTTON( 2, "@MENU_MISSION_SELECT", open coop_levels; )
+		CHOICE_BUTTON( 3, dvarString( ui_coop_split_skill_line ), uiScript coop_split_skill; )
+
+		// ---- the mission: name, picture, difficulty, description ----
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y (-(MISSION_W)) 22 PANEL_ALIGN, 0 0, "gradient_fadein", 0.9 0.95 1 0.4, 0, 0, 0 0 0 0 )
+		PREPROC_SHADER_DRAW_ALIGNED( (MISSION_X+MISSION_W-80) MISSION_Y 80 22 PANEL_ALIGN, 0 0, "ui_perforation", 1 1 1 1, 0, 0, 0 0 0 0 )
+		itemDef { rect MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN origin 8 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL
+			textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_split_mission_name ) ); visible 1 decoration }
+
+		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X (MISSION_Y+22) MISSION_W (PIC_H+8) PANEL_ALIGN, 0 0, "white", 0 0 0 0.4, 0, 0, 0 0 0 0 )
+		itemDef
+		{
+			style			WINDOW_STYLE_SHADER
+			rect			(MISSION_X+4) (MISSION_Y+26) PIC_W PIC_H PANEL_ALIGN
+			forecolor		1 1 1 1
+			exp				material( "levelshot_" + dvarString( ui_coop_split_map ) );
+			visible			1
+			decoration
+		}
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+28) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( locString( "@COOP_MENU_DIFFICULTY" ) ); visible 1
+			decoration }
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+44) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_split_skill_name ) ); visible 1
+			decoration }
+		itemDef { rect MISSION_X (MISSION_Y+PIC_H+34) MISSION_W 60 PANEL_ALIGN origin 4 0 textalign ITEM_ALIGN_LEFT textaligny 12
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 0.9 0.9 0.9 1 exp text( dvarString( ui_coop_split_mission_desc ) ); visible 1
+			decoration autowrapped }
+
+		// ---- the players ----
+		PREPROC_TEXT_DRAW_ALIGNED_EXP( PLAYER_X 40 PLAYER_W 20 PLAYER_ALIGN, 0 0, "@COOP_MENU_PLAYERS", TEXTSIZE_SMALL, 10, 0, ITEM_ALIGN_MIDDLE_LEFT, COLOR_TITLE )
+		SPLIT_PANEL( PLAYER1_Y, "@COOP_SPLIT_PLAYER1", "@COOP_SPLIT_TOP", ui_coop_split_p1_dev, ui_coop_split_p1_set, ui_coop_split_p1_hint )
+		SPLIT_PANEL( PLAYER2_Y, "@COOP_SPLIT_PLAYER2", "@COOP_SPLIT_BOTTOM", ui_coop_split_p2_dev, ui_coop_split_p2_set, ui_coop_split_p2_hint )
+
+		// ---- the last event (MW2's hint corner) ----
+		itemDef { rect -330 -78 310 44 HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_BOTTOM textalign ITEM_ALIGN_RIGHT textaligny 14
+			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( dvarString( ui_coop_split_status ) ); visible 1
+			decoration autowrapped }
+
+		// ---- Back (leaves the lobby) ----
+		itemDef
+		{
+			name			back
+			text			"@MENU_BACK"
+			type			1
+			style			WINDOW_STYLE_FILLED
+			textstyle		ITEM_TEXTSTYLE_SHADOWED
+			rect			-250 -26 40 20 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_BOTTOM
+			textfont		UI_FONT_NORMAL
+			textalign		ITEM_ALIGN_LEFT
+			textscale		TEXTSIZE_SMALL
+			textaligny		18
+			visible			1
+			mouseEnter		{ play "mouse_over"; }
+			action			{ play "mouse_click"; uiScript coop_split_leave; close self; }
+		}
+	}
+}

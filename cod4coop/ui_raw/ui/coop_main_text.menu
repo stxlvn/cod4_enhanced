@@ -10,7 +10,7 @@
 
 #define CHOICE_X_START			0
 
-#define CHOICE_Y_START		56
+#define CHOICE_Y_START		32
 
 #ifdef XENON
 	#undef	CHOICE_Y_START
@@ -28,8 +28,8 @@
 
 #ifdef PC
 	#define CHOICE_SEP_1			5
-	#define CHOICE_SEP_2			7
-	#define CHOICE_SEP_3			10
+	#define CHOICE_SEP_2			8
+	#define CHOICE_SEP_3			11
 #endif
 #ifdef CONSOLE
 	#define CHOICE_SEP_1			4
@@ -135,19 +135,20 @@
 		// co-op (cod4coop, tools/menus/gen_main_text.py): MW2 Enhanced's "Two-player online" and "Join a game"
 		CHOICE_BUTTON_VIS( 6, "@COOP_MENU_ONLINE", uiScript coop_lobby_hostmenu; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
 		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_join_line ), uiScript coop_lobby_find; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
+		CHOICE_BUTTON_VIS( 8, "@COOP_MENU_SPLIT", uiScript coop_split_open; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
 		CHOICE_SEPARATOR_VIS( CHOICE_SEP_2, when( !localvarBool( ui_hideBack ) ); )
-		CHOICE_BUTTON_VIS( 8, "@IW3SP_MOD_LOC_MENU_STATS", uiScript get_career_info; open stats; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
+		CHOICE_BUTTON_VIS( 9, "@IW3SP_MOD_LOC_MENU_STATS", uiScript get_career_info; open stats; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
  		CHOICE_SEPARATOR_VIS( CHOICE_SEP_1, when( !localvarBool( ui_hideBack ) ); )		
- 		CHOICE_BUTTON_VIS( 9, "@MENU_CONTROLS", open iw3sp_mod_controls_pc_main /*open options_look*/;, when( !localvarBool( ui_hideBack ) ); )
- 		CHOICE_BUTTON_VIS( 10, "@MENU_OPTIONS", open options_graphics;, when( !localvarBool( ui_hideBack ) ); )		
+ 		CHOICE_BUTTON_VIS( 10, "@MENU_CONTROLS", open iw3sp_mod_controls_pc_main /*open options_look*/;, when( !localvarBool( ui_hideBack ) ); )
+ 		CHOICE_BUTTON_VIS( 11, "@MENU_OPTIONS", open options_graphics;, when( !localvarBool( ui_hideBack ) ); )		
  		CHOICE_SEPARATOR_VIS( CHOICE_SEP_3, when( !localvarBool( ui_hideBack ) ); )
- 		CHOICE_BUTTON_VIS( 11, "@MENU_CREDITS", setdvar credits_load 1; exec "devmap simplecredits"; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) && dvarInt( mis_01 ) < 20 ); )
- 		CHOICE_BUTTON_VIS( 11, "@MENU_CREDITS", setdvar credits_load 1; setdvar credits_frommenu 1; exec "devmap ac130"; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) && dvarInt( mis_01 ) >= 20 ); )
+ 		CHOICE_BUTTON_VIS( 12, "@MENU_CREDITS", setdvar credits_load 1; exec "devmap simplecredits"; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) && dvarInt( mis_01 ) < 20 ); )
+ 		CHOICE_BUTTON_VIS( 12, "@MENU_CREDITS", setdvar credits_load 1; setdvar credits_frommenu 1; exec "devmap ac130"; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) && dvarInt( mis_01 ) >= 20 ); )
  //		CHOICE_BUTTON_FOCUS_VIS_NOHI( 7, "@MENU_CREDITS", ;, ;, CLEARUIHINT, when( !localvarBool( ui_hideBack ) && dvarInt(mis_01)<20 ); )
-		CHOICE_BUTTON_VIS( 12, "Workshop", uiScript get_workshop; setdvar ui_nativeCursor 1; close self; open workshop_menu;, when( !localvarBool( ui_hideBack ) ) )
- 		CHOICE_BUTTON_VIS( 13, "@MENU_MODS", close self; open mods_menu;, when( !localvarBool( ui_hideBack ) ) )
- 		CHOICE_BUTTON_VIS( 14, "@MENU_MULTIPLAYER", open multi_popmenu, when( !localvarBool( ui_hideBack ) ); )
- 		CHOICE_BUTTON_VIS( 15, "@MENU_QUIT", open quit_popmenu, when( !localvarBool( ui_hideBack ) ); )		
+		CHOICE_BUTTON_VIS( 13, "Workshop", uiScript get_workshop; setdvar ui_nativeCursor 1; close self; open workshop_menu;, when( !localvarBool( ui_hideBack ) ) )
+ 		CHOICE_BUTTON_VIS( 14, "@MENU_MODS", close self; open mods_menu;, when( !localvarBool( ui_hideBack ) ) )
+ 		CHOICE_BUTTON_VIS( 15, "@MENU_MULTIPLAYER", open multi_popmenu, when( !localvarBool( ui_hideBack ) ); )
+ 		CHOICE_BUTTON_VIS( 16, "@MENU_QUIT", open quit_popmenu, when( !localvarBool( ui_hideBack ) ); )		
 
 		// About the mod (cod4coop, tools/menus/gen_main_text.py): MW2 Enhanced's page, left of Changelog
 		itemDef

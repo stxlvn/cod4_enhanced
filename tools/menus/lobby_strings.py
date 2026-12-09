@@ -163,6 +163,28 @@ S = [
     # the voice (CoopVoice.cpp): the chat area's line when the other player starts talking (%s: the nickname)
     ("T_VOICE_TALKS", "%s talks", "%s говорит"),
     ("T_VOICE_OTHER", "The other player", "Напарник"),
+    # the split screen lobby (CoopLobby.cpp, coop_split.menu): MW2 Enhanced's wording (mw2coop.str MW2COOP_SPLIT_*)
+    ("COOP_MENU_SPLIT", "Split screen", "Разделение экрана"),
+    ("COOP_MENU_SPLIT_TITLE", "Split screen", "Разделение экрана"),
+    ("T_START_NEED_DEVICES", "Start: the players choose their devices", "Старт: игроки выбирают устройства"),
+    ("COOP_SPLIT_PLAYER1", "Player 1", "Игрок 1"),
+    ("COOP_SPLIT_PLAYER2", "Player 2", "Игрок 2"),
+    ("T_SPLIT_PRESS", "Press a button: keyboard or gamepad", "Нажмите кнопку: клавиатура или геймпад"),
+    ("T_SPLIT_PRESS_PAD", "Press a button on your gamepad", "Нажмите кнопку на своём геймпаде"),
+    ("T_SPLIT_KEYBOARD", "Keyboard and mouse", "Клавиатура и мышь"),
+    ("T_SPLIT_PAD", "Gamepad %d", "Геймпад %d"),
+    ("T_SPLIT_CANCEL_PAD", "Back: cancel", "Back: отменить"),
+    ("T_SPLIT_CANCEL_KB", "Backspace: cancel", "Backspace: отменить"),
+    ("COOP_SPLIT_TOP", "Top half", "Верхняя половина"),
+    ("COOP_SPLIT_BOTTOM", "Bottom half", "Нижняя половина"),
+    ("T_SPLIT_EV_KB", "Player 1 plays on the keyboard and mouse", "Игрок 1 играет на клавиатуре и мыши"),
+    ("T_SPLIT_EV_PAD1", "Player 1 plays on gamepad %d", "Игрок 1 играет на геймпаде %d"),
+    ("T_SPLIT_EV_PAD2", "Player 2 plays on gamepad %d", "Игрок 2 играет на геймпаде %d"),
+    ("T_SPLIT_EV_MOVED", "The keyboard and mouse play player 1: gamepad %d goes to player 2",
+     "Клавиатура и мышь у игрока 1: геймпад %d переходит к игроку 2"),
+    ("T_SPLIT_EV_BACK1", "Player 1 released the device", "Игрок 1 освободил устройство"),
+    ("T_SPLIT_EV_BACK2", "Player 2 released the device", "Игрок 2 освободил устройство"),
+    ("T_SPLIT_STARTING", "Starting: %s", "Запуск: %s"),
 ]
 
 

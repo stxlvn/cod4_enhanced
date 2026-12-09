@@ -30,6 +30,12 @@ namespace Components
 		constexpr std::uintptr_t CGS = 0x6FA130;                  // cgs_t: viewX, viewY, viewWidth, viewHeight, viewAspect
 
 		Game::dvar_s* coop_qa_split = nullptr;
+		Game::dvar_s* coop_split = nullptr; // the split screen lobby's mode (phase F): two players on this PC, player 2 on his pad
+
+		bool SplitOn()
+		{
+			return (coop_qa_split && coop_qa_split->current.enabled) || (coop_split && coop_split->current.enabled);
+		}
 		int issueType = -1;      // drawType of the next R_IssueRenderCommands
 		bool splitFrame = false; // this frame handed player 1's view off with type 1
 		int splitFrames = 0;
@@ -613,15 +619,18 @@ namespace Components
 			*reinterpret_cast<int*>(cmd) = *reinterpret_cast<int*>(0x867090); // serverTime: his clients[0].serverTime (player 1's)
 			Pad pad;
 			const int device = ReadPad2(pad);
+			const bool real = coop_split && coop_split->current.enabled; // the lobby's split screen: no test bot
 			if (device != padPlayer.device)
 			{
-				Coop::Log("split: player 2's input: %s", device < 0 ? "the test bot (no pad)" : device == 4 ? "the QA pad (coop_qa_pad2)" :
-					Utils::String::VA("XInput pad %d", device));
+				Coop::Log("split: player 2's input: %s", device >= 0 ? (device == 4 ? "the QA pad (coop_qa_pad2)" :
+					Utils::String::VA("XInput pad %d", device)) : real ? "none (his pad is not connected)" : "the test bot (no pad)");
 				padPlayer.device = device;
 				padPlayer.valid = false;
 			}
 			if (device >= 0)
 				PadCommand(cmd, pad);
+			else if (real)
+				PadCommand(cmd, Pad{}); // he stands where he is, looking where he looked
 			else
 				Coop::BotCmd(cmd);
 			int& number = *reinterpret_cast<int*>(CL_CMDNUMBER);
@@ -1201,7 +1210,7 @@ namespace Components
 
 		int __cdecl CGameRendering()
 		{
-			const bool test = coop_qa_split && coop_qa_split->current.enabled;
+			const bool test = SplitOn();
 			twoViewsDrawn = false;
 			if (!test)
 			{
@@ -1334,7 +1343,7 @@ namespace Components
 
 	bool CoopSplit::RunPlayer2()
 	{
-		if (!coop_qa_split || !coop_qa_split->current.enabled || !context1Valid || !Player2Ready())
+		if (!SplitOn() || !context1Valid || !Player2Ready())
 			return false;
 		if (context != 0 || p2Thinking) // his ring is in the buffer only while player 1's context is live; no nested think
 		{
@@ -1384,7 +1393,7 @@ namespace Components
 
 	void CoopSplit::ServerCommand(int player, const char* text)
 	{
-		if (!text || !context1Valid || !coop_qa_split || !coop_qa_split->current.enabled || !Player2Ready())
+		if (!text || !context1Valid || !SplitOn() || !Player2Ready())
 			return;
 		std::size_t n = 0;
 		while (text[n] && text[n] != ' ')
@@ -1412,10 +1421,86 @@ namespace Components
 			Coop::Log("split: server command for player 2's cgame: %.80s", text);
 	}
 
+	// ---- the split screen lobby's mode (phase F) ----
+	namespace
+	{
+		struct Saved
+		{
+			bool active = false;
+			std::string players, bot, pad, gpad;
+		} saved;
+
+		std::string DvarText(const char* name)
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar(name);
+			if (!d)
+				return "";
+			switch (d->type)
+			{
+			case Game::dvar_type::boolean: return d->current.enabled ? "1" : "0";
+			case Game::dvar_type::integer: return std::to_string(d->current.integer);
+			case Game::dvar_type::string: return d->current.string ? d->current.string : "";
+			default: return "";
+			}
+		}
+	}
+
+	bool CoopSplit::Active()
+	{
+		return coop_split && coop_split->current.enabled;
+	}
+
+	void CoopSplit::Begin(int player1Device, int player2Pad)
+	{
+		if (!saved.active)
+		{
+			saved.active = true;
+			saved.players = DvarText("coop_players");
+			saved.bot = DvarText("coop_bot");
+			saved.pad = DvarText("coop_split_pad");
+			saved.gpad = DvarText("gpad_enabled");
+		}
+		// player 1: the keyboard and mouse (no pad: the other pads are player 2's) or his own pad (the game's gamepad input on)
+		Gamepad::SetSplitPort(player1Device >= 0 ? player1Device : -1);
+		if (player1Device >= 0)
+			Command::Execute("set gpad_enabled 1", true);
+		Command::Execute(Utils::String::VA("set coop_split_pad %d", player2Pad), true);
+		Command::Execute("set coop_players 2", true);
+		Command::Execute("set coop_bot stand", true); // (the server's bot think only until his own usercmds arrive)
+		Command::Execute("set coop_split 1", true);
+		context1Valid = false;
+		Coop::Log("split: the lobby's split screen begins: player 1 on %s, player 2 on pad %d", player1Device >= 0 ?
+			Utils::String::VA("pad %d", player1Device) : "the keyboard and mouse", player2Pad);
+	}
+
+	void CoopSplit::End()
+	{
+		if (!Active() && !saved.active)
+			return;
+		Command::Execute("set coop_split 0", true);
+		Gamepad::SetSplitPort(-2);
+		if (saved.active)
+		{
+			saved.active = false;
+			if (!saved.players.empty())
+				Command::Execute("set coop_players " + saved.players, true);
+			if (!saved.bot.empty())
+				Command::Execute("set coop_bot " + saved.bot, true);
+			if (!saved.pad.empty())
+				Command::Execute("set coop_split_pad " + saved.pad, true);
+			if (!saved.gpad.empty())
+				Command::Execute("set gpad_enabled " + saved.gpad, true);
+		}
+		context1Valid = false;
+		Coop::Log("split: the lobby's split screen ended");
+	}
+
 	void CoopSplit::Install()
 	{
 		Scheduler::Once([]
 		{
+			coop_split = Dvars::Register::Dvar_RegisterBool("coop_split", "Split screen: two players on this PC (set by the split "
+				"screen lobby; player 1 in the top half, player 2 on his pad in the bottom half)", false, Game::none);
 			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen test (player 1 in the top half; "
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
 			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
