@@ -1,16 +1,17 @@
 # Co-op patches of the game's maps/launchfacility_b.gsc (applied in a session only; format: cod4coop/patches/README.md)
 
-# War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player; the tubes kill any player
+# War Room (maps/_coop_warroom.gsc): the blast door and the elevator wait for every player (a late one is brought in and
+# checked to be inside; the lift accepts Price and Griggs in their lift idle after 15 s); the tubes kill any player
 @find
 if ( count == allies.size )
 @with
-if ( count == allies.size && maps\_coop_common::players_in_or_brought( trigger, level.price, 30 ) )
+if ( count == allies.size && maps\_coop_warroom::gate( trigger, level.price, 30, "vaultdoors_player" ) )
 @end
 
 @find
 if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) )
 @with
-if ( level.price istouching( trigger ) && level.grigsby istouching( trigger ) && maps\_coop_common::players_in_or_brought( trigger, level.price, 60 ) )
+if ( maps\_coop_warroom::elevator_ready( trigger ) )
 @end
 
 @find
@@ -19,3 +20,109 @@ if ( level.player istouching( volume ) )
 if ( isdefined( level.players ) && level.players.size > 1 ) { maps\_coop_warroom::tubes_kill( volume ); return; }
 	if ( level.player istouching( volume ) )
 @end
+
+# ---- War Room for two, stage 3 (maps/_coop_warroom.gsc; plan row 19) ----
+
+# the abort codes: whoever holds Use at the keyboard uploads, the bar on his screen only
+@replace upload_codes maps\_coop_warroom::upload_codes
+
+# Price's and Griggs' teleports (the tubes scene, the start points): a link-move when the engine refuses one
+@find all
+level.price teleport(
+@with
+maps\_coop_warroom::ai_teleport( level.price,
+@end
+
+@find all
+level.grigsby teleport(
+@with
+maps\_coop_warroom::ai_teleport( level.grigsby,
+@end
+
+# the lift: when the AI started their lift idle (elevator_ready accepts them 15 s later)
+@find
+self linkto ( level.anim_ent );
+@with
+self linkto ( level.anim_ent ); self.coop_lift_idle = gettime();
+@end
+
+# the loudspeaker (the game's copy; IW3SP-MOD's own copy has the same patch in scripts/launchfacility_b/loudspeaker.gsc.patch)
+@find
+speaker_array = get_array_of_closest( level.player.origin ,speaker_array, undefined, 2);
+@with
+speaker_array = maps\_coop_warroom::speakers_for_players( speaker_array );
+@end
+
+# the launch rumble on both
+@find
+earthquake(0.05, 1, level.player.origin, 1024);
+@with
+maps\_coop_warroom::quake_players( 0.05, 1, 1024 );
+@end
+
+@find
+earthquake(intensity, .1, level.player.origin, 256);
+@with
+maps\_coop_warroom::quake_players( intensity, .1, 256 );
+@end
+
+# the start in the vent shaft: player 2 looks at the vent opening
+@find
+level thread vent_trigger_move_out();
+@with
+level thread vent_trigger_move_out();
+	level thread maps\_coop_warroom::vent_start();
+	level thread maps\_coop_warroom::qa_warroom();
+@end
+
+# the C4 wall: the detonator does nothing while the partner is within the blast (256)
+@find
+c4 maps\_c4::c4_location( undefined, (0,0,0) , (0,0,0), c4.origin );
+@with
+c4.coop_safe_radius = 256; c4 maps\_c4::c4_location( undefined, (0,0,0) , (0,0,0), c4.origin );
+@end
+
+# developer start points: player 2 beside player 1 once he is placed (the AI teleports before it may wait: the generic _load
+# placement can come too early)
+@find
+level.player setplayerangles ( warehouse_player.angles );
+@with
+level.player setplayerangles ( warehouse_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find
+level.player setplayerangles ( launchtubes_player.angles );
+@with
+level.player setplayerangles ( launchtubes_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find
+level.player setplayerangles ( vaultdoors_player.angles );
+@with
+level.player setplayerangles ( vaultdoors_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find
+level.player setplayerangles ( controlroom_player.angles );
+@with
+level.player setplayerangles ( controlroom_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find
+level.player setplayerangles ( escape_player.angles );
+@with
+level.player setplayerangles ( escape_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+@find
+level.player setplayerangles ( elevator_player.angles );
+@with
+level.player setplayerangles ( elevator_player.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+

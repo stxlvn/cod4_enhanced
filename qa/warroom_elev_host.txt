@@ -1,5 +1,6 @@
 # War Room elevator for two (maps/_coop_common players_in_or_brought), pair, host side (partner: warroom_elev_partner.txt),
-# launchfacility_b start "elevator": player 1 is put in the elevator by the start, player 2 stays at the level spawn. The
+# launchfacility_b start "elevator": player 1 is put in the elevator by the start, player 2 stays where he starts (beside player
+# 1 since the _load dev-start fix; QA d3: still out of the elevator when player 1 is put in). The
 # elevator must not start (flag elevator_player_clip_on) while he is out; after 60 s he is brought beside Price
 # (coop_gate_brought1), then the doors close and both ride up. Frames of both PCs in the elevator. The start leaves player 1
 # in the corridor: 12 s in he is put beside Price (in the elevator by then) with QA tpai.

@@ -1,0 +1,20 @@
+# War Room's abort codes for two, partner side (see warroom_codes_host.txt): holds Use at the keyboard 4 s.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start controlroom
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_codestep hold 60000
++activate
+wait 1300
+screenshotJPEG
+wait 2700
+-activate
+wait 8000
+quit

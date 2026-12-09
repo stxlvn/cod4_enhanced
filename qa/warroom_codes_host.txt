@@ -1,0 +1,31 @@
+# War Room's abort codes for two (maps/_coop_warroom.gsc upload_codes), pair, host side (partner: warroom_codes_partner.txt),
+# launchfacility_b start "controlroom" (the control room's guards cleared by QA). Player 2 holds Use at the keyboard: he
+# uploads (coop_qa_uploading 1, then coop_qa_upload 1, flag codes_uploaded), player 1 is never frozen (he moves meanwhile:
+# coop_status), frames of both during the upload (the bar on player 2's screen only).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start controlroom
+coop_host launchfacility_b
+waitlevel 3000
+god
+logdvar coop_qa_start
+logdvar coop_qa_aitp
+coopqaset coop_qa_cmd flagwatch 0 codes_uploaded
+wait 300
+coopqaset coop_qa_warroom clearcontrol
+wait 1500
+coopqaset coop_qa_cmd tpent 1 keyboard_use_trigger 40
+wait 1500
+coopqaset coop_qa_codestep hold
+waitdvar coop_qa_uploading 1 10000
++forward
+wait 1200
+-forward
+screenshotJPEG
+waitdvar coop_qa_upload 1 15000
+waitdvar coop_f_codes_uploaded 1 5000
+wait 1000
+coop_status
+wait 2000
+quit

@@ -1,0 +1,9 @@
+# Co-op patches of IW3SP-MOD's scripts/launchfacility_b/loudspeaker.gsc (applied in a session only; format:
+# cod4coop/patches/README.md). IW3SP-MOD replaces the game's play_sound_on_speaker with this copy (ReplaceFunc).
+
+# War Room's loudspeaker lines: the speaker nearest player 1 and the one nearest player 2 (the game: the two nearest player 1)
+@find
+speaker_array = maps\_utility::get_array_of_closest( level.player.origin ,speaker_array, undefined, 2);
+@with
+speaker_array = maps\_coop_warroom::speakers_for_players( speaker_array );
+@end
