@@ -1,0 +1,16 @@
+# Shader cache check (CoopShaderStats.cpp, QA: MW2 Enhanced's shadercache made IW4's repeated shaders once), one copy: counts
+# the Direct3D shaders the game makes over three level loads (bog_a, bog_b, bog_a again) and how many of them it made before.
+# Nothing is changed. Checks: the "shaders:" lines after each load.
+set sv_allowCheats 1
+set coop_qa_shaderstats 1
+wait 3000
+devmap bog_a
+waitlevel 2000
+wait 2000
+devmap bog_b
+waitlevel 2000
+wait 2000
+devmap bog_a
+waitlevel 2000
+wait 2000
+quit
