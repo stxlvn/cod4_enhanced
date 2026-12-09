@@ -14,3 +14,145 @@ level.player playLocalSound( "airplane_final_explosion" );
 maps\_coop_common::local_sound_partners( "airplane_final_explosion" );
 	level.player playLocalSound( "airplane_final_explosion" );
 @end
+
+# Stage 3 (plan row 21, maps/_coop_airplane.gsc): Mile High Club for two
+@find
+thread player_breach_jump();
+@with
+maps\_coop_airplane::init();
+	thread player_breach_jump();
+@end
+
+# intro: player 2 looks through the same ceiling hole (bodies hidden: one eye point), then stands beside player 1 on every start
+@find
+org_pos.origin = org_pos.origin + ( 0, 20, -52 );
+@with
+maps\_coop_airplane::intro_partners_link( org_pos );
+	org_pos.origin = org_pos.origin + ( 0, 20, -52 );
+@end
+
+@find
+player_intro_start = getent( "player_intro_start", "targetname" );
+@with
+maps\_coop_airplane::intro_partners_unlink();
+	player_intro_start = getent( "player_intro_start", "targetname" );
+@end
+
+@find
+level.player setplayerangles ( playerNode.angles );
+@with
+level.player setplayerangles ( playerNode.angles );
+	maps\_coop_airplane::place_partners();
+@end
+
+# the cabin's roll and the level's move speed for both
+@find
+level.player playerSetGroundReferenceEnt( org_view );
+@with
+maps\_coop_airplane::players_ground_ref( org_view );
+@end
+
+@find
+SetSavedDvar( "hud_gasMaskOverlay", 1 );
+	level.player playerSetGroundReferenceEnt( level.org_view_roll );
+@with
+SetSavedDvar( "hud_gasMaskOverlay", 1 );
+	maps\_coop_airplane::players_ground_ref( level.org_view_roll );
+@end
+
+@find all
+level.player SetMoveSpeedScale( level.playerSpeed );
+@with
+maps\_coop_airplane::players_speed( level.playerSpeed );
+@end
+
+@find all
+level.player SetMoveSpeedScale( .2 );
+@with
+maps\_coop_airplane::players_speed( .2 );
+@end
+
+# stealth intro: both ignored; the patrollers see either player
+@find
+level.player.ignoreme = true;
+@with
+maps\_coop_common::players_ignoreme( true );
+@end
+
+@find
+level.player.ignoreme = false;
+@with
+maps\_coop_common::players_ignoreme( false );
+@end
+
+@replace AI_patroller maps\_coop_airplane::AI_patroller
+
+# the bathroom door closes when no player is inside
+@find
+if ( !level.player istouching( bathroom_volume ) )
+@with
+if ( !maps\_coop_airplane::any_player_touching( bathroom_volume ) )
+@end
+
+# human shield: the doors open when every player stands at them; a view rig and a USP for each
+@find
+thread kill_ai();
+@with
+maps\_coop_airplane::humanshield_gate();
+	thread kill_ai();
+@end
+
+@find
+level.ePlayerview lerp_player_view_to_tag( "tag_player", fLerpTime, 1, 35, 35, 45, 45 );
+@with
+thread maps\_coop_airplane::partner_shield_views( fLerpTime );
+	level.ePlayerview lerp_player_view_to_tag( "tag_player", fLerpTime, 1, 35, 35, 45, 45 );
+@end
+
+@replace humanshield_player_weapon maps\_coop_airplane::humanshield_player_weapon
+@replace player_hearbeat maps\_coop_airplane::player_hearbeat
+
+@find
+level.playerGotHeadshot = true;
+@with
+level.playerGotHeadshot = true;
+				level.coop_shield_shooter = attacker;
+@end
+
+@replace headshot_fx maps\_coop_airplane::headshot_fx
+
+# the hull breach: the player who went out dies (the mission fails as in the game)
+@find
+level.player dodamage( level.player.health + 1000, level.player.origin );
+@with
+maps\_coop_airplane::kill_breach_jumper();
+@end
+
+# exit door: each player jumps by himself; the timer and the explosion wait for the last
+@replace freefall maps\_coop_airplane::freefall
+
+# the countdown beep on each player's PC; the timer fail and the last shell shock for every player
+@find
+level.player thread play_sound_on_entity ( "countdown_beep" );
+@with
+maps\_coop_airplane::players_local_sound( "countdown_beep" );
+@end
+
+@replace mission_failed_out_of_time maps\_coop_airplane::mission_failed_out_of_time
+
+@find
+level.player Shellshock( "nosound", 60, false );
+@with
+maps\_coop_airplane::players_shellshock( "nosound", 60 );
+@end
+
+
+# dev start "freefall" (QA): start_freefall sets human_shield_over, then AA_freefall_init threads dialogue_freefall before
+# freefall_AI_setup spawns the start's hostage, so the line ran on an undefined level.hostage (script error with developer 1,
+# QA d3 plane_jump; the game's own race, no co-op code involved): the line waits for the hostage
+@find
+level.hostage thread dialogue_execute( "airplane_ru4_donthurtme" );
+@with
+while ( !isdefined( level.hostage ) ) wait 0.05;
+	level.hostage thread dialogue_execute( "airplane_ru4_donthurtme" );
+@end

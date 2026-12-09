@@ -1,0 +1,32 @@
+# Mile High Club's jump for two (maps/_coop_airplane.gsc freefall), pair, host side (partner: plane_jump_partner.txt), start
+# "freefall": the exit door is blown, player 2 jumps first (coop_qa_air_jump1 1, then coop_qa_air_fall1 1: frames of both, player
+# 1 still in the cabin and the plane not exploded: plane_explodes 0); then player 1 jumps (coop_qa_air_jump0 1): the plane
+# explodes (plane_explodes 1).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start freefall
+coop_host airplane
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 exit_door_blown
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 plane_explodes
+waitdvar coop_f_exit_door_blown 1 60000
+wait 1000
+coopqaset coop_qa_cmd tpent 1 trig_exit_door
+logdvar coop_qa_tpent
+waitdvar coop_qa_air_jump1 1 5000
+waitdvar coop_qa_air_fall1 1 10000
+screenshotJPEG
+wait 2500
+logdvar coop_f_plane_explodes
+logdvar coop_qa_air_jump0
+coop_status
+coopqaset coop_qa_cmd tpent 0 trig_exit_door
+waitdvar coop_qa_air_jump0 1 5000
+waitdvar coop_f_plane_explodes 1 10000
+wait 500
+screenshotJPEG
+wait 3000
+quit

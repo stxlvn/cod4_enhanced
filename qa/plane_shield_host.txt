@@ -1,0 +1,39 @@
+# Mile High Club's human shield for two (maps/_coop_airplane.gsc humanshield_gate), pair, host side (partner:
+# plane_shield_partner.txt), start "vip": player 2 sent back to the intro spot, player 1 at the doors and the approach flag set:
+# the doors stay shut (coop_qa_shield_gate wait, human_shield_starting still 0 after 3 s); player 2 at the doors: they open
+# (gate open, human_shield_starting 1), each player gets the USP (coop_qa_usp0 / 1) and player 2 his own view rig beside player 1
+# (coop_qa_shield_spot1: distance, or "own"). Frames of both in the slow motion. Players are put where one walks in (tpshield:
+# inside the approach trigger, nearest the doors); QA d3's tpdoors spot had player 1 facing a wall and gave player 2 "own".
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start vip
+coop_host airplane
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 human_shield_starting
+coopqaset coop_qa_air away 1
+wait 500
+coopqaset coop_qa_air tpshield 0
+wait 300
+logdvar coop_qa_air_tp
+wait 500
+coopqaset coop_qa_cmd flagset 0 player_approach_human_shield
+waitdvar coop_qa_shield_gate wait 5000
+wait 3000
+logdvar coop_f_human_shield_starting
+coop_status
+coopqaset coop_qa_air tpshield 1
+wait 300
+logdvar coop_qa_air_tp
+waitdvar coop_qa_shield_gate open 5000
+waitdvar coop_f_human_shield_starting 1 3000
+wait 2000
+screenshotJPEG
+waitdvar coop_qa_usp1 1 5000
+logdvar coop_qa_usp0
+logdvar coop_qa_shield_spot1
+logdvar coop_qa_shield_why1
+coop_status
+wait 2000
+quit

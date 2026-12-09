@@ -1,0 +1,20 @@
+# Mile High Club's intro for two (maps/_coop_airplane.gsc), pair, host side (partner: plane_intro_partner.txt), default start:
+# player 2 looks through the same ceiling hole (coop_qa_air_intro linked: frames of both at 0.8 s), then stands beside player 1
+# (coop_qa_air_intro unlinked, coop_qa_air_start1 = his distance from player 1; coop_status at 5 s: not at the spawn 290 units
+# away). The cabin's roll is shared (frames at 12 s: both horizons tilted alike).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host airplane
+waitlevel 800
+screenshotJPEG
+waitdvar coop_qa_air_intro unlinked 15000
+logdvar coop_qa_air_start1
+logdvar coop_qa_air_trigs
+waitlevel 5000
+coop_status
+waitlevel 12000
+screenshotJPEG
+coop_status
+wait 2000
+quit
