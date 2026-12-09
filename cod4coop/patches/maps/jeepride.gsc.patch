@@ -8,3 +8,120 @@ clear_all_vehicles_but_heros_and_hind();
 clear_all_vehicles_but_heros_and_hind();
 	maps\_coop_jeepride::partner_to_bridge( bridge_startspot );
 @end
+
+# Stage 3 (plan row 20, maps/_coop_jeepride.gsc): the ride's stances and the slam zoom for both
+@find
+level.player AllowSprint( false );
+@with
+level.player AllowSprint( false );
+	maps\_coop_jeepride::partners_ride_stances();
+@end
+
+@find
+level.player PlayerLinkToDelta( ent, "tag_origin", 1, 0, 0, 0, 0 );
+@with
+level.player PlayerLinkToDelta( ent, "tag_origin", 1, 0, 0, 0, 0 );
+		thread maps\_coop_jeepride::partner_slam_zoom( ent );
+@end
+
+# the black before the bridge: the others' ride weapons go too (the fresh kit: partner_to_bridge)
+@find
+thread bridge_setupguys( intime );
+@with
+thread bridge_setupguys( intime );
+	maps\_coop_jeepride::partners_takeallweapons();
+@end
+
+# dev starts on the bridge: the others beside player 1
+@find all
+level.player setorigin( bridge_combat_player.origin );
+@with
+level.player setorigin( bridge_combat_player.origin );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+# the tanker: each player protected or killed by where he stands
+@find
+level.player enableinvulnerability();
+@with
+level.player enableinvulnerability();
+	maps\_coop_jeepride::tanker_protect_partners();
+@end
+
+@find
+MusicStop( 3.5 );
+@with
+maps\_coop_jeepride::tanker_kill_partners();
+	MusicStop( 3.5 );
+@end
+
+@find
+level.hind notify( "stop_killing_theplayer" );
+@with
+level.hind notify( "stop_killing_theplayer" );
+	maps\_coop_jeepride::partners_shellshock( "jeepride_zak", 60 );
+@end
+
+# the drag (variant A: both on player 1's rig) and the rescue's pickup rig: the others share player 1's link
+@find
+level thread notify_delay( "stop_heartbeat_sound", 18 );
+@with
+level thread notify_delay( "stop_heartbeat_sound", 18 );
+	thread maps\_coop_jeepride::drag_start( playerview );
+@end
+
+@find all
+level.player PlayerLinkToDelta( playerview, "tag_player", 1, 5, 5, 5, 5 );
+@with
+level.player PlayerLinkToDelta( playerview, "tag_player", 1, 5, 5, 5, 5 );
+	maps\_coop_jeepride::partners_share( playerview, 5 );
+@end
+
+@find
+level.player takeallweapons();
+	black_overlay thread exp_fade_overlay( 0, 3 );
+@with
+level.player takeallweapons();
+	maps\_coop_jeepride::partners_dragged_unarmed();
+	black_overlay thread exp_fade_overlay( 0, 3 );
+@end
+
+@find
+level.player allowjump( false );
+@with
+level.player allowjump( false );
+	maps\_coop_jeepride::partners_dragged_stances();
+@end
+
+@find
+level.player SetDepthOfField( 6, 148, 3100, 19999, 4.4, 1.65 );
+@with
+level.player SetDepthOfField( 6, 148, 3100, 19999, 4.4, 1.65 );
+	maps\_coop_jeepride::partners_dof( 6, 148, 3100, 19999, 4.4, 1.65 );
+@end
+
+# start_end: a pistol for each
+@find
+level.player setViewmodel( "viewhands_sas_woodland" );
+@with
+level.player setViewmodel( "viewhands_sas_woodland" );
+	maps\_coop_jeepride::pistol_partners( playerview );
+@end
+
+@replace shot_counter maps\_coop_jeepride::shot_counter
+
+# the rescue
+@find
+level.player DisableWeapons();
+@with
+level.player DisableWeapons();
+	maps\_coop_jeepride::partners_disableweapons();
+@end
+
+@find
+level.player ShellShock( "jeepride_rescue", 60 );
+@with
+level.player ShellShock( "jeepride_rescue", 60 );
+	maps\_coop_jeepride::partners_shellshock( "jeepride_rescue", 60 );
+@end
+

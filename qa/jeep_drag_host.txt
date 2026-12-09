@@ -1,0 +1,24 @@
+# Game Over's ending for two (maps/_coop_jeepride.gsc, variant A: both on player 1's drag rig), pair, host side (partner:
+# jeep_drag_partner.txt), start "bridge_zak": the tanker blows, the drag starts (coop_qa_jeepdrag start), player 2 shares player
+# 1's rig (coop_jeep1 rig5: frames of both, the same view), at start_end a pistol for each (coop_qa_jeeppistol1 1: frames), the
+# enemy's scripted shots pick a player (coop_qa_jeepshot: the @replace of a function pointer works).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start bridge_zak
+coop_host jeepride
+waitlevel 3000
+god
+waitdvar coop_qa_jeepdrag start 120000
+waitdvar coop_jeep1 rig5 5000
+wait 4000
+screenshotJPEG
+coop_status
+waitdvar coop_qa_jeeppistol1 1 200000
+wait 1500
+screenshotJPEG
+wait 6000
+logdvar coop_qa_jeepshot
+coop_status
+wait 2000
+quit

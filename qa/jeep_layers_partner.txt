@@ -1,0 +1,19 @@
+# Game Over's bridge fight for two, partner side (see jeep_layers_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start bridge_combat
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+wait 2000
+screenshotJPEG
+waitdvar coop_qa_jeepfall1 1 60000
+wait 1000
+screenshotJPEG
+wait 8000
+quit

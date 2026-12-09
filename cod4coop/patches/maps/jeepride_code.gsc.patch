@@ -29,3 +29,20 @@ level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", level.pla
 level.player playerlinktodelta( level.playerlinkmodel, "polySurface1", level.playerlinkinfluence );
 		maps\_coop_jeepride::partner_link( level.playerlinkinfluence, true );
 @end
+
+# Stage 3 (plan row 20, maps/_coop_jeepride.gsc): the RPG for the Hind (either player's pickup and shot), the crash's shock,
+# the bridge's fall trigger, layers of death, falling pieces and the Hind's bombing for each player
+@replace rpg_spot maps\_coop_jeepride::rpg_spot
+@replace bridge_fall maps\_coop_jeepride::bridge_fall
+@replace layer_of_death maps\_coop_jeepride::layer_of_death
+@replace set_layer_of_death maps\_coop_jeepride::set_layer_of_death
+@replace enable_move_killer maps\_coop_jeepride::enable_move_killer
+@replace hind_bombplayer maps\_coop_jeepride::hind_bombplayer
+
+@find
+level.player ShellShock( "jeepride_bridgebang", 15 );
+@with
+level.player ShellShock( "jeepride_bridgebang", 15 );
+	thread maps\_coop_jeepride::partners_crash_shock();
+@end
+

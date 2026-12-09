@@ -1,0 +1,28 @@
+# Game Over's bridge fight for two (maps/_coop_jeepride.gsc layer_of_death, bridge_fall), pair, host side (partner:
+# jeep_layers_partner.txt), start "bridge_combat": both on the bridge (coop_status), player 2 put inside layer of death 4 (the
+# enemy's zone): his layer (coop_qa_jeeplayer1 4) and its timed kill are his (coop_qa_jeeplayerkill1 1), player 1's layer is not
+# 4; then player 2 put in the fall trigger: the fall is his (coop_qa_jeepfall1 1, coop_qa_jeepfall0 empty). Both have god mode
+# (the kills are logged, not suffered).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start bridge_combat
+coop_host jeepride
+waitlevel 3000
+god
+wait 2000
+coop_status
+screenshotJPEG
+coopqaset coop_qa_jeep tptrig 1 layer_of_death4
+logdvar coop_qa_jeeptp
+waitdvar coop_qa_jeeplayer1 4 5000
+waitdvar coop_qa_jeeplayerkill1 1 8000
+logdvar coop_qa_jeeplayer0
+logdvar coop_qa_jeeplayerkill0
+coopqaset coop_qa_jeep tptrig 1 falltrigger
+waitdvar coop_qa_jeepfall1 1 8000
+wait 2500
+logdvar coop_qa_jeepfall0
+coop_status
+wait 2000
+quit

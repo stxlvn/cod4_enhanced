@@ -1,0 +1,23 @@
+# Game Over's RPG for the Hind for two, partner side (see jeep_rpg_host.txt): a frame of the second RPG, then fires the RPG.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start first_hind
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_jeeprpg_spawned 1 150000
+wait 500
+screenshotJPEG
+waitdvar coop_qa_jeepstep fire 30000
++attack
+wait 300
+-attack
+wait 4000
+screenshotJPEG
+wait 8000
+quit

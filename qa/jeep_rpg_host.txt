@@ -1,0 +1,28 @@
+# Game Over's RPG for the Hind for two (maps/_coop_jeepride.gsc rpg_spot), pair, host side (partner: jeep_rpg_partner.txt),
+# start "first_hind": the RPG and a second one beside it appear (coop_qa_jeeprpg_spawned 1: frames of both seats), player 2
+# takes one (coop_qa_jeeprpg_taken 1) and fires it (coop_qa_jeeprpg_shot 1: the Hind's lock ends for player 2's shot).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start first_hind
+coop_host jeepride
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 rpg_taken
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 rpg_shot
+waitdvar coop_qa_jeeprpg_spawned 1 120000
+wait 500
+screenshotJPEG
+wait 1500
+coopqaset coop_qa_cmd give 1 rpg
+waitdvar coop_qa_jeeprpg_taken 1 10000
+waitdvar coop_f_rpg_taken 1 5000
+wait 2500
+coopqaset coop_qa_jeepstep fire
+waitdvar coop_qa_jeeprpg_shot 1 15000
+waitdvar coop_f_rpg_shot 1 5000
+logdvar coop_qa_jeepstances
+coop_status
+wait 2000
+quit

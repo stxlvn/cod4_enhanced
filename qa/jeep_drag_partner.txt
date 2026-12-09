@@ -1,0 +1,20 @@
+# Game Over's ending for two, partner side (see jeep_drag_host.txt): frames at the drag and at the pistol.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start bridge_zak
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_jeep1 rig5 150000
+wait 4000
+screenshotJPEG
+waitdvar coop_qa_jeeppistol1 1 230000
+wait 1500
+screenshotJPEG
+wait 12000
+quit
