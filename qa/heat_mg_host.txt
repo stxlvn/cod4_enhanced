@@ -3,10 +3,13 @@
 #    "ridgeline"; god mode keeps him alive), not player 1 at the start (coop_qa_heatkill0 empty, logged).
 # 2. Player 2 is put on the minigun (the turret's useby); his fire spins it up and heats it (coop_qa_mg "<gunner>
 #    <momentum %> <heat %> <spinning>"); frames of both PCs while he fires: the heat gauge on his screen only.
-# 3. He leaves it and stays in the gunner's place; player 1 comes up beside him in the helicopter's cabin (coop_qa_mgnear) and
-#    takes the gun: refused while player 2 stands there (coop_qa_mgrefused0 "1", the hint on player 1's screen in the frame),
-#    player 1 back where he took it, player 2 not moved (coop_status before and after).
-# 4. Player 2 steps aside; player 1 takes the gun (coop_qa_mggunner 0, coop_qa_mgrefused0 still "1"); his fire spins it.
+#    Meanwhile player 1 comes up behind him in the helicopter's cabin (coop_qa_mgnear) and presses Use: the gun stays player
+#    2's (coop_qa_mggunner 1), player 1 is told (coop_qa_mgbusy0 "1", the hint in his frame), he stays where he was.
+# 3. Player 2 leaves the gun and stays in the gunner's place; player 1 comes up beside him and presses Use: refused while
+#    player 2 stands there (coop_qa_mgrefused0 "1", the hint in his frame), player 1 back where he pressed it, player 2 not
+#    moved (coop_status before and after).
+# 4. Player 2 steps out of the helicopter; player 1 presses Use and takes the gun (coop_qa_mggunner 0, coop_qa_mgrefused0
+#    still "1"); his fire spins it. Every mount of player 1 is a real Use press.
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1
@@ -26,8 +29,17 @@ waitdvar coop_qa_mggunner 1 15000
 wait 3000
 logdvar coop_qa_mg
 waitdvar coop_qa_mgspin 1 12000
-wait 4500
+coopqaset coop_qa_heat mgnear 0
+wait 1000
+logdvar coop_qa_mgnear
++activate
+wait 200
+-activate
+wait 800
+logdvar coop_qa_mgbusy0
+logdvar coop_qa_mggunner
 screenshotJPEG
+coop_status
 logdvar coop_qa_mg
 waitdvar coop_qa_mggunner -1 30000
 logdvar coop_qa_mg
@@ -35,7 +47,9 @@ coopqaset coop_qa_heat mgnear 0
 wait 1500
 logdvar coop_qa_mgnear
 coop_status
-coopqaset coop_qa_heat mguse 0
++activate
+wait 200
+-activate
 waitdvar coop_qa_mgrefused0 1 10000
 wait 500
 screenshotJPEG
@@ -44,7 +58,9 @@ logdvar coop_qa_mggunner
 wait 3000
 coopqaset coop_qa_cmd tp 1 -720 520 470 210
 wait 1500
-coopqaset coop_qa_heat mguse 0
++activate
+wait 200
+-activate
 waitdvar coop_qa_mggunner 0 10000
 wait 1000
 logdvar coop_qa_mgrefused0

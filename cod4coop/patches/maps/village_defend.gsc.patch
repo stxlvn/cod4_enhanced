@@ -16,6 +16,7 @@ maps\_load::main();
 @with
 maps\_load::main();
 	level thread maps\_coop_village_defend::qa_heat();
+	level thread maps\_coop_village_defend::minigun_busy_watch();
 @end
 
 # the church tower's blast kills whoever is inside it (the game: player 1 if he was)

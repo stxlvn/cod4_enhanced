@@ -8,7 +8,9 @@
 //   breach (nAttacker == level.player, which the code rule for "attacker" does not catch) count either player;
 // - the minigun: whoever sits at it spins it up, heats it and feels its rumble (the game read level.player's buttons: player 2
 //   at the gun had it never spin, or spin and heat on player 1's trigger); the heat gauge shows on the gunner's screen only;
-//   "the player uses the minigun" is either player; a player is refused the gun while his partner stands in the gunner's place;
+//   "the player uses the minigun" is either player; one gunner: a player pressing Use at the gun his partner sits at is told
+//   so (the engine refuses him silently), and one who takes it while his partner still stands in the gunner's place is taken
+//   off it again;
 // - the four detonators in the tavern: whoever takes one holds it, fires it, or drops it by leaving the window or switching
 //   weapons; two players can hold two detonators at once (the game's "disarm" was level-wide and would have dropped both);
 //   the killzone markers show while any player is at a window;
@@ -166,6 +168,39 @@ minigun_seat_check( u, turret )
 			n = u getentitynumber();
 			setdvar( "coop_qa_mgrefused" + n, getdvarint( "coop_qa_mgrefused" + n ) + 1 ); // (QA)
 			return;
+		}
+	}
+}
+
+// (level thread, all session) one gunner: a player who presses Use at the minigun while his partner sits at it is told so. The
+// engine already refuses him (a turret in use is not usable: KisakCOD turret.cpp G_IsTurretUsable, no use hint either), which
+// showed nothing. "At the gun": within 96 units of it, behind its front, where a gunner's partner stands in the cabin.
+minigun_busy_watch()
+{
+	mg = getent( "minigun", "targetname" );
+	if ( !isdefined( mg ) )
+		return;
+	for ( ;; )
+	{
+		wait( 0.05 );
+		if ( !isdefined( level.players ) )
+			continue;
+		u = mg getturretowner();
+		fwd = anglestoforward( ( 0, mg.angles[ 1 ], 0 ) );
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			p = level.players[ i ];
+			pressed = p usebuttonpressed();
+			was = isdefined( p.coop_mg_usedown ) && p.coop_mg_usedown;
+			p.coop_mg_usedown = pressed;
+			if ( !pressed || was || !isdefined( u ) || !isplayer( u ) || u == p || !isalive( p ) )
+				continue;
+			d = mg.origin - p.origin;
+			if ( d[ 0 ] * d[ 0 ] + d[ 1 ] * d[ 1 ] > 96 * 96 || abs( d[ 2 ] ) > 64 || d[ 0 ] * fwd[ 0 ] + d[ 1 ] * fwd[ 1 ] < 0 )
+				continue;
+			p thread maps\_coop_common::hint_for( &"COOP_HINT_MG_TAKEN", 2 );
+			n = p getentitynumber();
+			setdvar( "coop_qa_mgbusy" + n, getdvarint( "coop_qa_mgbusy" + n ) + 1 ); // (QA)
 		}
 	}
 }
@@ -640,6 +675,8 @@ qa_heat()
 	setdvar( "coop_qa_mgrefused0", "0" );
 	setdvar( "coop_qa_mgrefused1", "0" );
 	setdvar( "coop_qa_mgnear", "" );
+	setdvar( "coop_qa_mgbusy0", "0" );
+	setdvar( "coop_qa_mgbusy1", "0" );
 	setdvar( "coop_qa_clacker0", "" );
 	setdvar( "coop_qa_clacker1", "" );
 	setdvar( "coop_qa_clackers", "" );
