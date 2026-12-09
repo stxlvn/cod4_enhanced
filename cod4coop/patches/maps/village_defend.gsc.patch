@@ -7,3 +7,156 @@ trigger.radius = 27.731134;
 trigger.radius = 27.731134;
 	if ( isdefined( level.players ) && level.players.size > 1 ) { maps\_coop_board::heat_rescue( trigger ); return; }
 @end
+
+# ---- Heat for two (maps/_coop_village_defend.gsc; plan: stage 3, row 15) ----
+
+# (QA steps, idle unless a test sets coop_qa_heat)
+@find
+maps\_load::main();
+@with
+maps\_load::main();
+	level thread maps\_coop_village_defend::qa_heat();
+@end
+
+# the church tower's blast kills whoever is inside it (the game: player 1 if he was)
+@find
+if( level.player isTouching( deathVolume ) )
+			level.player doDamage( level.player.health + 10000, level.player.origin );
+@with
+maps\_coop_village_defend::players_in_volume_die( deathVolume );
+@end
+
+# the vantage point on the ridgeline: either player; Price waits there when either player follows him
+@find
+thread intro_ridgeline_check( level.player, "player_southern_start" );
+@with
+thread maps\_coop_village_defend::ridgeline_check_players( "player_southern_start" );
+@end
+
+@find
+dist = length( level.player.origin - level.price.origin );
+@with
+dist = maps\_coop_village_defend::nearest_player_dist( level.price.origin );
+@end
+
+# kills that count for the southern hill and the minigun breach: either player's (the code rule matches "attacker" only)
+@find all
+nAttacker == level.player
+@with
+isplayer( nAttacker )
+@end
+
+# the mortars land away from every player; the ridgeline under fire kills whoever stays in it
+@find
+dist = distance(level.player.origin, hit.origin);
+@with
+dist = maps\_coop_village_defend::nearest_player_dist( hit.origin );
+@end
+
+@replace southern_hill_mortars_killplayer maps\_coop_village_defend::southern_hill_mortars_killplayer
+
+# the minigun: "the player uses it" is either player
+@find
+if( (isdefined(minigunUser) && level.player == minigunUser) )
+@with
+if( (isdefined(minigunUser) && isplayer(minigunUser)) )
+@end
+
+@find
+return level.player == minigunUser;
+@with
+return isplayer( minigunUser );
+@end
+
+# the tavern's detonators: whoever takes one holds it, fires it or drops it; two can be held at once
+@replace clacker_standby maps\_coop_village_defend::clacker_standby
+@replace clacker_markers maps\_coop_village_defend::clacker_markers
+@replace clacker_enable maps\_coop_village_defend::clacker_enable
+@replace clacker_drop maps\_coop_village_defend::clacker_drop
+@replace clacker_notouch maps\_coop_village_defend::clacker_notouch
+@replace clacker_disable maps\_coop_village_defend::clacker_disable
+@replace clacker_fire maps\_coop_village_defend::clacker_fire
+
+# enemies after "the player": the nearest one (helicopter drops, tavern flanks, the friendlies on the way back too)
+@find all
+if( level.player isTouching( playerHeliDetector ) )
+		{
+			self setgoalnode( heliDefaultNode );
+		}
+		else
+		{
+			self setgoalpos( level.player.origin );
+		}
+@with
+maps\_coop_village_defend::hunt_goal( playerHeliDetector, heliDefaultNode );
+@end
+
+@find
+distToPlayer = distance( level.player.origin, self.origin );
+@with
+distToPlayer = maps\_coop_village_defend::nearest_player_dist( self.origin );
+@end
+
+@find
+if( level.player isTouching( detectionVolume ) )
+@with
+if( maps\_coop_village_defend::any_player_touching( detectionVolume ) )
+@end
+
+@find all
+if( !level.player isTouching ( detectionVolume ) )
+@with
+if( !maps\_coop_village_defend::any_player_touching( detectionVolume ) )
+@end
+
+@find
+dist = length( level.player.origin - smokeEnt.origin );
+@with
+dist = maps\_coop_village_defend::nearest_player_dist( smokeEnt.origin );
+@end
+
+# flashbangs instead of frags while any player is indoors
+@find
+if( level.player isTouching( detectors[ i ] ) )
+@with
+if( maps\_coop_village_defend::any_player_touching( detectors[ i ] ) )
+@end
+
+# a tank's main gun on the player who walked into its killzone
+@find
+killzoneTrig waittill ( "trigger" );
+		self setTurretTargetVec( level.player.origin + ( 0, 0, 72 ) );
+@with
+killzoneTrig waittill ( "trigger", coop_who );
+		self setTurretTargetVec( maps\_coop_village_defend::tank_target_origin( coop_who ) + ( 0, 0, 72 ) );
+@end
+
+# air support for either player, one call at a time, the calls left shared (the give runs from IW3SP-MOD's copy of
+# airstrike_command, patched the same in scripts/village_defend/hint.gsc.patch; this one keeps a build without the override right)
+@find
+level.player giveWeapon( "airstrike_support" );
+	level.player SetActionSlot( 2, "weapon" , "airstrike_support" );
+@with
+maps\_coop_village_defend::air_give_all();
+@end
+
+@replace airstrike_support maps\_coop_village_defend::airstrike_support
+@replace airstrike_support_paint_target maps\_coop_village_defend::airstrike_support_paint_target
+
+@find
+direction = level.player getPlayerAngles();
+@with
+direction = maps\_coop_village_defend::air_caller_angles();
+@end
+
+@find
+eye = level.player getEye();
+@with
+eye = maps\_coop_village_defend::air_caller_eye();
+@end
+
+@find
+vec =  coord - level.player.origin;
+@with
+vec =  coord - maps\_coop_village_defend::air_caller_origin();
+@end

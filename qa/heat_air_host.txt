@@ -1,0 +1,46 @@
+# Heat's air support for two (maps/_coop_village_defend.gsc), pair, host side (partner: heat_air_partner.txt), village_defend
+# start "javelin" with airstrikes_ready set (the final_battle start spawns over 32 AI while loading: "too many actors").
+# Both get the designator (coop_qa_airammo). Player 2 takes it in hand (the caller), player 1 then too: he is switched back
+# and told (coop_qa_airbusy0 1, frame). Player 2 calls the strike with his fire (coop_qa_aircalledby 1); every designator
+# has one call less (airammo). Then player 1 calls one (coop_qa_aircalledby 0).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start javelin
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 airstrikes_ready
+wait 25000
+logdvar coop_qa_airgive
+coopqaset coop_qa_heat airammo 0
+wait 300
+logdvar coop_qa_airammo
+coopqaset coop_qa_cmd switch 1 airstrike_support
+waitdvar coop_qa_aircaller 1 15000
+wait 500
+coopqaset coop_qa_cmd switch 0 airstrike_support
+waitdvar coop_qa_airbusy0 1 10000
+wait 800
+screenshotJPEG
+coopqaset coop_qa_heatstep p2fire
+waitdvar coop_qa_aircalledby 1 15000
+wait 3000
+coopqaset coop_qa_heat airammo 0
+wait 300
+logdvar coop_qa_airammo
+coopqaset coop_qa_cmd switch 0 airstrike_support
+waitdvar coop_qa_aircaller 0 10000
+wait 1500
++attack
+wait 300
+-attack
+waitdvar coop_qa_aircalledby 0 10000
+wait 3000
+coopqaset coop_qa_heat airammo 0
+wait 300
+logdvar coop_qa_airammo
+wait 8000
+coop_status
+wait 2000
+quit

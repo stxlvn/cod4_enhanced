@@ -1,0 +1,11 @@
+# Co-op patches of IW3SP-MOD's scripts/village_defend/hint.gsc (applied in a session only; format: cod4coop/patches/README.md).
+# IW3SP-MOD replaces the game's airstrike_command with this copy (ReplaceFunc), so the same change in
+# maps/village_defend.gsc.patch never ran (QA d3/d4: player 2 had no designator).
+
+# air support for either player, one call at a time, the calls left shared
+@find
+level.player giveWeapon( "airstrike_support" );
+	level.player SetActionSlot( 2, "weapon" , "airstrike_support" );
+@with
+maps\_coop_village_defend::air_give_all();
+@end

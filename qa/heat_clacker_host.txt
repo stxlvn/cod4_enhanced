@@ -1,0 +1,35 @@
+# Heat's detonators for two (maps/_coop_village_defend.gsc), pair, host side (partner: heat_clacker_partner.txt),
+# village_defend start "clackers".
+# 1. Player 2 takes the first detonator (in its window, as its use trigger would give it) and fires it with his own attack:
+#    coop_qa_clacker1 took -> fired, coop_qa_clackers 3.
+# 2. Both hold one at once (player 1 the second, player 2 the third); player 1 walks out of his window (moved 200 units
+#    away): his is dropped (coop_qa_clacker0 dropped); player 2's stays armed and fires (the game's level-wide disarm would
+#    have dropped it too): coop_qa_clacker1 fired, coop_qa_clackers 2.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start clackers
+coop_host village_defend
+waitlevel 3000
+god
+waitlevel 10000
+coopqaset coop_qa_heat clacker 1 0
+waitdvar coop_qa_clacker1 took 10000
+waitdvar coop_qa_clacker1 fired 15000
+waitdvar coop_qa_clackers 3 5000
+wait 2000
+coopqaset coop_qa_heat clacker 0 1
+waitdvar coop_qa_clacker0 took 10000
+coopqaset coop_qa_heat clacker 1 2
+waitdvar coop_qa_clacker1 took 10000
+wait 2500
+screenshotJPEG
+coopqaset coop_qa_cmd tpnear 0 1 200 0
+waitdvar coop_qa_clacker0 dropped 10000
+coopqaset coop_qa_heatstep p2fire2
+waitdvar coop_qa_clacker1 fired 15000
+waitdvar coop_qa_clackers 2 5000
+wait 1000
+coop_status
+wait 3000
+quit

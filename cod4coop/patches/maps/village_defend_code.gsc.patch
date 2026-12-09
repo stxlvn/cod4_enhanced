@@ -7,3 +7,38 @@ flag_wait( "all_real_friendlies_on_board" );
 flag_wait( "all_real_friendlies_on_board" );
 		if ( isdefined( level.players ) && level.players.size > 1 ) maps\_coop_board::heat_wait_all_boarded();
 @end
+
+# ---- Heat's minigun for two (maps/_coop_village_defend.gsc; plan: stage 3, row 15) ----
+# whoever sits at it spins it up and heats it with his own buttons and feels its rumble (the game read level.player's);
+# its heat gauge shows on his screen only. minigun_used's part runs from IW3SP-MOD's copy (ReplaceFunc), patched the same in
+# scripts/village_defend/minigun.gsc.patch; this one keeps a build without the override right
+@find
+level.normframes++;
+@with
+level.normframes++;
+		level.coop_mg_user = maps\_coop_village_defend::minigun_user( self );
+@end
+
+@find all
+level.player adsbuttonpressed()
+@with
+level.coop_mg_user adsbuttonpressed()
+@end
+
+@find all
+level.player attackbuttonpressed()
+@with
+level.coop_mg_user attackbuttonpressed()
+@end
+
+@find
+self.rumble_ent.origin = level.player geteye()+ (0,0,fardist - ( between * self.momentum ));
+@with
+self.rumble_ent.origin = maps\_coop_village_defend::minigun_eye( self ) + (0,0,fardist - ( between * self.momentum ));
+@end
+
+@find all
+= newhudelem();
+@with
+= maps\_coop_village_defend::minigun_hud_elem();
+@end

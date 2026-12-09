@@ -1,0 +1,43 @@
+# Heat for two (maps/_coop_village_defend.gsc), pair, host side (partner: heat_mg_partner.txt), village_defend start "minigun".
+# 1. Player 2 stands on the ridgeline under mortar fire: after the game's 28.5 s the mortars hit him (coop_qa_heatkill1
+#    "ridgeline"; god mode keeps him alive), not player 1 at the start (coop_qa_heatkill0 empty, logged).
+# 2. Player 2 is put on the minigun (the turret's useby); his fire spins it up and heats it (coop_qa_mg "<gunner>
+#    <momentum %> <heat %> <spinning>"); frames of both PCs while he fires: the heat gauge on his screen only.
+# 3. He leaves it, player 1 mounts it: his own fire spins it (the game's case).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start minigun
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_heat mgwatch 0
+wait 500
+coopqaset coop_qa_cmd tpent 1 ridgeline_dangerarea
+waitdvar coop_qa_heatkill1 ridgeline 60000
+logdvar coop_qa_heatkill0
+coopqaset coop_qa_heat mg 1
+wait 1000
+coopqaset coop_qa_heatstep atgun
+waitdvar coop_qa_mggunner 1 15000
+wait 3000
+logdvar coop_qa_mg
+waitdvar coop_qa_mgspin 1 12000
+wait 4500
+screenshotJPEG
+logdvar coop_qa_mg
+waitdvar coop_qa_mggunner -1 30000
+logdvar coop_qa_mg
+coopqaset coop_qa_heat mg 0
+waitdvar coop_qa_mggunner 0 10000
+wait 500
++attack
+waitdvar coop_qa_mgspin 1 10000
+wait 4000
+screenshotJPEG
+logdvar coop_qa_mg
+-attack
+wait 1000
+coop_status
+wait 3000
+quit

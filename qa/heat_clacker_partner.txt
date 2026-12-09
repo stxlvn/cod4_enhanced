@@ -1,0 +1,25 @@
+# Heat's detonators for two, partner side (see heat_clacker_host.txt): fires the detonator he holds, twice.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start clackers
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_clacker1 took 60000
+wait 2500
+screenshotJPEG
++attack
+wait 300
+-attack
+waitdvar coop_qa_heatstep p2fire2 90000
+wait 500
++attack
+wait 300
+-attack
+wait 15000
+quit

@@ -1,0 +1,25 @@
+# Heat for two, partner side (see heat_mg_host.txt): on the minigun (put there by the test), fires 8 s (frame at 6 s), leaves it.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start minigun
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_heatstep atgun 120000
+wait 1500
++attack
+wait 6000
+screenshotJPEG
+wait 2000
+-attack
+wait 2000
++activate
+wait 400
+-activate
+wait 30000
+quit

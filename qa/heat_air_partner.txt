@@ -1,0 +1,21 @@
+# Heat's air support for two, partner side (see heat_air_host.txt): calls the strike with his fire.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start javelin
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_heatstep p2fire 120000
+wait 1500
++attack
+wait 300
+-attack
+wait 3000
+screenshotJPEG
+wait 30000
+quit

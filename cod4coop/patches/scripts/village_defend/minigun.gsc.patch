@@ -1,0 +1,24 @@
+# Co-op patches of IW3SP-MOD's scripts/village_defend/minigun.gsc (applied in a session only; format: cod4coop/patches/README.md).
+# IW3SP-MOD replaces the game's minigun_used with this copy (ReplaceFunc, at the level's start, after the co-op @replace lines
+# are registered), so the same change in maps/village_defend_code.gsc.patch never ran (QA d4: player 2's fire did not spin it).
+
+# Heat's minigun for two (maps/_coop_village_defend.gsc; plan: stage 3, row 15): whoever sits at it spins it up and heats it with
+# his own buttons (the game read level.player's)
+@find
+level.normframes++;
+@with
+level.normframes++;
+		level.coop_mg_user = maps\_coop_village_defend::minigun_user( self );
+@end
+
+@find all
+level.player adsbuttonpressed()
+@with
+level.coop_mg_user adsbuttonpressed()
+@end
+
+@find all
+level.player attackbuttonpressed()
+@with
+level.coop_mg_user attackbuttonpressed()
+@end
