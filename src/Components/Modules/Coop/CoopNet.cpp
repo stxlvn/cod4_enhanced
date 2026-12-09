@@ -4,6 +4,7 @@
 #include "CoopLobby.hpp"
 #include "CoopScripts.hpp"
 #include "CoopPing.hpp"
+#include "CoopChat.hpp"
 
 #include <unordered_set>
 
@@ -2123,6 +2124,14 @@ namespace Components
 				Coop::Log("net: the other PC:%s", rest.c_str());
 				return;
 			}
+			if (cmd == "coopChat")
+			{
+				std::string rest;
+				std::getline(in, rest);
+				if (rest.size() < 1200)
+					CoopChat::OnPacket(rest);
+				return;
+			}
 			if (cmd == "coopNick")
 			{
 				std::string rest;
@@ -2759,6 +2768,12 @@ namespace Components
 		return s;
 	}
 
+	void CoopNet::SendChat(const std::string& payload)
+	{
+		if (havePeer)
+			SendOOB("coopChat " + payload);
+	}
+
 	std::string CoopNet::TextForGame(const std::string& utf8)
 	{
 		return Utf8ToGame(utf8);
@@ -2804,6 +2819,7 @@ namespace Components
 		DrawNameTags();
 		DrawDowned();
 		CoopPing::Draw();
+		CoopChat::Draw();
 		if (!Active() || !localBriefDone || !LevelRunning())
 			return;
 		if (lastTickTime && GetTickCount64() - lastTickTime < 500)

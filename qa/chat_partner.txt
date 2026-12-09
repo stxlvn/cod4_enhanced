@@ -1,0 +1,23 @@
+# The co-op text chat, pair, partner side (see chat_host.txt): shows the host's line, answers "hello".
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_chatlog 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_chat_n 1 60000
+logdvar coop_chat_last
+wait 300
+screenshotJPEG
+coop_chat
+wait 300
+coop_chat_qa_post hello
+waitdvar coop_chat_n 2 5000
+logdvar coop_chat_last
+wait 6000
+quit

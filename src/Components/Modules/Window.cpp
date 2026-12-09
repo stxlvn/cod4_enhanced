@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopChat.hpp"
 
 IMGUI_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -157,6 +158,10 @@ namespace Components
 		auto menu_open = false;
 
 		static const bool IsWineEnvironment = Utils::IsWineEnvironment();
+
+		// the co-op chat's open line takes the keys first (CoopChat.cpp)
+		if (CoopChat::WindowMessage(hWnd, Msg, wParam, lParam))
+			return 0;
 
 		// Apply dark titlebar to the game window
 		if (!IsWineEnvironment && Msg == WM_CREATE)

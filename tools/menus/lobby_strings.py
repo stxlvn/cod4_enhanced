@@ -136,6 +136,8 @@ S = [
     ("T_PING_W_WATCH", "Watching", "Смотрю сюда"),
     ("T_PING_W_COVER", "Covering", "Прикрываю"),
     ("T_PING_W_HINT", "Let go to mark; in the middle: cancel", "Отпустите, чтобы поставить метку; в центре: отмена"),
+    # the co-op chat (CoopChat.cpp): the open line's prompt
+    ("T_CHAT_PROMPT", "Say:", "Сказать:"),
 ]
 
 

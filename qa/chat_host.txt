@@ -1,0 +1,39 @@
+# The co-op text chat (CoopChat.cpp), pair, host side (partner: chat_partner.txt), bog_a from its start. The host opens the line
+# (coop_chat, the T key's command), puts Russian text in (coop_chat_qa_type: letters this PC's layout may not have), then types
+# "ok" and Enter through the game window's own messages (coop_chat_qa_post: WM_CHAR, WM_KEYDOWN); the partner shows the line and
+# answers the same way. Checks: coop_chat_n on both PCs (own lines count too), coop_chat_last the text sent (coop_qa_chatlog 1),
+# the line closed after Enter, frames of the open line and of the lines; hash bad 0.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_chatlog 1
+coop_host bog_a
+waitlevel 3000
+god
+notarget
+wait 500
+coop_chat
+wait 300
+coop_chat_qa_type Привет, напарник!
+wait 300
+screenshotJPEG
+coop_chat_qa_post ok
+waitdvar coop_chat_n 1 5000
+logdvar coop_chat_last
+wait 300
+screenshotJPEG
+# the partner's answer
+waitdvar coop_chat_n 2 30000
+logdvar coop_chat_last
+wait 300
+screenshotJPEG
+# an empty line sends nothing
+coop_chat
+wait 300
+coop_chat_qa_post
+wait 1000
+logdvar coop_chat_n
+wait 500
+coop_status
+wait 3000
+quit

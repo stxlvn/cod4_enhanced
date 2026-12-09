@@ -30,6 +30,7 @@ namespace Components
 		// any UTF-8 text in the game's code page (for menus and HUD text); whether the game runs in Russian
 		static std::string TextForGame(const std::string& utf8);
 		static bool GameRussian();
+		static void SendChat(const std::string& payload); // "coopChat <payload>" to the other PC (CoopChat)
 		// a nickname as the session accepts it (printable, length limited); empty if nothing is left
 		static std::string CleanNick(const std::string& utf8);
 		// a lockstep session drives the running level
