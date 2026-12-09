@@ -1,0 +1,16 @@
+# Windows Firewall, the automatic way (CoopFirewall.cpp), one copy: this PC starts hosting a lobby (coop_lobby host), the check
+# runs by itself (it only reads the firewall's rules) and, where the test copy's exe has no rule for every network (this PC:
+# coop_firewall_state 3), the popup comes up over the lobby ("firewall: asked to fix it" in coop.log); No is not pressed by a
+# click here: the popup is closed, the lobby left. Where the firewall lets the exe in (state 2) no popup is the right result.
+set coop_qa_firewall 1
+wait 3000
+coop_lobby host
+wait 15000
+logdvar coop_firewall_state
+wait 1500
+screenshotJPEG
+closemenu coop_firewall
+wait 300
+coop_lobby leave
+wait 1000
+quit

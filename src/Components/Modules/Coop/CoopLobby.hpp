@@ -18,5 +18,6 @@ namespace Components
 		static void OnSessionSetup();
 		// a text of the co-op table (CoopLobbyStrings.inc) in this game's language and code page; the key itself when unknown
 		static std::string Tr(const char* key);
+		static bool Hosting(); // this PC holds a lobby as host (CoopFirewall)
 	};
 }

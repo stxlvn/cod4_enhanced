@@ -26,6 +26,12 @@ S = [
     ("COOP_MENU_PLAYERS", "Players", "Игроки"),
     ("COOP_MENU_DIFFICULTY", "Difficulty:", "Сложность:"),
     ("COOP_MENU_OK", "OK", "ОК"),
+    ("COOP_MENU_YES", "Yes", "Да"),
+    ("COOP_MENU_NO", "No", "Нет"),
+    # the host's Windows Firewall popup (CoopFirewall.cpp, coop_firewall)
+    ("COOP_FIREWALL_TITLE", "Windows Firewall", "Брандмауэр Windows"),
+    ("COOP_FIREWALL_TEXT1", "The other player cannot get in.", "Второй игрок не сможет войти."),
+    ("COOP_FIREWALL_TEXT2", "Allow access?", "Разрешить доступ?"),
     # the host's saves: each playthrough (its own saves, the partners who played it), MW2 Enhanced's "Pick a save"
     ("COOP_MENU_PICK_SAVE", "Pick a save...", "Выбрать сохранение..."),
     ("COOP_MENU_SAVES", "Saves", "Сохранения"),

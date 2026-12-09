@@ -14,4 +14,5 @@ for d in ${COD4COOP_DIRS:-/d/coop-test/cod4-a /d/coop-test/cod4-b}; do
 	rm -rf "$d/cod4coop/ui_raw"
 	mkdir -p "$d/cod4coop" && rm -rf "$d/cod4coop/patches"
 	cp -r "$REPO/cod4coop/scripts" "$REPO/cod4coop/fonts" "$REPO/cod4coop/ui_raw" "$REPO/cod4coop/patches" "$d/cod4coop/" && echo "scripts, patches, fonts and menus to $d"
+	cp "$REPO/cod4coop/cod4coop-firewall.ps1" "$d/cod4coop/" && echo "firewall script to $d"
 done

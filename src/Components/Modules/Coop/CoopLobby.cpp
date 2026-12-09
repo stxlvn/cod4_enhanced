@@ -1681,6 +1681,11 @@ namespace Components
 		return T(key);
 	}
 
+	bool CoopLobby::Hosting()
+	{
+		return mode == Mode::Host;
+	}
+
 	void CoopLobby::RegisterStrings()
 	{
 		for (const Text& t : TEXTS)

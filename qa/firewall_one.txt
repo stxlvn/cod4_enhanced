@@ -1,0 +1,14 @@
+# Windows Firewall (CoopFirewall.cpp), one copy, main menu. QA runs skip the automatic check and popup, so: the check by hand
+# (cod4coop-firewall.ps1 -Check only reads the firewall's rules; -Apply changes them and never runs in a test), its result in
+# coop.log and coop_firewall_state (2 the game may receive UDP, 3 blocked or no rule for every network, 4 not read); the popup
+# opened by hand for a frame, then closed.
+wait 3000
+coop_firewall_check
+wait 20000
+logdvar coop_firewall_state
+openmenu coop_firewall
+wait 1000
+screenshotJPEG
+closemenu coop_firewall
+wait 500
+quit
