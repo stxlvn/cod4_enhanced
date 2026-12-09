@@ -1,0 +1,21 @@
+# War Room's blast door, partner side (see warroom_door_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start launchtubes
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_f_10sec_till_blastoff 1 60000
+wait 6800
+screenshotJPEG
+waitdvar coop_f_blast_door_player_clip_on 1 120000
+wait 2500
+screenshotJPEG
+coop_status
+wait 6000
+quit

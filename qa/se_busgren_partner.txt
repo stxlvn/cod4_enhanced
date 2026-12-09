@@ -1,0 +1,18 @@
+# Sniper escape bus grenades, partner side (see se_busgren_host.txt): a frame when the grenade comes for him.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_senoclay 1
+set start wounding
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 6500
+god
+waitdvar coop_qa_busgren p1 120000
+wait 1200
+screenshotJPEG
+wait 8000
+quit

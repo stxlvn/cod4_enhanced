@@ -1,0 +1,17 @@
+# Killhouse's invert-pitch menu for two, partner side (see kh_invert_host.txt): a frame of his screen while his menu is open.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipreload 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_kh_invert1 open 240000
+wait 1500
+screenshotJPEG
+waitdvar coop_kh_step hip 60000
+wait 8000
+quit

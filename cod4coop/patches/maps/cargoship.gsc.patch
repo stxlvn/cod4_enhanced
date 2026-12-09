@@ -61,3 +61,61 @@ heli thread anim_generic_loop(self, idle, "tag_detach", stop );
 self.coop_boarded = true;
 		heli thread anim_generic_loop(self, idle, "tag_detach", stop );
 @end
+
+# the bridge guards, the drunk in the quarters and his early-death checks: a hit or a kill by either player counts (the
+# global attacker rule covers only "attacker"); the sleeper wakes when he sees either player
+@find all
+if( other == level.player )
+@with
+if( isplayer( other ) )
+@end
+
+@find
+if( other != level.player )
+@with
+if( !isplayer( other ) )
+@end
+
+@find
+if(self cansee(level.player) )
+@with
+if( maps\_coop_cargoship::coop_any_seen( self ) )
+@end
+
+# a door's clip turns non-solid while either player stands in its swing (before: player 1 only; player 2 was pushed or stuck)
+@replace door_player_clip maps\_coop_cargoship::coop_door_player_clip
+
+# the cargo hold's pistol ambusher (pulp_fiction_guy) goes for the player nearest to him, not always player 1
+@find
+self.favoriteenemy = level.player;
+@with
+self.favoriteenemy = maps\_coop_cargoship::coop_nearest( self.origin );
+@end
+
+@find
+self setgoalpos( level.player.origin );
+@with
+self setgoalpos( self.favoriteenemy.origin );
+@end
+
+@find
+while( level.player.health > 0 )
+@with
+while( isalive( self.favoriteenemy ) )
+@end
+
+# the end screen: the shellshock (its sound fade and blur) for both players at once (before: player 1's only)
+@find
+level.player shellshock("cargoship", 50);
+@with
+maps\_coop_cargoship::coop_shellshock_all( "cargoship", 50 );
+@end
+
+# the bridge: the guards' reaction and "weapons free" wait until both players are down the rope on the bridge (at most 8 s;
+# before: from player 1's landing, player 2 came down ~4 s into the firefight)
+@find
+start waittill("trigger");
+@with
+start waittill("trigger");
+	maps\_coop_cargoship::coop_bridge_wait( start );
+@end

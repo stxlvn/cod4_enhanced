@@ -1,0 +1,29 @@
+# Heat's rescue Sea Knight, player 2 boards FIRST (variant of heat_board_host.txt; partner: heat_board2_partner.txt): player 2 on
+# the ramp, player 1 three seconds later; both aboard, then the take-off and the level's end.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tpnear 1 0 100 0
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 seaknight_can_be_boarded
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 outtahere
+waitdvar coop_f_seaknight_can_be_boarded 1 150000
+coopqaset coop_qa_cmd seaknightdoor 0 1
+waitdvar coop_board1 aboard 15000
+wait 3000
+coopqaset coop_qa_cmd seaknightdoor 0 0
+waitdvar coop_board0 aboard 15000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_outtahere 1 60000
+wait 2500
+screenshotJPEG
+coop_status
+wait 6000
+quit

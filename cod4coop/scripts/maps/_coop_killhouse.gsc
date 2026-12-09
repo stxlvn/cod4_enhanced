@@ -513,8 +513,9 @@ coop_look_training()
 	common_scripts\utility::flag_wait( "coop_look1" );
 	common_scripts\utility::flag_wait( "coop_look2" );
 
-	// the invert-pitch question: player 1's menu as in the game (player 2 sets his own in the options)
-	p0 = level.players[ 0 ];
+	// the invert-pitch question for each player, on his own PC (openMenu reaches only its player's PC: CoopNet
+	// TARGETED_SENDERS popupopen); the menu's buttons set the pitch on that PC, its response comes back through the frames.
+	// ui_start_inverted (the menu's preselection) is each PC's own ui_mousepitch: a UI dvar the simulation does not read.
 	setDvar( "ui_start_inverted", 0 );
 	if ( isdefined( getdvar( "ui_mousepitch" ) ) && getdvar( "ui_mousepitch" ) == "1" )
 		setDvar( "ui_start_inverted", 1 );
@@ -522,16 +523,29 @@ coop_look_training()
 	if ( getdvar( "coop_qa_skipmenu" ) != "1" )
 	{
 		setDvar( "ui_invert_string", "@KILLHOUSE_AXIS_OPTION_MENU1_ALL" );
-		p0 openMenu( "invert_axis_pc" );
-		p0 freezecontrols( true );
-		setblur( 2, 0.1 );
-		p0 waittill( "menuresponse", menu, response );
-		setblur( 0, 0.2 );
-		p0 freezecontrols( false );
+		level.coop_invert_left = level.players.size;
+		for ( i = 0; i < level.players.size; i++ )
+			level.players[ i ] thread coop_invert_menu();
+		while ( level.coop_invert_left > 0 )
+			wait 0.05;
 	}
 	//Lovely
 	level.waters maps\killhouse_code::execDialog( "lovely" );
 	thread coop_hip_shooting();
+}
+
+// one player's invert-pitch menu: he stands still with a blurred screen until he answers (killhouse rifleTraining)
+coop_invert_menu()
+{
+	self openMenu( "invert_axis_pc" );
+	self freezecontrols( true );
+	self coopsetblur( 2, 0.1 );
+	setdvar( "coop_kh_invert" + self getentitynumber(), "open" ); // QA trace
+	self waittill( "menuresponse", menu, response );
+	self coopsetblur( 0, 0.2 );
+	self freezecontrols( false );
+	setdvar( "coop_kh_invert" + self getentitynumber(), response );
+	level.coop_invert_left--;
 }
 
 coop_look_lane1()
@@ -935,9 +949,11 @@ coop_spectator( player, on )
 coop_spectator_spot( player )
 {
 	spot = [];
-	// next to the debrief monitors, looking at the ship
-	spot[ "origin" ] = ( -300, -900, 30 );
-	spot[ "angles" ] = ( -10, 45, 0 );
+	// on the upper platform's east corner, looking down over the whole mock-up (the runner's way from the ladder to the table
+	// and the rope passes 60 units south and west of it; the floor there is at 485, kp1 floorprobe); before: next to the
+	// debrief monitors on the ground, which saw the hull, not the runner
+	spot[ "origin" ] = ( 305, -900, 486 );
+	spot[ "angles" ] = ( 30, 95, 0 );
 	if ( getdvar( "coop_qa_specspot" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_specspot" ), " " );

@@ -1683,6 +1683,7 @@ bus_grenade_think()
 			}
 			spot = maps\_utility::random( rand_spots );
 			spot maps\sniperescape_wounding::spot_launches_grenade();
+			setdvar( "coop_qa_busgren", "p" + p getentitynumber() ); // QA trace
 			wait( randomfloat( 1.0, 2.0 ) );
 		}
 	}
@@ -1696,7 +1697,7 @@ fair_grenade_trigger_think()
 	safety_times = [];
 	safety_times[ 0 ] = 25;
 	safety_times[ 1 ] = 20;
-	safety_times[ 2 ] = 20;
+	safety_times[ 2 ] = 15;
 	safety_times[ 3 ] = 15;
 	safety_elapsed = 0;
 	for ( ;; )
@@ -1719,6 +1720,7 @@ fair_grenade_trigger_think()
 			continue;
 		}
 		guy = maps\_utility::getClosest( p.origin, ai );
+		setdvar( "coop_qa_fairnear", ai.size + "_" + int( distance( guy.origin, p.origin ) ) + "_" + safety_elapsed ); // QA trace
 		if ( distance( guy.origin, p.origin ) > 1500 )
 		{
 			wait( 1 );
@@ -1732,6 +1734,7 @@ fair_grenade_trigger_think()
 		}
 		spot = maps\_utility::random( targs );
 		spot maps\sniperescape_wounding::spot_launches_grenade();
+		setdvar( "coop_qa_fairgren", "p" + p getentitynumber() ); // QA trace
 		wait( randomfloat( 5.0, 7.0 ) );
 	}
 }

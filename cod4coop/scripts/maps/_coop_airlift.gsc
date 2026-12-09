@@ -37,15 +37,24 @@ others()
 // the cabin spot: behind the gunner's exit spot, in the helicopter's frame (QA: coop_qa_cabinoff "<forward> <right> <up>")
 cabin_offset()
 {
-	// QA frames of five spots: this one stands in the cabin behind the pilots (-48 0 0 was inside a marine, three others outside
-	// the hull)
-	off = ( -90, -30, 0 );
+	// tag_turret_exit faces the tail; the gunner stands 36 units in front of it and 26 to the helicopter's right (QA g2: both
+	// players' positions). This spot is behind his back, 41 units further in, facing the door (cabin_yaw): QA g3 frames show
+	// the door, the gun and the battle (spots 45..55 to the right are outside the hull; -90 -30 0 was behind the pilots)
+	off = ( -36, 15, 0 );
 	if ( getdvar( "coop_qa_cabinoff" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_cabinoff" ), " " );
 		off = ( int( w[ 0 ] ), int( w[ 1 ] ), int( w[ 2 ] ) );
 	}
 	return off;
+}
+
+// the cabin rider's facing from the helicopter's front: -90 is the gunner's door (QA: coop_qa_cabinyaw)
+cabin_yaw()
+{
+	if ( getdvar( "coop_qa_cabinyaw" ) != "" )
+		return getdvarint( "coop_qa_cabinyaw" );
+	return -90;
 }
 
 // seaknight_player_mount_gun: the gunner is on the gun, the others ride in the cabin
@@ -68,9 +77,8 @@ cabin_ride()
 	spot = heli gettagorigin( "tag_turret_exit" ) + anglestoforward( angles ) * off[ 0 ] + anglestoright( angles ) * off[ 1 ] + ( 0, 0, off[ 2 ] );
 	anchor = spawn( "script_model", spot );
 	anchor setmodel( "tag_origin" );
-	// facing the helicopter's front (the tag faces the tail: after the lerp his view went into the dark cabin, QA n10; now he
-	// looks out of the windshield)
-	anchor.angles = heli.angles;
+	// facing the gunner's door (the tag faces the tail: after the lerp his view went into the dark cabin, QA n10)
+	anchor.angles = heli.angles + ( 0, cabin_yaw(), 0 );
 	anchor linkto( heli, "tag_turret_exit" );
 	self.coop_cabin = anchor;
 	if ( distance( self.origin, spot ) < 600 )
@@ -587,6 +595,27 @@ qa_airlift()
 		if ( w.size < 2 || !isdefined( level.players ) || int( w[ 1 ] ) >= level.players.size )
 			continue;
 		p = level.players[ int( w[ 1 ] ) ];
+		if ( w[ 0 ] == "cabinoff" && w.size >= 5 && isdefined( p.coop_cabin ) )
+		{
+			// "cabinoff <n> <forward> <right> <up> [yaw]": the cabin rider's spot moved now (frames of several spots in one ride),
+			// facing the helicopter's front turned by yaw
+			heli = level.seaknight;
+			angles = heli gettagangles( "tag_turret_exit" );
+			spot = heli gettagorigin( "tag_turret_exit" ) + anglestoforward( angles ) * int( w[ 2 ] ) + anglestoright( angles ) * int( w[ 3 ] ) + ( 0, 0, int( w[ 4 ] ) );
+			p unlink();
+			p.coop_cabin unlink();
+			p.coop_cabin.origin = spot;
+			yaw = 0;
+			if ( w.size >= 6 )
+				yaw = int( w[ 5 ] );
+			p.coop_cabin.angles = heli.angles + ( 0, yaw, 0 );
+			p.coop_cabin linkto( heli, "tag_turret_exit" );
+			p setorigin( spot );
+			p setplayerangles( p.coop_cabin.angles );
+			p playerlinktodelta( p.coop_cabin, "tag_origin", 1, 60, 60, 30, 30 );
+			setdvar( "coop_qa_cabin", w[ 2 ] + " " + w[ 3 ] + " " + w[ 4 ] + " at " + spot );
+			continue;
+		}
 		if ( w[ 0 ] == "tppilot" )
 		{
 			if ( !isdefined( level.cobrapilot ) )

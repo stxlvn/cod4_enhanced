@@ -1246,7 +1246,7 @@ namespace Components
 		// Most commands are the level's (configstrings "cs", sounds, level audio "reverb"/"eq" on level.player, ...): both PCs need them
 		// and they stay as they are. The player-targeted ones come from SV_GameSendServerCommand(clientNum, ...) inlined in the
 		// senders below, each with "TEST reg,reg; JA skip" before clients + clientNum * 0xD728, i.e. client 0 only: player 2 got none
-		// of his, and the partner's client ran player 1's (his weapon switched with player 1's). For these 13 senders:
+		// of his, and the partner's client ran player 1's (his weapon switched with player 1's). For these 14 senders:
 		// - the JA is NOPed (bytes checked first), so a command for client 1 is sent too;
 		// - their call to SV_SendServerCommand 0x5C7F00 goes through TargetedSend_Stub, which marks the command as targeted;
 		// - after formatting (0x5C7F2F, EDI = client) a targeted command for this PC's player goes to client 0's buffer (the one this
@@ -1265,6 +1265,7 @@ namespace Components
 			{ 0x4AD581, 0x4AD599 }, // print
 			{ 0x4B4BA5, 0x4B4BB9 }, // gm GAME_PICKUP_AMMO / CLIPONLY_AMMO
 			{ 0x4B4E8C, 0x4B4EA0 }, // menu_show_notify
+			{ 0x4A93AE, 0x4A93C2 }, // popupopen (openMenu: a script menu on its player's PC only; before, player 1's opened on both PCs and player 2's on none)
 			{ 0x4B51D0, 0x4B51E4 }, // gm
 			{ 0x4F1896, 0x4F18AC }, // sw (G_SelectWeapon: switchToWeapon, give)
 			{ 0x4F18E6, 0x4F18FC }, // offhand (setOffhandSecondaryClass)

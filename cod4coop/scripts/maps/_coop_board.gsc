@@ -22,7 +22,7 @@ heat_rescue( trigger )
 
 	common_scripts\utility::flag_wait( "player_made_it" );
 	thread maps\village_defend::rescue_teleport_friendlies();
-	thread maps\village_defend::rescue_failsafe();
+	thread heat_failsafe();
 	if ( isdefined( level.hudelem ) )
 		level.hudelem destroy();
 
@@ -31,6 +31,18 @@ heat_rescue( trigger )
 	//"Baseplate this is Gryphon Two-Seven. We got 'em and we're comin' home. Out."
 	maps\_utility::radio_dialogue_queue( "cominhome" );
 	wait 1;
+	maps\_utility::nextmission();
+}
+
+// the level's rescue_failsafe (the level ends 45 s after player_made_it whatever happens: friendlies that never board) with
+// room for the take-off's wait for a late player (30 s after the friendlies, then 10 s to seat him): 90 s with two players
+// (QA g3: the 45 s cut the wait short and the level ended with player 2 on the ground)
+heat_failsafe()
+{
+	if ( isdefined( level.players ) && level.players.size > 1 )
+		wait 90;
+	else
+		wait 45;
 	maps\_utility::nextmission();
 }
 
@@ -106,7 +118,7 @@ heat_wait_all_boarded()
 		p = level.players[ i ];
 		if ( isalive( p ) && !isdefined( level.coop_boarded[ i ] ) )
 		{
-			setdvar( "coop_board" + i, "seated after the timeout" );
+			setdvar( "coop_boardlate" + i, "1" ); // QA trace: seated after the timeout
 			p thread heat_board( i );
 		}
 	}

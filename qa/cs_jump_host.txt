@@ -21,6 +21,8 @@ wait 200
 coopqaset coop_qa_cmd flagwatch 0 end_seaknight_leaving
 waitlevel 20000
 coopqaset coop_qa_cmd trigon 0 escape_flags
+waitlevel 24000
+screenshotJPEG
 wait 300
 coopqaset coop_qa_cmd tp 1 -2440 -60 70 -90
 wait 500

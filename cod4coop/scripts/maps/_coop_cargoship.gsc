@@ -9,6 +9,9 @@
 // - The Blackhawk ride and fast-rope: player 2 rides beside player 1 at the right door (the game's player ride animation on his
 //   own hidden rig) and ropes down right after him, as the SAS do one after another on a rope; the Blackhawk waits for him
 //   (he is in its unload queue). The bodies are out of the cabin while seated and slide down the rope (the SAS slide).
+// - Also per player: the gas mask's put-on animation, the ship's roll on the view (_sea), the end screen's shellshock, the bridge
+//   guards' and the drunk's early death by either player's shot, the sleeper waking at either player, the door clips, the cargo
+//   hold's pistol ambusher going for the nearest player.
 // - The jump: each player jumps on his own (standing in the jump zone, facing the Seaknight). Price catches the first as in the
 //   game; the Seaknight waits for the second, whom Gaz catches beside Price on the ramp; then it leaves. If the second does not
 //   jump in time it leaves without him: mission failed (never one player left behind).
@@ -49,6 +52,71 @@ coop_any_touching( trig )
 			return true;
 	}
 	return false;
+}
+
+// guy cansee( level.player ) for either player (the sleeper in the quarters wakes when he sees one)
+coop_any_seen( guy )
+{
+	list = coop_list();
+	for ( i = 0; i < list.size; i++ )
+	{
+		if ( guy cansee( list[ i ] ) )
+			return true;
+	}
+	return false;
+}
+
+// cargoship door_player_clip for every player: the clip is not solid while anyone stands in it, solid again once all are out
+coop_door_player_clip()
+{
+	if ( !coop_any_touching( self ) )
+		return;
+	self notsolid();
+	while ( coop_any_touching( self ) )
+		wait .05;
+	self solid();
+}
+
+// cargoship bridge_standoff: after the first player's landing on the bridge (start_bridge_standoff), wait for every living
+// player to touch it too (down the rope), at most 8 s
+coop_bridge_wait( trig )
+{
+	if ( !coop_on() )
+		return;
+	seen = [];
+	for ( t = 0; t < 8; t += 0.05 )
+	{
+		all = true;
+		list = coop_list();
+		for ( i = 0; i < list.size; i++ )
+		{
+			if ( list[ i ] istouching( trig ) )
+				seen[ i ] = true;
+			if ( isalive( list[ i ] ) && !isdefined( seen[ i ] ) )
+				all = false;
+		}
+		if ( all )
+			break;
+		wait 0.05;
+	}
+	setdvar( "coop_cs_bridge", int( t * 1000 ) ); // QA trace: ms waited for the last player
+}
+
+// the end screen's shellshock on every player in the same frame
+coop_shellshock_all( name, duration )
+{
+	list = coop_list();
+	for ( i = 0; i < list.size; i++ )
+		list[ i ] shellshock( name, duration );
+}
+
+// the gas mask put-on animation (cargoship_code PlayerMaskPuton) for every player
+coop_mask_all()
+{
+	list = coop_list();
+	for ( i = 0; i < list.size; i++ )
+		list[ i ] forceviewmodelanimation( "facemask", "nvg_down" );
+	setdvar( "coop_cs_mask", "on" ); // QA trace
 }
 
 coop_quake_all( scale, duration, radius )

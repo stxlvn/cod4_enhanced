@@ -9,6 +9,9 @@ wait 2000
 coop_skipbriefing
 waitlevel 3500
 god
+# the ship's roll on his view (the host takes a frame at the same moment)
+waitlevel 24000
+screenshotJPEG
 waitdvar coop_cs_jumped 1 200000
 wait 2000
 +gostand
@@ -22,6 +25,9 @@ screenshotJPEG
 wait 3000
 screenshotJPEG
 waitdvar coop_f_end_finished 1 40000
+# the end screen's shellshock on his screen too
+wait 1500
+screenshotJPEG
 coop_status
 wait 6000
 quit

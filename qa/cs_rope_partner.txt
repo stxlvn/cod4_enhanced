@@ -9,7 +9,11 @@ coop_skipbriefing
 waitlevel 3500
 god
 waitdvar coop_cs_rope seated 90000
-wait 3500
+# the gas mask going on (his own put-on animation), then its overlay
+waitdvar coop_cs_mask on 90000
+wait 700
+screenshotJPEG
+wait 2500
 screenshotJPEG
 waitdvar coop_cs_rope sliding 90000
 wait 1500

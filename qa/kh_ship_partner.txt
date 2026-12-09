@@ -11,6 +11,9 @@ waitlevel 3500
 god
 waitdvar coop_kh_step ship1 120000
 screenshotJPEG
+# the waiting player's view while the other runs (the spot on the upper platform)
+wait 20000
+screenshotJPEG
 waitdvar coop_kh_step ship2 180000
 wait 2000
 screenshotJPEG

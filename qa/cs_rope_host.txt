@@ -8,6 +8,7 @@ god
 waitdvar coop_cs_rope seated 20000
 waitdvar coop_cs_rope sliding 80000
 waitdvar coop_cs_rope x 15000
+logdvar coop_cs_bridge
 wait 3000
 coop_status
 wait 2000

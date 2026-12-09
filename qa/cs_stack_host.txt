@@ -1,0 +1,98 @@
+# Crew Expendable's squad stops (the four doors: hallways, lower hall, cargo holds 1 and 2) for player 2 alone, pair, host
+# side (partner: cs_stack_partner.txt), start "hallways": player 1 stays at the start; player 2 is put into each trigger that
+# sets the squad's next flag (tpflag), the enemies die (killaxis). Every flag must be set by player 2's touch (coop_f_<flag> 1):
+# the squad does not wait for player 1.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start hallways
+coop_host cargoship
+waitlevel 3000
+god
+# the "hallways" dev start leaves player 2 in the intro helicopter: unlinked and put beside player 1
+coopqaset coop_qa_cmd tpnear 1 0 60 0
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 hallways
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 hallways_enter
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 hallways_moveup
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 hallways_bottom_stairs
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 hallways_lowerhall
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 hallways_lowerhall2
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 cargoholds_1_enter
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 cargoholds_1_cross
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 cargoholds2
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 cargoholds2_breach
+wait 300
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways
+waitdvar coop_f_hallways 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways_enter
+waitdvar coop_f_hallways_enter 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways_moveup
+waitdvar coop_f_hallways_moveup 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways_bottom_stairs
+waitdvar coop_f_hallways_bottom_stairs 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways_lowerhall
+waitdvar coop_f_hallways_lowerhall 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 hallways_lowerhall2
+waitdvar coop_f_hallways_lowerhall2 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 cargoholds_1_enter
+waitdvar coop_f_cargoholds_1_enter 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 cargoholds_1_cross
+waitdvar coop_f_cargoholds_1_cross 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 cargoholds2
+waitdvar coop_f_cargoholds2 1 8000
+wait 1500
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpflag 1 cargoholds2_breach
+waitdvar coop_f_cargoholds2_breach 1 8000
+wait 1500
+screenshotJPEG
+logdvar coop_f_hallways
+logdvar coop_f_hallways_enter
+logdvar coop_f_hallways_moveup
+logdvar coop_f_hallways_bottom_stairs
+logdvar coop_f_hallways_lowerhall
+logdvar coop_f_hallways_lowerhall2
+logdvar coop_f_cargoholds_1_enter
+logdvar coop_f_cargoholds_1_cross
+logdvar coop_f_cargoholds2
+logdvar coop_f_cargoholds2_breach
+coop_status
+wait 2000
+quit

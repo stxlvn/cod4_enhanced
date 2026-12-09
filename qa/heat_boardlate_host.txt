@@ -1,0 +1,32 @@
+# Heat's rescue Sea Knight, player 2 LATE (coop_testgod: the dev start's kill zones can hit him at 2.85 s) (variant of heat_board_host.txt; partner: heat_boardlate_partner.txt): player 1
+# boards, player 2 stays 600 units off; the take-off waits at most 30 s after the friendlies, then seats him
+# (coop_boardlate1 1, then coop_board1 aboard); both fly off.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tpnear 1 0 100 0
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 seaknight_can_be_boarded
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 outtahere
+waitdvar coop_f_seaknight_can_be_boarded 1 150000
+coopqaset coop_qa_cmd seaknightdoor 0 0
+waitdvar coop_board0 aboard 15000
+# player 2 stays on the ground (sent 600 units away): the take-off waits at most 30 s, then he is seated
+coopqaset coop_qa_cmd tpnear 1 0 600 0
+waitdvar coop_boardlate1 1 90000
+waitdvar coop_board1 aboard 20000
+logdvar coop_board1
+wait 1500
+screenshotJPEG
+waitdvar coop_f_outtahere 1 60000
+wait 2500
+screenshotJPEG
+coop_status
+wait 6000
+quit

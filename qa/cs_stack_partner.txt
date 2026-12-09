@@ -1,0 +1,18 @@
+# Crew Expendable's squad stops for player 2 alone, partner side (see cs_stack_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start hallways
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_f_cargoholds2_breach 1 150000
+wait 1500
+screenshotJPEG
+coop_status
+wait 6000
+quit

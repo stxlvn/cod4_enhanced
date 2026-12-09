@@ -1,0 +1,15 @@
+# Co-op patches of the game's maps/_sea.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the ship's roll and pitch on the view (Crew Expendable's sinking run): every player's view follows the sea (before: player
+# 1's only; player 2's stayed level on a rolling ship)
+@find
+level.player playerSetGroundReferenceEnt( self );
+@with
+for ( coop_i = 0; coop_i < level.players.size; coop_i++ ) level.players[ coop_i ] playerSetGroundReferenceEnt( self );
+@end
+
+@find
+level.player playerSetGroundReferenceEnt( undefined );
+@with
+for ( coop_i = 0; coop_i < level.players.size; coop_i++ ) level.players[ coop_i ] playerSetGroundReferenceEnt( undefined );
+@end

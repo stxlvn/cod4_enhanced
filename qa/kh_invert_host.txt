@@ -1,0 +1,38 @@
+# Killhouse's invert-pitch menu for two (maps/_coop_killhouse.gsc coop_look_training), pair, host side (partner:
+# kh_invert_partner.txt). After the look targets each player gets the game's invert_axis_pc menu on his own PC (openMenu goes
+# only to its player's PC: CoopNet TARGETED_SENDERS popupopen; before, player 1's opened on both screens and player 2 had none).
+# Both open (coop_kh_invert0/1 "open", frames of both screens); player 1 answers (QA menuresponse): the range waits for player 2
+# (coop_kh_step still "look"); player 2 answers: the range goes on (hip).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipreload 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 6000
+coopqaset coop_qa_cmd give 0 g36c
+waitlevel 6500
+coopqaset coop_qa_cmd give 1 g36c
+waitdvar coop_kh_step rifles 60000
+coopqaset coop_qa_cmd tp 0 3552 -850 4 90
+wait 500
+coopqaset coop_qa_cmd tp 1 3656 -850 4 90
+coopqaset coop_qa_ads 1
+waitdvar coop_kh_step look 60000
+coopqaset coop_qa_kh autohit 1
+waitdvar coop_kh_invert0 open 60000
+waitdvar coop_kh_invert1 open 5000
+wait 1500
+screenshotJPEG
+coopqaset coop_qa_cmd menuresponse 0 invert_axis_pc 0
+waitdvar coop_kh_invert0 0 5000
+wait 3000
+logdvar coop_kh_step
+logdvar coop_kh_invert1
+coopqaset coop_qa_cmd menuresponse 1 invert_axis_pc 0
+waitdvar coop_kh_invert1 0 5000
+waitdvar coop_kh_step hip 30000
+wait 2000
+coop_status
+wait 2000
+quit

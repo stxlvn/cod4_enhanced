@@ -1,0 +1,21 @@
+# Heat's rescue Sea Knight for two, pair, partner side (see heat_board2_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_board1 aboard 200000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_outtahere 1 60000
+wait 2500
+screenshotJPEG
+wait 8000
+quit

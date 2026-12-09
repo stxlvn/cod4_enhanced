@@ -54,3 +54,11 @@ self escape_heroes_holdtheline_run_or_walk_asone( order );
 if ( !isdefined( self.position ) ) continue;
 		self escape_heroes_holdtheline_run_or_walk_asone( order );
 @end
+
+# the gas mask in the Blackhawk: the put-on animation (the facemask viewmodel's nvg_down, a field of the player state) for
+# both players (before: player 1's only; the mask overlay is a saved dvar, already on both screens)
+@find
+level.player ForceViewmodelAnimation( "facemask", "nvg_down" );
+@with
+maps\_coop_cargoship::coop_mask_all();
+@end

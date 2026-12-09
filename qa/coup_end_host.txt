@@ -1,0 +1,23 @@
+# The Coup's car exit and ending for two (the partner watches player 1's camera: coopspectate), pair, host side (partner:
+# coup_end_partner.txt), start "carexit": the three blackouts (shellshock coup_blackout1-3 on player 1), then the ending (depth of
+# field, FOV 50). Both PCs take frames at the same level times; the partner's must show what player 1's show.
+set sv_allowCheats 1
+set start carexit
+coop_host coup
+waitlevel 6000
+screenshotJPEG
+waitlevel 12000
+screenshotJPEG
+waitlevel 24000
+screenshotJPEG
+waitlevel 40000
+screenshotJPEG
+waitlevel 56000
+screenshotJPEG
+waitlevel 72000
+screenshotJPEG
+waitlevel 88000
+screenshotJPEG
+coop_status
+wait 2000
+quit

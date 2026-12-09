@@ -1415,6 +1415,17 @@ qa_commands()
 			level.heroes3[ w[ 2 ] ] thread qa_actor_tp( ( int( w[ 3 ] ), int( w[ 4 ] ), int( w[ 5 ] ) ) );
 			continue;
 		}
+		if ( w[ 0 ] == "trigfire" && w.size >= 3 )
+		{
+			// the trigger with this targetname fired by player w[ 1 ] (a volume the test cannot find a standing spot in: War
+			// Room's teleport_the_team)
+			e = getent( w[ 2 ], "targetname" );
+			n = int( w[ 1 ] );
+			if ( isdefined( e ) && n < level.players.size )
+				e notify( "trigger", level.players[ n ] );
+			setdvar( "coop_qa_trigfire", w[ 2 ] + " " + isdefined( e ) );
+			continue;
+		}
 		if ( w[ 0 ] == "trigon" && w.size >= 3 )
 		{
 			// the triggers with this script_noteworthy on (a test start point that skips where the level turns them on)
@@ -1441,6 +1452,13 @@ qa_commands()
 				p setplayerangles( ( 0, best.angles[ 1 ] + 180, 0 ) );
 				setdvar( "coop_qa_nearenemy", best getentitynumber() + " at " + best.origin );
 			}
+			continue;
+		}
+		if ( w[ 0 ] == "floorprobe" && w.size >= 8 )
+		{
+			// floorprobe x0 y0 x1 y1 step ztop zbot: the floor under each grid point (a trace down from ztop to zbot), one row per
+			// y into dvar coop_qa_floor ("y: x=z ..."; "-" = no floor); every set lands in the console log
+			level thread qa_floor_probe( int( w[ 1 ] ), int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ), int( w[ 5 ] ), int( w[ 6 ] ), int( w[ 7 ] ) );
 			continue;
 		}
 		if ( w[ 0 ] == "animprobe" && w.size >= 3 )
@@ -1511,8 +1529,15 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "tpent" && w.size >= 3 )
 		{
-			// player n on the ground under the entity with that targetname (e.g. a use trigger), side offset <w[ 3 ]> units
-			e = getent( w[ 2 ], "targetname" );
+			// player n on the ground under the entity with that targetname (e.g. a use trigger), side offset <w[ 3 ]> units; with
+			// several of that name the one at index <w[ 4 ]> (0 by default)
+			es = getentarray( w[ 2 ], "targetname" );
+			k = 0;
+			if ( w.size >= 5 )
+				k = int( w[ 4 ] );
+			e = undefined;
+			if ( k < es.size )
+				e = es[ k ];
 			if ( isdefined( e ) )
 			{
 				side = 0;
@@ -1523,15 +1548,22 @@ qa_commands()
 				p setorigin( ground[ "position" ] );
 				if ( side != 0 )
 					p setplayerangles( vectortoangles( e.origin - ( ground[ "position" ] + ( 0, 0, 60 ) ) ) ); // looking at it
-				setdvar( "coop_qa_tpent", w[ 2 ] + " " + int( ground[ "position" ][ 0 ] ) + " " + int( ground[ "position" ][ 1 ] ) + " " + int( ground[ "position" ][ 2 ] ) );
+				setdvar( "coop_qa_tpent", w[ 2 ] + " " + k + "/" + es.size + " " + int( ground[ "position" ][ 0 ] ) + " " + int( ground[ "position" ][ 1 ] ) + " " + int( ground[ "position" ][ 2 ] ) );
 			}
 			else
 				setdvar( "coop_qa_tpent", w[ 2 ] + " not found" );
 		}
 		else if ( w[ 0 ] == "tpin" && w.size >= 3 )
 		{
-			// tpent puts a player on the floor under a volume's origin: Sins of the Father's MG kill zone is above it (QA d3)
-			e = getent( w[ 2 ], "targetname" );
+			// tpent puts a player on the floor under a volume's origin: Sins of the Father's MG kill zone is above it (QA d3);
+			// with several of that name the one at index <w[ 3 ]> (0 by default)
+			es = getentarray( w[ 2 ], "targetname" );
+			e = undefined;
+			k = 0;
+			if ( w.size >= 4 )
+				k = int( w[ 3 ] );
+			if ( k < es.size )
+				e = es[ k ];
 			res = w[ 2 ] + " not found";
 			if ( isdefined( e ) )
 			{
@@ -1759,6 +1791,28 @@ body_jump_start( a, t )
 	self.coop_action_end = t + 3000; // a long fall still ends when he lands
 	if ( rate > 0 )
 		self.coop_action_end = t + int( getanimlength( a ) * ( 1 - frac ) * 1000 / rate );
+}
+
+// QA floorprobe: the floor under a grid of points, one dvar set per row (see qa_commands)
+qa_floor_probe( x0, y0, x1, y1, step, ztop, zbot )
+{
+	if ( step < 4 )
+		step = 4;
+	for ( y = y0; y <= y1; y += step )
+	{
+		row = y + ":";
+		for ( x = x0; x <= x1; x += step )
+		{
+			t = bullettrace( ( x, y, ztop ), ( x, y, zbot ), false, undefined );
+			if ( t[ "fraction" ] < 1 )
+				row = row + " " + x + "=" + int( t[ "position" ][ 2 ] );
+			else
+				row = row + " " + x + "=-";
+		}
+		setdvar( "coop_qa_floor", row );
+		wait 0.05;
+	}
+	setdvar( "coop_qa_floor", "done" );
 }
 
 // QA: a still copy of player 1's body 120 units in front of him, facing him, in an animation at a moment ("animprobe <key> <percent>");

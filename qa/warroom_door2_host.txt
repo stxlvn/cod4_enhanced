@@ -1,0 +1,40 @@
+# War Room's blast door from the "launchtubes" start (stage 1 row 6 was checked only from later starts): pair, host side
+# (partner: warroom_door2_partner.txt). player 2 runs ahead: he is put into teleport_the_team (10 s to the launch, Price runs to the door),
+# then into shut_blast_door; player 1 stays at the start in the tubes. The door must wait for him at most 30 s, then bring him
+# in (coop_gate_brought0) and close (blast_door_player_clip_on); nobody is left in the tubes.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start launchtubes
+coop_host launchfacility_b
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 10sec_till_blastoff
+wait 300
+coopqaset coop_qa_cmd flagwatch 0 blast_door_player_clip_on
+wait 300
+coopqaset coop_qa_cmd killaxis
+wait 300
+coopqaset coop_qa_cmd tpent 1 teleport_the_team
+wait 500
+logdvar coop_qa_tpent
+# (no standing spot in that volume was found by tpin, and standing under its origin does not fire it: fired for him)
+coopqaset coop_qa_cmd trigfire 1 teleport_the_team
+wait 500
+logdvar coop_qa_trigfire
+waitdvar coop_f_10sec_till_blastoff 1 20000
+wait 4000
+coopqaset coop_qa_cmd tpin 1 shut_blast_door
+wait 500
+logdvar coop_qa_tpin
+wait 2000
+screenshotJPEG
+waitdvar coop_f_blast_door_player_clip_on 1 90000
+logdvar coop_gate_brought0
+logdvar coop_gate_brought1
+logdvar coop_qa_gatefix
+wait 2500
+screenshotJPEG
+coop_status
+wait 2000
+quit
