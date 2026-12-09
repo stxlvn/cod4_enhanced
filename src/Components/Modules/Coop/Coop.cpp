@@ -1626,6 +1626,11 @@ namespace Components
 		botWeaponSelect = weapon;
 	}
 
+	int Coop::BotWeaponSelect()
+	{
+		return botWeaponSelect;
+	}
+
 	bool Coop::Downed(int n)
 	{
 		return IsDown(n);

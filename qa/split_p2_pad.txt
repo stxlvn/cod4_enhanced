@@ -1,0 +1,51 @@
+# Split screen phase D (CoopSplit.cpp), one copy: player 2 driven by a pad (the QA stand-in coop_qa_pad2 "lx ly rx ry lt
+# rt buttons") in his own client context. Checks: "split: player 2's input: the QA pad", he turns right (away from
+# player 1, who blocks him at the start) and walks forward (his origin moves), looks up ("player 2 looks <pitch> <yaw>"), fires (his clips fall), Y gives his next primary
+# weapon ("weapon N" changes when he has two), B crouches, A stands; with coop_qa_pad2 "" and no pad he is the test bot
+# again ("the test bot (no pad)").
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_split_pad -1
+wait 3000
+devmap bog_a
+waitlevel 3000
+god
+notarget
+set coop_qa_split 1
+wait 3000
+set coop_qa_pad2 "0 0 1 0 0 0 0"
+wait 700
+screenshotJPEG
+set coop_qa_pad2 "0 1 0 0 0 0 0"
+wait 2500
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0.7 0 0 0"
+wait 600
+set coop_qa_pad2 "0 0 0 0 0 1 0"
+wait 1500
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
+set coop_qa_pad2 "0 0 0 0 0 0 8000"
+wait 150
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 2500
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0 0 0 2000"
+wait 150
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0 0 0 1000"
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
+screenshotJPEG
+set coop_qa_pad2 ""
+wait 2000
+set coop_qa_split 0
+wait 1000
+quit

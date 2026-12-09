@@ -74,6 +74,7 @@ namespace Components
 		static void SetFriendlyFire(bool on);
 		// one-process test bot: the weapon the server selected for player 2
 		static void SetBotWeaponSelect(int weapon);
+		static int BotWeaponSelect(); // the last weapon the server selected for player 2 in one process (0: none this level)
 		// a key command notification of player n, run by the frames on both PCs
 		static void CommandNotify(int n, const char* name);
 		// lastUsercmd of client n = cmd (0x38 bytes), then ClientThink(n)

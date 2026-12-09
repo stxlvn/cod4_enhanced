@@ -356,11 +356,209 @@ namespace Components
 		// client frame builds them in context 1's ring). The server runs them as client 1 (RunPlayer2, from G_RunFrame after
 		// player 1's CL_WritePacket), so his prediction (CG_PredictPlayerState over the ring) and the server see the same moves.
 		// Input: the test bot (coop_bot) until his own device (phase D).
+		// Phase D: player 2's own device, as MW2 Enhanced (pads run in their player's context; the one keyboard and mouse stay
+		// player 1's). An XInput pad: with gpad_enabled player 1 has the first connected one (Gamepad::GPad_RefreshAll), player
+		// 2 the next; without it player 2 takes the first. coop_split_pad picks a port by hand. No pad: the test bot.
+		// QA: coop_qa_pad2 "lx ly rx ry lt rt buttons" (sticks -1..1, triggers 0..1, XInput button bits in hex) stands in for it.
+		Game::dvar_s* coop_split_pad = nullptr;
+		Game::dvar_s* coop_qa_pad2 = nullptr;
+
+		struct Pad
+		{
+			float lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
+			unsigned buttons = 0;
+		};
+
+		struct PadPlayer
+		{
+			bool valid = false;           // yaw/pitch taken from his playerstate
+			float yaw = 0, pitch = 0;     // his view, absolute (usercmd angles are relative to ps.delta_angles)
+			float delta[3] = {};
+			DWORD last = 0;
+			unsigned prev = 0;            // buttons of the last usercmd (edges)
+			DWORD bDown = 0;              // B held since (tap: crouch, hold: prone)
+			bool crouch = false, prone = false, sprint = false;
+			int weapon = 0;               // his selection (Y), else the server's
+			int serverSelect = 0;         // the last server weapon select seen
+			int device = -2;              // logged on change: -1 bot, 0..3 pad port, 4 QA pad
+		} padPlayer;
+
+		int padPort = -2;
+		DWORD padChecked = 0;
+
+		float StickAxis(SHORT v, float dead)
+		{
+			float f = static_cast<float>(v) / 32767.0f;
+			if (f > 1.0f) f = 1.0f;
+			if (f < -1.0f) f = -1.0f;
+			const float a = std::fabs(f);
+			if (a < dead)
+				return 0.0f;
+			return (f < 0 ? -1.0f : 1.0f) * (a - dead) / (1.0f - dead);
+		}
+
+		int ReadPad2(Pad& pad)
+		{
+			const char* qa = coop_qa_pad2 ? coop_qa_pad2->current.string : "";
+			if (qa && *qa)
+			{
+				std::sscanf(qa, "%f %f %f %f %f %f %x", &pad.lx, &pad.ly, &pad.rx, &pad.ry, &pad.lt, &pad.rt, &pad.buttons);
+				return 4;
+			}
+			int port = coop_split_pad ? coop_split_pad->current.integer : -1;
+			if (port < 0)
+			{
+				const DWORD now = GetTickCount();
+				if (padPort == -2 || now - padChecked > 2000) // XInputGetCapabilities stalls on empty ports: not every frame
+				{
+					padChecked = now;
+					padPort = -1;
+					int skip = (Dvars::gpad_enabled && Dvars::gpad_enabled->current.enabled) ? 1 : 0;
+					for (int i = 0; i < XUSER_MAX_COUNT; ++i)
+					{
+						XINPUT_CAPABILITIES caps;
+						if (XInputGetCapabilities(i, XINPUT_FLAG_GAMEPAD, &caps) != ERROR_SUCCESS)
+							continue;
+						if (skip-- > 0)
+							continue;
+						padPort = i;
+						break;
+					}
+				}
+				port = padPort;
+			}
+			XINPUT_STATE s;
+			if (port < 0 || port > 3 || XInputGetState(port, &s) != ERROR_SUCCESS)
+				return -1;
+			pad.lx = StickAxis(s.Gamepad.sThumbLX, 0.24f);
+			pad.ly = StickAxis(s.Gamepad.sThumbLY, 0.24f);
+			pad.rx = StickAxis(s.Gamepad.sThumbRX, 0.26f);
+			pad.ry = StickAxis(s.Gamepad.sThumbRY, 0.26f);
+			pad.lt = s.Gamepad.bLeftTrigger / 255.0f;
+			pad.rt = s.Gamepad.bRightTrigger / 255.0f;
+			pad.buttons = s.Gamepad.wButtons;
+			return port;
+		}
+
+		short AngleToShort(float a)
+		{
+			return static_cast<short>(static_cast<int>(a * 65536.0f / 360.0f) & 0xFFFF);
+		}
+
+		bool HasWeapon(const Game::playerState_s* ps, int w)
+		{
+			return w > 0 && w < 128 && ((ps->weapons[w >> 5] >> (w & 31)) & 1);
+		}
+
+		// his usercmd from the pad (the CoD4 console layout): left stick moves, right stick looks, RT fire, LT aim, A jump,
+		// B crouch (hold: prone), X use/reload, Y next weapon, LS sprint, RS melee, RB frag, LB special grenade, d-pad left
+		// night vision
+		void PadCommand(std::uint8_t* cmd, const Pad& pad)
+		{
+			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
+			auto& p = padPlayer;
+			const DWORD now = GetTickCount();
+			const float dt = p.last ? static_cast<float>(std::min<DWORD>(now - p.last, 200)) * 0.001f : 0.0f;
+			p.last = now;
+			bool deltaMoved = false;
+			for (int k = 0; k < 3; ++k)
+				deltaMoved |= std::fabs(ps->delta_angles[k] - p.delta[k]) > 0.01f;
+			if (!p.valid || deltaMoved) // a script set his angles (setPlayerAngles moves delta_angles): start from there
+			{
+				p.yaw = ps->viewangles[1];
+				p.pitch = ps->viewangles[0];
+				std::memcpy(p.delta, ps->delta_angles, sizeof(p.delta));
+				p.valid = true;
+			}
+			const float aim = pad.lt > 0.3f ? 0.45f : 1.0f;
+			p.yaw -= pad.rx * std::fabs(pad.rx) * 200.0f * aim * dt;
+			p.pitch -= pad.ry * std::fabs(pad.ry) * 140.0f * aim * dt;
+			p.pitch = std::max(-85.0f, std::min(85.0f, p.pitch));
+			p.yaw = std::fmod(p.yaw, 360.0f);
+
+			const unsigned b = pad.buttons, pressed = b & ~p.prev;
+			p.prev = b;
+			int buttons = 0;
+			if (pad.rt > 0.3f) buttons |= 0x1;        // attack
+			if (pad.lt > 0.3f) buttons |= 0x800;      // ADS
+			if (b & XINPUT_GAMEPAD_A)
+			{
+				buttons |= 0x400;                        // jump / stand up
+				p.crouch = p.prone = false;
+			}
+			if (pressed & XINPUT_GAMEPAD_B)
+				p.bDown = now;
+			if ((b & XINPUT_GAMEPAD_B) && p.bDown && now - p.bDown >= 400)
+			{
+				p.prone = true;
+				p.crouch = false;
+				p.bDown = 0;
+			}
+			if (!(b & XINPUT_GAMEPAD_B) && p.bDown) // a tap
+			{
+				p.crouch = p.prone ? true : !p.crouch;
+				p.prone = false;
+				p.bDown = 0;
+			}
+			if (p.crouch) buttons |= 0x200;
+			if (p.prone) buttons |= 0x100;
+			if (b & XINPUT_GAMEPAD_X) buttons |= 0x20;               // use / reload
+			if (pressed & XINPUT_GAMEPAD_LEFT_THUMB) p.sprint = true;
+			if (pad.ly < 0.5f) p.sprint = false;
+			if (p.sprint) buttons |= 0x2;
+			if (b & XINPUT_GAMEPAD_RIGHT_THUMB) buttons |= 0x4;       // melee
+			if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) buttons |= 0x4000; // frag
+			if (b & XINPUT_GAMEPAD_LEFT_SHOULDER) buttons |= 0x8000;  // special grenade
+			if (b & XINPUT_GAMEPAD_DPAD_LEFT) buttons |= 0x40000;     // night vision
+
+			// the weapon: a new server select (switchToWeapon) wins, Y steps to his next primary weapon
+			const int select = Coop::BotWeaponSelect();
+			if (select > 0 && select != p.serverSelect)
+				p.weapon = select;
+			p.serverSelect = select;
+			if (!HasWeapon(ps, p.weapon))
+				p.weapon = static_cast<int>(ps->weapon);
+			if (pressed & XINPUT_GAMEPAD_Y)
+			{
+				for (int k = 1; k < 128; ++k)
+				{
+					const int w = (p.weapon + k) % 128;
+					const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
+					if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
+					{
+						p.weapon = w;
+						break;
+					}
+				}
+			}
+
+			*reinterpret_cast<int*>(cmd + 0x4) = buttons;
+			reinterpret_cast<int*>(cmd + 0x8)[0] = AngleToShort(p.pitch - ps->delta_angles[0]);
+			reinterpret_cast<int*>(cmd + 0x8)[1] = AngleToShort(p.yaw - ps->delta_angles[1]);
+			reinterpret_cast<int*>(cmd + 0x8)[2] = AngleToShort(0.0f - ps->delta_angles[2]);
+			cmd[0x14] = static_cast<std::uint8_t>(p.weapon);
+			cmd[0x15] = static_cast<std::uint8_t>(ps->offHandIndex);
+			cmd[0x16] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.ly * 127.0f));
+			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.lx * 127.0f));
+		}
+
 		void __cdecl Player2NewCommand()
 		{
 			std::uint8_t cmd[USERCMD] = {};
 			*reinterpret_cast<int*>(cmd) = *reinterpret_cast<int*>(0x867090); // serverTime: his clients[0].serverTime (player 1's)
-			Coop::BotCmd(cmd);
+			Pad pad;
+			const int device = ReadPad2(pad);
+			if (device != padPlayer.device)
+			{
+				Coop::Log("split: player 2's input: %s", device < 0 ? "the test bot (no pad)" : device == 4 ? "the QA pad (coop_qa_pad2)" :
+					Utils::String::VA("XInput pad %d", device));
+				padPlayer.device = device;
+				padPlayer.valid = false;
+			}
+			if (device >= 0)
+				PadCommand(cmd, pad);
+			else
+				Coop::BotCmd(cmd);
 			int& number = *reinterpret_cast<int*>(CL_CMDNUMBER);
 			++number;
 			std::memcpy(reinterpret_cast<std::uint8_t*>(CL_CMDS) + (number & 63) * USERCMD, cmd, USERCMD);
@@ -482,6 +680,13 @@ namespace Components
 					float view[3];
 					std::memcpy(view, reinterpret_cast<const void*>(REFDEF_VIEWORG), sizeof(view));
 					SwapContext();
+					if (padPlayer.device >= 0 && p2Frames % 120 == 0)
+					{
+						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
+						Coop::Log("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x",
+							p2Frames, ps2->origin[0], ps2->origin[1], ps2->origin[2], ps2->viewangles[0], ps2->viewangles[1], ps2->weapon,
+							ps2->pm_flags, padPlayer.prev);
+					}
 					if (p2Frames++ % 600 == 0)
 					{
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
@@ -566,6 +771,10 @@ namespace Components
 		{
 			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen test (player 1 in the top half; "
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
+			coop_split_pad = Dvars::Register::Dvar_RegisterInt("coop_split_pad", "Split screen: player 2's XInput pad port (-1: the "
+				"first pad player 1 does not use)", -1, -1, 3, Game::saved);
+			coop_qa_pad2 = Dvars::Register::Dvar_RegisterString("coop_qa_pad2", "QA: player 2's pad state on a split screen (\"lx ly "
+				"rx ry lt rt buttons\", buttons in hex XInput bits; empty: the real pad)", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
