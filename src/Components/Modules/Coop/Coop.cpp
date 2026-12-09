@@ -9,6 +9,7 @@
 #include "CoopChat.hpp"
 #include "CoopFirewall.hpp"
 #include "CoopReport.hpp"
+#include "CoopVoice.hpp"
 
 // Co-op Phase 1: a second player in one SP process.
 // Addresses are for iw3sp_mod.exe of IW3SP-MOD v4.1.5 (image base 0x400000). Reverse engineering notes: local/cod4/PORT-PLAN.md,
@@ -2087,6 +2088,7 @@ namespace Components
 		CoopChat::Install();
 		CoopFirewall::Install();
 		CoopReport::Install();
+		CoopVoice::Install();
 
 		Log("playerState_s layout %s (size 0x%x, ammo +0x%x, weapons +0x%x)", psLayoutOk ? "matches the exe" : "DOES NOT MATCH",
 			static_cast<int>(sizeof(Game::playerState_s)), static_cast<int>(offsetof(Game::playerState_s, ammo)),

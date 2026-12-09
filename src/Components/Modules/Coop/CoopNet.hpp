@@ -32,6 +32,7 @@ namespace Components
 		static bool GameRussian();
 		static void SendChat(const std::string& payload); // "coopChat <payload>" to the other PC (CoopChat)
 		static void SendText(const std::string& text);    // any co-op message to the other PC (main thread; CoopReport)
+		static void SendPacket(const void* data, int len); // a packet of the mod's own to the other PC (main thread; CoopVoice)
 		// a nickname as the session accepts it (printable, length limited); empty if nothing is left
 		static std::string CleanNick(const std::string& utf8);
 		// a lockstep session drives the running level

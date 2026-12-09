@@ -148,6 +148,9 @@ S = [
     ("T_CHAT_PROMPT", "Say:", "Сказать:"),
     # the bug report (CoopReport.cpp): the chat area's line when the zip is written (%s: its path in the game's folder)
     ("T_REPORT_DONE", "Bug report saved: %s", "Отчёт об ошибке сохранён: %s"),
+    # the voice (CoopVoice.cpp): the chat area's line when the other player starts talking (%s: the nickname)
+    ("T_VOICE_TALKS", "%s talks", "%s говорит"),
+    ("T_VOICE_OTHER", "The other player", "Напарник"),
 ]
 
 

@@ -1,0 +1,26 @@
+# Push-to-talk voice (CoopVoice.cpp), pair, host side (partner: voice_partner.txt), bog_a from its start. No microphone is
+# opened: coop_voice_qa tone sends a generated tone in its place, and both PCs play the other's voice at volume 0 (silent).
+# The host sends 440 Hz for 6 s, then waits for the partner's 880 Hz. Checks: coop_voice_rx 50 on each PC (frames came), the
+# "voice: 5 s:" lines (frames, lost, the tone's share of the energy, near 100 %), the "<name> talks" line (a frame each side);
+# hash bad 0.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_voice_volume 0
+coop_host bog_a
+waitlevel 3000
+god
+notarget
+wait 1000
+coop_voice_qa listen 880
+coop_voice_qa tone 440 6000
+wait 7000
+# the partner's 880 Hz
+waitdvar coop_voice_rx 50 30000
+wait 300
+screenshotJPEG
+wait 9000
+logdvar coop_voice_rx
+coop_status
+wait 2000
+quit

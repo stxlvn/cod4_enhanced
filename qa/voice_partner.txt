@@ -1,0 +1,21 @@
+# Push-to-talk voice, pair, partner side (see voice_host.txt): measures the host's 440 Hz, then sends 880 Hz for 6 s.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_voice_volume 0
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+coop_voice_qa listen 440
+waitdvar coop_voice_rx 50 60000
+wait 300
+screenshotJPEG
+wait 6000
+logdvar coop_voice_rx
+coop_voice_qa tone 880 6000
+wait 14000
+quit

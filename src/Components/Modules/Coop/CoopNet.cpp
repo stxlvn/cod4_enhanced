@@ -6,6 +6,7 @@
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
 #include "CoopReport.hpp"
+#include "CoopVoice.hpp"
 
 #include <unordered_set>
 
@@ -2302,6 +2303,15 @@ namespace Components
 					break;
 				if (CoopNet::LinkCut())
 					continue;
+				if (CoopVoice::IsPacket(buf, len)) // (before the link watch: the other PC's voice comes from a thread of its own)
+				{
+					if (havePeer && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port == peer.sin_port)
+					{
+						recvBytes += static_cast<unsigned>(len);
+						CoopVoice::OnPacket(buf, len);
+					}
+					continue;
+				}
 				lastRecv = GetTickCount64();
 				recvBytes += static_cast<unsigned>(len);
 				if (len >= 4 && *reinterpret_cast<std::uint32_t*>(buf) == 0xFFFFFFFF)
@@ -2785,6 +2795,12 @@ namespace Components
 	{
 		if (havePeer)
 			SendOOB(text);
+	}
+
+	void CoopNet::SendPacket(const void* data, int len)
+	{
+		if (havePeer)
+			SendRaw(data, len);
 	}
 
 	std::string CoopNet::TextForGame(const std::string& utf8)
