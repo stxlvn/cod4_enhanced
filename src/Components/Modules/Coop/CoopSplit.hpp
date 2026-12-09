@@ -6,5 +6,7 @@ namespace Components
 	struct CoopSplit
 	{
 		static void Install();
+		// whose client state is live while the split screen draws: 0 player 1 (always outside it), 1 player 2
+		static int Context();
 	};
 }

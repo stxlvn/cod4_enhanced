@@ -45,6 +45,8 @@ namespace Components
 		static void DrawOverlay();
 		// G_InitGame in a session: a new level life, the lockstep restarts with a new load barrier
 		static void OnLevelStart();
+		// SV_BuildAndSendClientSnapshot for svs.clients[local], that player's own body hidden (CoopSplit, player 2's view)
+		static void BuildSnapshotFor(int local);
 		// player 1 died, the SP death reload was armed (ClientThink_real); a session reloads by simulation time
 		static void __cdecl OnDeathReloadArmed();
 	};

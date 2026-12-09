@@ -16,6 +16,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopSplit.hpp"
+#include "CoopNet.hpp"
 #include <d3d9.h>
 
 namespace Components
@@ -24,6 +25,7 @@ namespace Components
 	{
 		constexpr std::uintptr_t CL_CGAMERENDERING = 0x4476A0;    // returns nonzero when the cgame drew
 		constexpr std::uintptr_t R_ISSUE_RENDER_COMMANDS = 0x5DAED0;
+		constexpr std::uintptr_t REFDEF_VIEWORG = 0x720078 + 0x18; // cg.refdef.vieworg
 		constexpr std::uintptr_t CGS = 0x6FA130;                  // cgs_t: viewX, viewY, viewWidth, viewHeight, viewAspect
 
 		Game::dvar_s* coop_qa_split = nullptr;
@@ -147,6 +149,198 @@ namespace Components
 			}
 		}
 
+		// Phase B: player 2's client context. The PC exe runs the server frame and the snapshot hand-over on the main thread
+		// (CG_ProcessSnapshots 0x42BF60 calls the server's post-frame 0x5C8270: SV_BuildAndSendClientSnapshot of svs.clients[0],
+		// then CG_CreateNextSnap), so his client state can be swapped in and out around his cgame draw without a lock.
+		// Swapped: cgs_t, cg_s, cg_entities, clients[0] (clientActive_t, without its configstrings: one game state for both),
+		// clientConnections[0]. Kept once (shared): client DObjs, effects, sounds, renderer entity links, the weapon DObjs.
+		struct Range
+		{
+			std::uintptr_t addr;
+			std::size_t size;
+		};
+		constexpr Range RANGES[] = {
+			{ 0x6FA130, 0x458 },               // cgsArray[0]
+			{ 0x6FA590, 0x2EE68 },             // cgArray[0]
+			{ 0x72B6E8, 0xCC000 },             // cg_entities (0x880 x 0x180)
+			{ 0x85BD98, 0x867094 - 0x85BD98 }, // clients[0] (0x9AABC) up to its configstrings
+			{ 0x868692, 0x8F6854 - 0x868692 }, // clients[0] after them (usercmd ring, snapshots, skeleton memory)
+			{ 0x819670, 0x42420 },             // clientConnections[0]
+		};
+		std::vector<std::uint8_t> context1; // player 2's state while player 1's is live (and the other way round)
+		bool context1Valid = false;         // taken from player 1's after CG_Init (0x43824C) of this level
+		int context = 0;                    // whose client state is live: 0 player 1, 1 player 2
+		int serverFrames = 0;               // server post-frames that gave player 1's cgame a snapshot
+		int p2ServerFrame = 0;              // the last of them player 2's cgame got its own snapshot for
+		int p2Snapshots = 0;
+		int p2Frames = 0;
+
+		void SwapBytes(std::uint8_t* a, std::uint8_t* b, std::size_t n)
+		{
+			std::size_t i = 0;
+			for (; i + 4 <= n; i += 4)
+			{
+				std::uint32_t x, y;
+				std::memcpy(&x, a + i, 4);
+				std::memcpy(&y, b + i, 4);
+				std::memcpy(a + i, &y, 4);
+				std::memcpy(b + i, &x, 4);
+			}
+			for (; i < n; ++i)
+				std::swap(a[i], b[i]);
+		}
+
+		void SwapContext()
+		{
+			std::size_t off = 0;
+			for (const auto& r : RANGES)
+			{
+				SwapBytes(reinterpret_cast<std::uint8_t*>(r.addr), context1.data() + off, r.size);
+				off += r.size;
+			}
+			context ^= 1;
+		}
+
+		void InitContext1()
+		{
+			std::size_t total = 0;
+			for (const auto& r : RANGES)
+				total += r.size;
+			context1.resize(total);
+			std::size_t off = 0;
+			for (const auto& r : RANGES)
+			{
+				std::memcpy(context1.data() + off, reinterpret_cast<const void*>(r.addr), r.size);
+				off += r.size;
+			}
+			context1Valid = true;
+			p2ServerFrame = serverFrames; // his first snapshot comes with the next server frame (a newer message number)
+			Coop::Log("split: player 2's client context taken from player 1's (%u bytes); sv.gameClients %p size 0x%x, level.clients %p",
+				static_cast<unsigned>(total), *reinterpret_cast<void**>(0x14BFB24), *reinterpret_cast<int*>(0x14BFB28),
+				static_cast<void*>(Coop::GameClient(0)));
+		}
+
+		bool Player2Ready()
+		{
+			return Coop::Players() == 2 && *reinterpret_cast<std::uint32_t*>(Coop::ServerClient(1) + 0x2448) != 0 // client_t gentity
+				&& *reinterpret_cast<int*>(Coop::GameClient(1) + 0xB2D8) == 2;                                      // pers.connected
+		}
+
+		void __cdecl OnCgInit()
+		{
+			context1Valid = false;
+		}
+
+		void __declspec(naked) CgInit_Stub()
+		{
+			// replaces CALL CG_Init 0x420C00 in CL_InitCGame (stack arguments, caller cleans)
+			__asm
+			{
+				pushad
+				call OnCgInit
+				popad
+				push 0x420C00
+				retn
+			}
+		}
+
+		// CG_ProcessSnapshots' call of the server post-frame (0x42BF78). Player 1: the stock one. Player 2 (context 1 live): once per
+		// server frame his own snapshot, SV_BuildAndSendClientSnapshot of svs.clients[1] (CL_PacketEvent parses it into his
+		// clients[0] and clientConnections[0]) and CG_CreateNextSnap into his cg_s; message numbers follow player 1's.
+		int __cdecl PostFrame()
+		{
+			if (context == 1)
+			{
+				if (p2ServerFrame == serverFrames)
+					return 0;
+				p2ServerFrame = serverFrames;
+				std::uint8_t* c0 = Coop::ServerClient(0);
+				std::uint8_t* c1 = Coop::ServerClient(1);
+				*reinterpret_cast<int*>(c1 + 0xD724) = *reinterpret_cast<int*>(c0 + 0xD724) - 1; // netchan.outgoingSequence
+				CoopNet::BuildSnapshotFor(1);
+				const float dt = static_cast<float>(*reinterpret_cast<int*>(0x14B1110)) * 0.001f; // partial frame time, as 0x5C82EC
+				Utils::Hook::Call<void(int, float, int)>(0x42B1C0)(0, dt, 1);
+				p2Snapshots++;
+				return 1;
+			}
+			const int r = Utils::Hook::Call<int()>(0x5C8270)();
+			if (r)
+				serverFrames++;
+			return r;
+		}
+
+		// Work done once per engine frame, skipped in player 2's cgame frame: DObj animation step (CG_UpdateEntInfo 0x42F140),
+		// usercmds from this PC's keyboard and mouse (CL_CreateNewCommands 0x440370; his own input is phase D), the sound
+		// listener (SND_SetListener 0x5CB0B0: player 1's for now), other entities' events (CG_EntityEvent 0x418950 from
+		// CG_CheckEvents: player 1's cgame plays them; his own playerstate events, 0x42593E, still run).
+		void __declspec(naked) UpdateEntInfo_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x42F140
+				retn
+			skip:
+				retn
+			}
+		}
+
+		void __declspec(naked) CreateNewCommands_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x440370
+				retn
+			skip:
+				retn
+			}
+		}
+
+		void __declspec(naked) SetListener_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x5CB0B0
+				retn
+			skip:
+				retn
+			}
+		}
+
+		void __declspec(naked) EntityEvent_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x418950
+				retn
+			skip:
+				retn
+			}
+		}
+
+		// R_WaitFrontendWorkerCmds (as R_IssueRenderCommands 0x5DAF60: R_ProcessWorkerCmdsWithTimeout(0x60BCC0, 1)): the
+		// workers still skin player 2's models from his poses and skeletons, which leave with his context.
+		void WaitFrontendWorkers()
+		{
+			__asm
+			{
+				push esi
+				mov esi, 0x60BCC0
+				push 1
+				mov eax, 0x60BA30
+				call eax
+				add esp, 4
+				pop esi
+			}
+		}
+
 		void IssueRenderCommands(int type)
 		{
 			issueType = type;
@@ -183,10 +377,42 @@ namespace Components
 					Utils::Hook::Call<void()>(0x5DC750)();
 				// the second view builds its scene again (R_ClearScene, entities, R_RenderScene): the first scene's entities point
 				// into the frame data handed off with it. The QA test runs player 1's cgame draw once more in the bottom half.
-				cgs[1] = half;
-				cgs[3] = fullHeight - half;
-				Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
-				cgs[1] = 0;
+				if (Player2Ready())
+				{
+					// player 2's own cgame frame in the bottom half (phase B)
+					if (!context1Valid)
+						InitContext1();
+					const int viewX = cgs[0], viewWidth = cgs[2];
+					const int serverTime = *reinterpret_cast<int*>(0x867090); // clients[0].serverTime (CL_SetCGameTime 0x4384D0)
+					SwapContext();
+					// his clients[0].serverTime is set by nobody else: CL_CGameRendering hands it to CG_DrawActiveFrame as cg.time
+					// (else his cgame time stays where his context was taken and his view stands still; MW2's p2time)
+					*reinterpret_cast<int*>(0x867090) = serverTime;
+					cgs[0] = viewX;
+					cgs[1] = half;
+					cgs[2] = viewWidth;
+					cgs[3] = fullHeight - half;
+					*aspect = fullAspect * 2.0f;
+					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
+					WaitFrontendWorkers();
+					float view[3];
+					std::memcpy(view, reinterpret_cast<const void*>(REFDEF_VIEWORG), sizeof(view));
+					SwapContext();
+					if (p2Frames++ % 600 == 0)
+					{
+						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
+						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
+							"%d server frames", p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots,
+							serverFrames);
+					}
+				}
+				else
+				{
+					cgs[1] = half;
+					cgs[3] = fullHeight - half;
+					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
+					cgs[1] = 0;
+				}
 				splitFrame = true;
 				if (splitFrames++ % 600 == 0)
 					Coop::Log("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d", splitFrames, half,
@@ -209,17 +435,29 @@ namespace Components
 		}
 	}
 
+	int CoopSplit::Context()
+	{
+		return context;
+	}
+
 	void CoopSplit::Install()
 	{
 		Scheduler::Once([]
 		{
-			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen renderer test (player 1's view "
-				"in both halves)", false, Game::none);
+			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen test (player 1 in the top half; "
+				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
 		Utils::Hook(0x447852, CGameRendering, HOOK_CALL).install()->quick();  // SCR_UpdateFrame
 		Utils::Hook(0x4478A2, FrameIssue, HOOK_CALL).install()->quick();       // SCR_UpdateFrame's R_IssueRenderCommands
+		Utils::Hook(0x43824C, CgInit_Stub, HOOK_CALL).install()->quick();             // CL_InitCGame's CG_Init
+		Utils::Hook(0x42BF78, PostFrame, HOOK_CALL).install()->quick();               // CG_ProcessSnapshots' server post-frame
+		Utils::Hook(0x42F7E8, UpdateEntInfo_Stub, HOOK_CALL).install()->quick();      // CG_DrawActiveFrame
+		Utils::Hook(0x42F89A, CreateNewCommands_Stub, HOOK_CALL).install()->quick();  // CG_DrawActiveFrame
+		Utils::Hook(0x42F93E, SetListener_Stub, HOOK_CALL).install()->quick();        // CG_DrawActiveFrame
+		Utils::Hook(0x41A33D, EntityEvent_Stub, HOOK_CALL).install()->quick();        // CG_CheckEvents
+		Utils::Hook(0x41A3FF, EntityEvent_Stub, HOOK_CALL).install()->quick();        // CG_CheckEvents
 	}
 }

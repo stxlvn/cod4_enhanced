@@ -1490,6 +1490,8 @@ namespace Components
 			hiddenTargetBodyEnt = -1;
 		}
 
+		int snapshotLocal = -1; // CoopNet::BuildSnapshotFor: the player a snapshot is built for (else the snapshotOffset's)
+
 		void __cdecl BeforeSnapshot()
 		{
 			hiddenBodyEnt = -1;
@@ -1498,7 +1500,7 @@ namespace Components
 				SpectateCgame(false);
 				return;
 			}
-			const int local = snapshotOffset ? 1 : 0;
+			const int local = snapshotLocal >= 0 ? snapshotLocal : (snapshotOffset ? 1 : 0);
 			SpectateBefore(local);
 			HideOwnedFor(local);
 			const auto* d = Dvars::Functions::Dvar_FindVar(local ? "coop_body1" : "coop_body0");
@@ -1517,7 +1519,7 @@ namespace Components
 
 		void __cdecl AfterSnapshot()
 		{
-			SpectateAfter(snapshotOffset ? 1 : 0);
+			SpectateAfter(snapshotLocal >= 0 ? snapshotLocal : (snapshotOffset ? 1 : 0));
 			if (hiddenBodyEnt >= 0)
 				Coop::Entity(hiddenBodyEnt)[0xA6] = hiddenBodyFlags;
 			hiddenBodyEnt = -1;
@@ -3098,6 +3100,23 @@ namespace Components
 	int CoopNet::Seed()
 	{
 		return seed;
+	}
+
+	// A snapshot of svs.clients[local] (SV_BuildAndSendClientSnapshot 0x5C8A50) with that player's own body and owned
+	// entities hidden, as Snapshot_Stub does for this PC's player (CoopSplit: player 2's on a split screen).
+	void CoopNet::BuildSnapshotFor(int local)
+	{
+		snapshotLocal = local;
+		BeforeSnapshot();
+		std::uint8_t* client = Coop::ServerClient(local);
+		__asm
+		{
+			mov ecx, client
+			mov eax, 0x5C8A50
+			call eax
+		}
+		AfterSnapshot();
+		snapshotLocal = -1;
 	}
 
 	void CoopNet::Install()

@@ -407,6 +407,8 @@ namespace Components
 
 		int __cdecl EventLocalEntity()
 		{
+			if (CoopSplit::Context() == 1)
+				return 1; // player 2's cgame frame on a split screen
 			return CoopNet::Active() ? CoopNet::LocalClient() : 0;
 		}
 

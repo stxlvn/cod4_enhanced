@@ -1,0 +1,34 @@
+# Split screen phase B (CoopSplit.cpp), one copy: player 2 (the local test bot, 150 units in front of player 1, facing him) in the same level; the bottom half
+# shows his own cgame frame (context 1: his cg_s, cg_entities, clients[0], clientConnections[0]; his snapshots from
+# svs.clients[1]). Checks: "split: QA frame ... player 2's view (client 1 ...)", his snapshots keep up with the server
+# frames, the bottom view is from his place (player 1 in sight, facing him), no crash with firing, full screen
+# after coop_qa_split 0.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+wait 3000
+devmap bog_a
+waitlevel 3000
+god
+notarget
+set coop_qa_split 1
+wait 3000
+screenshotJPEG
+wait 4000
+screenshotJPEG
+setviewpos 12087 4373 210 0 -25
+wait 2000
++attack
+wait 400
+screenshotJPEG
+wait 800
+-attack
+wait 15000
+screenshotJPEG
+wait 15000
+screenshotJPEG
+set coop_qa_split 0
+wait 2000
+screenshotJPEG
+quit
