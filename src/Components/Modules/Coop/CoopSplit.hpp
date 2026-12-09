@@ -13,5 +13,7 @@ namespace Components
 		static bool RunPlayer2();
 		// the field of view scale while the split screen draws (coop_split_fovscale), else 1
 		static float FovScale();
+		// this frame drew player 2's own view in the split screen (each view drew its own overlay texts)
+		static bool TwoViews();
 	};
 }

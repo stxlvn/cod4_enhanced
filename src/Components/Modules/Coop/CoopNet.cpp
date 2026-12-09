@@ -7,6 +7,7 @@
 #include "CoopChat.hpp"
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
+#include "CoopSplit.hpp"
 
 #include <unordered_set>
 
@@ -2671,10 +2672,10 @@ namespace Components
 			return 0;
 		}
 
-		void DrawCentered(const char* text, float y, float scale, const float* color)
+		void DrawCentered(const char* text, float y, float scale, const float* color, Game::ScreenPlacement* place = nullptr)
 		{
 			const float glow[4] = { 0.2f, 0.3f, 0.6f, 0.6f };
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = place ? place : Game::ScrPlace_GetUnsafeFullPlacement();
 			Game::Font_s* font = Game::R_RegisterFont("fonts/objectiveFont", sizeof("fonts/objectiveFont"));
 			const float width = static_cast<float>(Game::UI_TextWidth(text, 0, font, scale));
 			Game::UI_DrawTextWithGlow(1, 1, placement, text, font, 320.0f - width / 2.0f, y, scale, color, 3, glow, 0, 0);
@@ -2683,13 +2684,12 @@ namespace Components
 		// Downed and revive texts like IW4 Spec Ops (maps\_coop.gsc player_coop_downed_hud: "Bleeding out" / partner text and a timer
 		// below the centre (IW4: 75 units; here 100, under CoD4's own use hints such as "Press [Use] to swap for ..."), "Being revived..." / "Reviving partner..." while the Use button is held). maps/_coop.gsc publishes
 		// coop_downtime<n> = seconds left and coop_revive<n> = revive percent; each PC shows its own player's side.
-		void DrawDowned()
+		void DrawDowned(int me, Game::ScreenPlacement* place)
 		{
 			if (Coop::Players() < 2 || !LevelRunning())
 				return;
 			if (*reinterpret_cast<int*>(0xE19904)) // level.missionFailed (GScr_MissionFailed 0x4D3080): the fail screen is up
 				return;
-			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
 			const float white[4] = { 1.0f, 1.0f, 1.0f, 0.95f };
 			for (const int n : { me, 1 - me })
 			{
@@ -2704,15 +2704,15 @@ namespace Components
 				const bool mine = n == me;
 				if (revive > 0)
 				{
-					DrawCentered(mine ? "Being revived..." : "Reviving partner...", 340.0f, 0.45f, white);
-					DrawCentered(Utils::String::VA("%d%%", revive), 365.0f, 0.4f, white);
+					DrawCentered(mine ? "Being revived..." : "Reviving partner...", 340.0f, 0.45f, white, place);
+					DrawCentered(Utils::String::VA("%d%%", revive), 365.0f, 0.4f, white, place);
 				}
 				else
 				{
-					DrawCentered(mine ? "Bleeding out" : "Partner bleeding out", 340.0f, 0.45f, color);
-					DrawCentered(Utils::String::VA("%d:%02d", left / 60, left % 60), 365.0f, 0.4f, color);
+					DrawCentered(mine ? "Bleeding out" : "Partner bleeding out", 340.0f, 0.45f, color, place);
+					DrawCentered(Utils::String::VA("%d:%02d", left / 60, left % 60), 365.0f, 0.4f, color, place);
 					if (!mine)
-						DrawCentered("Hold Use next to your partner to revive", 387.0f, 0.35f, white);
+						DrawCentered("Hold Use next to your partner to revive", 387.0f, 0.35f, white, place);
 				}
 				return; // one downed player at a time (both down = mission failed)
 			}
@@ -2820,7 +2820,7 @@ namespace Components
 			return static_cast<float>(fadeOut - (now - f.last)) / static_cast<float>(fadeOut);
 		}
 
-		void DrawNameTags()
+		void DrawNameTags(int me, Game::ScreenPlacement* place)
 		{
 			if (Coop::Players() < 2 || !LevelRunning() || !Game::cgs)
 				return;
@@ -2831,7 +2831,6 @@ namespace Components
 				return;
 			if (*reinterpret_cast<int*>(0xE19904)) // the mission failed screen is up
 				return;
-			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
 			if (spectating[me] >= 0)
 				return;
 			const int other = 1 - me;
@@ -2850,12 +2849,12 @@ namespace Components
 			fade.visible = visible;
 			const float alpha = TagAlpha(now, fade, 250, 1000) * 0.9f;
 			{
-				static int lastState = -1;
+				static int lastState[2] = { -1, -1 };
 				const int state = (DvarInt(other ? "coop_tag1" : "coop_tag0") ? 1 : 0) + (DvarInt(other ? "coop_tagvis1" : "coop_tagvis0") ? 2 : 0);
-				if (state != lastState)
+				if (state != lastState[other])
 				{
-					lastState = state;
-					Coop::Log("tag: body shown %d, head in sight %d", state & 1, (state >> 1) & 1);
+					lastState[other] = state;
+					Coop::Log("tag: player %d's body shown %d, head in sight %d", other + 1, state & 1, (state >> 1) & 1);
 				}
 			}
 			if (alpha <= 0.0f)
@@ -2872,7 +2871,7 @@ namespace Components
 				return;
 			// the engine's own mapping: real pixels of the view (CG_CalcNamePosition), then this placement's units for left / top
 			// aligned text (ScrPlace_ApplyX/Y: real = virtual * scaleVirtualToReal + realViewableMin)
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = place ? place : Game::ScrPlace_GetUnsafeFullPlacement();
 			if (!placement || placement->scaleVirtualToReal[0] <= 0.0f || placement->scaleVirtualToReal[1] <= 0.0f)
 				return;
 			const float realX = placement->realViewportSize[0] * 0.5f * (1.0f - proj[1] / rd.tanHalfFovX / proj[0]);
@@ -2967,6 +2966,12 @@ namespace Components
 		return peerNick;
 	}
 
+	void CoopNet::DrawViewOverlay(int player, Game::ScreenPlacement* placement)
+	{
+		DrawNameTags(player, placement);
+		DrawDowned(player, placement);
+	}
+
 	std::string CoopNet::NickForDraw(int player)
 	{
 		const int me = Active() ? LocalClient() : 0;
@@ -2980,8 +2985,12 @@ namespace Components
 
 	void CoopNet::DrawOverlay()
 	{
-		DrawNameTags();
-		DrawDowned();
+		if (!CoopSplit::TwoViews())
+		{
+			const int me = Active() ? LocalClient() : 0;
+			DrawNameTags(me, nullptr);
+			DrawDowned(me, nullptr);
+		}
 		CoopPing::Draw();
 		CoopChat::Draw();
 		if (!Active() || !localBriefDone || !LevelRunning())

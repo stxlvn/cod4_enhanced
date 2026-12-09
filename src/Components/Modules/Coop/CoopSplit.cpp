@@ -956,6 +956,87 @@ namespace Components
 				width, height);
 		}
 
+		// Skeleton cache stamps (seen as stretched palm trees, tanks and wreckage in player 1's half of bog_b, sb1..sb5): a DObj
+		// keeps the bones the last draw computed for it with that draw's stamp (clients[0].skelTimeStamp 0x86954C, raised by
+		// CL_ResetSkeletonCache 0x42F41x / 0x4382E5 per cgame draw) and a pointer into clients[0].skelMemory (0x869554, 512 KB),
+		// and reuses them while the stamp matches (CL_DObjCreateSkelForBones). Both live in clients[0], which the context swap
+		// swaps, so each player had his own stamp counter and his own bone memory at the same address: a stamp player 2's draw
+		// had set could come up again in player 1's next draw, which then took bones from player 1's memory at an offset player
+		// 2 had filled. One sequence for both draws: player 2's draw continues from the stamp player 1's draw used, player 1's
+		// next draw from player 2's.
+		constexpr std::uintptr_t SKEL_TIME_STAMP = 0x86954C;
+		int skelStampP1 = 0, skelStampP2Own = 0, skelStampP2 = 0;
+
+		// Entity models both cgames share (seen as player 2's body drawn as a long thin streak in player 1's half, and gone
+		// from his view after the split, sb8/sb10): the client DObjs (clientObjMap 0xFC2C30) are one table for both cgames,
+		// cloned from the server's when the server's changes (CG_SetNextSnap; no clone else). CG_TransitionSnapshot frees the
+		// DObj and its anim tree of every entity that left the snapshot (0x42BADC..0x42BCAB, entity in EBX). Player 2's
+		// cgame never gets his own body (left out of his snapshots) and started from player 1's context, so his first
+		// snapshot freed the body player 1 sees, and nothing cloned it again. While the split draws, an entity that left one
+		// player's snapshot but is still in use on the server keeps its DObj (the other player may draw it); a freed entity
+		// is freed as before.
+		int dobjFreesKept = 0;
+
+		bool __cdecl KeepSharedDObj(int entnum)
+		{
+			if (!splitDrawing || entnum < 0 || entnum >= 0x880 || !Coop::Entity(entnum)[0xA8])
+				return false;
+			if (!*reinterpret_cast<const std::uint16_t*>(0xFC2C30 + entnum * 2))
+				return false;
+			if (dobjFreesKept++ < 8)
+				Coop::Log("split: entity %d left player %d's snapshot but is in use: its model is kept for the other view", entnum,
+					context + 1);
+			return true;
+		}
+
+		void __declspec(naked) LeftSnapshotFree_Stub()
+		{
+			// replaces MOV EAX,[EBP+8] / LEA EAX,[EAX+EAX*8] / SHL EAX,8 (the clientObjMap index of localClientNum, EBX)
+			__asm
+			{
+				pushad
+				push ebx
+				call KeepSharedDObj
+				add esp, 4
+				test al, al
+				popad
+				jnz keep
+				mov eax, dword ptr [ebp + 8]
+				lea eax, [eax + eax * 8]
+				shl eax, 8
+				push 0x42BAE5
+				retn
+			keep:
+				push 0x42BCAB
+				retn
+			}
+		}
+
+		// Overlay per view (the other player's nickname over his head, the downed and revive texts): CoopNet draws them once over the
+		// whole screen (Branding's version text hook), from player 1's side and with the whole screen's placement (the nickname
+		// fell below player 2's head in the top half, none over player 1's in the bottom half). In a split frame each view's cgame
+		// draw adds them to its own 2D list for its own player, with its half's placement: CL_CGameRendering's call of
+		// R_AddCmdEndOfList (0x447715 -> 0x5DB090) closes that list.
+		bool twoViewsDrawn = false; // this frame drew player 2's own view (the whole-screen overlay leaves those texts out)
+
+		void __cdecl ViewOverlay()
+		{
+			if (splitDrawing && Player2Ready())
+				CoopNet::DrawViewOverlay(context, reinterpret_cast<Game::ScreenPlacement*>(SCR_PLACE_VIEW));
+		}
+
+		void __declspec(naked) EndOfList_Stub()
+		{
+			__asm
+			{
+				pushad
+				call ViewOverlay
+				popad
+				push 0x5DB090
+				retn
+			}
+		}
+
 		void IssueRenderCommands(int type)
 		{
 			issueType = type;
@@ -966,6 +1047,7 @@ namespace Components
 		int __cdecl CGameRendering()
 		{
 			const bool test = coop_qa_split && coop_qa_split->current.enabled;
+			twoViewsDrawn = false;
 			if (!test)
 			{
 				*reinterpret_cast<bool*>(SND_LISTENER1_ACTIVE) = false;
@@ -1005,11 +1087,15 @@ namespace Components
 				if (Player2Ready())
 				{
 					// player 2's own cgame frame in the bottom half (phase B)
+					twoViewsDrawn = true;
 					if (!context1Valid)
 						InitContext1();
 					const int viewX = cgs[0], viewWidth = cgs[2];
 					const int serverTime = *reinterpret_cast<int*>(0x867090); // clients[0].serverTime (CL_SetCGameTime 0x4384D0)
+					skelStampP1 = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
 					SwapContext();
+					skelStampP2Own = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
+					*reinterpret_cast<int*>(SKEL_TIME_STAMP) = skelStampP1;
 					// his clients[0].serverTime is set by nobody else: CL_CGameRendering hands it to CG_DrawActiveFrame as cg.time
 					// (else his cgame time stays where his context was taken and his view stands still; MW2's p2time)
 					*reinterpret_cast<int*>(0x867090) = serverTime;
@@ -1024,7 +1110,9 @@ namespace Components
 					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
 					float view[3];
 					std::memcpy(view, reinterpret_cast<const void*>(REFDEF_VIEWORG), sizeof(view));
+					skelStampP2 = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
 					SwapContext();
+					*reinterpret_cast<int*>(SKEL_TIME_STAMP) = skelStampP2;
 					if (padPlayer.device >= 0 && p2Frames % 120 == 0)
 					{
 						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
@@ -1057,10 +1145,11 @@ namespace Components
 						"listeners %d (%.0f %.0f %.0f) %d (%.0f %.0f %.0f), sounds started: player 1's cgame %d (player 2's entity events %d), "
 						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
 						"cgame %d; effects started %d and %d (left to player 1's %d), clock kept %d; code mesh most %u/%u indices %u/%u bytes; effects most %d "
-						"elements, %d trail elements, %d effects; smoke trails started %d", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
+						"elements, %d trail elements, %d effects; smoke trails started %d; skeleton stamps: player 1's draw %d, player 2's %d (his own "
+						"counter was at %d)", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
 						*reinterpret_cast<const bool*>(0x14C8140 + 0x34), l[0], l[1], l[2], *reinterpret_cast<const bool*>(SND_LISTENER1_ACTIVE),
 						l[14], l[15], l[16], soundStarts[0], soundsFromP2Entity, soundStarts[1], soundsFromP2Playerstate, soundLoops[0], soundLoops[1], soundsMuted, fxSkipped, fxStarts[0], fxStarts[1], fxMuted, fxClockKept, meshMax[0][0], meshMax[1][0],
-						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails);
+						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails, skelStampP1, skelStampP2, skelStampP2Own);
 					std::memset(meshMax, 0, sizeof(meshMax));
 					std::memset(fxMax, 0, sizeof(fxMax));
 				}
@@ -1129,6 +1218,11 @@ namespace Components
 		return context;
 	}
 
+	bool CoopSplit::TwoViews()
+	{
+		return twoViewsDrawn;
+	}
+
 	void CoopSplit::Install()
 	{
 		Scheduler::Once([]
@@ -1143,6 +1237,9 @@ namespace Components
 				"rx ry lt rt buttons\", buttons in hex XInput bits; empty: the real pad)", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x447715, EndOfList_Stub, HOOK_CALL).install()->quick();
+		Utils::Hook::Nop(0x42BAE1, 4);
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
 		Utils::Hook(0x447852, CGameRendering, HOOK_CALL).install()->quick();  // SCR_UpdateFrame
