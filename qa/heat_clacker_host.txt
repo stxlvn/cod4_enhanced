@@ -12,7 +12,8 @@ set start clackers
 coop_host village_defend
 waitlevel 3000
 god
-waitlevel 10000
+# the level's intro titles cover the screen until about 20 s: wait them out so the frames show the detonators
+waitlevel 22000
 coopqaset coop_qa_heat clacker 1 0
 waitdvar coop_qa_clacker1 took 10000
 waitdvar coop_qa_clacker1 fired 15000
