@@ -528,6 +528,9 @@ namespace Components
 			Dvars::cg_fov = Dvars::Register::Dvar_RegisterFloat("cg_fov", "The field of view angle in degrees", 65.0f, 1.0f, 160.0f, Game::saved_flag);
 			Dvars::cg_fovScale = Dvars::Register::Dvar_RegisterFloat("cg_fovScale", "Scale applied to the field of view", 1.0f, 0.2f, 2.0f, Game::saved);
 			Dvars::cg_fovMin = Dvars::Register::Dvar_RegisterFloat("cg_fovMin", "The minimum possible field of view", 10.0f, 1.0f, 160.0f, Game::saved);
+			// From MW2 Enhanced: the weapon's own field of view (Renderer.cpp); 65 draws it as at the default cg_fov 65, 0 keeps the game's way
+			Dvars::cg_weaponFov = Dvars::Register::Dvar_RegisterFloat("cg_weaponFov", "The weapon's own field of view in degrees (65 is the "
+				"game's default view; 0: the weapon follows cg_fov)", 65.0f, 0.0f, 160.0f, Game::saved);
 
 			// UI Debug without (developer 1 and CTRL+F11)
 			Dvars::ui_debugMode = Dvars::Register::Dvar_RegisterBool("ui_debugMode", "Shows ui debug information on screen.", 0, 4u);

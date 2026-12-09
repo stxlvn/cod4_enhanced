@@ -18,6 +18,7 @@ namespace Dvars
 	Game::dvar_s* cg_fovScale = nullptr;
 	Game::dvar_s* cg_fovMin = nullptr;
 	Game::dvar_s* cg_fov = nullptr;
+	Game::dvar_s* cg_weaponFov = nullptr;
 	Game::dvar_s* cg_drawViewpos = nullptr;
 
 	Game::dvar_s* ui_debugMode = nullptr;

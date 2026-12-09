@@ -18,6 +18,7 @@ namespace Dvars
 	extern Game::dvar_s* cg_fovScale;
 	extern Game::dvar_s* cg_fovMin;
 	extern Game::dvar_s* cg_fov;
+	extern Game::dvar_s* cg_weaponFov;
 	extern Game::dvar_s* cg_drawViewpos;
 
 	extern Game::dvar_s* ui_debugMode;

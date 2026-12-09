@@ -1,0 +1,54 @@
+# cg_weaponFov (Renderer.cpp, from MW2 Enhanced), one copy, bog_a at cg_fov 90: frames of the weapon with cg_weaponFov 0 (the
+# game's way: the weapon follows cg_fov) and 65 (drawn as at cg_fov 65), still and while firing at the night sky (no impacts near the gun) (the muzzle flash must
+# stay on the barrel), and aiming down the sights with 65 (the sights where the game puts them).
+set sv_allowCheats 1
+set cg_weaponFov 0
+wait 3000
+devmap bog_a
+waitlevel 3000
+god
+notarget
+setviewpos 12087 4373 210 0 -25
+set cg_fov 90
+logdvar cg_fov
+waitlevel 6000
+screenshotJPEG
++attack
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+-attack
+wait 1500
+set cg_weaponFov 65
+wait 1000
+screenshotJPEG
++attack
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+wait 45
+screenshotJPEG
+-attack
+wait 1500
++speed_throw
+wait 1500
+screenshotJPEG
+-speed_throw
+wait 1000
+quit

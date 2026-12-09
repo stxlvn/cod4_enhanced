@@ -70,9 +70,113 @@ namespace Components
 		}
 	}
 
+	namespace
+	{
+		float CalcViewFov(float base_fov, float fov_scale);
+
+		// cg_weaponFov (from MW2 Enhanced): the viewmodel is drawn with the scene's projection; with the depth hack (renderFxFlags 2,
+		// the viewmodel only) R_DeriveProjectionMatrix (0x619340) copies the view's projection and moves its near plane. The stub
+		// after it scales the projection's x and y by tan(view fov / 2) / tan(weapon fov / 2), so the weapon is drawn as at the
+		// weapon fov whatever cg_fov is; aiming down the sights blends both fovs to the weapon's zoom fov, so a full ADS is 1.0
+		// and the sights stay where the game puts them. Effects bolted to the viewmodel (the muzzle flash, shell ejection;
+		// FX_GetBoneOrientation 0x475472 takes cgArray[0].viewModelPose 0x728E44) are drawn with the scene's projection, so the
+		// bone's place is moved across the view by the same ratio (its depth kept) and they stay on the weapon.
+		volatile float weaponProjectionScale = 1.0f;
+
+		void __cdecl ScaleWeaponProjection(float* m)
+		{
+			const float r = weaponProjectionScale;
+			if (r == 1.0f)
+				return;
+			for (int row = 0; row < 4; row++)
+			{
+				m[row * 4 + 0] *= r;
+				m[row * 4 + 1] *= r;
+			}
+		}
+
+		__declspec(naked) void DeriveProjectionMatrix_Stub()
+		{
+			// eax = the source state, edx = its projection matrix (depth hack path, the near plane already set)
+			__asm
+			{
+				pushad
+				push edx
+				call ScaleWeaponProjection
+				add esp, 4
+				popad
+				mov cx, word ptr [eax + 0xE68]
+				mov word ptr [eax + 0xE34], cx
+				retn
+			}
+		}
+
+		void __cdecl MoveViewmodelBolt(float* origin)
+		{
+			const float r = weaponProjectionScale;
+			if (r == 1.0f || !origin)
+				return;
+			const auto& refdef = Game::cgs->refdef;
+			float d[3] = { origin[0] - refdef.vieworg[0], origin[1] - refdef.vieworg[1], origin[2] - refdef.vieworg[2] };
+			float local[3];
+			for (int i = 0; i < 3; i++)
+				local[i] = d[0] * refdef.viewaxis[i][0] + d[1] * refdef.viewaxis[i][1] + d[2] * refdef.viewaxis[i][2];
+			local[1] *= r;
+			local[2] *= r;
+			for (int k = 0; k < 3; k++)
+				origin[k] = refdef.vieworg[k] + refdef.viewaxis[0][k] * local[0] + refdef.viewaxis[1][k] * local[1]
+					+ refdef.viewaxis[2][k] * local[2];
+		}
+
+		__declspec(naked) void FxViewmodelBone_Stub()
+		{
+			// replaces FX_GetBoneOrientation's call of CG_DObjGetWorldBoneMatrix (0x416880: eax = pose, ecx = bone, esi = axis;
+			// stack: obj, origin)
+			__asm
+			{
+				push eax
+				push dword ptr [esp + 12]
+				push dword ptr [esp + 12]
+				mov edx, 0x416880
+				call edx
+				add esp, 8
+				pop edx
+				test eax, eax
+				jz done
+				cmp edx, 0x728E44
+				jne done
+				pushad
+				push dword ptr [esp + 40]
+				call MoveViewmodelBolt
+				add esp, 4
+				popad
+			done:
+				retn
+			}
+		}
+	}
+
 	float Renderer::CG_GetViewFov(int localClientNum)
 	{
-		float calc_fov = Dvars::cg_fov->current.value;
+		const float view_fov = CalcViewFov(Dvars::cg_fov->current.value, Dvars::cg_fovScale->current.value);
+		float scale = 1.0f;
+		if (Dvars::cg_weaponFov && Dvars::cg_weaponFov->current.value > 0.0f)
+		{
+			const float weapon_fov = CalcViewFov(Dvars::cg_weaponFov->current.value, 1.0f);
+			constexpr float half_deg = 3.14159265f / 360.0f;
+			const float tw = tanf(weapon_fov * half_deg);
+			if (view_fov > 0.0f && view_fov < 180.0f && weapon_fov > 0.0f && weapon_fov < 180.0f && tw > 0.0f)
+				scale = tanf(view_fov * half_deg) / tw;
+		}
+		weaponProjectionScale = scale;
+		return view_fov;
+	}
+
+	namespace
+	{
+	float CalcViewFov(float base_fov, float fov_scale)
+	{
+		float calc_fov = base_fov;
 		unsigned int offhand_index = Game::ps->offHandIndex;
 		if ((Game::ps->weapFlags & 2) == 0)
 		{
@@ -94,7 +198,7 @@ namespace Components
 				return calc_fov = 55.0f;
 			}
 
-			calc_fov = Dvars::cg_fovScale->current.value * calc_fov;
+			calc_fov = fov_scale * calc_fov;
 			float calc_fov_min = Dvars::cg_fovMin->current.value - calc_fov;
 
 			if (calc_fov_min >= 0.0)
@@ -152,6 +256,7 @@ namespace Components
 		}
 
 		return check_flags_and_fovmin();
+	}
 	}
 
 	int Renderer::R_AllocDynamicIndexBuffer(IDirect3DIndexBuffer9** ib, int size_in_bytes, const char* buffer_name)
@@ -348,6 +453,9 @@ namespace Components
 		Utils::Hook(0x4450CD, PostVidRestartStub, HOOK_CALL).install()->quick();
 		
 		Utils::Hook(0x42E1D1, CG_GetViewFov, HOOK_CALL).install()->quick();
+		// cg_weaponFov: the viewmodel's projection and the effects bolted to it (see ScaleWeaponProjection)
+		Utils::Hook(0x61936B, DeriveProjectionMatrix_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x475490, FxViewmodelBone_Stub, HOOK_CALL).install()->quick();
 	}
 
 	Renderer::~Renderer()
