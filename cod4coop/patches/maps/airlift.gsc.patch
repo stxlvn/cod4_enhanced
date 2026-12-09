@@ -99,3 +99,10 @@ earthquake( 0.25, .13, level.player.origin, 200);
 @with
 earthquake( 0.25, .13, maps\_coop_airlift::gunner_origin(), 200);
 @end
+
+# the Mark 19's heat gauge on the gunner's screen only (maps/_coop_airlift.gsc gunner_hud_elem; a swap moves it)
+@find all
+= newhudelem();
+@with
+= maps\_coop_airlift::gunner_hud_elem();
+@end

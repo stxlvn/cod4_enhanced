@@ -850,5 +850,21 @@ gun_swap( newg )
 	level.coop_gun_swaps++;
 	setdvar( "coop_qa_gunner", newg getentitynumber() ); // (QA)
 	setdvar( "coop_qa_gunswaps", level.coop_gun_swaps ); // (QA)
+	// the heat gauge moves to the new gunner's screen, at the heat it had
+	heat = level.turret_heat_status;
+	maps\airlift::overheat_disable();
+	level thread maps\airlift::overheat_enable();
+	level.turret_heat_status = heat;
+	waittillframeend; // (overheat_hud made the new gunner's elements)
+	if ( heat > 1 )
+		level thread maps\airlift::overheat_hud_update(); // (and the cooling down goes on)
 	level.coop_gun_swapping = undefined;
+}
+
+// airlift.gsc overheat_hud's elements (the Mark 19's heat gauge): on the gunner's screen only
+gunner_hud_elem()
+{
+	g = gunner();
+	g coophudnext();
+	return newhudelem();
 }
