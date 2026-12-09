@@ -78,6 +78,10 @@ namespace Components
 		static void CommandNotify(int n, const char* name);
 		// lastUsercmd of client n = cmd (0x38 bytes), then ClientThink(n)
 		static void Think(int n, const std::uint8_t* cmd);
+		// the test bot's usercmd for player 2 (coop_bot mode, kit, god), serverTime left as it is (CoopSplit: built in his own
+		// client context, run by the server from his usercmd ring)
+		static void BotCmd(std::uint8_t* cmd);
+		static void LogBot(); // player 2's state in the log once a second (QA)
 		// test bot: moves/angles/buttons/weapon for player self, relative to player other
 		static void FillBotCmd(int self, int other, std::uint8_t* cmd, const char* mode, bool fire);
 

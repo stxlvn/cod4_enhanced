@@ -201,6 +201,25 @@ namespace Components
 			context ^= 1;
 		}
 
+		constexpr std::uintptr_t CL_CMDS = 0x868734;
+		constexpr std::uintptr_t CL_CMDNUMBER = 0x869534;
+		constexpr std::uintptr_t CL_CMDACK = 0x869538;
+		constexpr std::size_t USERCMD = 0x38;
+		int p2Cmds = 0, p2CmdsRun = 0, p2RunSkipped = 0;
+		bool p2Thinking = false;
+
+		std::uint8_t* Context1Ptr(std::uintptr_t addr) // where a swapped variable of player 2's is while player 1's is live
+		{
+			std::size_t off = 0;
+			for (const auto& r : RANGES)
+			{
+				if (addr >= r.addr && addr < r.addr + r.size)
+					return context1.data() + off + (addr - r.addr);
+				off += r.size;
+			}
+			return nullptr;
+		}
+
 		void InitContext1()
 		{
 			std::size_t total = 0;
@@ -214,6 +233,8 @@ namespace Components
 				off += r.size;
 			}
 			context1Valid = true;
+			// player 1's usercmds not yet run by the server are not his
+			*reinterpret_cast<int*>(Context1Ptr(CL_CMDACK)) = *reinterpret_cast<int*>(Context1Ptr(CL_CMDNUMBER));
 			p2ServerFrame = serverFrames; // his first snapshot comes with the next server frame (a newer message number)
 			Coop::Log("split: player 2's client context taken from player 1's (%u bytes); sv.gameClients %p size 0x%x, level.clients %p",
 				static_cast<unsigned>(total), *reinterpret_cast<void**>(0x14BFB24), *reinterpret_cast<int*>(0x14BFB28),
@@ -286,15 +307,78 @@ namespace Components
 			}
 		}
 
-		void __declspec(naked) CreateNewCommands_Stub()
+		// The SP server frame waits after each snapshot hand-over (post-frame 0x5C8326: pending 0x14C30AC = 1) and runs at the
+		// next chance: the post-frame's start (0x5C82B1), Com_Frame's check (0x5C8230 -> 0x5C825B) or the command buffer
+		// when it meets a command with the empty handler 0x445640 (0x5314EA), which can be inside player 2's cgame frame. With
+		// his context live the server would run player 1's usercmd ring as his (CL_WritePacket 0x4403F0 reads clients[0]):
+		// there it stays pending (flags put back) for the next chance with player 1's context.
+		int deferredFrames = 0;
+
+		void __declspec(naked) PendingServerFrame_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je defer
+				push 0x5C8170
+				retn
+			defer:
+				mov dword ptr ds:[0x14C30AC], 1
+				mov dword ptr ds:[0x14B110C], 0
+				inc deferredFrames
+				xor eax, eax
+				retn
+			}
+		}
+
+		// G_RunFrame 0x4BAB40 is time-sliced: 0x5C873C resumes it with the time left over in a client frame (G_RunFrame(1,
+		// budget)), which can be inside player 2's cgame frame; it resumes later with player 1's context (QA spc7: player 2's
+		// think was reached with his context live by this path only).
+		int slicesSkipped = 0;
+
+		void __declspec(naked) ServerSlice_Stub()
 		{
 			__asm
 			{
 				cmp dword ptr [context], 1
 				je skip
-				push 0x440370
+				push 0x4BAB40
 				retn
 			skip:
+				inc slicesSkipped
+				xor eax, eax
+				retn
+			}
+		}
+
+		// Phase C: player 2's usercmds are made in his own client context (his clients[0].cmds ring 0x868734, cmdNumber 0x869534,
+		// cmdNumberAcknowledge 0x869538: 64 x 0x38) by his cgame frame, as CL_CreateNewCommands does for player 1 (MW2: his own
+		// client frame builds them in context 1's ring). The server runs them as client 1 (RunPlayer2, from G_RunFrame after
+		// player 1's CL_WritePacket), so his prediction (CG_PredictPlayerState over the ring) and the server see the same moves.
+		// Input: the test bot (coop_bot) until his own device (phase D).
+		void __cdecl Player2NewCommand()
+		{
+			std::uint8_t cmd[USERCMD] = {};
+			*reinterpret_cast<int*>(cmd) = *reinterpret_cast<int*>(0x867090); // serverTime: his clients[0].serverTime (player 1's)
+			Coop::BotCmd(cmd);
+			int& number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			++number;
+			std::memcpy(reinterpret_cast<std::uint8_t*>(CL_CMDS) + (number & 63) * USERCMD, cmd, USERCMD);
+			p2Cmds++;
+		}
+
+		void __declspec(naked) CreateNewCommands_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je p2
+				push 0x440370
+				retn
+			p2:
+				pushad
+				call Player2NewCommand
+				popad
 				retn
 			}
 		}
@@ -402,8 +486,9 @@ namespace Components
 					{
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
 						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
-							"%d server frames", p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots,
-							serverFrames);
+							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d)",
+							p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots, serverFrames, p2Cmds,
+							p2CmdsRun, p2RunSkipped, deferredFrames, slicesSkipped);
 					}
 				}
 				else
@@ -435,6 +520,41 @@ namespace Components
 		}
 	}
 
+	bool CoopSplit::RunPlayer2()
+	{
+		if (!coop_qa_split || !coop_qa_split->current.enabled || !context1Valid || !Player2Ready())
+			return false;
+		if (context != 0 || p2Thinking) // his ring is in the buffer only while player 1's context is live; no nested think
+		{
+			p2RunSkipped++;
+			if (p2RunSkipped <= 3)
+			{
+				Coop::Log("split: QA: player 2's think skipped (context %d, nested %d)", context, p2Thinking ? 1 : 0);
+			}
+			return true;
+		}
+		// as CL_WritePacket for player 1: at most 32 new usercmds, each through the client's think (Coop::Think: revive use);
+		// acknowledged before they run
+		const int number = *reinterpret_cast<int*>(Context1Ptr(CL_CMDNUMBER));
+		int& ack = *reinterpret_cast<int*>(Context1Ptr(CL_CMDACK));
+		int n = number - ack;
+		if (n > 32)
+			n = 32;
+		ack = number;
+		std::uint8_t cmds[32][USERCMD];
+		for (int k = 0; k < n; ++k)
+			std::memcpy(cmds[k], Context1Ptr(CL_CMDS) + ((number - n + 1 + k) & 63) * USERCMD, USERCMD);
+		p2Thinking = true;
+		for (int k = 0; k < n; ++k)
+		{
+			Coop::Think(1, cmds[k]);
+			p2CmdsRun++;
+		}
+		p2Thinking = false;
+		Coop::LogBot();
+		return true;
+	}
+
 	int CoopSplit::Context()
 	{
 		return context;
@@ -455,6 +575,10 @@ namespace Components
 		Utils::Hook(0x43824C, CgInit_Stub, HOOK_CALL).install()->quick();             // CL_InitCGame's CG_Init
 		Utils::Hook(0x42BF78, PostFrame, HOOK_CALL).install()->quick();               // CG_ProcessSnapshots' server post-frame
 		Utils::Hook(0x42F7E8, UpdateEntInfo_Stub, HOOK_CALL).install()->quick();      // CG_DrawActiveFrame
+		Utils::Hook(0x5314EA, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // command buffer: pending server frame
+		Utils::Hook(0x5C825B, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // Com_Frame's check
+		Utils::Hook(0x5C847B, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // the server's frame driver
+		Utils::Hook(0x5C873C, ServerSlice_Stub, HOOK_CALL).install()->quick();         // the server's spare-time slice
 		Utils::Hook(0x42F89A, CreateNewCommands_Stub, HOOK_CALL).install()->quick();  // CG_DrawActiveFrame
 		Utils::Hook(0x42F93E, SetListener_Stub, HOOK_CALL).install()->quick();        // CG_DrawActiveFrame
 		Utils::Hook(0x41A33D, EntityEvent_Stub, HOOK_CALL).install()->quick();        // CG_CheckEvents

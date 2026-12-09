@@ -8,5 +8,8 @@ namespace Components
 		static void Install();
 		// whose client state is live while the split screen draws: 0 player 1 (always outside it), 1 player 2
 		static int Context();
+		// the server's think for player 2 (G_RunFrame, after player 1's usercmds): runs the usercmds his own client context made
+		// since the last server frame and returns true; false when the split screen does not feed him (the test bot then)
+		static bool RunPlayer2();
 	};
 }

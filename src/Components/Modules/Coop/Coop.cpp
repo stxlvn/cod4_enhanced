@@ -1550,7 +1550,7 @@ namespace Components
 	void __cdecl Coop::PlayerTrail_Hook(std::uint8_t* ent)
 	{
 		Utils::Hook::Call<void(std::uint8_t*)>(PlayerTrail_f)(ent);
-		if (players > 1 && !CoopNet::Active() && *reinterpret_cast<int*>(GameClient(1) + GC_CONNECTED) == 2)
+		if (players > 1 && !CoopNet::Active() && *reinterpret_cast<int*>(GameClient(1) + GC_CONNECTED) == 2 && !CoopSplit::RunPlayer2())
 			BotThink();
 	}
 
@@ -1792,6 +1792,14 @@ namespace Components
 			return;
 		std::uint8_t cmd[USERCMD_SIZE] = {};
 		*reinterpret_cast<int*>(cmd + 0x0) = serverTime;
+		BotCmd(cmd);
+		Think(1, cmd);
+		LogBot();
+	}
+
+	void Coop::BotCmd(std::uint8_t* cmd)
+	{
+		std::uint8_t* cl = GameClient(1);
 		const char* mode = coop_bot ? coop_bot->current.string : "follow";
 		if (coop_botkit && coop_botkit->current.enabled && psLayoutOk && *reinterpret_cast<int*>(GameClient(0) + GC_WEAPON) != 0 &&
 			*reinterpret_cast<int*>(cl + GC_WEAPON) == 0 && *reinterpret_cast<int*>(cl + GC_PMTYPE) < 4)
@@ -1799,7 +1807,12 @@ namespace Components
 		if (coop_botgod && coop_botgod->current.enabled && reinterpret_cast<Game::gentity_s*>(Entity(1))->health > 0)
 			reinterpret_cast<Game::gentity_s*>(Entity(1))->health = 100; // test only: keep player 2 alive
 		FillBotCmd(1, 0, cmd, mode, coop_botfire && coop_botfire->current.enabled);
-		Think(1, cmd);
+	}
+
+	void Coop::LogBot()
+	{
+		std::uint8_t* cl = GameClient(1);
+		const char* mode = coop_bot ? coop_bot->current.string : "follow";
 
 		const int t = LevelTime();
 		if (t - lastLog >= 1000 || t < lastLog)

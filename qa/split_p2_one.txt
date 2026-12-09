@@ -2,7 +2,8 @@
 # shows his own cgame frame (context 1: his cg_s, cg_entities, clients[0], clientConnections[0]; his snapshots from
 # svs.clients[1]). Checks: "split: QA frame ... player 2's view (client 1 ...)", his snapshots keep up with the server
 # frames, the bottom view is from his place (player 1 in sight, facing him), no crash with firing, full screen
-# after coop_qa_split 0.
+# after coop_qa_split 0. Phase C: his usercmds are made in his context and run by the server ("his usercmds made N, run M");
+# with coop_bot walk (90 degrees right every 3 s, walking 2 s of each 3) the bottom view turns and moves.
 set sv_allowCheats 1
 set coop_players 2
 set coop_bot front
@@ -26,7 +27,14 @@ wait 800
 -attack
 wait 15000
 screenshotJPEG
-wait 15000
+set coop_bot walk
+wait 2500
+screenshotJPEG
+wait 3000
+screenshotJPEG
+wait 3000
+screenshotJPEG
+wait 6500
 screenshotJPEG
 set coop_qa_split 0
 wait 2000
