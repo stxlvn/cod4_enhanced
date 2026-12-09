@@ -357,6 +357,16 @@ namespace Components
 		}
 	}
 
+	void CoopChat::LocalLine(const std::string& gameText)
+	{
+		Shown s;
+		s.rows = Wrap("^3" + gameText);
+		s.at = GetTickCount64();
+		hist.push_back(s);
+		while (hist.size() > HIST)
+			hist.pop_front();
+	}
+
 	void CoopChat::OnPacket(const std::string& rest)
 	{
 		std::istringstream in(rest);

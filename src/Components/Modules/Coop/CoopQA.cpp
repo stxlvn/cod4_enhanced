@@ -7,6 +7,8 @@
 //   waitdvar <name> <value> [timeout ms]   until the dvar has that value (default timeout 120 s; the log says if it timed out)
 //   logdvar <name>   the dvar's value into coop.log
 //   anything else    a console command (e.g. "screenshotJPEG", "quit")
+// and, in a QA run only, the console command coop_qa_key <esc|up|down|enter> [count]: the key pressed in the game's window (its
+// WM_KEYDOWN and WM_KEYUP, which the game reads keys from: the pause menu the way a player opens and uses it).
 // Lines starting with '#' are comments. Every step is written to cod4coop\coop.log.
 
 namespace Components
@@ -134,6 +136,32 @@ namespace Components
 			steps.push_back(line);
 		}
 		Coop::Log("qa: %zu steps from %s", steps.size(), path);
+		Command::Add("coop_qa_key", [](Command::Params* params)
+		{
+			struct Key
+			{
+				const char* name;
+				WPARAM vk;
+				LPARAM scan; // the scan code and the extended key flag, as the game's MapKey reads them
+			};
+			static const Key keys[] = { { "esc", VK_ESCAPE, 0x01 }, { "up", VK_UP, 0x48 | 0x100 }, { "down", VK_DOWN, 0x50 | 0x100 },
+				{ "enter", VK_RETURN, 0x1c } };
+			const char* name = params->size() > 1 ? params->get(1) : "";
+			const int count = params->size() > 2 ? std::max(1, std::min(20, std::atoi(params->get(2)))) : 1;
+			for (const Key& k : keys)
+				if (!_stricmp(k.name, name))
+				{
+					HWND h = Window::GetWindow();
+					for (int i = 0; i < count && h; i++)
+					{
+						PostMessageA(h, WM_KEYDOWN, k.vk, 1 | (k.scan << 16));
+						PostMessageA(h, WM_KEYUP, k.vk, 1 | (k.scan << 16) | (3u << 30));
+					}
+					Coop::Log("qa: key %s pressed %d time(s)", k.name, count);
+					return;
+				}
+			Coop::Log("qa: coop_qa_key: unknown key \"%s\" (esc, up, down, enter)", name);
+		});
 		Scheduler::Loop([]
 		{
 			if (!started)

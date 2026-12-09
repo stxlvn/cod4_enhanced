@@ -9,5 +9,6 @@ namespace Components
 		static void Draw();                                              // CoopNet::DrawOverlay
 		static bool WindowMessage(HWND h, UINT msg, WPARAM w, LPARAM l); // Window::MessageHandler: true = the open line took it
 		static void OnPacket(const std::string& rest);                   // CoopNet: the other PC's "coopChat ..." (after the word)
+		static void LocalLine(const std::string& gameText);              // a line of the mod's own (this PC only, in the game's code page)
 	};
 }

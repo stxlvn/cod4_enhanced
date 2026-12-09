@@ -5,6 +5,7 @@
 #include "CoopScripts.hpp"
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
+#include "CoopReport.hpp"
 
 #include <unordered_set>
 
@@ -2124,6 +2125,12 @@ namespace Components
 				Coop::Log("net: the other PC:%s", rest.c_str());
 				return;
 			}
+			if (cmd == "coopReportReq" || cmd == "coopReportAgain" || cmd == "coopReportPart")
+			{
+				if (text.size() < 1400)
+					CoopReport::OnPacket(cmd, text);
+				return;
+			}
 			if (cmd == "coopChat")
 			{
 				std::string rest;
@@ -2772,6 +2779,12 @@ namespace Components
 	{
 		if (havePeer)
 			SendOOB("coopChat " + payload);
+	}
+
+	void CoopNet::SendText(const std::string& text)
+	{
+		if (havePeer)
+			SendOOB(text);
 	}
 
 	std::string CoopNet::TextForGame(const std::string& utf8)

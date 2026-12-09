@@ -1,0 +1,10 @@
+# "Report a bug" (CoopReport.cpp), one copy, no co-op session: coop_report in a solo level makes a zip without the other
+# player's log (README.txt's note says so). Checks: coop_report_n 1; the zip is checked after the run.
+set sv_allowCheats 1
+devmap bog_a
+waitlevel 3000
+coop_report
+waitdvar coop_report_n 1 30000
+logdvar coop_report_last
+wait 1000
+quit

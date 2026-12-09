@@ -1,0 +1,29 @@
+# "Report a bug" (CoopReport.cpp), pair, host side (partner: report_partner.txt), bog_a from its start. The host opens the pause
+# menu with Esc, goes up to its last row "Report a bug" (a frame of it) and presses Enter (the row's command coop_report): the
+# menu closes, a screenshot is taken, the partner's coop.log is asked for over the network.
+# Checks: coop_report_n 1 and coop_report_last the zip's path; the zip
+# itself (README.txt, coop.log, other-coop.log, screenshot.jpg; no private paths) is checked after the run; frames of the
+# focused row and of the "Bug report saved" line; hash bad 0.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host bog_a
+waitlevel 3000
+god
+notarget
+wait 2000
+coop_qa_key esc
+wait 1500
+coop_qa_key up
+wait 700
+screenshotJPEG
+wait 500
+coop_qa_key enter
+waitdvar coop_report_n 1 30000
+logdvar coop_report_last
+wait 700
+screenshotJPEG
+wait 500
+coop_status
+wait 3000
+quit

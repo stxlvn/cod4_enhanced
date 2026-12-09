@@ -28,6 +28,8 @@ S = [
     ("COOP_MENU_OK", "OK", "ОК"),
     ("COOP_MENU_YES", "Yes", "Да"),
     ("COOP_MENU_NO", "No", "Нет"),
+    # the pause menu's "Report a bug" row (CoopReport.cpp)
+    ("COOP_MENU_REPORT", "Report a Bug", "Сообщить об ошибке"),
     # the host's Windows Firewall popup (CoopFirewall.cpp, coop_firewall)
     ("COOP_FIREWALL_TITLE", "Windows Firewall", "Брандмауэр Windows"),
     ("COOP_FIREWALL_TEXT1", "The other player cannot get in.", "Второй игрок не сможет войти."),
@@ -144,6 +146,8 @@ S = [
     ("T_PING_W_HINT", "Let go to mark; in the middle: cancel", "Отпустите, чтобы поставить метку; в центре: отмена"),
     # the co-op chat (CoopChat.cpp): the open line's prompt
     ("T_CHAT_PROMPT", "Say:", "Сказать:"),
+    # the bug report (CoopReport.cpp): the chat area's line when the zip is written (%s: its path in the game's folder)
+    ("T_REPORT_DONE", "Bug report saved: %s", "Отчёт об ошибке сохранён: %s"),
 ]
 
 
