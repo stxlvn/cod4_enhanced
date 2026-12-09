@@ -1,0 +1,11 @@
+# A window that fits (CoopDisplay.cpp), one copy: windowed with r_mode 1920x1080 (the monitor's own size in the test PC: the
+# window with its title bar would not fit in the work area). Checks: the log's "does not fit ... :" with the smaller size of the
+# same shape, the window inside the work area, a frame of the main menu in it.
+wait 2000
+set r_mode 1920x1080
+vid_restart
+wait 6000
+screenshotJPEG
+wait 1000
+set r_mode 1280x720
+quit

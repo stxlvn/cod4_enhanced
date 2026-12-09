@@ -1,0 +1,20 @@
+# Full screen as a borderless window (CoopDisplay.cpp), one copy. QA only: coop_qa_borderless_any makes a 1280x720 full screen
+# borderless too (the test PC's monitor is 1920x1080; a full screen of its own size would cover the screen). Checks: the log's
+# "made a windowed one" and "no longer topmost"; the window minimized for 3 s and restored (as Alt+Tab or the taskbar) with no
+# "Recovering lost device" in the console log; a frame after it; back to windowed before quitting.
+set sv_allowCheats 1
+set coop_qa_borderless_any 1
+set r_fullscreen 1
+vid_restart
+wait 6000
+devmap bog_a
+waitlevel 2000
+screenshotJPEG
+coop_qa_window minimize
+wait 3000
+coop_qa_window restore
+wait 2000
+screenshotJPEG
+wait 500
+set r_fullscreen 0
+quit
