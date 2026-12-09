@@ -1,0 +1,19 @@
+# Ultimatum's missile launch for two, partner side (see icbm_treeline_host.txt): stays where he is put.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start launch
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_icbm_treeline late 120000
+wait 1500
+screenshotJPEG
+wait 12000
+screenshotJPEG
+wait 3000
+quit

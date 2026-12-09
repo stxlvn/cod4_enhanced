@@ -1,0 +1,57 @@
+# Ultimatum's power tower for two (maps/_coop_icbm.gsc), pair, host side (partner: icbm_tower_partner.txt), icbm start "tower".
+# 0. The start puts player 2 beside player 1 (coop_qa_start, logged). Player 2's kit: night vision on his action slot 1
+#    (coop_qa_nv1 on) and C4 on slot 2 (coop_qa_weapon1 c4) - nothing gave him slots before.
+# 1. Player 1 plants the +x leg (first0), then tries the -x leg: refused (refused0, frame: the hint on his screen only).
+# 2. Player 2 plants the -x leg (second1) and holds the detonator (coop_qa_c4armed 1). His press while player 1 stands at the
+#    tower does nothing (coop_qa_c4blocked: blocked presses, at least 1; tower_destroyed 0); player 1 walks 1000 units
+#    off: the next press blows it.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start tower
+coop_host icbm
+waitlevel 3000
+god
+logdvar coop_qa_start
+coopqaset coop_qa_icbm kitwatch 1
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 tower_destroyed
+wait 500
+coopqaset coop_qa_icbmstep kit
+waitdvar coop_qa_nv1 on 15000
+waitdvar coop_qa_weapon1 c4 15000
+wait 2000
+coopqaset coop_qa_icbm tpleg 0 0
+wait 1000
++activate
+wait 300
+-activate
+waitdvar coop_qa_icbm_plant first0 8000
+wait 2000
+coopqaset coop_qa_icbm tpleg 0 1
+wait 1000
++activate
+wait 300
+-activate
+waitdvar coop_qa_icbm_plant refused0 8000
+wait 600
+screenshotJPEG
+coopqaset coop_qa_icbm tpleg 1 1
+wait 1000
+coopqaset coop_qa_icbmstep p2plant
+waitdvar coop_qa_icbm_plant second1 10000
+waitdvar coop_qa_c4armed 1 10000
+wait 2500
+coopqaset coop_qa_icbmstep p2det1
+wait 3000
+logdvar coop_qa_c4blocked
+logdvar coop_f_tower_destroyed
+coopqaset coop_qa_icbm away 0 1 1000
+wait 1500
+coopqaset coop_qa_icbmstep p2det2
+waitdvar coop_f_tower_destroyed 1 15000
+wait 3000
+screenshotJPEG
+coop_status
+wait 2000
+quit

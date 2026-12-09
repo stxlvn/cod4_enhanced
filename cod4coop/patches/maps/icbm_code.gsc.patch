@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/icbm_code.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Ultimatum (maps/_coop_icbm.gsc): house 1's upstairs doors slam open only once no living player stands within 160 units
+# (the game: level.player; the door swung through player 2)
+@find
+while ( distance ( level.player.origin, door.origin ) < 160 )
+@with
+while ( maps\_coop_icbm::any_player_within( door.origin, 160 ) )
+@end

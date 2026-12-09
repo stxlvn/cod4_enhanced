@@ -1,0 +1,31 @@
+# Ultimatum's missile launch for two (maps/_coop_icbm.gsc), pair, host side (partner: icbm_treeline_partner.txt), icbm start
+# "launch" (lift_off set by the start). Player 2 is put 900 units back from player 1: the launch scene waits for him, 30 s
+# later he is put beside player 1 (coop_qa_icbm_treeline late; distances in coop_qa_icbm_treelined); frames of both PCs.
+# The launch start drops both players from the sky for about 4 s (QA d3: player 2 sent back at 1.2 s was beside player 1 again on
+# landing) and its tree line wait starts at about 3.3 s: the test holds that wait (coop_qa_icbm_hold) until player 2 has been
+# sent back on the ground (coop_qa_icbm_away: his distance from player 1).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start launch
+coop_host icbm
+waitlevel 400
+coopqaset coop_qa_icbm_hold 1
+coopqaset coop_qa_cmd flagwatch 0 start_launch_scene
+waitlevel 3000
+god
+waitlevel 6000
+coopqaset coop_qa_icbm away 1 0 900
+wait 500
+logdvar coop_qa_icbm_away
+coopqaset coop_qa_icbm_hold 0
+waitdvar coop_qa_icbm_treeline late 90000
+logdvar coop_qa_icbm_treelined
+logdvar coop_f_start_launch_scene
+wait 1500
+screenshotJPEG
+coop_status
+wait 12000
+screenshotJPEG
+wait 2000
+quit

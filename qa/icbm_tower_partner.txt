@@ -1,0 +1,40 @@
+# Ultimatum's power tower for two, partner side (see icbm_tower_host.txt): night vision and C4 from his own action slots,
+# plants the -x leg, presses the detonator twice.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start tower
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_icbmstep kit 60000
++actionslot 1
+wait 200
+-actionslot 1
+wait 2500
+screenshotJPEG
++actionslot 1
+wait 200
+-actionslot 1
+wait 2000
++actionslot 2
+wait 200
+-actionslot 2
+waitdvar coop_qa_icbmstep p2plant 90000
++activate
+wait 300
+-activate
+waitdvar coop_qa_icbmstep p2det1 30000
++attack
+wait 300
+-attack
+waitdvar coop_qa_icbmstep p2det2 30000
++attack
+wait 300
+-attack
+wait 20000
+quit

@@ -6,3 +6,46 @@ level.player thread stealth_ai();
 @with
 maps\_coop_stealth::coop_stealth_players();
 @end
+
+# ---- Ultimatum for two (maps/_coop_icbm.gsc; plan: stage 3, row 17) ----
+
+# (QA steps, idle unless a test sets coop_qa_icbm)
+@find
+level thread SunRise();
+@with
+level thread SunRise();
+	level thread maps\_coop_icbm::main();
+@end
+
+# developer start points (landed, basement, house2, rescued, tower, fense, base, base2, launch) moved player 1 only: the others
+# beside him (not on the default start: the slam zoom brings the partner)
+@find all
+level.player setPlayerAngles(
+@with
+maps\_coop_icbm::start_angles(
+@end
+
+# the power tower for two: each player plants his own leg (the first planter may take the second one 20 s later, or at once
+# when his partner is down), the detonator does nothing while the other player is within 520 units of the tower
+@find
+ent1 = tower maps\_c4::c4_location( "tag_origin", ( 184.3, -178.1, 57.9 ), ( 288, 270, 0 ) );
+@with
+ent1 = tower maps\_c4::c4_location( "tag_origin", ( 184.3, -178.1, 57.9 ), ( 288, 270, 0 ) );
+    tower maps\_coop_icbm::tower_setup( ent1, ent2 );
+@end
+
+# the launch scene at the tree line waits for every living player (30 s after lift_off the others are put beside the first)
+@find
+flag_wait( "lift_off" ); //player in position
+@with
+flag_wait( "lift_off" ); //player in position
+	maps\_coop_icbm::treeline_wait_all();
+@end
+
+# lines played on level.player (Price's "go go go", the second squad's trucks warning, the launch): every player hears them
+# (the anchor is in 7 comments too, which change harmlessly)
+@find all
+level.player playsound
+@with
+level.player thread maps\_coop_common::radio_line
+@end

@@ -1,0 +1,11 @@
+# Co-op patches of the game's maps/icbm_dialog.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# Ultimatum (maps/_coop_icbm.gsc): Price's "do it" at the tower once every living player is out of the detonator's safe radius
+@replace dialog_jackson_do_it maps\_coop_icbm::dialog_jackson_do_it
+
+# HQ's abort-codes call and Price's breach lines, played on level.player: every player hears them
+@find all
+level.player playsound
+@with
+level.player thread maps\_coop_common::radio_line
+@end
