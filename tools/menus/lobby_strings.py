@@ -34,6 +34,8 @@ S = [
     ("COOP_HINT_AIR_SUPPORT_BUSY", "Your partner is calling in the air support", "Авиаподдержку уже вызывает напарник"),
     # Ultimatum's power tower, one leg per player (maps/_coop_icbm.gsc)
     ("COOP_HINT_C4_OTHER_LEG", "Your partner plants the other leg", "Вторую опору минирует напарник"),
+    # Heat's minigun: a player is refused the gun while his partner stands in the gunner's place (maps/_coop_village_defend.gsc)
+    ("COOP_HINT_MG_TAKEN", "Your partner is in the gunner's place", "Место стрелка занято напарником"),
     # One Shot, One Kill: who takes the Barrett, chosen at the level start (maps/_coop_sniperescape.gsc)
     ("COOP_HINT_BARRETT_CHOOSE", "Who takes the Barrett?", "Кто будет за снайперкой?"),
     ("COOP_HINT_BARRETT_ME", "[{+activate}]  Me", "[{+activate}]  Я"),
