@@ -15,5 +15,8 @@ namespace Components
 		static float FovScale();
 		// this frame drew player 2's own view in the split screen (each view drew its own overlay texts)
 		static bool TwoViews();
+		// a server command as the server sends it (player: the one a targeted command is for, -1 the level's): player 2's
+		// cgame in the split screen takes copies of those his own view needs
+		static void ServerCommand(int player, const char* text);
 	};
 }

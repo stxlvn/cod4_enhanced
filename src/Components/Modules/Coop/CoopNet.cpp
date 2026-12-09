@@ -1302,13 +1302,12 @@ namespace Components
 		{
 			const bool targeted = targetedSend != 0;
 			targetedSend = 0;
-			if (!targeted || !cl || Coop::Players() < 2)
-				return cl;
 			auto* clients = *reinterpret_cast<std::uint8_t**>(0x14C2BA0);
-			if (!clients)
-				return cl;
-			const auto offset = cl - clients;
+			const auto offset = cl && clients ? cl - clients : -1;
 			const int n = offset >= 0 && offset % 0xD728 == 0 ? static_cast<int>(offset / 0xD728) : -1;
+			CoopSplit::ServerCommand(targeted ? n : -1, text);
+			if (!targeted || !cl || Coop::Players() < 2 || !clients)
+				return cl;
 			const int local = CoopNet::Active() ? CoopNet::LocalClient() : 0;
 			const bool mine = n == local;
 			// a one-process test bot has no client: it takes the weapon the server selects for it ("sw <index>")

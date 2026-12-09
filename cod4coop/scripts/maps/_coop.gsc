@@ -1266,6 +1266,8 @@ qa_keep_health()
 // QA (one process / both PCs alike): coop_qa_cmd runs one command and clears itself.
 //   "tp <n> <x> <y> <z> <yaw>"   put player n there
 //   "shock <n> <seconds>"         shell shock player n ("default")
+//   "vision <n> <visionset>"      visionSetNaked for every player (n unused)
+//   "blur <n> <radius>"           setBlur for every player (n unused)
 //   "ignoreme <n> <0|1>"          enemies (dogs too) ignore player n
 //   "animprobe <key> <percent>"   a still copy of player 1's body in front of him in that body animation at that moment
 //   "tpnear <n> <m> <dist> <yaw>" put player n dist units from player m in direction yaw, looking at him
@@ -1523,6 +1525,10 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "shock" && w.size >= 3 )
 			p shellshock( "default", int( w[ 2 ] ) );
+		else if ( w[ 0 ] == "vision" && w.size >= 3 )
+			visionsetnaked( w[ 2 ], 0.5 ); // vision <n> <visionset>: the level's naked vision set (every player)
+		else if ( w[ 0 ] == "blur" && w.size >= 3 )
+			setblur( int( w[ 2 ] ), 0.3 ); // blur <n> <radius>: the script screen blur (every player)
 		else if ( w[ 0 ] == "look" && w.size >= 4 )
 			p setplayerangles( ( int( w[ 2 ] ), int( w[ 3 ] ), 0 ) ); // look <n> <pitch> <yaw>
 		else if ( w[ 0 ] == "ignoreme" && w.size >= 3 )

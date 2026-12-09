@@ -18,6 +18,7 @@
 #include "CoopSplit.hpp"
 #include "CoopNet.hpp"
 #include <d3d9.h>
+#include <string_view>
 
 namespace Components
 {
@@ -168,6 +169,18 @@ namespace Components
 			{ 0x819670, 0x42420 },             // clientConnections[0]
 		};
 		std::vector<std::uint8_t> context1; // player 2's state while player 1's is live (and the other way round)
+		// player 2's server commands (see DeliverPlayer2Commands)
+		struct ServerCommands
+		{
+			int rover;
+			int sequence;
+			int sent;
+			char buf[0x2000];
+			int commands[256];
+		};
+		ServerCommands p2Ring{};
+		std::vector<std::string> p2Commands;
+		int p2CommandsTaken = 0, p2CommandsDelivered = 0, p2CommandsDropped = 0;
 		bool context1Valid = false;         // taken from player 1's after CG_Init (0x43824C) of this level
 		int context = 0;                    // whose client state is live: 0 player 1, 1 player 2
 		int serverFrames = 0;               // server post-frames that gave player 1's cgame a snapshot
@@ -233,6 +246,7 @@ namespace Components
 				off += r.size;
 			}
 			context1Valid = true;
+			p2Commands.clear(); // his context has player 1's commands up to now
 			// player 1's usercmds not yet run by the server are not his
 			*reinterpret_cast<int*>(Context1Ptr(CL_CMDACK)) = *reinterpret_cast<int*>(Context1Ptr(CL_CMDNUMBER));
 			p2ServerFrame = serverFrames; // his first snapshot comes with the next server frame (a newer message number)
@@ -265,6 +279,56 @@ namespace Components
 			}
 		}
 
+		// Player 2's server commands. SP hands the server's reliable commands of client 0 to the local client each server frame
+		// (SV_SendClientMessages, inlined at 0x5C82CB: CL_ParseCommandString 0x447360, ESI = svs.clients[0].reliableCommands, runs
+		// the client's pending commands and takes the new ones), and CoopNet drops the targeted ones of client 1 (on two PCs his
+		// own PC sends them). Player 2's cgame got none: his vision sets (configstrings: "cs" -> CG_ConfigStringModified into his
+		// cg_s), the objectives on his compass ("cs" too), script blur and fades (scr_blur, clear_blur, scr_fade) and his weapon
+		// selects (sw, offhand) stayed as they were when his context was taken. Copies of those (CoopSplit::ServerCommand) go into
+		// a ring of his own that his own CL_ParseCommandString takes before his snapshot is built, so the snapshot carries the new
+		// command number to his cgame as player 1's does. Everything else (music, level sounds, objective texts, center prints,
+		// menus, client dvars, time scale, fog) runs once, in player 1's cgame (MW2 runs an allow-list in context 1 too).
+		void DeliverPlayer2Commands()
+		{
+			if (p2Commands.empty())
+				return;
+			const int sequence = *reinterpret_cast<int*>(0x859688); // his clientConnections[0].serverCommands.header.sequence
+			p2Ring.rover = 0;
+			p2Ring.sequence = sequence;
+			p2Ring.sent = sequence;
+			std::size_t used = 0;
+			for (; used < p2Commands.size() && p2Ring.sequence - sequence < 128; ++used)
+			{
+				const std::string& text = p2Commands[used];
+				const int len = static_cast<int>(text.size());
+				if (len + 1 > static_cast<int>(sizeof(p2Ring.buf)))
+				{
+					p2CommandsDropped++;
+					continue;
+				}
+				if (p2Ring.rover + len + 1 > static_cast<int>(sizeof(p2Ring.buf)))
+					break; // the rest next server frame
+				p2Ring.sequence++;
+				p2Ring.commands[p2Ring.sequence & 0xFF] = p2Ring.rover;
+				for (const char c : text)
+					p2Ring.buf[p2Ring.rover++] = c == '%' ? '.' : c; // as SV_AddReliableCommand
+				p2Ring.buf[p2Ring.rover++] = 0;
+			}
+			p2Commands.erase(p2Commands.begin(), p2Commands.begin() + used);
+			if (p2Ring.sequence == sequence)
+				return;
+			p2CommandsDelivered += p2Ring.sequence - sequence;
+			void* ring = &p2Ring;
+			__asm
+			{
+				pushad
+				mov esi, ring
+				mov eax, 0x447360
+				call eax
+				popad
+			}
+		}
+
 		// CG_ProcessSnapshots' call of the server post-frame (0x42BF78). Player 1: the stock one. Player 2 (context 1 live): once per
 		// server frame his own snapshot, SV_BuildAndSendClientSnapshot of svs.clients[1] (CL_PacketEvent parses it into his
 		// clients[0] and clientConnections[0]) and CG_CreateNextSnap into his cg_s; message numbers follow player 1's.
@@ -278,6 +342,7 @@ namespace Components
 				std::uint8_t* c0 = Coop::ServerClient(0);
 				std::uint8_t* c1 = Coop::ServerClient(1);
 				*reinterpret_cast<int*>(c1 + 0xD724) = *reinterpret_cast<int*>(c0 + 0xD724) - 1; // netchan.outgoingSequence
+				DeliverPlayer2Commands();
 				CoopNet::BuildSnapshotFor(1);
 				const float dt = static_cast<float>(*reinterpret_cast<int*>(0x14B1110)) * 0.001f; // partial frame time, as 0x5C82EC
 				Utils::Hook::Call<void(int, float, int)>(0x42B1C0)(0, dt, 1);
@@ -1037,6 +1102,96 @@ namespace Components
 			}
 		}
 
+		// Shell shock and flash bang screens per view. The cgame saves the screen (CG_DrawShellShockSavedScreenBlendBlurred and
+		// ...Flashed: R_AddCmdSaveScreen 0x42A4A0, ESI = timer slot = localClientNum 0) and blends the saved screen back over
+		// the view (R_AddCmdBlendSavedScreenShockBlurred 0x5DC420 / ...Flashed 0x5DC490) with the texture rectangle of the
+		// whole screen (the view parameters 0,0,1,1 at 0x6E02B0). The PC resolve takes the whole target (RB_SaveScreenSectionCmd is
+		// "not implemented on win32"), so in the split screen the bottom view blended the top view's picture into its half. While
+		// the split draws, each view's commands take their own half of the saved picture and their own timer slot (MW2: timer
+		// slot 1 for player 2, copy only the view's rectangle). One saved picture is shared: when both players are shocked at
+		// once the bottom view's trail is its current frame (no ghost) and the top view's holds its last HUD.
+		int drawView = 0; // the view being drawn in the split screen: 0 top, 1 bottom
+		int shockCommands = 0;
+
+		void __cdecl ShockCommand()
+		{
+			if (!splitDrawing)
+				return;
+			auto* list = *reinterpret_cast<std::uint8_t**>(0x1621DFC);
+			auto* cmd = list ? *reinterpret_cast<std::uint8_t**>(list + 0xC) : nullptr; // the command just added
+			if (!cmd)
+				return;
+			const auto type = *reinterpret_cast<std::uint16_t*>(cmd);
+			auto half = [](float* t0, float* dt)
+			{
+				*t0 = (drawView ? 0.5f : 0.0f) + *t0 * 0.5f;
+				*dt *= 0.5f;
+			};
+			if (type == 2) // RC_SAVE_SCREEN: screenTimerId
+				*reinterpret_cast<int*>(cmd + 4) = drawView;
+			else if (type == 0xF) // RC_BLEND_SAVED_SCREEN_BLURRED: fadeMsec, s0, t0, ds, dt, screenTimerId
+			{
+				half(reinterpret_cast<float*>(cmd + 0xC), reinterpret_cast<float*>(cmd + 0x14));
+				*reinterpret_cast<int*>(cmd + 0x18) = drawView;
+			}
+			else if (type == 0x10) // RC_BLEND_SAVED_SCREEN_FLASHED: whiteout, screengrab, s0, t0, ds, dt
+				half(reinterpret_cast<float*>(cmd + 0x10), reinterpret_cast<float*>(cmd + 0x18));
+			else
+				return;
+			if (shockCommands++ < 6)
+				Coop::Log("split: shell shock screen command %u in view %d", type, drawView + 1);
+		}
+
+		void __declspec(naked) SaveScreen_Stub()
+		{
+			// replaces CALL 0x42A4A0 (ESI = timer slot, no stack arguments)
+			__asm
+			{
+				mov eax, 0x42A4A0
+				call eax
+				pushad
+				call ShockCommand
+				popad
+				retn
+			}
+		}
+
+		std::uintptr_t shockReturn = 0;
+		std::uintptr_t shockTarget = 0;
+
+		void __declspec(naked) BlendShock_Stub()
+		{
+			// replaces CALL 0x5DC420 / 0x5DC490 (stack arguments, caller cleans): the callee sees its arguments as from the call
+			__asm
+			{
+				pop shockReturn
+				call shockTarget
+				pushad
+				call ShockCommand
+				popad
+				push shockReturn
+				retn
+			}
+		}
+
+		void __declspec(naked) BlendBlurred_Stub()
+		{
+			__asm
+			{
+				mov shockTarget, 0x5DC420
+				jmp BlendShock_Stub
+			}
+		}
+
+		void __declspec(naked) BlendFlashed_Stub()
+		{
+			__asm
+			{
+				mov shockTarget, 0x5DC490
+				jmp BlendShock_Stub
+			}
+		}
+
 		void IssueRenderCommands(int type)
 		{
 			issueType = type;
@@ -1068,6 +1223,7 @@ namespace Components
 			const float screenWidth = static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)); // cls.vidConfig.displayWidth
 			const float screenHeight = static_cast<float>(*reinterpret_cast<int*>(0x85BCA8));
 			SetViewPlacement(screenWidth, static_cast<float>(half));
+			drawView = 0;
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
 			{
@@ -1082,6 +1238,7 @@ namespace Components
 				if (*reinterpret_cast<volatile bool*>(0x1D35F55))
 					Utils::Hook::Call<void()>(0x5DC750)();
 				MeshFill(firstData, 0);
+				drawView = 1;
 				// the second view builds its scene again (R_ClearScene, entities, R_RenderScene): the first scene's entities point
 				// into the frame data handed off with it. The QA test runs player 1's cgame draw once more in the bottom half.
 				if (Player2Ready())
@@ -1146,15 +1303,17 @@ namespace Components
 						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
 						"cgame %d; effects started %d and %d (left to player 1's %d), clock kept %d; code mesh most %u/%u indices %u/%u bytes; effects most %d "
 						"elements, %d trail elements, %d effects; smoke trails started %d; skeleton stamps: player 1's draw %d, player 2's %d (his own "
-						"counter was at %d)", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
+						"counter was at %d); player 2's server commands taken %d, delivered %d, dropped %d", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
 						*reinterpret_cast<const bool*>(0x14C8140 + 0x34), l[0], l[1], l[2], *reinterpret_cast<const bool*>(SND_LISTENER1_ACTIVE),
 						l[14], l[15], l[16], soundStarts[0], soundsFromP2Entity, soundStarts[1], soundsFromP2Playerstate, soundLoops[0], soundLoops[1], soundsMuted, fxSkipped, fxStarts[0], fxStarts[1], fxMuted, fxClockKept, meshMax[0][0], meshMax[1][0],
-						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails, skelStampP1, skelStampP2, skelStampP2Own);
+						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails, skelStampP1, skelStampP2, skelStampP2Own,
+						p2CommandsTaken, p2CommandsDelivered, p2CommandsDropped);
 					std::memset(meshMax, 0, sizeof(meshMax));
 					std::memset(fxMax, 0, sizeof(fxMax));
 				}
 			}
 			splitDrawing = false;
+			drawView = 0;
 			SetViewPlacement(screenWidth, screenHeight);
 			cgs[3] = fullHeight;
 			*aspect = fullAspect;
@@ -1223,6 +1382,36 @@ namespace Components
 		return twoViewsDrawn;
 	}
 
+	void CoopSplit::ServerCommand(int player, const char* text)
+	{
+		if (!text || !context1Valid || !coop_qa_split || !coop_qa_split->current.enabled || !Player2Ready())
+			return;
+		std::size_t n = 0;
+		while (text[n] && text[n] != ' ')
+			++n;
+		const std::string_view name(text, n);
+		static constexpr std::string_view level[] = { "cs", "scr_blur", "clear_blur", "scr_fade" };
+		static constexpr std::string_view own[] = { "sw", "offhand" };
+		bool take = false;
+		if (player < 0)
+			for (const auto& l : level)
+				take |= name == l;
+		else if (player == 1)
+			for (const auto& o : own)
+				take |= name == o;
+		if (!take)
+			return;
+		if (p2Commands.size() >= 1024)
+		{
+			if (p2CommandsDropped++ < 4)
+				Coop::Log("split: player 2's server commands: queue full, dropped %.60s", text);
+			return;
+		}
+		p2Commands.emplace_back(text);
+		if (p2CommandsTaken++ < 12)
+			Coop::Log("split: server command for player 2's cgame: %.80s", text);
+	}
+
 	void CoopSplit::Install()
 	{
 		Scheduler::Once([]
@@ -1239,6 +1428,10 @@ namespace Components
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x447715, EndOfList_Stub, HOOK_CALL).install()->quick();
+		Utils::Hook(0x42A58A, SaveScreen_Stub, HOOK_CALL).install()->quick();    // CG_DrawShellShockSavedScreenBlendBlurred
+		Utils::Hook(0x42A715, SaveScreen_Stub, HOOK_CALL).install()->quick();    // CG_DrawShellShockSavedScreenBlendFlashed
+		Utils::Hook(0x42A580, BlendBlurred_Stub, HOOK_CALL).install()->quick();
+		Utils::Hook(0x42A6FA, BlendFlashed_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook::Nop(0x42BAE1, 4);
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
