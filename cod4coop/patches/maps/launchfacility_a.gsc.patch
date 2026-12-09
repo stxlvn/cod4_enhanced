@@ -8,3 +8,144 @@ trigRappel waittill("trigger");
 if ( maps\_coop_allin::coop_on() ) { maps\_coop_allin::rappel_all( trigRappel, rappelObjModel, player_node, eRope ); return; }
 	trigRappel waittill("trigger");
 @end
+
+# ---- the rest of All In for two (maps/_coop_allin.gsc; plan: stage 3, row 18) ----
+
+# (QA steps, idle unless a test sets coop_qa_allin)
+@find
+initPlayer();
+@with
+initPlayer();
+	if ( maps\_coop_allin::coop_on() ) level thread maps\_coop_allin::qa_allin();
+@end
+
+# developer start points: player 2 beside player 1 (initFriendlies moves player 1 last)
+@find
+level.player setplayerangles ( playerNode.angles );
+@with
+level.player setplayerangles ( playerNode.angles );
+	if ( level.start_point != "default" ) maps\_coop_common::partners_beside_player1();
+@end
+
+# the silo lids kill every player on them while they open
+@replace lid_kill maps\_coop_allin::lid_kill
+
+# enemies that close in on "the player": the nearest one
+@find
+aHostiles[i] setgoalentity( level.player );
+@with
+aHostiles[i] setgoalentity( maps\_coop_allin::nearest_player( aHostiles[i].origin ) );
+@end
+
+@find
+newGoalRadius = distance( self.origin, level.player.origin );
+@with
+coop_seek = maps\_coop_allin::nearest_player( self.origin ); newGoalRadius = distance( self.origin, coop_seek.origin );
+@end
+
+@find
+self setgoalentity ( level.player );
+@with
+self setgoalentity ( maps\_coop_allin::nearest_player( self.origin ) );
+@end
+
+# the Hinds aim, look and strafe at the nearest standing player
+@find
+eTargetEnt = level.player;
+@with
+eTargetEnt = maps\_coop_allin::hind_focus( self );
+@end
+
+@find all
+eHind setLookAtEnt(level.player);
+@with
+eHind setLookAtEnt(maps\_coop_allin::hind_focus( eHind ));
+@end
+
+@find
+if (level.player istouching(eStrafeVolume))
+@with
+if (maps\_coop_allin::any_player_touching(eStrafeVolume))
+@end
+
+# a BMP's death hurts and shakes every player near it
+@replace player_token_vehicle_damage maps\_coop_allin::player_token_vehicle_damage
+
+@find
+if ( distancesquared(self.origin,level.player.origin) <= level.bmpMGrangeSquared )
+		level.player PlayRumbleOnEntity( "damage_heavy" );
+@with
+maps\_coop_allin::bmp_rumble( self.origin );
+@end
+
+# the BMPs drive to and back away from the nearest player
+@find
+if ( level.player isTouching( level.balconyflag ) )
+@with
+coop_p = maps\_coop_allin::nearest_player( self.origin ); if ( coop_p isTouching( level.balconyflag ) )
+@end
+
+@find
+org = level.player.origin;
+@with
+org = coop_p.origin;
+@end
+
+@find
+if (distancesquared(self.rearC4location.origin,level.player.origin) <= level.playerMaxDistanceToBMPC4squared)
+@with
+if (distancesquared(self.rearC4location.origin,coop_p.origin) <= level.playerMaxDistanceToBMPC4squared)
+@end
+
+@find
+else if (distancesquared(self.frontC4location.origin,level.player.origin) <= level.playerMaxDistanceToBMPC4squared)
+@with
+else if (distancesquared(self.frontC4location.origin,coop_p.origin) <= level.playerMaxDistanceToBMPC4squared)
+@end
+
+@find all
+bmpCanSee = bullettracepassed(level.player.origin, self gettagorigin("tag_turret"), false, self);
+@with
+bmpCanSee = bullettracepassed(coop_p.origin, self gettagorigin("tag_turret"), false, self);
+@end
+
+# Sniper Team Two covers either player
+@find
+if (distancesquared(self.origin,level.player.origin) <= level.playerDistanceToAIsquared)
+@with
+if (maps\_coop_allin::any_player_within( self.origin, level.playerDistanceToAIsquared ))
+@end
+
+@find
+qInFOV = within_fov(playerEye, level.player getPlayerAngles(), targetTagOrigin, level.cosine["35"]);
+@with
+qInFOV = maps\_coop_allin::sniper_spotted( self, targetTagOrigin, level.cosine["35"] );
+@end
+
+@find
+playerCanSee = sighttracepassed(playerEye, targetTagOrigin, false, undefined);
+@with
+playerCanSee = qInFOV;
+@end
+
+# the facility loudspeaker at every player
+@replace dialogue_loudspeaker maps\_coop_allin::dialogue_loudspeaker
+
+# set pieces that waited for player 1's look or position: the truck's RPG, the left gate's hint, the stuck friendlies' teleport
+@find
+qInFOV = within_fov(playerEye, level.player getPlayerAngles(), truck.origin, level.cosine["45"]);
+@with
+qInFOV = maps\_coop_allin::any_player_fov( truck.origin, level.cosine["45"] );
+@end
+
+@find
+if (level.player istouching(volume_leftgate))
+@with
+if (maps\_coop_allin::any_player_touching(volume_leftgate))
+@end
+
+@find
+bDestInFOV = within_fov( playerEye, level.player getPlayerAngles(), eStartNode.origin, level.cosine[ "45" ]);
+@with
+bDestInFOV = maps\_coop_allin::tp_dest_seen( self, eStartNode.origin, level.cosine[ "45" ] );
+@end

@@ -1,0 +1,26 @@
+# All In's kit on player 2, partner side (see allin_kit_host.txt): smoke, then C4 from his slot 2.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start gate
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_allinstep go 60000
+wait 1000
++smoke
+wait 300
+-smoke
+wait 2500
+screenshotJPEG
++actionslot 2
+wait 200
+-actionslot 2
+wait 2500
+screenshotJPEG
+wait 8000
+quit

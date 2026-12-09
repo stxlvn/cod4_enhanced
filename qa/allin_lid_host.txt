@@ -1,0 +1,19 @@
+# All In's silo lids for two (maps/_coop_allin.gsc), pair, host side (partner: allin_lid_partner.txt), launchfacility_a start
+# "vents". Lid 06 is made to open (its flag); player 2 stands on it: the lid kills him, not player 1 (coop_qa_lidkill1 06, the tube's
+# number as the game writes it; coop_qa_lidkill0 stays unset). Player 2 is in god mode (the kill is the QA mark).
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+set start vents
+coop_host launchfacility_a
+waitlevel 3000
+god
+logdvar coop_qa_start
+coopqaset coop_qa_cmd flagset 0 player_near_launchtube_06
+wait 2000
+coopqaset coop_qa_cmd tpent 1 lid_origin_06
+waitdvar coop_qa_lidkill1 06 15000
+logdvar coop_qa_lidkill0
+wait 1000
+coop_status
+wait 2000
+quit

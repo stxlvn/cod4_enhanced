@@ -1,0 +1,20 @@
+# All In's kit on player 2 (_coop.gsc loadout_mirror, _loadout patch), pair, host side (partner: allin_kit_partner.txt),
+# launchfacility_a start "gate". Player 2 throws a smoke grenade with his own key (the secondary offhand class is the level's
+# "smoke": coop_qa_offhand1) and takes the C4 out with his action slot 2 (coop_qa_weapon1 c4).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start gate
+coop_host launchfacility_a
+waitlevel 3000
+god
+logdvar coop_qa_kit
+coopqaset coop_qa_allin kit 1 x
+wait 500
+coopqaset coop_qa_allinstep go
+waitdvar coop_qa_smoke1 1 15000
+waitdvar coop_qa_weapon1 c4 15000
+wait 1000
+coop_status
+wait 2000
+quit
