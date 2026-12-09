@@ -1,0 +1,16 @@
+# UPnP (CoopUpnp.cpp, MW2 Enhanced's upnp.c), one copy, discovery only: the router search (SSDP) and its description, nothing
+# asked of the router after that. Then the host's lobby is opened: a QA run must not forward (the log's "off in a QA run", no
+# "forwarded" line). Checks: "upnp: searching from", then a router with its WAN service or "no router answered"; the lobby left.
+set coop_qa_skipmenu 1
+wait 5000
+coop_upnp_discover
+wait 9000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1500
+coop_lobby pick bog_b
+wait 3000
+coop_lobby leave
+wait 1000
+quit
