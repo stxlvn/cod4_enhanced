@@ -1,0 +1,23 @@
+# The Sins of the Father's apartment MG nest for two (maps/_coop_ambush.gsc), pair, host side (partner: amb_mg_partner.txt),
+# ambush start "apartment". The apartment starts (its flag: the trigger is found by targetname, so QA tpflag missed it in d2);
+# player 2 is put inside the first MG nest's kill zone (tpin: tpent's spot on the floor under its origin was outside it, QA d3):
+# the MG kills him, not player 1 (coop_qa_amb_mgkill 1; player 1's health stays, coop_status).
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+set start apartment
+coop_host ambush
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 apartment_start
+wait 3000
+coopqaset coop_qa_cmd tpin 1 mg_player_kill
+wait 300
+logdvar coop_qa_tpin
+coopqaset coop_qa_cmd touchwho 0 mg_player_kill
+wait 300
+logdvar coop_qa_touchwho
+waitdvar coop_qa_amb_mgkill 1 15000
+wait 2000
+coop_status
+wait 2000
+quit

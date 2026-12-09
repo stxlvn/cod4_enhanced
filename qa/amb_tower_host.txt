@@ -1,0 +1,42 @@
+# The Sins of the Father's ambush for two (maps/_coop_ambush.gsc), pair, host side (partner: amb_tower_partner.txt), ambush
+# start "ambush". Player 2 on the guard tower floor beside player 1 (coop_qa_amb_tower1 "<dist> <dz> <how>") with the RPD for
+# the Remington (coop_qa_amb_kit1 "1 0"), frames of both. Once the convoy is in place, player 2's shot starts the ambush
+# early (coop_qa_amb_ambush_early_start 1: his shot counted). The tower falls: both wake up prone side by side
+# (coop_qa_amb_wake1), frames of both PCs at 6 s and 16 s (the son runs across both views); ambush_recovered.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start ambush
+coop_host ambush
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagwatch 0 ambush_vehicles_inplace
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 player_tower_hits_ground
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 ambush_recovered
+wait 200
+coopqaset coop_qa_cmd flagwatch 0 ambush_mission_fail
+wait 1500
+logdvar coop_qa_amb_tower1
+logdvar coop_qa_amb_kit1
+coopqaset coop_qa_ambstep tower
+wait 500
+screenshotJPEG
+waitdvar coop_f_ambush_vehicles_inplace 1 150000
+wait 1500
+coopqaset coop_qa_ambstep fire
+waitdvar coop_qa_amb_ambush_early_start 1 10000
+logdvar coop_f_ambush_mission_fail
+waitdvar coop_f_player_tower_hits_ground 1 120000
+logdvar coop_qa_amb_fall
+wait 6000
+screenshotJPEG
+logdvar coop_qa_amb_wake1
+wait 10000
+screenshotJPEG
+waitdvar coop_f_ambush_recovered 1 20000
+wait 3000
+coop_status
+wait 2000
+quit

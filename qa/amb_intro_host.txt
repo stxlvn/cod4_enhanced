@@ -1,0 +1,14 @@
+# The Sins of the Father's intro for two (maps/_coop_ambush.gsc), pair, host side (partner: amb_intro_partner.txt), default
+# start. Player 2 is frozen with player 1 while the intro text runs: he holds forward 3 s and has not moved when the intro ends
+# (coop_qa_amb_intromove 0).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+coop_host ambush
+waitlevel 3000
+god
+waitdvar coop_qa_amb_intromove 0 60000
+wait 1000
+coop_status
+wait 2000
+quit

@@ -1,0 +1,26 @@
+# The Sins of the Father's ambush for two, partner side (see amb_tower_host.txt): fires once the convoy is in place.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start ambush
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_ambstep tower 30000
+wait 500
+screenshotJPEG
+waitdvar coop_qa_ambstep fire 200000
++attack
+wait 400
+-attack
+waitdvar coop_f_player_tower_hits_ground 1 150000
+wait 6000
+screenshotJPEG
+wait 10000
+screenshotJPEG
+wait 15000
+quit

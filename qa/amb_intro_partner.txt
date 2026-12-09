@@ -1,0 +1,18 @@
+# The Sins of the Father's intro for two, partner side (see amb_intro_host.txt): holds forward during the intro.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 4000
++forward
+wait 3000
+-forward
+wait 1000
+screenshotJPEG
+waitdvar coop_qa_amb_intromove 0 60000
+wait 3000
+quit

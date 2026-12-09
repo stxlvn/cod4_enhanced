@@ -1,0 +1,178 @@
+# Co-op patches of the game's maps/ambush.gsc (applied in a session only; format: cod4coop/patches/README.md)
+# The Sins of the Father for two (maps/_coop_ambush.gsc; plan: stage 3, row 16)
+
+# any player's shot (or grenade blast) counts as "the player acted": the takeover, the convoy's early fail / early start, the
+# iron fence; each player's grenades notify their own thrower
+@replace set_flag_on_player_action maps\_coop_ambush::set_flag_on_player_action
+@replace grenade_notifies maps\_coop_ambush::grenade_notifies
+
+# walk speed for every player
+@replace set_playerspeed maps\_coop_ambush::set_players_speed
+
+# the blackout and the wake-up for both (player 2 prone beside player 1, one shared view sway)
+@replace ambush_tower_blackout maps\_coop_ambush::ambush_tower_blackout
+@replace ambush_recover maps\_coop_ambush::ambush_recover
+
+# the apartment MG nests: aimed at / killing the player who walked in
+@replace apartment_mg_killzone maps\_coop_ambush::apartment_mg_killzone
+@replace apartment_mg_kill maps\_coop_ambush::apartment_mg_kill
+
+# the intro freezes player 2 too
+@find
+delayThread( 1.5, ::activate_trigger_with_targetname, "start_color_init" );
+@with
+delayThread( 1.5, ::activate_trigger_with_targetname, "start_color_init" );
+	level thread maps\_coop_ambush::intro_partners_frozen();
+@end
+
+# the "Two hours later" fade freezes both
+@find
+level.player FreezeControls( true );
+@with
+maps\_coop_ambush::players_freeze( true );
+@end
+
+@find
+level.player FreezeControls( false );
+@with
+maps\_coop_ambush::players_freeze( false );
+@end
+
+# the tower guards turn hostile 1.5 s after the first shot in a session (the second sniper's guard)
+@find
+flag_wait( "takeover_force" );
+
+	wait 0.5;
+@with
+flag_wait( "takeover_force" );
+
+	self maps\_coop_ambush::checkpoint_guy_wait();
+@end
+
+# the ambush setup: player 2 out of sight with player 1, then on the guard tower floor beside him, the same kit swap, weapons
+# off and on with him
+@find
+level.player setplayerangles ( ent.angles );
+
+	flag_set( "takeover_fade_clear" );
+@with
+level.player setplayerangles ( ent.angles );
+	maps\_coop_ambush::partners_out_of_sight( ent );
+
+	flag_set( "takeover_fade_clear" );
+@end
+
+@find
+level.player setplayerangles ( node.angles + (13,0,0) );
+@with
+level.player setplayerangles ( node.angles + (13,0,0) );
+	maps\_coop_ambush::partners_to_tower( node );
+@end
+
+@find
+level.player setViewmodel( "viewhands_op_force" );
+@with
+level.player setViewmodel( "viewhands_op_force" );
+	maps\_coop_ambush::partners_ambush_kit();
+@end
+
+@find
+level.player enableweapons();
+}
+@with
+maps\_coop_ambush::players_enableweapons();
+}
+@end
+
+# both invulnerable while the tower falls; its shake on each player
+@find
+flag_set( "ambush_tower_fall" );
+@with
+flag_set( "ambush_tower_fall" );
+	maps\_coop_ambush::tower_fall_players();
+@end
+
+@find
+earthquake( 0.1, 0.5, level.player.origin, 400 );
+@with
+maps\_coop_ambush::players_earthquake( 0.1, 0.5, 400 );
+@end
+
+# the son's health shield breaks to either player's damage
+@find
+if ( b == level.player )
+@with
+if ( isplayer( b ) )
+@end
+
+# the son's roof jump waits for every player at the roof trigger (at most 15 s)
+@find
+flag_wait( "apartment_suicide" );
+@with
+flag_wait( "apartment_suicide" );
+	maps\_coop_ambush::wait_both_on_roof();
+@end
+
+# the forced path lowers both weapons
+@find
+level.player disableweapons();
+
+	level thread slowdown();
+@with
+maps\_coop_ambush::players_disableweapons();
+
+	level thread slowdown();
+@end
+
+# the son's close-range fire: the nearest player
+@find all
+distance2d( level.player.origin, self.origin )
+@with
+maps\_coop_ambush::nearest_player_dist2d( self.origin )
+@end
+
+# developer start points: player 2 beside player 1
+@find
+level.player setplayerangles ( node.angles );
+@with
+level.player setplayerangles ( node.angles );
+	maps\_coop_common::partners_beside_player1();
+@end
+
+# MG targets: every player, around the nearest one; an enemy MG pauses while no player is in sight
+@find
+all_targets = array_add( all_targets, level.player );
+@with
+all_targets = maps\_coop_common::add_players( all_targets );
+@end
+
+@find
+targets = get_array_of_closest( level.player.origin, all_targets, excl, 3);
+@with
+targets = get_array_of_closest( maps\_coop_ambush::nearest_player_origin( self.origin ), all_targets, excl, 3);
+@end
+
+@find
+while ( !BulletTracePassed( self gettagorigin( "tag_flash" ), level.player geteye(), false, self ) )
+@with
+while ( !maps\_coop_ambush::any_player_in_sight( self gettagorigin( "tag_flash" ), self ) )
+@end
+
+# the village BMP's turret keeps any player it targets
+@find
+else if ( ( isdefined(eTarget) ) && ( eTarget != level.player ) )
+@with
+else if ( ( isdefined(eTarget) ) && ( !isplayer( eTarget ) ) )
+@end
+
+@find
+if ( (isdefined(eTarget)) && (eTarget == level.player) )
+@with
+if ( (isdefined(eTarget)) && (isplayer( eTarget )) )
+@end
+
+@find
+sightTracePassed = sighttracepassed( self.origin, level.player.origin + ( 0, 0, 150 ), false, self );
+@with
+sightTracePassed = sighttracepassed( self.origin, eTarget.origin + ( 0, 0, 150 ), false, self );
+@end
