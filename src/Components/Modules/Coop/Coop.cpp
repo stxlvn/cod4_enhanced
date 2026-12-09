@@ -246,6 +246,61 @@ namespace Components
 				self, inflictor, attacker, damage, mod, weapon, dir, hitLoc);
 		}
 
+		// Friendly fire between the players (MW2 Enhanced's lobby switch: the host's choice, for both PCs; CoopNet sends it in
+		// coopLaunch). G_Damage 0x4AE5E0 is every damage's way (bullets, melee, grenades, explosions); its first 5 bytes
+		// (sub esp,14h; push ebx; push ebp) are moved into the stub. Off: one player's damage to the other is dropped; his own
+		// grenade still hurts him, and so does anything the world or the AI does.
+		bool friendlyFire = true;
+		ULONGLONG ffLastLog = 0;
+
+		bool __cdecl FriendlyFireBlocks(std::uint8_t* targ, std::uint8_t* attacker, int damage)
+		{
+			if (friendlyFire || players < 2 || !targ || !attacker || targ == attacker)
+				return false;
+			int t = -1;
+			int a = -1;
+			for (int i = 0; i < players && i < 2; i++)
+			{
+				if (Coop::Entity(i) == targ)
+					t = i;
+				if (Coop::Entity(i) == attacker)
+					a = i;
+			}
+			if (t < 0 || a < 0)
+				return false;
+			const ULONGLONG now = GetTickCount64();
+			if (now - ffLastLog > 2000)
+			{
+				ffLastLog = now;
+				Coop::Log("friendly fire is off: player %d's damage %d to player %d dropped at tick %d", a + 1, damage, t + 1, LevelTime());
+			}
+			return true;
+		}
+
+		void __declspec(naked) G_Damage_Stub()
+		{
+			__asm
+			{
+				pushad
+				push dword ptr [esp + 0x38] // damage (6th argument; 0x20 pushad)
+				push dword ptr [esp + 0x30] // attacker (3rd)
+				push dword ptr [esp + 0x2C] // targ (1st)
+				call FriendlyFireBlocks
+				add esp, 0xC
+				mov [esp + 0x1C], eax       // into the saved EAX (G_Damage does not read EAX)
+				popad
+				test al, al
+				jnz dropped
+				sub esp, 0x14
+				push ebx
+				push ebp
+				push 0x4AE5E5
+				ret
+			dropped:
+				ret
+			}
+		}
+
 		// Last stand movement (IW4 PM_LASTSTAND, pm_type 5 in IW4 SP ClientThink 0x14015be30): eye height 22 (IW4 and IW3 MP use 22,
 		// between crouch 40 and prone 11) and moves scaled by player_lastStandCrawlSpeedScale (IW4 default 0.2) instead of the stance's
 		// scale. IW3 SP has no last stand pm_type; its pmove code (shared by the server and the client's prediction) gets it here:
@@ -1502,11 +1557,13 @@ namespace Components
 
 	// mod: means of death index (IW3: 2 rifle bullet, 4 grenade splash, 14 explosive, ...); fromYaw: the world yaw the hit comes from
 	// (-1000 = straight down, as before)
-	void Coop::Hurt(int n, int damage, int mod, float fromYaw)
+	void Coop::Hurt(int n, int damage, int mod, float fromYaw, int attacker)
 	{
 		if (n < 0 || n >= players || !Entity(n)[ENT_INUSE])
 			return;
-		Log("hurt: player %d damage %d at tick %d (health %d)", n + 1, damage, LevelTime(), *reinterpret_cast<int*>(Entity(n) + 0x144));
+		std::uint8_t* by = attacker >= 0 && attacker < players && Entity(attacker)[ENT_INUSE] ? Entity(attacker) : nullptr;
+		Log("hurt: player %d damage %d at tick %d (health %d)%s", n + 1, damage, LevelTime(), *reinterpret_cast<int*>(Entity(n) + 0x144),
+			by ? Utils::String::VA(", by player %d", attacker + 1) : "");
 		// the "damage" notify reads the direction and the point: real vectors (null crashed in Scr_AddVector)
 		float dir[3] = { 0.0f, 0.0f, -1.0f };
 		if (fromYaw > -999.0f)
@@ -1521,7 +1578,13 @@ namespace Components
 		// G_Damage(targ, inflictor, attacker, dir, point, damage, dflags, mod, weapon, hitLoc, model, part): 12 stack arguments
 		// (0x4AE8FC passes the last two, model and part name, to the "damage" notify; 0 = undefined)
 		Utils::Hook::Call<void(void*, void*, void*, const float*, const float*, int, int, int, int, int, int, int)>(0x4AE5E0)(
-			Entity(n), nullptr, nullptr, dir, point, damage, 0, mod, -1, 0, 0, 0);
+			Entity(n), by, by, dir, point, damage, 0, mod, -1, 0, 0, 0);
+		Log("hurt: player %d health now %d", n + 1, *reinterpret_cast<int*>(Entity(n) + 0x144));
+	}
+
+	void Coop::SetFriendlyFire(bool on)
+	{
+		friendlyFire = on;
 	}
 
 	// a key command notification of player n (CoopNet CommandNotify_Hook): notify his entity, as G_AddCommandNotify 0x4A8570 does
@@ -2017,6 +2080,7 @@ namespace Components
 				VisionSetLocal(name, ms);
 		}, false);
 		Utils::Hook::Set<void*>(0x6DEBF4, reinterpret_cast<void*>(PlayerDie_Hook)); // entityHandlers[0x11].die
+		Utils::Hook(0x4AE5E0, G_Damage_Stub, HOOK_JUMP).install()->quick();
 
 		// coop_hurt <client> <damage>: damage a player through G_Damage (QA of downed / revive). Inflictor and attacker: the world.
 		Command::Add("coop_hurt", [](Command::Params* params)

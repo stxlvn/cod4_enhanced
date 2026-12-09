@@ -1,0 +1,17 @@
+# Friendly fire switch (Coop.cpp G_Damage_Stub, the lobby's row), pair, host side (partner: ffon_partner.txt): coop_friendlyfire
+# 1 on the host before the session; the partner reads the host's value from coopLaunch. At 6 s the partner's player takes 30
+# from player 1 (coophurt, at one tick on both PCs), at 7 s 30 from himself, at 8 s 20 from the world; at 9 s the host's player
+# takes 25 from player 2. Checks: "friendly fire between the players on" on both PCs, the "hurt: ... health now" lines
+# (off: the hits from the other player change nothing), the same lines on both PCs; hash bad 0.
+set sv_allowCheats 1
+set coop_friendlyfire 1
+coop_host bog_a
+waitlevel 3000
+notarget
+waitlevel 9000
+coophurt 25 2
+waitlevel 10500
+coop_status
+screenshotJPEG
+wait 3000
+quit

@@ -1,0 +1,29 @@
+# The lobby's Friendly fire row (MW2 Enhanced), pair, host side (partner: lobbyff_partner.txt): the host's popup -> War Pig ->
+# the lobby; the row pressed once (on -> off), both ready, Start. Checks: frames of both lobbies ("Friendly fire: off" in the
+# host's row and in both mission panels), "friendly fire between the players off" in both logs. The saved setting goes back
+# on after the launch (the session keeps the value it took at launch).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_friendlyfire 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 500
+coop_lobby ff
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+screenshotJPEG
+logdvar coop_friendlyfire
+coop_lobby start
+waitlevel 4000
+set coop_friendlyfire 1
+coop_status
+wait 4000
+coop_stop
+wait 2000
+quit

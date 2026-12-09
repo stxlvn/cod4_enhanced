@@ -254,6 +254,8 @@ namespace Components
 		std::uint32_t nonce = 0;
 		bool hostReady = false;
 		bool accessPassword = false; // MW2's Access row: open / password
+		Game::dvar_s* coop_friendlyfire = nullptr; // the host's Friendly fire row (saved; the session takes it at launch: CoopNet)
+		bool remoteFriendlyFire = true;            // partner: the host's row, from coopLobby
 		struct Partner
 		{
 			bool joined = false;
@@ -636,6 +638,9 @@ namespace Components
 			SetDvar("ui_coop_mission_desc", desc);
 			SetDvar("ui_coop_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
 			SetDvar("ui_coop_skill_name", Translate(SKILL_KEYS[skill & 3]));
+			const bool ffOn = isHost ? !coop_friendlyfire || coop_friendlyfire->current.enabled : remoteFriendlyFire;
+			SetDvar("ui_coop_ff_line", T(ffOn ? "T_FF_ON" : "T_FF_OFF"));
+			SetDvar("ui_coop_ff_name", T(ffOn ? "T_ON" : "T_OFF"));
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
 
 			// the left column
@@ -726,8 +731,10 @@ namespace Components
 		{
 			if (!partner.joined)
 				return;
-			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
-				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? Token(progress).c_str() : "-"));
+			// (the last field, the host's friendly fire, is new in 0.3: an older partner does not read it)
+			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s %d", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
+				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? Token(progress).c_str() : "-",
+				!coop_friendlyfire || coop_friendlyfire->current.enabled ? 1 : 0));
 		}
 
 		void SendPing()
@@ -1032,9 +1039,10 @@ namespace Components
 			lastLobbyRecv = GetTickCount64();
 			if (cmd == "coopLobby")
 			{
-				int r1 = 0, r2 = 0;
+				int r1 = 0, r2 = 0, ff = 1;
 				std::string h1, h2, tag;
-				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag;
+				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag >> ff;
+				remoteFriendlyFire = ff != 0;
 				remoteHostReady = r1 != 0;
 				hostResumeToken = tag == "-" || tag.find(':') == std::string::npos ? "" : tag;
 				hostNick = CoopNet::CleanNick(Unhex(h1));
@@ -1519,6 +1527,13 @@ namespace Components
 				skill = (skill + 1) & 3;
 				resume = false; // (the checkpoint keeps its own difficulty)
 			}
+			else if (name == "ff" && mode == Mode::Host)
+			{
+				// MW2's Friendly fire row: on (the default) / off; the session takes the value at launch
+				const bool on = !coop_friendlyfire || coop_friendlyfire->current.enabled;
+				// (the console's set: Dvar_SetStringByName leaves a bool dvar as it is)
+				Command::Execute(on ? "set coop_friendlyfire 0" : "set coop_friendlyfire 1", true);
+			}
 			else if (name == "access" && mode == Mode::Host)
 			{
 				// open -> password -> open (MW2's Access row without its Steam friends step: IW3SP-MOD runs without Steam)
@@ -1699,6 +1714,8 @@ namespace Components
 	{
 		Scheduler::Once([]
 		{
+			coop_friendlyfire = Dvars::Register::Dvar_RegisterBool("coop_friendlyfire", "Co-op: the players can hurt each other (the host's lobby "
+				"choice, for both PCs; taken when the session starts)", true, Game::saved);
 			ui_coop_password = Dvars::Register::Dvar_RegisterString("ui_coop_password", "Co-op lobby: the host's session password", "", Game::none);
 			ui_coop_pwedit = Dvars::Register::Dvar_RegisterString("ui_coop_pwedit", "Co-op lobby: the password popup's field", "", Game::none);
 			ui_coop_joinpass = Dvars::Register::Dvar_RegisterString("ui_coop_joinpass", "Co-op lobby: the password typed to join", "", Game::none);
@@ -1707,7 +1724,7 @@ namespace Components
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "access", "pwedit",
+		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
 		for (const char* a : actions)
 		{
@@ -1724,7 +1741,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|savesmenu|save|new|pick|mission|map|skill|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
+				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|savesmenu|save|new|pick|mission|map|skill|ff|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
 					"leave|find|findstop|join|joinpass|address|noticeclose> [arg]");
 				return;
 			}

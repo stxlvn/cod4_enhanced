@@ -36,12 +36,13 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x24; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x25; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
 		                               // press counts (SendInput, InjectPresses); 0x24: a link test before the level (coopAccept's
-		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend)
+		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend);
+		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1038,9 +1039,16 @@ namespace Components
 						if (p == 0)
 							ApplySessionSkill(std::atoi(text.c_str() + 10), f.time);
 					}
-					// QA (cheats only): "coophurt <damage>" = damage this player through G_Damage, on both PCs at this tick
+					// QA (cheats only): "coophurt <damage> [attacker]" = damage this player through G_Damage, on both PCs at this tick
+					// (attacker: the player 1 or 2 the damage comes from, else the world)
 					else if (text.rfind("coophurt ", 0) == 0 && cheats && cheats->current.enabled)
-						Coop::Hurt(p, std::atoi(text.c_str() + 9));
+					{
+						int dmg = 0;
+						int by = 0;
+						std::istringstream hin(text.substr(9));
+						hin >> dmg >> by;
+						Coop::Hurt(p, dmg, 0, -1000.0f, by >= 1 && by <= 2 ? by - 1 : -1);
+					}
 					// QA (cheats only): "coopqaset <dvar> <value ...>" = set a coop_qa_* dvar on both PCs at this tick (the QA dvars level
 					// scripts read: coop_qa_cmd, coop_qa_kh, ...; a dvar set on one PC alone would be a desync)
 					else if (text.rfind("coopqaset coop_qa_", 0) == 0 && cheats && cheats->current.enabled)
@@ -1541,6 +1549,9 @@ namespace Components
 
 		// ---- determinism guards (IW4-NETCODE-SPEC section 9): inputs that differ between PCs must not reach the simulation ----
 		int sessionActive = 0; // mirror of CoopNet::Active() for naked stubs
+		// Friendly fire between the players: the host's coop_friendlyfire (the lobby's row), taken when the session launches and
+		// kept for it (a change in the console later would make the two PCs simulate different damage)
+		bool sessionFriendlyFire = true;
 
 		// Script getdvar / getdvarint / getdvarfloat: a player's saved settings (archive / userinfo flags: cg_fov, takecoverwarnings,
 		// input_invertpitch, profile progress mis_*) differ per PC; in a session scripts see their default value on both PCs (IW4 gives
@@ -1833,6 +1844,8 @@ namespace Components
 			launched = false;
 			sessionActive = 0;
 			RestoreOwnSkill();
+			sessionFriendlyFire = true;
+			Coop::SetFriendlyFire(true);
 			hostLanguage = -1;
 			havePeer = false;
 			snapshotOffset = 0;
@@ -1868,10 +1881,15 @@ namespace Components
 		std::string LaunchMessage()
 		{
 			const std::string key = Coop::Playthrough();
-			// (last two: the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0)
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
+			if (role == CoopNet::ROLE_HOST && !launched)
+			{
+				const auto* ff = Dvars::Functions::Dvar_FindVar("coop_friendlyfire");
+				sessionFriendlyFire = !ff || ff->current.enabled;
+			}
+			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
 				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(), bwDown,
-				linkLimits ? 1 : 0);
+				linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0);
 		}
 
 		void Launch()
@@ -1885,6 +1903,8 @@ namespace Components
 			lastRecv = GetTickCount64();
 			Coop::Log("net: launching %s (serverId %08x, seed %d) as %s", mapName.c_str(), serverId, seed,
 				role == CoopNet::ROLE_HOST ? "host" : "partner");
+			Coop::SetFriendlyFire(sessionFriendlyFire);
+			Coop::Log("net: friendly fire between the players %s (the host's choice)", sessionFriendlyFire ? "on" : "off");
 			if (!loadSave.empty())
 			{
 				// both PCs load their own copy of the checkpoint (the same frame of the same session: the same state); the lobby
@@ -2033,7 +2053,8 @@ namespace Components
 				std::string key;
 				int up = 0;
 				int limits = 0;
-				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits;
+				int ff = 1;
+				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff;
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -2041,6 +2062,10 @@ namespace Components
 				}
 				accepted = true;
 				UseHostSkill(skill);
+				if ((ff != 0) != sessionFriendlyFire && launched)
+					Coop::Log("net: the host's friendly fire is now %s", ff != 0 ? "on" : "off");
+				sessionFriendlyFire = ff != 0;
+				Coop::SetFriendlyFire(sessionFriendlyFire);
 				if (lang >= 0 && lang != hostLanguage)
 				{
 					hostLanguage = lang;

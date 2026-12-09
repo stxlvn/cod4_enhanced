@@ -1,0 +1,19 @@
+# Friendly fire switch, pair, partner side (see ffon_host.txt).
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+notarget
+waitlevel 6000
+coophurt 30 1
+waitlevel 7000
+coophurt 30 2
+waitlevel 8000
+coophurt 20
+waitlevel 10500
+coop_status
+wait 3000
+quit

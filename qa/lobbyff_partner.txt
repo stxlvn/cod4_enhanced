@@ -1,0 +1,22 @@
+# The lobby's Friendly fire row, pair, partner side (see lobbyff_host.txt): joins by the LAN search, Ready; a frame of the lobby
+# (the host's "Friendly fire: off" in the mission panel), then the session.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+wait 1500
+screenshotJPEG
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 6000
+quit

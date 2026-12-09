@@ -69,7 +69,9 @@ namespace Components
 		static bool Downed(int n);
 		// QA: damage player n through G_Damage
 		static void Hurt(int n, int damage);
-		static void Hurt(int n, int damage, int mod, float fromYaw);
+		static void Hurt(int n, int damage, int mod, float fromYaw, int attacker = -1); // attacker: a player's index, -1 = the world
+		// friendly fire between the players in this session (the host's lobby choice, both PCs: CoopNet's coopLaunch)
+		static void SetFriendlyFire(bool on);
 		// one-process test bot: the weapon the server selected for player 2
 		static void SetBotWeaponSelect(int weapon);
 		// a key command notification of player n, run by the frames on both PCs

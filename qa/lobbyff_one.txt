@@ -1,0 +1,21 @@
+# The lobby's Friendly fire row, one copy: the host's lobby on War Pig, the row pressed once (off), a frame, pressed again (on).
+# Checks: the row and the mission panel's "Friendly fire: / off" in the frame, coop_friendlyfire 0 then 1.
+set coop_qa_skipmenu 1
+set coop_friendlyfire 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 800
+coop_lobby ff
+wait 800
+screenshotJPEG
+logdvar coop_friendlyfire
+coop_lobby ff
+wait 500
+logdvar coop_friendlyfire
+coop_lobby leave
+wait 1000
+quit

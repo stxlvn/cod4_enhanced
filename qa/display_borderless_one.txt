@@ -16,5 +16,8 @@ coop_qa_window restore
 wait 2000
 screenshotJPEG
 wait 500
+# (r_fullscreen is latched: the vid_restart makes 0 the value the config keeps)
 set r_fullscreen 0
+vid_restart
+wait 4000
 quit
