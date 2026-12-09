@@ -1,0 +1,68 @@
+# Killhouse co-op, one process: Gaz's table has a weapon each from the level's start (maps/_coop_killhouse.gsc coop_table_pair:
+# the level's rifle and player 2's beside it; coop_kh_pair_g36c = its offset from the level's one). Player 1 takes one with the
+# use key (+activate), the bot the other (coop_botpose use): coop_kh_have_g36c 1, then 2; frames: both on the table, the other
+# one still there after player 1's, none after both (no third one). The sidearms the same once the level lays them down
+# (spawn_sidearms, set by QA flagset).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_qa_skipmenu 1
+devmap killhouse
+waitlevel 3000
+god
+logdvar coop_kh_pair_g36c
+set coop_qa_cmd tp 1 3000 -1100 4 0
+wait 300
+set coop_qa_kh tablelook 0 g36c 0
+wait 1500
+logdvar coop_qa_tablelook
+screenshotJPEG
++activate
+wait 800
+-activate
+waitdvar coop_kh_have_g36c 1 5000
+wait 1000
+screenshotJPEG
+set coop_qa_cmd tp 0 3060 -900 4 45 10
+wait 300
+set coop_qa_kh tablelook 1 g36c 1
+wait 300
+set coop_botpose "use pitch=25"
+waitdvar coop_kh_have_g36c 2 5000
+set coop_botpose ""
+wait 1500
+set coop_qa_cmd tp 1 3000 -1100 4 0
+wait 300
+set coop_qa_kh tablelook 0 g36c 0
+wait 1000
+screenshotJPEG
+set coop_qa_cmd flagset 0 spawn_sidearms
+wait 1500
+logdvar coop_kh_pair_usp
+set coop_qa_kh tablelook 0 usp 0
+wait 1000
+screenshotJPEG
++activate
+wait 800
+-activate
+waitdvar coop_kh_have_usp 1 5000
+wait 1000
+screenshotJPEG
+set coop_qa_cmd tp 0 3060 -900 4 45 10
+wait 300
+set coop_qa_kh tablelook 1 usp 1
+wait 300
+set coop_botpose "use pitch=25"
+waitdvar coop_kh_have_usp 2 5000
+set coop_botpose ""
+wait 1500
+set coop_qa_cmd tp 1 3000 -1100 4 0
+wait 300
+set coop_qa_kh tablelook 0 usp 0
+wait 1000
+screenshotJPEG
+logdvar coop_kh_have_g36c
+logdvar coop_kh_have_usp
+coop_status
+quit

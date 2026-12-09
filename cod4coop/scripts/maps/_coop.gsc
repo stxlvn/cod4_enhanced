@@ -1470,7 +1470,10 @@ qa_commands()
 			// (a player still linked, e.g. to an intro rig a dev start skipped, would not move)
 			p unlink();
 			p setorigin( ( int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ) ) );
-			p setplayerangles( ( 0, int( w[ 5 ] ), 0 ) );
+			pitch = 0;
+			if ( w.size >= 7 )
+				pitch = int( w[ 6 ] ); // "tp <n> x y z yaw [pitch]"
+			p setplayerangles( ( pitch, int( w[ 5 ] ), 0 ) );
 		}
 		else if ( w[ 0 ] == "shock" && w.size >= 3 )
 			p shellshock( "default", int( w[ 2 ] ) );

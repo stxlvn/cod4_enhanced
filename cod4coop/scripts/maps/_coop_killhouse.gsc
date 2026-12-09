@@ -50,37 +50,155 @@ coop_lot( course )
 	return order;
 }
 
-// a weapon on a table is there once: the second player gets his own copy where it lay (killhouse_code ammoRespawnThink only
-// respawns it for level.player)
-coop_second_item( targetname, weapon )
+// ---- Gaz's table: a weapon each ----
+
+// The map has one rifle and one sidearm on Gaz's table (killhouse_code ammoRespawnThink lays them down: the rifle from the
+// level's start, the sidearm from spawn_sidearms). Player 2's lies next to the level's one from the moment that one is on
+// the table, so two lie side by side (cod4_enhanced: a copy that appeared where the taken one lay looked like the same weapon
+// spawning again). A player who has the weapon only takes ammo from the other one when he touches it (Touch_Item: it goes
+// only when emptied, and set_ammo gives it 999 / 999); ammoRespawnThink gives only level.player a new one. So while a player
+// has none and no weapon of the kind lies at either place, another one appears at player 2's place. Started at the level's
+// start (station_two_copy).
+coop_table_pairs()
 {
-	org = undefined;
-	cls = undefined;
+	while ( !isdefined( level.players ) || level.players.size < 2 )
+		wait 0.05;
+	thread coop_table_pair( "pickup_rifle", "g36c" ); // (level.gunPrimary: set later in killhouse main)
+	thread coop_table_pair( "pickup_sidearm", "usp" );
+}
+
+coop_all_have( weapon )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( !level.players[ i ] hasweapon( weapon ) )
+			return false;
+	}
+	return true;
+}
+
+coop_table_pair( targetname, weapon )
+{
+	item = undefined;
 	while ( true )
 	{
 		items = getentarray( targetname, "targetname" );
 		if ( items.size && items[ 0 ].origin[ 2 ] > -5000 )
 		{
-			org = items[ 0 ].origin;
-			cls = items[ 0 ].classname;
+			// (ammoRespawnThink leaves it at its place for 0.2 s from the level's start, then puts one that waits for a flag,
+			// the sidearm, 10000 down until that flag)
+			wait 0.25;
+			if ( isdefined( items[ 0 ] ) && items[ 0 ].origin[ 2 ] > -5000 )
+			{
+				item = items[ 0 ];
+				break;
+			}
 		}
-		have = 0;
-		for ( i = 0; i < level.players.size; i++ )
-		{
-			if ( level.players[ i ] hasweapon( weapon ) )
-				have++;
-		}
-		if ( have == level.players.size )
+		if ( coop_all_have( weapon ) )
 			return;
-		if ( have > 0 && isdefined( org ) )
-			break;
 		wait 0.05;
 	}
-	item = spawn( cls, org + ( 0, 0, 8 ), 1 );
+	org = item.origin;
+	ang = item.angles;
+	cls = item.classname;
+	spot = coop_table_spot( item, weapon == "usp" );
+	if ( !isdefined( level.coop_table ) )
+		level.coop_table = [];
+	level.coop_table[ weapon ] = [];
+	level.coop_table[ weapon ][ 0 ] = org;
+	level.coop_table[ weapon ][ 1 ] = spot;
+	setdvar( "coop_kh_pair_" + weapon, int( spot[ 0 ] - org[ 0 ] ) + " " + int( spot[ 1 ] - org[ 1 ] ) + " " + int( spot[ 2 ] - org[ 2 ] ) ); // QA trace: from the level's one
+	copy = coop_table_drop( cls, spot, ang );
+	while ( !coop_all_have( weapon ) )
+	{
+		wait 0.5;
+		coop_table_trace( weapon );
+		if ( isdefined( copy ) || coop_item_near( cls, org ) || coop_item_near( cls, spot ) || coop_all_have( weapon ) )
+			continue;
+		copy = coop_table_drop( cls, spot, ang );
+	}
+	coop_table_trace( weapon );
+}
+
+// QA trace: how many players have it (set when it changes)
+coop_table_trace( weapon )
+{
+	have = 0;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( level.players[ i ] hasweapon( weapon ) )
+			have++;
+	}
+	if ( getdvar( "coop_kh_have_" + weapon ) != "" + have )
+		setdvar( "coop_kh_have_" + weapon, have );
+}
+
+coop_item_near( cls, pos )
+{
+	items = getentarray( cls, "classname" );
+	for ( i = 0; i < items.size; i++ )
+	{
+		if ( distancesquared( items[ i ].origin, pos ) < 24 * 24 )
+			return true;
+	}
+	return false;
+}
+
+// (ammoRespawnThink: 8 up and the suspended flag, so it does not start inside the table, then down to the place)
+coop_table_drop( cls, spot, ang )
+{
+	item = spawn( cls, spot + ( 0, 0, 8 ), 1 );
+	item.angles = ang;
 	item maps\killhouse_code::set_ammo();
 	wait 0.2;
 	if ( isdefined( item ) )
-		item.origin = org;
+		item.origin = spot;
+	return item;
+}
+
+// player 2's place: beside the level's one, on the same table top. Traces down at the place's middle and both ends (along
+// the weapon's yaw) must hit the table at the height it has under the level's one; the first of a few offsets across and
+// along the weapon that passes. The level's place if none does.
+coop_table_spot( item, small )
+{
+	org = item.origin;
+	top = coop_table_top( org, item );
+	if ( !isdefined( top ) )
+		return org;
+	fwd = anglestoforward( ( 0, item.angles[ 1 ], 0 ) );
+	right = anglestoright( ( 0, item.angles[ 1 ], 0 ) );
+	half = 16;
+	if ( small )
+		half = 6;
+	offs = [];
+	offs[ offs.size ] = maps\_utility::vector_multiply( right, 18 );
+	offs[ offs.size ] = maps\_utility::vector_multiply( right, -18 );
+	offs[ offs.size ] = maps\_utility::vector_multiply( right, 26 );
+	offs[ offs.size ] = maps\_utility::vector_multiply( right, -26 );
+	offs[ offs.size ] = maps\_utility::vector_multiply( fwd, half * 2 + 10 );
+	offs[ offs.size ] = maps\_utility::vector_multiply( fwd, -2 * half - 10 );
+	for ( i = 0; i < offs.size; i++ )
+	{
+		spot = org + offs[ i ];
+		ok = true;
+		for ( e = -1; e <= 1 && ok; e++ )
+		{
+			z = coop_table_top( spot + maps\_utility::vector_multiply( fwd, e * half ), item );
+			if ( !isdefined( z ) || abs( z - top ) >= 2 )
+				ok = false;
+		}
+		if ( ok )
+			return spot;
+	}
+	return org;
+}
+
+coop_table_top( pos, ignore )
+{
+	tr = bullettrace( pos + ( 0, 0, 12 ), pos + ( 0, 0, -24 ), false, ignore );
+	if ( tr[ "fraction" ] >= 1 )
+		return undefined;
+	return tr[ "position" ][ 2 ];
 }
 
 // ---- lane 2: player 2's targets ----
@@ -106,6 +224,7 @@ station_two_copy()
 {
 	if ( isdefined( level.coop_lane2 ) )
 		return;
+	thread coop_table_pairs();
 	off = ( 104, 0, 0 );
 	sheets = getentarray( "plywood", "script_noteworthy" );
 	if ( sheets.size == 1 )
@@ -348,8 +467,7 @@ rifle_training()
 	thread maps\killhouse_code::delay_objective_after_intro();
 	thread maps\killhouse_code::move_gaz_once_player_past();
 
-	// a rifle each from the table
-	thread coop_second_item( "pickup_rifle", level.gunPrimary );
+	// a rifle each from the table (coop_table_pairs)
 	while ( !( p0 getweaponammostock( level.gunPrimary ) ) || !( p1 getweaponammostock( level.gunPrimary ) ) )
 		wait 0.05;
 	setdvar( "coop_kh_step", "rifles" );
@@ -606,7 +724,6 @@ coop_sidearm_training()
 	level.waters maps\killhouse_code::execDialog( "getasidearm" );
 	maps\killhouse_code::registerObjective( "obj_sidearm", &"KILLHOUSE_GET_A_PISTOL_FROM_THE", getEnt( "obj_rifle_ammo", "targetname" ) );
 	maps\killhouse_code::setObjectiveState( "obj_sidearm", "current" );
-	thread coop_second_item( "pickup_sidearm", "usp" );
 	while ( !p0 hasweapon( "usp" ) || !p1 hasweapon( "usp" ) )
 		wait 0.05;
 	maps\killhouse_code::setObjectiveString( "obj_sidearm", &"KILLHOUSE_SWITCH_TO_YOUR_RIFLE" );
@@ -883,6 +1000,23 @@ coop_kh_qa()
 			vol = getent( w[ 1 ], "targetname" ); // position_three_vol / position_6_vol
 			vol notify( "flashed" );
 			level.volumes_flashed++;
+		}
+		// "tablelook <n> <weapon> <0 the level's one / 1 player 2's>": player n on the floor in front of that place on Gaz's table
+		// (towards the range's entrance, -y), looking at it (coop_table_pair)
+		else if ( w[ 0 ] == "tablelook" && w.size >= 4 && isdefined( level.coop_table ) && isdefined( level.coop_table[ w[ 2 ] ] ) )
+		{
+			p = level.players[ int( w[ 1 ] ) ];
+			at = level.coop_table[ w[ 2 ] ][ int( w[ 3 ] ) ];
+			ground = bullettrace( at + ( 0, -100, 20 ), at + ( 0, -100, -200 ), false, undefined );
+			for ( d = 40; d <= 100; d += 15 )
+			{
+				ground = bullettrace( at + ( 0, 0 - d, 20 ), at + ( 0, 0 - d, -200 ), false, undefined );
+				if ( ground[ "position" ][ 2 ] < at[ 2 ] - 24 )
+					break;
+			}
+			p setorigin( ground[ "position" ] );
+			p setplayerangles( vectortoangles( at - ( ground[ "position" ] + ( 0, 0, 60 ) ) ) );
+			setdvar( "coop_qa_tablelook", w[ 2 ] + " " + w[ 3 ] + " from " + int( ground[ "position" ][ 0 ] ) + " " + int( ground[ "position" ][ 1 ] ) + " " + int( ground[ "position" ][ 2 ] ) );
 		}
 		else if ( w[ 0 ] == "sprinted" )
 			level.player notify( "sprinted" );
