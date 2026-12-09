@@ -8,7 +8,7 @@
 //   breach (nAttacker == level.player, which the code rule for "attacker" does not catch) count either player;
 // - the minigun: whoever sits at it spins it up, heats it and feels its rumble (the game read level.player's buttons: player 2
 //   at the gun had it never spin, or spin and heat on player 1's trigger); the heat gauge shows on the gunner's screen only;
-//   "the player uses the minigun" is either player;
+//   "the player uses the minigun" is either player; one gun: a player standing in the new gunner's place steps back;
 // - the four detonators in the tavern: whoever takes one holds it, fires it, or drops it by leaving the window or switching
 //   weapons; two players can hold two detonators at once (the game's "disarm" was level-wide and would have dropped both);
 //   the killzone markers show while any player is at a window;
@@ -123,9 +123,119 @@ mortar_zone_watch( dangerZone )
 minigun_user( turret )
 {
 	u = turret getturretowner();
+	minigun_note_stands( turret, u );
 	if ( isdefined( u ) && isplayer( u ) )
+	{
+		if ( !isdefined( level.coop_mg_last ) || level.coop_mg_last != u )
+		{
+			level.coop_mg_last = u;
+			minigun_clear_seat( u, turret );
+		}
 		return u;
+	}
+	level.coop_mg_last = undefined;
 	return level.player;
+}
+
+// (every frame of the game's minigun loop) where each player near the gun last stood on the ground off it
+minigun_note_stands( turret, owner )
+{
+	if ( !isdefined( level.coop_mg_stand ) )
+		level.coop_mg_stand = [];
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isdefined( owner ) && p == owner )
+			continue;
+		if ( isalive( p ) && p isonground() && distancesquared( p.origin, turret.origin ) < 256 * 256 )
+			level.coop_mg_stand[ p getentitynumber() ] = p.origin;
+	}
+}
+
+// a new gunner: another player still standing in the gunner's place (he got off the gun a moment ago, and the engine put the
+// new gunner where he stood; QA d5 heat_mg: player 1's view went through player 2's body and SAW, which looked like a second
+// gun) is put where the new gunner stood before he took the gun (free, and on the side a gun is used from), else on a free
+// spot off the gun's front. The gun sits in the door of the crashed helicopter: its cabin is walled within 48-64 units of the
+// seat (QA d16), and coopspotnear tried the sides first and gave a spot before the barrels (QA d12-d14)
+minigun_clear_seat( gunner, turret )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( p == gunner || !isalive( p ) )
+			continue;
+		d = ( p.origin[ 0 ] - gunner.origin[ 0 ], p.origin[ 1 ] - gunner.origin[ 1 ], 0 );
+		dz = p.origin[ 2 ] - gunner.origin[ 2 ];
+		if ( length( d ) >= 32 || dz > 48 || dz < -48 )
+			continue;
+		spot = undefined;
+		how = "stood";
+		if ( isdefined( level.coop_mg_stand ) && isdefined( level.coop_mg_stand[ gunner getentitynumber() ] ) )
+		{
+			spot = level.coop_mg_stand[ gunner getentitynumber() ];
+			if ( distance( spot, gunner.origin ) < 34 )
+				spot = undefined;
+		}
+		if ( !isdefined( spot ) )
+		{
+			how = "search";
+			spot = minigun_spot_off_front( gunner, turret );
+		}
+		if ( !isdefined( spot ) )
+		{
+			setdvar( "coop_qa_mgbump" + p getentitynumber(), "none" ); // (QA)
+			continue;
+		}
+		p setorigin( spot );
+		p setplayerangles( ( 0, turret.angles[ 1 ], 0 ) );
+		// (QA) how, the distance, and the angle from the gun's forward (0 = before the barrels, 180 = right behind)
+		off = abs( animscripts\utility::AngleClamp180( vectortoangles( spot - gunner.origin )[ 1 ] - turret.angles[ 1 ] ) );
+		setdvar( "coop_qa_mgbump" + p getentitynumber(), how + " " + int( distance( spot, gunner.origin ) ) + " " + int( off ) );
+	}
+}
+
+// a free standing spot 48-192 units from the gunner, behind the gun or beside it (never within 90 degrees of its forward)
+minigun_spot_off_front( gunner, turret )
+{
+	dirs = [];
+	dirs[ 0 ] = 180;
+	dirs[ 1 ] = 150;
+	dirs[ 2 ] = -150;
+	dirs[ 3 ] = 120;
+	dirs[ 4 ] = -120;
+	dirs[ 5 ] = 95;
+	dirs[ 6 ] = -95;
+	why = ""; // (QA) per try: w the line from the gunner blocked, f no floor, h the hull does not fit
+	for ( r = 48; r <= 192; r += 24 )
+	{
+		for ( k = 0; k < dirs.size; k++ )
+		{
+			c = gunner.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, turret.angles[ 1 ] + dirs[ k ], 0 ) ), r );
+			if ( !bullettracepassed( gunner.origin + ( 0, 0, 40 ), c + ( 0, 0, 40 ), false, turret ) )
+			{
+				why += "w";
+				continue;
+			}
+			ground = bullettrace( c + ( 0, 0, 48 ), c + ( 0, 0, -96 ), false, undefined );
+			if ( ground[ "fraction" ] >= 1 )
+			{
+				why += "f";
+				continue;
+			}
+			spot = ground[ "position" ];
+			fit = playerphysicstrace( spot + ( 0, 0, 18 ), spot + ( 0, 0, 1 ) );
+			if ( distancesquared( fit, spot + ( 0, 0, 1 ) ) > 1 )
+			{
+				why += "h";
+				continue;
+			}
+			setdvar( "coop_qa_mgsearch", why + "+" ); // (QA)
+			return spot;
+		}
+		why += " ";
+	}
+	setdvar( "coop_qa_mgsearch", why ); // (QA)
+	return undefined;
 }
 
 minigun_eye( turret )
@@ -595,6 +705,9 @@ qa_heat()
 	setdvar( "coop_qa_heatkill1", "" );
 	setdvar( "coop_qa_mggunner", "" );
 	setdvar( "coop_qa_mgspin", "" );
+	setdvar( "coop_qa_mgbump0", "" );
+	setdvar( "coop_qa_mgbump1", "" );
+	setdvar( "coop_qa_mgsearch", "" );
 	setdvar( "coop_qa_clacker0", "" );
 	setdvar( "coop_qa_clacker1", "" );
 	setdvar( "coop_qa_clackers", "" );

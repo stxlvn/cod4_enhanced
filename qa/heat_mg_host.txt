@@ -3,7 +3,9 @@
 #    "ridgeline"; god mode keeps him alive), not player 1 at the start (coop_qa_heatkill0 empty, logged).
 # 2. Player 2 is put on the minigun (the turret's useby); his fire spins it up and heats it (coop_qa_mg "<gunner>
 #    <momentum %> <heat %> <spinning>"); frames of both PCs while he fires: the heat gauge on his screen only.
-# 3. He leaves it, player 1 mounts it: his own fire spins it (the game's case).
+# 3. He leaves it, player 1 walks up to the crashed helicopter and mounts it: player 2, still standing in the gunner's place,
+#    is put where player 1 stood (coop_qa_mgbump1 "stood <distance> <degrees off the gun's front>"; the frame shows no
+#    second body or weapon in the gunner's view); player 1's own fire spins it (the game's case).
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1
@@ -28,8 +30,13 @@ screenshotJPEG
 logdvar coop_qa_mg
 waitdvar coop_qa_mggunner -1 30000
 logdvar coop_qa_mg
+# player 1 walks up to the crashed helicopter first (a gunner uses the gun from near it: his stand is where player 2 goes)
+coopqaset coop_qa_cmd tp 0 -760 480 470 210
+wait 1500
 coopqaset coop_qa_heat mg 0
 waitdvar coop_qa_mggunner 0 10000
+logdvar coop_qa_mgbump1
+logdvar coop_qa_mgsearch
 wait 500
 +attack
 waitdvar coop_qa_mgspin 1 10000
