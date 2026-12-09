@@ -99,6 +99,8 @@ namespace Components
 					value = std::to_string(d->current.integer);
 				else if (d && d->type == Game::dvar_type::boolean)
 					value = d->current.enabled ? "1" : "0";
+				else if (d && d->type == Game::dvar_type::value)
+					value = Utils::String::VA("%g", d->current.value);
 				Coop::Log("qa: dvar %s is \"%s\"", name.c_str(), value.c_str());
 				return;
 			}

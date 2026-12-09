@@ -1,0 +1,36 @@
+# Session options (CoopNet ApplySessionOptions, MW2 Enhanced's [gameplay]), pair, host side (partner: opts_partner.txt): the
+# host's fall damage off, jump height 80, gravity 600. The partner's own coop_jump_height is 50 (the host's value must win). At 6 s the host's player is put 500
+# units over the road and falls: health stays 100. Checks: "session options (the host's)" on both PCs, the engine dvars (jump_height,
+# g_gravity, bg_fallDamageMinHeight / MaxHeight) equal on both PCs in the level, each PC's own values back after coop_stop;
+# hash bad 0.
+set sv_allowCheats 1
+set coop_fall_damage 0
+set coop_jump_height 80
+set coop_gravity 600
+coop_host bog_a
+waitlevel 50
+logdvar g_gravity
+waitlevel 1000
+logdvar g_gravity
+waitlevel 3000
+notarget
+logdvar jump_height
+logdvar g_gravity
+logdvar bg_fallDamageMinHeight
+logdvar bg_fallDamageMaxHeight
+waitlevel 6000
+setviewpos 12087 4373 702
+waitlevel 9000
+coop_status
+screenshotJPEG
+waitlevel 11000
+coop_stop
+wait 1500
+logdvar jump_height
+logdvar g_gravity
+logdvar bg_fallDamageMinHeight
+set coop_fall_damage 1
+set coop_jump_height 39
+set coop_gravity 800
+wait 1000
+quit

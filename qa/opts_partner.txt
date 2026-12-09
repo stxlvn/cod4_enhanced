@@ -1,0 +1,23 @@
+# Session options, pair, partner side (see opts_host.txt).
+set sv_allowCheats 1
+set coop_port 28961
+set coop_jump_height 50
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+notarget
+logdvar jump_height
+logdvar g_gravity
+logdvar bg_fallDamageMinHeight
+logdvar bg_fallDamageMaxHeight
+waitlevel 9000
+coop_status
+wait 4500
+logdvar jump_height
+logdvar g_gravity
+logdvar bg_fallDamageMinHeight
+set coop_jump_height 39
+wait 1000
+quit

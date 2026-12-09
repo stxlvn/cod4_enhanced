@@ -42,7 +42,8 @@ namespace Components
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
 		                               // press counts (SendInput, InjectPresses); 0x24: a link test before the level (coopAccept's
 		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend);
-		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire)
+		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire), 12th..14th:
+		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1553,6 +1554,97 @@ namespace Components
 		// kept for it (a change in the console later would make the two PCs simulate different damage)
 		bool sessionFriendlyFire = true;
 
+		// Session options (MW2 Enhanced's [gameplay]): fall damage, jump height, gravity. The host's coop_fall_damage,
+		// coop_jump_height and coop_gravity, taken when the session launches and sent in coopLaunch (12th..14th fields), are written
+		// into the engine's dvars on both PCs at each level start of the session (OnLevelStart, from G_InitGame after G_InitDvars,
+		// which puts cheat dvars such as jump_height back when sv_cheats is 0; gravity also where the map sets its own:
+		// WorldspawnGravity_Hook), so both PCs simulate the same moves. Each PC's own
+		// values come back when the session ends. Fall damage on = the game's own heights (the dvars' reset values, the same on
+		// both PCs), off = 9998 / 9999 (MW2 Enhanced's values).
+		Game::dvar_s* coop_fall_damage = nullptr;
+		Game::dvar_s* coop_jump_height = nullptr;
+		Game::dvar_s* coop_gravity = nullptr;
+		struct GameOptions
+		{
+			int fallDamage = 1;
+			float jumpHeight = 39.0f;
+			float gravity = 800.0f;
+		};
+		GameOptions sessionOptions;
+		struct OwnEngineValues
+		{
+			bool saved = false;
+			float jump = 39.0f;
+			float gravity = 800.0f;
+			float fallMin = 200.0f;
+			float fallMax = 350.0f;
+		};
+		OwnEngineValues ownEngine;
+
+		// one decimal, so the host's value is the one the partner parses
+		float OptionValue(float v)
+		{
+			return std::strtof(Utils::String::VA("%.1f", v), nullptr);
+		}
+
+		float EngineFloat(const char* name, float fallback, bool reset = false)
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar(name);
+			return d ? (reset ? d->reset.value : d->current.value) : fallback;
+		}
+
+		void SetEngineFloat(const char* name, float v)
+		{
+			if (auto* d = Dvars::Functions::Dvar_FindVar(name))
+			{
+				d->current.value = v;
+				d->latched.value = v;
+			}
+		}
+
+		void ApplySessionOptions()
+		{
+			if (!ownEngine.saved)
+			{
+				ownEngine.saved = true;
+				ownEngine.jump = EngineFloat("jump_height", 39.0f);
+				ownEngine.gravity = EngineFloat("g_gravity", 800.0f);
+				ownEngine.fallMin = EngineFloat("bg_fallDamageMinHeight", 200.0f);
+				ownEngine.fallMax = EngineFloat("bg_fallDamageMaxHeight", 350.0f);
+			}
+			SetEngineFloat("jump_height", sessionOptions.jumpHeight);
+			SetEngineFloat("g_gravity", sessionOptions.gravity);
+			SetEngineFloat("bg_fallDamageMinHeight", sessionOptions.fallDamage ? EngineFloat("bg_fallDamageMinHeight", 200.0f, true) : 9998.0f);
+			SetEngineFloat("bg_fallDamageMaxHeight", sessionOptions.fallDamage ? EngineFloat("bg_fallDamageMaxHeight", 350.0f, true) : 9999.0f);
+			Coop::Log("net: session options in the engine: jump_height %g, g_gravity %g, fall damage heights %g / %g", EngineFloat("jump_height", 0.0f),
+				EngineFloat("g_gravity", 0.0f), EngineFloat("bg_fallDamageMinHeight", 0.0f), EngineFloat("bg_fallDamageMaxHeight", 0.0f));
+		}
+
+		// The map's own gravity: SP_worldspawn (G_SpawnEntitiesFromString, after OnLevelStart) sets g_gravity from the worldspawn's
+		// "gravity" key (default 800) with Dvar_SetFloat 0x589040, called at 0x4EA553. In a session whose gravity is not the game's
+		// 800, the session's value goes there instead (both PCs spawn the world at the same point of the load).
+		void __cdecl WorldspawnGravity_Hook(Game::dvar_s* dvar, float value, int source)
+		{
+			if (CoopNet::Active() && sessionOptions.gravity != 800.0f)
+			{
+				Coop::Log("net: the map's gravity %g -> the session's %g", value, sessionOptions.gravity);
+				value = sessionOptions.gravity;
+			}
+			Utils::Hook::Call<void(Game::dvar_s*, float, int)>(0x589040)(dvar, value, source);
+		}
+
+		void RestoreOwnEngineValues()
+		{
+			if (!ownEngine.saved)
+				return;
+			ownEngine.saved = false;
+			SetEngineFloat("jump_height", ownEngine.jump);
+			SetEngineFloat("g_gravity", ownEngine.gravity);
+			SetEngineFloat("bg_fallDamageMinHeight", ownEngine.fallMin);
+			SetEngineFloat("bg_fallDamageMaxHeight", ownEngine.fallMax);
+			Coop::Log("net: this PC's own fall damage heights, jump height and gravity are back");
+		}
+
 		// Script getdvar / getdvarint / getdvarfloat: a player's saved settings (archive / userinfo flags: cg_fov, takecoverwarnings,
 		// input_invertpitch, profile progress mis_*) differ per PC; in a session scripts see their default value on both PCs (IW4 gives
 		// the script default for every dvar that is not read-only / gameplay / script-saved / cheat).
@@ -1844,6 +1936,8 @@ namespace Components
 			launched = false;
 			sessionActive = 0;
 			RestoreOwnSkill();
+			RestoreOwnEngineValues();
+			sessionOptions = GameOptions();
 			sessionFriendlyFire = true;
 			Coop::SetFriendlyFire(true);
 			hostLanguage = -1;
@@ -1885,11 +1979,15 @@ namespace Components
 			{
 				const auto* ff = Dvars::Functions::Dvar_FindVar("coop_friendlyfire");
 				sessionFriendlyFire = !ff || ff->current.enabled;
+				sessionOptions.fallDamage = !coop_fall_damage || coop_fall_damage->current.enabled ? 1 : 0;
+				sessionOptions.jumpHeight = OptionValue(coop_jump_height ? coop_jump_height->current.value : 39.0f);
+				sessionOptions.gravity = OptionValue(coop_gravity ? coop_gravity->current.value : 800.0f);
 			}
-			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire)
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d", mapName.c_str(), serverId, seed, HostSkill(), OwnLanguage(),
-				loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(), bwDown,
-				linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0);
+			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire;
+			// the session options: fall damage 1 / 0, jump height, gravity)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f", mapName.c_str(), serverId, seed, HostSkill(),
+				OwnLanguage(), loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(),
+				bwDown, linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0, sessionOptions.fallDamage, sessionOptions.jumpHeight, sessionOptions.gravity);
 		}
 
 		void Launch()
@@ -1905,6 +2003,8 @@ namespace Components
 				role == CoopNet::ROLE_HOST ? "host" : "partner");
 			Coop::SetFriendlyFire(sessionFriendlyFire);
 			Coop::Log("net: friendly fire between the players %s (the host's choice)", sessionFriendlyFire ? "on" : "off");
+			Coop::Log("net: session options (the host's): fall damage %s, jump height %.1f, gravity %.1f", sessionOptions.fallDamage ? "on" : "off",
+				sessionOptions.jumpHeight, sessionOptions.gravity);
 			if (!loadSave.empty())
 			{
 				// both PCs load their own copy of the checkpoint (the same frame of the same session: the same state); the lobby
@@ -2054,7 +2154,8 @@ namespace Components
 				int up = 0;
 				int limits = 0;
 				int ff = 1;
-				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff;
+				GameOptions opts;
+				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff >> opts.fallDamage >> opts.jumpHeight >> opts.gravity;
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -2066,6 +2167,13 @@ namespace Components
 					Coop::Log("net: the host's friendly fire is now %s", ff != 0 ? "on" : "off");
 				sessionFriendlyFire = ff != 0;
 				Coop::SetFriendlyFire(sessionFriendlyFire);
+				// (the engine's limits: jump height 0..1000, gravity at least 1)
+				if (!launched)
+				{
+					sessionOptions.fallDamage = opts.fallDamage != 0 ? 1 : 0;
+					sessionOptions.jumpHeight = std::clamp(opts.jumpHeight, 0.0f, 1000.0f);
+					sessionOptions.gravity = std::clamp(opts.gravity, 1.0f, 100000.0f);
+				}
 				if (lang >= 0 && lang != hostLanguage)
 				{
 					hostLanguage = lang;
@@ -2891,6 +2999,7 @@ namespace Components
 			return;
 		levelEpoch++;
 		Coop::ApplyHiddenStaticModels(); // (a checkpoint load: the map's world again)
+		ApplySessionOptions();
 		reloadTick = 0;
 		reloadPending = false;
 		frames.clear();
@@ -3010,6 +3119,13 @@ namespace Components
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
 			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);
 			coop_linklimits = Dvars::Register::Dvar_RegisterBool("coop_linklimits", "Host, test: send limits on a link the link test finds slow (frame resend budget, the partner's input pacing); off: no gain in QA", false, Game::none);
+			Utils::Hook(0x4EA553, WorldspawnGravity_Hook, HOOK_CALL).install()->quick();
+			coop_fall_damage = Dvars::Register::Dvar_RegisterBool("coop_fall_damage", "Co-op session option (the host's, for both PCs): "
+				"players take damage from falls", true, Game::saved);
+			coop_jump_height = Dvars::Register::Dvar_RegisterFloat("coop_jump_height", "Co-op session option (the host's, for both PCs): "
+				"the jump's height (the game's: 39)", 39.0f, 0.0f, 1000.0f, Game::saved);
+			coop_gravity = Dvars::Register::Dvar_RegisterFloat("coop_gravity", "Co-op session option (the host's, for both PCs): gravity "
+				"(the game's: 800)", 800.0f, 1.0f, 10000.0f, Game::saved);
 			coop_testgod = Dvars::Register::Dvar_RegisterBool("coop_testgod", "Test, set on both PCs: both players keep full health", false, Game::none);
 			coop_name = Dvars::Register::Dvar_RegisterString("coop_name", "Your nickname in co-op (empty: your Steam name, else Player 1 / Player 2)", "", Game::saved);
 		});
