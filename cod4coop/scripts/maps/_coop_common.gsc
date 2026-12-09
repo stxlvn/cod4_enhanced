@@ -302,3 +302,100 @@ add_players( list )
 	}
 	return list;
 }
+
+// "level.player SetActionSlot( ... )" in _loadout.gsc and _nightvision.gsc: every player. Player 2 had no night vision, C4 or
+// claymore slot in any level (nothing gave him one; SetActionSlot only needs a valid weapon name, not the weapon in hand, KisakCOD
+// PlayerCmd_SetActionSlot). (_nightvision's main can run before _load's players_init: the players by class then.)
+players_actionslot( slot, kind, weapon )
+{
+	players = level.players;
+	if ( !isdefined( players ) )
+		players = getentarray( "player", "classname" );
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isdefined( weapon ) )
+			players[ i ] SetActionSlot( slot, kind, weapon );
+		else
+			players[ i ] SetActionSlot( slot, kind );
+	}
+}
+
+// a line of text on this player's screen for a while (one at a time per player)
+hint_for( text, seconds )
+{
+	self notify( "coop_hint_for" );
+	self endon( "coop_hint_for" );
+	if ( isdefined( self.coop_hint_for ) )
+		self.coop_hint_for destroy();
+	self coophudnext();
+	h = newHudElem();
+	h.x = 0;
+	h.y = -80; // above the crosshair: at +70 it covered the game's use prompt (Ultimatum frame, QA d2)
+	h.alignX = "center";
+	h.alignY = "middle";
+	h.horzAlign = "center";
+	h.vertAlign = "middle";
+	h.fontScale = 1.4;
+	h.sort = 10;
+	h.foreground = true;
+	h.hidewheninmenu = true;
+	h settext( text );
+	h.alpha = 1;
+	self.coop_hint_for = h;
+	wait( seconds );
+	h fadeovertime( 0.5 );
+	h.alpha = 0;
+	wait 0.5;
+	h destroy();
+	self.coop_hint_for = undefined;
+}
+
+// jake_tools AI_delete_when_out_of_sight (@replace; All In, Shock and Awe): an AI goes once it is farther than fDist from every
+// living player and no player has a clear line to it (the game: player 1's distance and line only: an enemy in front of player 2
+// vanished)
+AI_delete_when_out_of_sight( aAI_to_delete, fDist )
+{
+	if ( !isdefined( aAI_to_delete ) )
+		return;
+	while ( aAI_to_delete.size > 0 )
+	{
+		wait( 1 );
+		keep = [];
+		for ( i = 0; i < aAI_to_delete.size; i++ )
+		{
+			ai = aAI_to_delete[ i ];
+			if ( !isdefined( ai ) || !isalive( ai ) )
+				continue;
+			if ( ai_near_or_seen( ai, fDist ) )
+			{
+				keep[ keep.size ] = ai;
+				continue;
+			}
+			if ( isdefined( ai.magic_bullet_shield ) )
+				ai maps\_utility::stop_magic_bullet_shield();
+			ai delete();
+		}
+		aAI_to_delete = keep;
+	}
+}
+
+ai_near_or_seen( ai, fDist )
+{
+	list = level.players;
+	if ( !isdefined( list ) )
+	{
+		list = [];
+		list[ 0 ] = level.player;
+	}
+	for ( i = 0; i < list.size; i++ )
+	{
+		p = list[ i ];
+		if ( !isalive( p ) )
+			continue;
+		if ( distance( ai.origin, p.origin ) <= fDist )
+			return true;
+		if ( bullettracepassed( p geteye(), ai.origin + ( 0, 0, 48 ), false, undefined ) )
+			return true;
+	}
+	return false;
+}

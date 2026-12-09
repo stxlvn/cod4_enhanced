@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_nightvision.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# night vision on every player's action slot 1 (player 2 had none: no night vision in Blackout, Ultimatum, All In, ...)
+@find
+level.player SetActionSlot( 1, "nightvision" );
+@with
+maps\_coop_common::players_actionslot( 1, "nightvision" );
+@end

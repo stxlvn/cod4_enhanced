@@ -1,11 +1,12 @@
 # Co-op patches of the game's maps/_c4.gsc (applied in a session only; format: cod4coop/patches/README.md)
 
 # C4 (_c4.gsc: killhouse, bog_a, icbm, launchfacility_a/b, village_assault): the player who plants the last charge of a
-# target gets the detonator, and the charges go off on his "detonate" (was level.player's whoever planted)
+# target gets the detonator, and the charges go off on his "detonate" (was level.player's whoever planted). A target may
+# refuse a planter (c4_target.coop_plant_ok, called on the target: Ultimatum's tower, one leg per player)
 @find
 self.trigger waittill( "trigger" );
 @with
-self.trigger waittill( "trigger", coop_planter ); if ( !isdefined( coop_planter ) || !isplayer( coop_planter ) ) coop_planter = level.player; c4_target.coop_planter = coop_planter;
+coop_planter = level.player; for ( ;; ) { self.trigger waittill( "trigger", coop_planter ); if ( !isdefined( coop_planter ) || !isplayer( coop_planter ) ) coop_planter = level.player; if ( !isdefined( c4_target.coop_plant_ok ) || c4_target [[ c4_target.coop_plant_ok ]]( coop_planter ) ) break; } c4_target.coop_planter = coop_planter;
 @end
 
 @find

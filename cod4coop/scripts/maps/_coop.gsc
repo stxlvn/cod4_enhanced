@@ -91,7 +91,8 @@ loadout_mirror()
 			p setweaponammoclip( list[ k ], p1 getweaponammoclip( list[ k ] ) );
 			p setweaponammostock( list[ k ], p1 getweaponammostock( list[ k ] ) );
 		}
-		p setoffhandsecondaryclass( "flash" );
+		// the level's offhand class (All In, Heat: smoke; was "flash" always: player 2 could not throw All In's smoke)
+		p setoffhandsecondaryclass( p1 getoffhandsecondaryclass() );
 		if ( isdefined( current ) && current != "none" )
 			p switchtoweapon( current );
 	}
@@ -1280,6 +1281,8 @@ qa_keep_health()
 //   "tpprice <n> <targetname>"    level.price put at that entity (a trigger he must reach)
 //   "tpent <n> <targetname> [dx]" player n on the ground under that entity (a use trigger), dx units along x
 //   "tpflag <n> <flag> [dx]"      player n on the ground in the trigger that sets that level flag
+//   "tpin <n> <volume>"           player n inside that volume (its origin or the nearest of a 32-unit grid around it that touches
+//                                 it) -> coop_qa_tpin "<name> x y z" / "<name> none" / "<name> not found"
 //   "aimtarget <n>"               player n looks at the first lock-on target (coop_qa_aimtarget = how many)
 //   "countclass <n> <classname>"  how many entities of that class (coop_qa_count_<classname>)
 //   "countnear <n> <class> <targetname> <radius>"  how many of that class near that entity (coop_qa_near_<class>)
@@ -1524,6 +1527,40 @@ qa_commands()
 			}
 			else
 				setdvar( "coop_qa_tpent", w[ 2 ] + " not found" );
+		}
+		else if ( w[ 0 ] == "tpin" && w.size >= 3 )
+		{
+			// tpent puts a player on the floor under a volume's origin: Sins of the Father's MG kill zone is above it (QA d3)
+			e = getent( w[ 2 ], "targetname" );
+			res = w[ 2 ] + " not found";
+			if ( isdefined( e ) )
+			{
+				res = w[ 2 ] + " none";
+				found = undefined;
+				from = p.origin;
+				for ( r = 0; r <= 256 && !isdefined( found ); r += 32 )
+				{
+					for ( dz = -64; dz <= 192 && !isdefined( found ); dz += 32 )
+					{
+						for ( dx = 0 - r; dx <= r && !isdefined( found ); dx += 32 )
+						{
+							for ( dy = 0 - r; dy <= r && !isdefined( found ); dy += 32 )
+							{
+								if ( abs( dx ) != r && abs( dy ) != r )
+									continue; // (the ring at r only)
+								p setorigin( e.origin + ( dx, dy, dz ) );
+								if ( p istouching( e ) )
+									found = p.origin;
+							}
+						}
+					}
+				}
+				if ( isdefined( found ) )
+					res = w[ 2 ] + " " + int( found[ 0 ] ) + " " + int( found[ 1 ] ) + " " + int( found[ 2 ] );
+				else
+					p setorigin( from );
+			}
+			setdvar( "coop_qa_tpin", res );
 		}
 		else if ( w[ 0 ] == "tpflag" && w.size >= 3 )
 		{

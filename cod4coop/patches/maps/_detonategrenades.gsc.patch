@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_detonategrenades.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# a claymore is not set off by any player (the game skipped level.player only: player 2 set off his partner's claymores)
+@find
+if ( ent == level.player )
+@with
+if ( isplayer( ent ) )
+@end

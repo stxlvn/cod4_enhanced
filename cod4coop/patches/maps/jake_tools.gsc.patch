@@ -1,0 +1,4 @@
+# Co-op patches of the game's maps/jake_tools.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# enemies are deleted only far from and out of sight of every player (All In, Shock and Awe; the game: player 1 only)
+@replace AI_delete_when_out_of_sight maps\_coop_common::AI_delete_when_out_of_sight

@@ -272,6 +272,44 @@ INCLUDE_LINE = re.compile(r"^[ \t]*#include[ \t]+([A-Za-z0-9_\\]+)", re.M | re.I
 DEF = re.compile(r"^(\w+)\s*\(", re.M)
 
 
+# a control character in a script (other than tab and line ends) is a bad token for the game's compiler: a script edited from a
+# Python string wrote "maps\airlift" as "maps" BEL "irlift" (QA 2026-12-09, airlift: "bad token")
+def check_control_chars(where, text, problems):
+    for i, c in enumerate(text):
+        if ord(c) < 32 and c not in "\t\r\n":
+            line = text.count("\n", 0, i) + 1
+            problems.append("%s:%d: control character %r (a backslash eaten by an escape?)" % (where, line, c))
+            return
+
+
+# IW3SP-MOD's own scripts (scripts/<level>/*.gsc) replace some game functions with their copies (ReplaceFunc) when the level
+# starts, after the co-op @replace lines are registered: a text patch inside such a game function never runs unless the copy has
+# the same patch (QA 2026-12-09: Heat's minigun and air support patches were dead; Killhouse and War Room had their copies)
+BASE_REPLACE = re.compile(r"ReplaceFunc[(]\s*maps.(\w+)::(\w+)")
+
+
+def check_base_mod_replacements(originals, patches, problems):
+    replaced = {}
+    for name, text in originals.items():
+        if not name.startswith("scripts/"):
+            continue
+        for m in BASE_REPLACE.finditer(text):
+            replaced[("maps/%s.gsc" % m.group(1).lower(), m.group(2).lower())] = name
+    for script, plist in patches.items():
+        text = originals.get(script)
+        if text is None:
+            continue
+        for p in plist:
+            at, _ = find_anchor(text, p["anchor"], 0)
+            if at < 0:
+                continue
+            fn = enclosing_function(text, at).lower()
+            base = replaced.get((script.lower(), fn))
+            if base and base not in patches:
+                problems.append("%s: lands in %s %s(), which IW3SP-MOD's %s replaces when the level starts (ReplaceFunc): "
+                                "it never runs; patch %s too" % (p["where"], script, fn, base, base))
+
+
 def check_calls(scripts_dir, patches, problems):
     defined = {}
     sources = []
@@ -283,6 +321,7 @@ def check_calls(scripts_dir, patches, problems):
                 mod = os.path.splitext(n)[0].lower()
                 defined.setdefault(mod, set()).update(m.group(1).lower() for m in DEF.finditer(text))
                 sources.append((os.path.relpath(path, REPO).replace(os.sep, "/"), text))
+                check_control_chars(os.path.relpath(path, REPO).replace(os.sep, "/"), text, problems)
                 # an #include costs the level's compile one script variable per function of the included file (maps\_utility:
                 # 467) until the scripts are linked; sniperescape ran out of them (QA 2026-12-04): write the calls in full
                 for m in INCLUDE_LINE.finditer(text):
@@ -291,6 +330,7 @@ def check_calls(scripts_dir, patches, problems):
     for plist in patches.values():
         for p in plist:
             sources.append((p["where"], p["with"]))
+            check_control_chars(p["where"], p["with"], problems)
     seen = set()
     for where, text in sources:
         for m in CALL.finditer(text):
@@ -374,6 +414,7 @@ def main():
     fns = check_calls(a.scripts, patches, problems)
     if a.original:
         check_game_calls(a.scripts, originals, problems)
+        check_base_mod_replacements(originals, patches, problems)
     # @replace: the game's function must exist in its script, the co-op one in the co-op scripts
     own = {}
     for dp, _, names in os.walk(a.scripts):

@@ -4,3 +4,10 @@
 # beside them; the restore notes the slot, _coop's loadout_mirror gives the others theirs after the kit copy
 @replace SavePlayerWeaponStatePersistent maps\_coop_loadout::SavePlayerWeaponStatePersistent
 @replace RestorePlayerWeaponStatePersistent maps\_coop_loadout::RestorePlayerWeaponStatePersistent
+
+# the kit's action slots (C4, claymores, the grenade launcher, Safehouse's air support) on every player (player 2 had none)
+@find all
+level.player SetActionSlot(
+@with
+maps\_coop_common::players_actionslot(
+@end

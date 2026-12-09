@@ -31,3 +31,21 @@ assertEx( other == level.player, "trigger_cansee currently only supports looking
 @with
 while ( other istouching( trigger ) )
 @end
+
+# thrown C4 and claymores tracked for every player (player 2's never went off: no watchGrenadeUsage on him)
+@find
+level.player thread maps\_detonategrenades::watchGrenadeUsage();
+@with
+maps\_coop_common::players_thread( maps\_detonategrenades::watchGrenadeUsage );
+@end
+
+# developer start points (set start <name>) moved player 1 only: the others beside him once the start has placed him (the start
+# runs up to its first wait inside this call). Player 2 left at the level's first spawn was "the player" there for the level's
+# trigger and volume checks (Heat: the southern hill's spawn volumes filled the level with AI on the seaknight start). Starts
+# that move player 1 after a wait call partners_beside_player1 themselves (icbm, ambush patches).
+@find
+thread [[ level.start_functions[ level.start_point ] ]]();
+@with
+thread [[ level.start_functions[ level.start_point ] ]]();
+		maps\_coop_common::partners_beside_player1();
+@end

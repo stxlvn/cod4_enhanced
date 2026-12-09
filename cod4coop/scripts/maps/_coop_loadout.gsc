@@ -102,8 +102,31 @@ restore_partners()
 		p restore_state( game[ "coop_weaponstates" ][ slot ][ i ] );
 		if ( level.script == "sniperescape" )
 			p legit_sniper_escape_weapon();
+		p regive_level_items();
+		p setoffhandsecondaryclass( level.player getoffhandsecondaryclass() );
 		list = p getweaponslist();
 		setdvar( "coop_qa_carry" + i, slot + " " + list.size + " " + game[ "coop_weaponstates" ][ slot ][ i ][ "current" ] ); // (QA)
+	}
+}
+
+// the items _loadout gives player 1 after his carried weapons ("regardless": All In's and War Room's C4 and claymores, All In's
+// frags and smoke): restore_state took them from self (it skips C4 and claymores, and gives back only what he carried). He gets
+// the ones player 1 has, with player 1's ammo. (Their action slots are every player's already: _loadout patch.)
+regive_level_items()
+{
+	items = [];
+	items[ 0 ] = "c4";
+	items[ 1 ] = "claymore";
+	items[ 2 ] = "fraggrenade";
+	items[ 3 ] = "smoke_grenade_american";
+	for ( k = 0; k < items.size; k++ )
+	{
+		w = items[ k ];
+		if ( !level.player hasweapon( w ) || self hasweapon( w ) )
+			continue;
+		self giveweapon( w );
+		self setweaponammoclip( w, level.player getweaponammoclip( w ) );
+		self setweaponammostock( w, level.player getweaponammostock( w ) );
 	}
 }
 
