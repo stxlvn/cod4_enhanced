@@ -1,0 +1,64 @@
+# Heat for two (maps/_coop_village_defend.gsc minigun_off_place), pair, host side (partner: heat_mgoff_partner.txt),
+# village_defend start "minigun": a gunner who gets off where his partner now stands.
+# Player 2 walks into the helicopter, crouches up to the minigun and takes it looking along the cabin's side: the gun turns
+# to his view, so he sits 37 units off the spot where he pressed Use. Player 1 walks in after him and crouches into that
+# spot (coop_qa_mgpos). Player 2 gets off: the engine puts him back where he pressed Use, inside player 1 (QA w1/w2 before
+# this fix: both at (-951 380 450)); now he is put a step back the way he came to the gun, crouched (his seat is in the
+# helicopter's wall): coop_qa_mgoff1 "<candidate> <rejected: o a player there> <engine's spot> to <spot> <stance>", 30+
+# units from player 1, player 1 not moved (coop_status); frames of both PCs; then each walks back and moves.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start minigun
+coop_host village_defend
+waitlevel 20000
+god
+coopqaset coop_qa_heat mgwatch 0
+wait 500
+coopqaset coop_qa_cmd tp 0 -645 512 369 -151 0
+wait 300
+coopqaset coop_qa_cmd tp 1 -616 560 373 -151 0
+wait 500
+coopqaset coop_qa_heatstep walk
+waitdvar coop_qa_mggunner 1 20000
+wait 500
+coopqaset coop_qa_heat mgpos 1
+wait 300
+logdvar coop_qa_mgpos
+coop_status
+coopqaset coop_qa_cmd tp 0 -616 560 373 -151 0
+wait 300
++forward
+wait 1600
+-forward
+wait 300
++right
+wait 100
+-right
+gocrouch
+wait 500
++forward
+wait 1500
+-forward
+wait 300
+coopqaset coop_qa_heat mgpos 0
+wait 300
+logdvar coop_qa_mgpos
+coop_status
+coopqaset coop_qa_heatstep off
+waitdvar coop_qa_mggunner -1 15000
+wait 1000
+logdvar coop_qa_mgoff1
+logdvar coop_qa_mgoff0
+coop_status
+screenshotJPEG
+wait 1500
++back
+wait 600
+-back
+wait 300
+coop_status
+wait 3000
+coop_status
+wait 1000
+quit

@@ -10,7 +10,7 @@
 //   at the gun had it never spin, or spin and heat on player 1's trigger); the heat gauge shows on the gunner's screen only;
 //   "the player uses the minigun" is either player; one gunner: a player pressing Use at the gun his partner sits at is told
 //   so (the engine refuses him silently), and one who takes it while his partner still stands in the gunner's place is taken
-//   off it again;
+//   off it again; one who gets off where his partner now stands stays where he sat instead of landing inside him;
 // - the four detonators in the tavern: whoever takes one holds it, fires it, or drops it by leaving the window or switching
 //   weapons; two players can hold two detonators at once (the game's "disarm" was level-wide and would have dropped both);
 //   the killzone markers show while any player is at a window;
@@ -177,21 +177,36 @@ minigun_seat_check( u, turret )
 // (level thread, all session) one gunner: a player who presses Use at the minigun while his partner sits at it is told so. The
 // engine already refuses him (a turret in use is not usable: KisakCOD turret.cpp G_IsTurretUsable, no use hint either), which
 // showed nothing. "At the gun": within 96 units of it, behind its front, where a gunner's partner stands in the cabin.
+// It also follows the gunner's place and the players' last places by the gun for minigun_off_place.
 minigun_busy_watch()
 {
 	mg = getent( "minigun", "targetname" );
 	if ( !isdefined( mg ) )
 		return;
+	gunner = undefined;
+	seat = undefined;
 	for ( ;; )
 	{
 		wait( 0.05 );
 		if ( !isdefined( level.players ) )
 			continue;
 		u = mg getturretowner();
+		if ( isdefined( gunner ) && ( !isdefined( u ) || u != gunner ) )
+		{
+			minigun_off_place( gunner, seat, mg );
+			gunner = undefined;
+		}
+		if ( isdefined( u ) && isplayer( u ) )
+		{
+			gunner = u;
+			seat = u.origin;
+		}
 		fwd = anglestoforward( ( 0, mg.angles[ 1 ], 0 ) );
 		for ( i = 0; i < level.players.size; i++ )
 		{
 			p = level.players[ i ];
+			if ( isalive( p ) && ( !isdefined( u ) || u != p ) )
+				minigun_trail( p, mg );
 			pressed = p usebuttonpressed();
 			was = isdefined( p.coop_mg_usedown ) && p.coop_mg_usedown;
 			p.coop_mg_usedown = pressed;
@@ -205,6 +220,128 @@ minigun_busy_watch()
 			setdvar( "coop_qa_mgbusy" + n, getdvarint( "coop_qa_mgbusy" + n ) + 1 ); // (QA)
 		}
 	}
+}
+
+// a gunner who gets off is put back by the engine where he pressed Use (turret.cpp G_ClientStopUsingTurret: the turret's
+// userOrigin), even if his partner stands there now: with the gun turned to the side the partner can crouch in to that spot
+// beside the gun, and the one getting off landed inside him, each looking out of the other's body (QA w1/w2; walking back
+// out of it worked, forward not). Then he is put where he sat at the gun if a standing player fits there, else a step back
+// the way he came to the gun (his own last places before he took it, newest first, in the stance he had there: the cabin
+// is crouch-only under its beam); nobody in it, behind the gun, in sight of the engine's spot. Else the engine's spot. Only
+// the one getting off is moved. Around the gun a standing player fits only on the partner's side (QA o3: the seat itself
+// and the gunner's other places round the gun are in the helicopter's wall: the engine puts a gunner there unchecked).
+minigun_off_place( u, seat, mg )
+{
+	if ( !isdefined( u ) || !isalive( u ) || !minigun_overlaps( u.origin, u ) )
+		return;
+	back = u.origin;
+	fwd = anglestoforward( ( 0, mg.angles[ 1 ], 0 ) );
+	cands = [];
+	stances = [];
+	f = minigun_floor( seat, back[ 2 ] );
+	if ( isdefined( f ) )
+	{
+		cands[ 0 ] = f;
+		stances[ 0 ] = "stand";
+	}
+	if ( isdefined( u.coop_mg_trail ) )
+	{
+		for ( k = u.coop_mg_trailn - 1; k >= 0 && k >= u.coop_mg_trailn - u.coop_mg_trail.size; k-- )
+		{
+			cands[ cands.size ] = u.coop_mg_trail[ k % u.coop_mg_trail.size ];
+			stances[ stances.size ] = u.coop_mg_trailst[ k % u.coop_mg_trail.size ];
+		}
+	}
+	n = u getentitynumber();
+	why = ""; // (QA) per candidate: d too far, a before the gun, o a player there, w a wall between
+	for ( i = 0; i < cands.size; i++ )
+	{
+		c = cands[ i ];
+		if ( distancesquared( c, back ) > 160 * 160 )
+		{
+			why = why + "d";
+			continue;
+		}
+		if ( ( c[ 0 ] - mg.origin[ 0 ] ) * fwd[ 0 ] + ( c[ 1 ] - mg.origin[ 1 ] ) * fwd[ 1 ] > -8 )
+		{
+			why = why + "a";
+			continue;
+		}
+		if ( minigun_overlaps( c, u ) )
+		{
+			why = why + "o";
+			continue;
+		}
+		if ( !bullettracepassed( back + ( 0, 0, 30 ), c + ( 0, 0, 30 ), false, mg ) )
+		{
+			why = why + "w";
+			continue;
+		}
+		if ( stances[ i ] != "stand" )
+			u setstance( stances[ i ] );
+		u setorigin( c );
+		setdvar( "coop_qa_mgoff" + n, i + " " + why + " " + int( back[ 0 ] ) + " " + int( back[ 1 ] ) + " " + int( back[ 2 ] ) + " to " + int( c[ 0 ] ) + " " + int( c[ 1 ] ) + " " + int( c[ 2 ] ) + " " + stances[ i ] ); // (QA)
+		return;
+	}
+	setdvar( "coop_qa_mgoff" + n, "none " + why ); // (QA)
+}
+
+// a player's last places near the minigun while not at it (every 8 units moved, the last 32, with his stance): where a player
+// fits, for minigun_off_place
+minigun_trail( p, mg )
+{
+	if ( distancesquared( ( p.origin[ 0 ], p.origin[ 1 ], 0 ), ( mg.origin[ 0 ], mg.origin[ 1 ], 0 ) ) > 256 * 256 )
+		return;
+	if ( !isdefined( p.coop_mg_trail ) )
+	{
+		p.coop_mg_trail = [];
+		p.coop_mg_trailst = [];
+		p.coop_mg_trailn = 0;
+	}
+	k = p.coop_mg_trailn;
+	if ( k > 0 && distancesquared( p.coop_mg_trail[ ( k - 1 ) % 32 ], p.origin ) < 8 * 8 )
+		return;
+	p.coop_mg_trail[ k % 32 ] = p.origin;
+	p.coop_mg_trailst[ k % 32 ] = p getstance();
+	p.coop_mg_trailn = k + 1;
+}
+
+// another living player stands inside a player at o: centres under 30 units apart (a player's hull is 30 wide; boxes that
+// overlap by a unit or two at the corners do not count: QA o2, the seat 29 / 23 units off the partner) and under 70 high
+minigun_overlaps( o, u )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( p == u || !isalive( p ) )
+			continue;
+		dx = p.origin[ 0 ] - o[ 0 ];
+		dy = p.origin[ 1 ] - o[ 1 ];
+		if ( dx * dx + dy * dy < 30 * 30 && abs( p.origin[ 2 ] - o[ 2 ] ) < 70 )
+			return true;
+	}
+	return false;
+}
+
+// the floor a standing player's hull (playerphysicstrace: world and clips, not players) drops onto at c, from a few heights
+// above z down to 30 below it, or undefined (in a wall or the gun, or no floor near the cabin's)
+minigun_floor( c, z )
+{
+	h = [];
+	h[ 0 ] = 4;
+	h[ 1 ] = 20;
+	h[ 2 ] = 36;
+	for ( i = 0; i < h.size; i++ )
+	{
+		s = ( c[ 0 ], c[ 1 ], z + h[ i ] );
+		t = playerphysicstrace( s, ( c[ 0 ], c[ 1 ], z - 40 ) );
+		if ( t[ 2 ] > s[ 2 ] - 0.5 )
+			continue;
+		if ( t[ 2 ] < z - 30 )
+			return undefined;
+		return t;
+	}
+	return undefined;
 }
 
 minigun_eye( turret )
@@ -679,6 +816,8 @@ qa_heat()
 	setdvar( "coop_qa_mgpos", "" );
 	setdvar( "coop_qa_mgbusy0", "0" );
 	setdvar( "coop_qa_mgbusy1", "0" );
+	setdvar( "coop_qa_mgoff0", "" );
+	setdvar( "coop_qa_mgoff1", "" );
 	setdvar( "coop_qa_clacker0", "" );
 	setdvar( "coop_qa_clacker1", "" );
 	setdvar( "coop_qa_clackers", "" );

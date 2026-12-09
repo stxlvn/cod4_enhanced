@@ -1,0 +1,44 @@
+# Heat for two, partner side (see heat_mgoff_host.txt): walks into the helicopter, crouches up to the minigun, takes it
+# looking along the cabin's side, gets off when told, then walks back.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start minigun
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitdvar coop_qa_heatstep walk 120000
+wait 300
++forward
+wait 1600
+-forward
+wait 300
++right
+wait 100
+-right
+gocrouch
+wait 500
++forward
+wait 1500
+-forward
+wait 300
++activate
+wait 200
+-activate
+waitdvar coop_qa_heatstep off 60000
+wait 300
++activate
+wait 200
+-activate
+wait 1500
+screenshotJPEG
+wait 2500
++back
+wait 600
+-back
+wait 20000
+quit
