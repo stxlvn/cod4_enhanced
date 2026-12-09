@@ -943,6 +943,19 @@ namespace Components
 			meshMax[view][1] = (std::max)(meshMax[view][1], bytes);
 		}
 
+		// HUD placement per half (MW2: "2D placement per draw"): the HUD menus, hud elements and game messages are placed
+		// by scrPlaceView[0] (0x8F8C20), set to the whole screen once (CL_InitRenderer: ScrPlace_SetupFloatViewport 0x448B70
+		// (scrPlace, x, y, width, height)), but each view's 2D list is drawn in its own half: the compass, ammo and stance at
+		// the bottom of the screen fell outside both halves. Each view's cgame draw gets the placement of its half (2D
+		// coordinates are relative to the view), the whole screen after them.
+		constexpr std::uintptr_t SCR_PLACE_VIEW = 0x8F8C20;
+
+		void SetViewPlacement(float width, float height)
+		{
+			Utils::Hook::Call<void(void*, float, float, float, float)>(0x448B70)(reinterpret_cast<void*>(SCR_PLACE_VIEW), 0.0f, 0.0f,
+				width, height);
+		}
+
 		void IssueRenderCommands(int type)
 		{
 			issueType = type;
@@ -970,6 +983,9 @@ namespace Components
 			*aspect = fullAspect * 2.0f;
 			if (auto* device = Game::GetDevice())
 				PatchClear(device);
+			const float screenWidth = static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)); // cls.vidConfig.displayWidth
+			const float screenHeight = static_cast<float>(*reinterpret_cast<int*>(0x85BCA8));
+			SetViewPlacement(screenWidth, static_cast<float>(half));
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
 			{
@@ -1002,6 +1018,7 @@ namespace Components
 					cgs[2] = viewWidth;
 					cgs[3] = fullHeight - half;
 					*aspect = fullAspect * 2.0f;
+					SetViewPlacement(screenWidth, static_cast<float>(fullHeight - half));
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 					WaitFrontendWorkers();
 					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
@@ -1049,6 +1066,7 @@ namespace Components
 				}
 			}
 			splitDrawing = false;
+			SetViewPlacement(screenWidth, screenHeight);
 			cgs[3] = fullHeight;
 			*aspect = fullAspect;
 			return drew;
