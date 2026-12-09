@@ -1,4 +1,5 @@
-# Heat for two, partner side (see heat_mg_host.txt): on the minigun (put there by the test), fires 8 s (frame at 6 s), leaves it.
+# Heat for two, partner side (see heat_mg_host.txt): walks from the start into the helicopter, crouches up to the minigun and
+# takes it with Use, turns it 45 degrees left (straight out of the door), fires 8 s (frame at 6 s), leaves it with Use.
 set sv_allowCheats 1
 set coop_testgod 1
 set coop_qa_keephealth 1
@@ -10,8 +11,29 @@ wait 2000
 coop_skipbriefing
 waitlevel 3000
 god
-waitdvar coop_qa_heatstep atgun 120000
+waitdvar coop_qa_heatstep walk 120000
+wait 300
++forward
+wait 1600
+-forward
+wait 300
++right
+wait 100
+-right
+gocrouch
+wait 500
++forward
 wait 1500
+-forward
+wait 300
++activate
+wait 200
+-activate
+wait 800
++left
+wait 320
+-left
+wait 700
 +attack
 wait 6000
 screenshotJPEG

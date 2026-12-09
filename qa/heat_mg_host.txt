@@ -1,15 +1,21 @@
 # Heat for two (maps/_coop_village_defend.gsc), pair, host side (partner: heat_mg_partner.txt), village_defend start "minigun".
+# The minigun sits in the crashed helicopter; a player walks in from the start through the far side's opening and has to
+# crouch under a beam to get to the gun; the engine lets him take it only within 72 units of his eyes (KisakCOD
+# player_use.cpp Player_GetUseList, ET_MG42) and only if nobody sits at it (turret.cpp G_IsTurretUsable). All moves below
+# are the players' own keys (walk, turn, crouch, Use); only the starts of the walks are set by the test.
 # 1. Player 2 stands on the ridgeline under mortar fire: after the game's 28.5 s the mortars hit him (coop_qa_heatkill1
 #    "ridgeline"; god mode keeps him alive), not player 1 at the start (coop_qa_heatkill0 empty, logged).
-# 2. Player 2 is put on the minigun (the turret's useby); his fire spins it up and heats it (coop_qa_mg "<gunner>
-#    <momentum %> <heat %> <spinning>"); frames of both PCs while he fires: the heat gauge on his screen only.
-#    Meanwhile player 1 comes up behind him in the helicopter's cabin (coop_qa_mgnear) and presses Use: the gun stays player
-#    2's (coop_qa_mggunner 1), player 1 is told (coop_qa_mgbusy0 "1", the hint in his frame), he stays where he was.
-# 3. Player 2 leaves the gun and stays in the gunner's place; player 1 comes up beside him and presses Use: refused while
-#    player 2 stands there (coop_qa_mgrefused0 "1", the hint in his frame), player 1 back where he pressed it, player 2 not
-#    moved (coop_status before and after).
-# 4. Player 2 steps out of the helicopter; player 1 presses Use and takes the gun (coop_qa_mggunner 0, coop_qa_mgrefused0
-#    still "1"); his fire spins it. Every mount of player 1 is a real Use press.
+# 2. Player 2 walks from the start into the helicopter, crouches up to the gun and takes it (coop_qa_mggunner 1), turns it
+#    straight out of the door (the gunner moves round the gun with his aim, 34 units behind it); his fire spins it up and
+#    heats it (coop_qa_mg "<gunner> <momentum %> <heat %> <spinning>"); frames of both PCs while he fires. Meanwhile player
+#    1 walks the same way, crouches in behind him and presses Use: the gun stays player 2's, player 1 is told
+#    (coop_qa_mgbusy0 "1", the hint in his frame).
+# 3. Player 2 leaves the gun: the engine puts him back where he pressed Use, right by the gun, in the place a gunner takes
+#    with the gun turned out of the door. Player 1 turns to look out of the door too (a gun taken turns to its gunner's view)
+#    and presses Use: refused while player 2 stands there (coop_qa_mgrefused0 "1", the hint in his frame), player 1 back
+#    where he pressed it.
+# 4. Player 2 is put back at the start (walking out past player 1 is not this test); player 1 presses Use from the same
+#    spot and takes the gun (coop_qa_mggunner 0); his fire spins it.
 set sv_allowCheats 1
 set coop_qa_keephealth 1
 set coop_qa_skipmenu 1
@@ -22,16 +28,36 @@ wait 500
 coopqaset coop_qa_cmd tpent 1 ridgeline_dangerarea
 waitdvar coop_qa_heatkill1 ridgeline 60000
 logdvar coop_qa_heatkill0
-coopqaset coop_qa_heat mg 1
-wait 1000
-coopqaset coop_qa_heatstep atgun
-waitdvar coop_qa_mggunner 1 15000
-wait 3000
-logdvar coop_qa_mg
-waitdvar coop_qa_mgspin 1 12000
-coopqaset coop_qa_heat mgnear 0
-wait 1000
-logdvar coop_qa_mgnear
+coopqaset coop_qa_cmd tp 0 -645 512 369 -151 0
+wait 300
+coopqaset coop_qa_cmd tp 1 -616 560 373 -151 0
+wait 500
+coopqaset coop_qa_heatstep walk
+waitdvar coop_qa_mggunner 1 20000
+coop_status
+wait 1500
+coopqaset coop_qa_heat mgpos 1
+wait 300
+logdvar coop_qa_mgpos
+coopqaset coop_qa_cmd tp 0 -616 560 373 -151 0
+wait 300
++forward
+wait 1600
+-forward
+wait 300
++right
+wait 100
+-right
+gocrouch
+wait 500
++forward
+wait 1500
+-forward
+wait 300
+coopqaset coop_qa_heat mgpos 0
+wait 300
+logdvar coop_qa_mgpos
+coop_status
 +activate
 wait 200
 -activate
@@ -39,14 +65,19 @@ wait 800
 logdvar coop_qa_mgbusy0
 logdvar coop_qa_mggunner
 screenshotJPEG
-coop_status
+logdvar coop_qa_mg
+waitdvar coop_qa_mgspin 1 12000
 logdvar coop_qa_mg
 waitdvar coop_qa_mggunner -1 30000
-logdvar coop_qa_mg
-coopqaset coop_qa_heat mgnear 0
 wait 1500
-logdvar coop_qa_mgnear
 coop_status
++left
+wait 320
+-left
+wait 300
+coopqaset coop_qa_heat mgpos 0
+wait 300
+logdvar coop_qa_mgpos
 +activate
 wait 200
 -activate
@@ -56,7 +87,7 @@ screenshotJPEG
 coop_status
 logdvar coop_qa_mggunner
 wait 3000
-coopqaset coop_qa_cmd tp 1 -720 520 470 210
+coopqaset coop_qa_cmd tp 1 -645 512 369 -151 0
 wait 1500
 +activate
 wait 200

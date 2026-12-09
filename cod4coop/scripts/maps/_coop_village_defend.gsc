@@ -142,8 +142,10 @@ minigun_user( turret )
 // (he got off it a moment ago: the engine puts him back where he pressed Use, often that very spot) is taken off it at once
 // (the turret's useby by its own user: the engine's dismount puts him back where he pressed Use) and told why; the partner is
 // not moved. QA d5 heat_mg: both in one place, the gunner's view went through his partner's body and SAW, which looked like a
-// second gun in the crashed helicopter. The engine moves a gunner behind the gun on its turret's think (turret.cpp
-// clamp_playerbehindgun), so the check looks for 0.3 s after he took it.
+// second gun in the crashed helicopter. With both walking in (QA w4: crouched under the cabin's beam; the engine lets a player
+// take the gun within 72 units of his eye) the one who got off stands right by the gun, where a gunner goes with the gun
+// turned out of the door. The engine moves a gunner behind the gun along his aim on its turret's think (turret.cpp
+// clamp_playerbehindgun; a gun taken turns to its gunner's view), so the check looks for 0.3 s after he took it.
 minigun_seat_check( u, turret )
 {
 	for ( t = 0; t < 6; t++ )
@@ -674,7 +676,7 @@ qa_heat()
 	setdvar( "coop_qa_mgspin", "" );
 	setdvar( "coop_qa_mgrefused0", "0" );
 	setdvar( "coop_qa_mgrefused1", "0" );
-	setdvar( "coop_qa_mgnear", "" );
+	setdvar( "coop_qa_mgpos", "" );
 	setdvar( "coop_qa_mgbusy0", "0" );
 	setdvar( "coop_qa_mgbusy1", "0" );
 	setdvar( "coop_qa_clacker0", "" );
@@ -697,25 +699,18 @@ qa_heat()
 		if ( w.size < 2 || !isdefined( level.players ) || int( w[ 1 ] ) >= level.players.size )
 			continue;
 		p = level.players[ int( w[ 1 ] ) ];
-		if ( w[ 0 ] == "mg" )
+		if ( w[ 0 ] == "mgpos" )
 		{
+			// (QA) where a player stands by the gun: coop_qa_mgpos "<x y z> <stance> eyeaim <eye to the gun's tag_aim> clear <line
+			// clear> off <degrees off the gun's front> gun <x y z> yaw <gun yaw> aim <tag_aim>"; the engine lets a player take the
+			// gun within 72 units of his eye (Player_GetUseList, ET_MG42) and with a clear line to tag_aim
 			mg = getent( "minigun", "targetname" );
+			eye = p geteye();
+			aim = mg gettagorigin( "tag_aim" );
+			ok = bullettracepassed( eye, aim, false, p );
+			dir = vectornormalize( ( mg.origin[ 0 ] - p.origin[ 0 ], mg.origin[ 1 ] - p.origin[ 1 ], 0 ) );
 			fwd = anglestoforward( ( 0, mg.angles[ 1 ], 0 ) );
-			org = mg.origin - ( fwd[ 0 ] * 36, fwd[ 1 ] * 36, 0 );
-			tr = bullettrace( org + ( 0, 0, 40 ), org + ( 0, 0, -200 ), false, undefined );
-			p setorigin( tr[ "position" ] );
-			p setplayerangles( ( 0, mg.angles[ 1 ], 0 ) );
-			mg useby( p ); // the engine's Use of the turret (pressing Use from a computed spot missed it in QA d2)
-			continue;
-		}
-		if ( w[ 0 ] == "mgnear" )
-		{
-			level qa_mg_near( p );
-			continue;
-		}
-		if ( w[ 0 ] == "mguse" )
-		{
-			getent( "minigun", "targetname" ) useby( p ); // Use of the gun from where the player stands
+			setdvar( "coop_qa_mgpos", int( p.origin[ 0 ] ) + " " + int( p.origin[ 1 ] ) + " " + int( p.origin[ 2 ] ) + " " + p getstance() + " eyeaim " + int( distance( eye, aim ) ) + " clear " + ok + " off " + int( acos( vectordot( dir, fwd ) ) ) + " gun " + int( mg.origin[ 0 ] ) + " " + int( mg.origin[ 1 ] ) + " " + int( mg.origin[ 2 ] ) + " yaw " + int( mg.angles[ 1 ] ) + " aim " + int( aim[ 0 ] ) + " " + int( aim[ 1 ] ) + " " + int( aim[ 2 ] ) );
 			continue;
 		}
 		if ( w[ 0 ] == "mgwatch" )
@@ -759,54 +754,6 @@ qa_heat()
 			continue;
 		}
 	}
-}
-
-// (QA) put a player where he would stand to take the gun: in the helicopter's cabin beside or behind his partner standing in
-// the gunner's place, on the cabin's floor (a player takes the gun from inside; from the ground outside the engine's useby
-// still mounts him, at the ground's height: the engine moves a gunner 34 units behind the gun along his aim and keeps his
-// height, turret.cpp clamp_playerbehindgun, QA d18); the player's hull is dropped onto the floor (a bullet trace's floor
-// and a hull check from it failed everywhere, QA d19); coop_qa_mgnear "<distance> <degrees off the gun's front>" or
-// "none <why per candidate: z floor height, w wall>"
-qa_mg_near( p )
-{
-	mg = getent( "minigun", "targetname" );
-	seat = undefined;
-	for ( i = 0; i < level.players.size; i++ )
-		if ( level.players[ i ] != p )
-			seat = level.players[ i ].origin;
-	dirs = [];
-	dirs[ 0 ] = 180;
-	dirs[ 1 ] = 150;
-	dirs[ 2 ] = -150;
-	dirs[ 3 ] = 120;
-	dirs[ 4 ] = -120;
-	dirs[ 5 ] = 95;
-	dirs[ 6 ] = -95;
-	why = "";
-	for ( r = 34; r <= 82; r += 8 )
-	{
-		for ( k = 0; k < dirs.size; k++ )
-		{
-			c = seat + maps\_utility::vector_multiply( anglestoforward( ( 0, mg.angles[ 1 ] + dirs[ k ], 0 ) ), r );
-			t = playerphysicstrace( c + ( 0, 0, 30 ), c + ( 0, 0, -40 ) );
-			if ( t[ 2 ] > seat[ 2 ] + 20 || t[ 2 ] < seat[ 2 ] - 20 )
-			{
-				why = why + "z";
-				continue;
-			}
-			if ( !bullettracepassed( seat + ( 0, 0, 40 ), t + ( 0, 0, 40 ), false, undefined ) )
-			{
-				why = why + "w";
-				continue;
-			}
-			p setorigin( t );
-			p setplayerangles( ( 0, mg.angles[ 1 ], 0 ) );
-			setdvar( "coop_qa_mgnear", r + " " + dirs[ k ] );
-			return;
-		}
-		why = why + " ";
-	}
-	setdvar( "coop_qa_mgnear", "none " + why );
 }
 
 qa_mg_watch()
