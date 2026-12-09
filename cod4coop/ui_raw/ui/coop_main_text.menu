@@ -149,6 +149,25 @@
  		CHOICE_BUTTON_VIS( 14, "@MENU_MULTIPLAYER", open multi_popmenu, when( !localvarBool( ui_hideBack ) ); )
  		CHOICE_BUTTON_VIS( 15, "@MENU_QUIT", open quit_popmenu, when( !localvarBool( ui_hideBack ) ); )		
 
+		// About the mod (cod4coop, tools/menus/gen_main_text.py): MW2 Enhanced's page, left of Changelog
+		itemDef
+		{
+			name 			coopAboutButton
+			text 			"@COOP_MENU_ABOUT"
+			type 			ITEM_TYPE_BUTTON
+			textfont 		UI_FONT_NORMAL
+			style 			WINDOW_STYLE_FILLED
+			textstyle 		ITEM_TEXTSTYLE_SHADOWED
+			rect 			-250 -40 110 20 HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_BOTTOM
+			textalign 		ITEM_ALIGN_CENTER
+			textscale 		0.33
+			textaligny 		15
+			forecolor		CHOICE_TEXTCOLOR
+			visible 		when( !localvarBool( ui_hideBack ) )
+			mouseEnter 		{ play "mouse_over"; }
+			action 			{ play "mouse_click"; open coop_about; }
+		}
+
 		itemDef
 		{
 			name 			changelogButton

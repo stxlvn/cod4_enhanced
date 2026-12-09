@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopMenus.hpp"
 #include "CoopLobby.hpp"
+#include <version.hpp>
 
 // Our own menus (the co-op lobby) as text .menu files, parsed at run time by the game's own menu parser.
 //
@@ -115,5 +116,32 @@ namespace Components
 	{
 		FileSystem::FS_AddReadOnlyFolder("cod4coop/ui_raw");
 		Utils::Hook(0x567BD6, AddMenuList_Stub, HOOK_CALL).install()->quick();
+
+		// The About page (ui/coop_about.menu, MW2 Enhanced's "About the mod"): its build line, and coop_open_url <n> for its link
+		// button (1: the source and the builds on GitHub). A QA run (COD4COOP_QA) logs the address instead of opening a browser.
+		Scheduler::Once([]
+		{
+			std::string line = CoopLobby::Tr("T_VERSION");
+			Utils::String::Replace(line, "%s", GIT_DESCRIBE);
+			Dvars::Register::Dvar_RegisterString("ui_coop_about_version", "Co-op: the About page's build line", line.c_str(), Game::none);
+		}, Scheduler::Pipeline::MAIN);
+		Command::Add("coop_open_url", [](Command::Params* params)
+		{
+			static const char* const urls[] = { "https://github.com/stxlvn/cod4_enhanced" };
+			const int n = params->size() > 1 ? std::atoi(params->get(1)) : 0;
+			if (n < 1 || n > static_cast<int>(std::size(urls)))
+			{
+				Coop::Log("coop_open_url: no page %d", n);
+				return;
+			}
+			char qa[8] = {};
+			if (GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+			{
+				Coop::Log("about: QA run, the browser is not opened (%s)", urls[n - 1]);
+				return;
+			}
+			Coop::Log("about: opening %s", urls[n - 1]);
+			ShellExecuteA(nullptr, "open", urls[n - 1], nullptr, nullptr, SW_SHOWNORMAL);
+		});
 	}
 }

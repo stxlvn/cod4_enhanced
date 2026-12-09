@@ -1,0 +1,16 @@
+# About the mod (ui/coop_about.menu, MW2 Enhanced's page), one copy: the main menu with the new button left of Changelog (frame),
+# the page opened as the button does (frame: the build line, the names, the GitHub button), its GitHub button's command (a QA
+# run logs the address and opens no browser), Back.
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 800
+screenshotJPEG
+openmenu coop_about
+wait 1000
+screenshotJPEG
+coop_open_url 1
+wait 300
+closemenu coop_about
+wait 500
+quit
