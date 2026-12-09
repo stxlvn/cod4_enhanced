@@ -382,6 +382,11 @@ coop_fastrope_partner( heli )
 	// his seat: the player's ride animation on an anchor beside player 1's (placed in tag_detach axes, then linked)
 	tagangles = heli.model gettagangles( "tag_detach" );
 	off = level.coop_cs_seat_offset;
+	qa = strtok( getdvar( "coop_qa_cs_seat" ), " " ); // QA: "<forward> <right> <up>", tried seats (both PCs set it alike)
+	if ( qa.size == 3 )
+		off = ( int( qa[ 0 ] ), int( qa[ 1 ] ), int( qa[ 2 ] ) );
+	if ( getdvar( "coop_qa_cs" ) == "probe" )
+		thread coop_cs_probe( heli );
 	org = heli.model gettagorigin( "tag_detach" ) + maps\_utility::vector_multiply( anglestoforward( tagangles ), off[ 0 ] ) + maps\_utility::vector_multiply( anglestoright( tagangles ), off[ 1 ] ) + maps\_utility::vector_multiply( anglestoup( tagangles ), off[ 2 ] );
 	anchor = spawn( "script_model", org );
 	anchor setmodel( "tag_origin" );
@@ -417,9 +422,59 @@ coop_fastrope_partner( heli )
 	// player 1 goes first; the next man takes the rope once he has left the queue, at the Blackhawk's unload spacing
 	while ( coop_in_que( heli, level.player ) )
 		wait 0.05;
-	wait heli.unloadwait + 1;
+	// his seat is inside the cabin: over that 1 s his anchor moves onto player 1's (gone down the rope by then), so the ride's
+	// end puts him at the door and the rope as it puts player 1 (as _coop_armada's lerp)
+	anchor coop_cs_seat_lerp( heli, off, heli.unloadwait + 1 );
 	self coop_fastrope_viewshift( camera );
 	self coop_fastrope_unload( heli, camera, anchor );
+}
+
+// the seat anchor (self) from <off> to player 1's seat (tag_detach itself) in <time> s, relinked with a smaller offset each frame
+coop_cs_seat_lerp( heli, off, time )
+{
+	steps = int( time * 20 );
+	if ( steps < 1 )
+		steps = 1;
+	for ( k = 1; k <= steps; k++ )
+	{
+		f = 1 - k / ( steps * 1.0 );
+		f = f * f * ( 3 - 2 * f ); // (smooth start and end)
+		self unlink();
+		self linkto( heli.model, "tag_detach", maps\_utility::vector_multiply( off, f ), ( 0, 0, 0 ) );
+		wait 0.05;
+	}
+}
+
+// a position in the Blackhawk's tag_detach axes (forward, right, up)
+coop_cs_local( heli, pos )
+{
+	org = heli.model gettagorigin( "tag_detach" );
+	ang = heli.model gettagangles( "tag_detach" );
+	d = pos - org;
+	return ( int( vectordot( d, anglestoforward( ang ) ) ), int( vectordot( d, anglestoright( ang ) ) ), int( vectordot( d, anglestoup( ang ) ) ) );
+}
+
+// coop_qa_cs "probe" (QA): the riders, and both players' eyes, in tag_detach axes, to the console log (every set of a dvar is
+// logged there; println needs developer_script)
+coop_cs_probe( heli )
+{
+	setdvar( "coop_qa_log", "-" ); // (the first set of a new dvar is not logged)
+	wait 3;
+	for ( i = 0; i < heli.seats.size; i++ )
+	{
+		t = "cs probe: seat " + heli.seats[ i ].pos + " side " + heli.seats[ i ].side;
+		r = heli.seats[ i ].taken;
+		if ( isdefined( r ) && isplayer( r ) )
+			t = t + " PLAYER";
+		else if ( isdefined( r ) )
+			t = t + " ai at " + coop_cs_local( heli, r.origin ) + " eye " + coop_cs_local( heli, r geteye() );
+		else
+			t = t + " empty";
+		setdvar( "coop_qa_log", t );
+	}
+	for ( i = 0; i < level.players.size; i++ )
+		setdvar( "coop_qa_log", "cs probe: player " + ( i + 1 ) + " eye " + coop_cs_local( heli, level.players[ i ] geteye() ) + " angles " + level.players[ i ] getplayerangles() );
+	setdvar( "coop_qa_log", "cs probe: tag_detach angles " + heli.model gettagangles( "tag_detach" ) + " heli angles " + heli.model.angles );
 }
 
 coop_ride_end()
@@ -721,6 +776,9 @@ coop_cs_init()
 	level.coop_cs_knock_offset = ( 0, 80, 0 );
 	level.coop_cs_ramp_side = 24; // units to the right of the first one on the Seaknight's ramp (tag_detach axes)
 	level.coop_cs_second_jump_time = 6;
-	level.coop_cs_seat_offset = ( 0, 30, 0 ); // player 2's seat from player 1's (tag_detach forward / right / up)
+	// player 2's seat from player 1's (tag_detach forward / right / up): tag_detach is at the right door, +right is out of it
+	// (+30 had him outside the Blackhawk). QA probe (coop_qa_cs probe): player 1's eye at right -27, the riders on the right
+	// at -31..-36 and on the left at -93..-109; -30 puts him in the cabin's middle beside player 1, facing the cockpit
+	level.coop_cs_seat_offset = ( 0, -30, 0 );
 	level.coop_cs_land_offset = ( 0, 48, 0 ); // player 2's landing spot on the bridge from player 1's (world)
 }

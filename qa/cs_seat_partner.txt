@@ -1,0 +1,26 @@
+# Crew Expendable co-op pair, partner side (see cs_seat_host.txt): frames from player 2's seat: straight, turned left, turned right.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_cs probe
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_cs_rope seated 90000
+wait 3500
+screenshotJPEG
++left
+wait 600
+-left
+wait 300
+screenshotJPEG
++right
+wait 1200
+-right
+wait 300
+screenshotJPEG
+wait 8000
+quit

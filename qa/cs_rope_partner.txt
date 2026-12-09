@@ -8,6 +8,9 @@ wait 2000
 coop_skipbriefing
 waitlevel 3500
 god
+waitdvar coop_cs_rope seated 90000
+wait 3500
+screenshotJPEG
 waitdvar coop_cs_rope sliding 90000
 wait 1500
 screenshotJPEG

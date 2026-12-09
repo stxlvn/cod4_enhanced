@@ -1,0 +1,17 @@
+# Crew Expendable co-op pair, host side (partner: cs_seat_partner.txt): the Blackhawk seat probe. coop_qa_cs probe logs (console
+# log, "cs probe") the riders and both players' eyes in tag_detach axes (forward right up); to try another seat for player 2
+# set coop_qa_cs_seat "<forward> <right> <up>" on both sides (level.coop_cs_seat_offset otherwise).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_cs probe
+coop_host cargoship
+waitlevel 3000
+god
+waitdvar coop_cs_rope seated 30000
+wait 4000
+screenshotJPEG
+wait 9000
+coop_status
+coop_stop
+wait 2000
+quit
