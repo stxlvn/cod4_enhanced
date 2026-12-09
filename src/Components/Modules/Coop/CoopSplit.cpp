@@ -291,8 +291,8 @@ namespace Components
 		}
 
 		// Work done once per engine frame, skipped in player 2's cgame frame: DObj animation step (CG_UpdateEntInfo 0x42F140),
-		// usercmds from this PC's keyboard and mouse (CL_CreateNewCommands 0x440370; his own input is phase D), the sound
-		// listener (SND_SetListener 0x5CB0B0: player 1's for now), other entities' events (CG_EntityEvent 0x418950 from
+		// usercmds from this PC's keyboard and mouse (CL_CreateNewCommands 0x440370: his own come from Player2NewCommand), other
+		// entities' events (CG_EntityEvent 0x418950 from
 		// CG_CheckEvents: player 1's cgame plays them; his own playerstate events, 0x42593E, still run).
 		void __declspec(naked) UpdateEntInfo_Stub()
 		{
@@ -581,18 +581,75 @@ namespace Components
 			}
 		}
 
+		// Phase E: per-player state (MW2: listener 1, FOV scale, texts once, ...).
+		// Sound: SP has two listeners (g_snd.listeners[2] at 0x14C8140, 0x38 each: origin, axis, clientNum +0x30, active +0x34)
+		// and plays each sound for the nearest one; player 2's frame sets listener 1 (SND_SetListener 0x5CB0B0: localClientNum
+		// in ESI, axis ECX, origin EDX, clientNum on the stack). Listener 1 is switched off when he is not drawn.
+		constexpr std::uintptr_t SND_LISTENER1_ACTIVE = 0x14C8140 + 0x38 + 0x34;
+
 		void __declspec(naked) SetListener_Stub()
 		{
 			__asm
 			{
 				cmp dword ptr [context], 1
-				je skip
+				je p2
 				push 0x5CB0B0
+				retn
+			p2:
+				push esi
+				mov esi, 1
+				push dword ptr [esp + 8] // clientNum
+				mov eax, 0x5CB0B0
+				call eax
+				add esp, 4
+				pop esi
+				retn
+			}
+		}
+
+		// Texts once (MW2: notices and subtitles in context 0): the game message windows 0 (gamenotify, obituary: objective
+		// notices, iprintln) and 2 (subtitles) are drawn in player 1's half only; 1 (iprintlnbold) in both. The console's
+		// message buffer is one for both. Con_DrawGameMessageWindow 0x43C710 (window index in EAX, from the UI ownerdraw at
+		// 0x57084F; stack arguments, caller cleans).
+		void __declspec(naked) GameMessageWindow_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				jne draw
+				cmp eax, 0
+				je skip
+				cmp eax, 2
+				je skip
+			draw:
+				push 0x43C710
 				retn
 			skip:
 				retn
 			}
 		}
+
+		// Field of view: each half is twice as wide as high, and CG_CalcFov 0x42E1D0 widens the horizontal FOV with the aspect;
+		// both players' FOV are scaled by coop_split_fovscale while the split screen draws (MW2 holds cg_fovScale 0.75):
+		// CoopSplit::FovScale() in Renderer::CG_GetViewFov (the mod's hook of CG_GetViewFov at 0x42E1D1; ADS and turret FOV
+		// included).
+		Game::dvar_s* coop_split_fovscale = nullptr;
+		bool splitDrawing = false;
+		float fovScale = 1.0f;
+
+		// Sounds once: player 2 hears his own events from his cgame (first person: his "_plr" weapon and step sounds, his
+		// local-only clicks); player 1's cgame plays the same events of his entity in third person, muted here (MW2 keeps
+		// each event's sound once). Which entity's events are playing (CG_EntityEvent 0x418950(localClientNum, cent)) when a sound starts
+		// (SND_PlaySoundAlias_Internal 0x5CC3B0, every one-shot and loop start; 11 stack arguments, pChannel the 7th).
+		// QA counts: sounds started in each context, from player 2's entity events in player 1's cgame and from his own
+		// playerstate events (CG_CheckPlayerstateEvents' call at 0x42593E) in his.
+		constexpr std::uintptr_t CG_ENTITIES = 0x72B6E8;
+		constexpr std::size_t CENTITY = 0x180; // 0x880 (MAX_GENTITIES, ENTITYNUM_NONE 0x87F) of them
+		// CG_EntityEvent takes the event in EAX
+		const std::uintptr_t CG_EntityEvent = 0x418950;
+		static_assert(CG_ENTITIES + CENTITY == 0x72B868, "player 2's centity");
+		int eventSource = 0; // 0 none, 1 player 2's entity events in context 0, 2 his playerstate events in context 1
+		int soundStarts[2] = {}, soundsFromP2Entity = 0, soundsFromP2Playerstate = 0, soundsMuted = 0;
 
 		void __declspec(naked) EntityEvent_Stub()
 		{
@@ -600,9 +657,245 @@ namespace Components
 			{
 				cmp dword ptr [context], 1
 				je skip
+				cmp dword ptr [esp + 8], 0x72B868 // cent: CG_ENTITIES + CENTITY, player 2
+				jne play
+				mov dword ptr [eventSource], 1
+				push dword ptr [esp + 8]
+				push dword ptr [esp + 8]
+				call dword ptr [CG_EntityEvent]
+				add esp, 8
+				mov dword ptr [eventSource], 0
+				retn
+			play:
 				push 0x418950
 				retn
 			skip:
+				retn
+			}
+		}
+
+		void __declspec(naked) PlayerstateEvent_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				jne play
+				mov dword ptr [eventSource], 2
+				push dword ptr [esp + 8]
+				push dword ptr [esp + 8]
+				call dword ptr [CG_EntityEvent]
+				add esp, 8
+				mov dword ptr [eventSource], 0
+				retn
+			play:
+				push 0x418950
+				retn
+			}
+		}
+
+		int soundLoops[2] = {};
+		const char* soundNames[24] = {};
+		int soundNameCount = 0;
+
+		void __cdecl CountSound(const Game::snd_alias_t* alias)
+		{
+			soundStarts[context & 1]++;
+			const bool loop = alias && (alias->flags & 1);
+			if (loop)
+				soundLoops[context & 1]++;
+			if (context == 1 && alias && alias->aliasName && soundNameCount < 24)
+			{
+				bool seen = false;
+				for (int k = 0; k < soundNameCount; ++k)
+					seen |= soundNames[k] == alias->aliasName;
+				if (!seen)
+				{
+					soundNames[soundNameCount++] = alias->aliasName;
+					Coop::Log("split: QA: player 2's cgame starts sound %s (loop %d, events %d)", alias->aliasName, loop ? 1 : 0, eventSource);
+				}
+			}
+			if (eventSource == 1)
+				soundsFromP2Entity++;
+			else if (eventSource == 2)
+				soundsFromP2Playerstate++;
+		}
+
+		void __declspec(naked) PlaySound_Stub()
+		{
+			__asm
+			{
+				pushad
+				push dword ptr [esp + 36] // alias0
+				call CountSound
+				add esp, 4
+				popad
+				cmp dword ptr [eventSource], 1
+				je mute
+				push ebp
+				mov ebp, esp
+				and esp, -8
+				push 0x5CC3B6
+				retn
+			mute:
+				inc dword ptr [soundsMuted]
+				mov ecx, [esp + 0x1C] // pChannel
+				test ecx, ecx
+				jz none
+				mov dword ptr [ecx], -1
+			none:
+				or eax, -1
+				retn
+			}
+		}
+
+		// Effects once (MW2: one effects system with its clock stepped once): the effects of effect entities (CG_Fx 0x417410,
+		// CG_LoopFx 0x417460, from CG_AddCEntity at 0x41829A and 0x4182A3) live in the one effects system and are drawn in both
+		// views, but each context has its own cg_entities table with its own effect handle and repeat clock: player 2's cgame
+		// started every fire and smoke a second time and both views ran out of code mesh (QA spe10: 24576 of 24576 indices
+		// in both views, 15 GFX_CODE_MESH warnings; none without the split). Only player 1's cgame starts, repeats and ends
+		// them (FX_ThroughWithEffect 0x4721F0, ESI = effect, at 0x418144 on an entity type change and 0x42AD0E on a
+		// snapshot entity reset, are skipped in context 1 too: his handles are copies from the context split).
+		int fxSkipped = 0;
+
+		void __declspec(naked) EntityFx_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x417410
+				retn
+			skip:
+				inc dword ptr [fxSkipped]
+				retn
+			}
+		}
+
+		void __declspec(naked) EntityLoopFx_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x417460
+				retn
+			skip:
+				inc dword ptr [fxSkipped]
+				retn
+			}
+		}
+
+		void __declspec(naked) FxThrough_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je skip
+				push 0x4721F0
+				retn
+			skip:
+				retn
+			}
+		}
+
+		// The same for every other effect player 2's cgame would start from the world (FX_SpawnEffect 0x471AD0, the effect
+		// definition in EAX, its name first): a missile's trail and ignition (CG_Missile: the entity's bTrailMade is per
+		// table, so each rocket got a second smoke_geotrail_rpg). His cgame starts only his own: from his playerstate events
+		// (shells) and those bolted to his view weapon (the view muzzle flash, played when CG_AddPlayerWeapon draws it: DObj
+		// handle weaponNum + MAX_GENTITIES 0x880; FX_SpawnEffect's 5th stack argument, 0xFFF for none).
+		int fxStarts[2] = {}, fxMuted = 0;
+		const char* fxNames[24] = {};
+		int fxNameCount = 0;
+
+		int geotrails = 0; // QA: smoke trails started (rockets)
+
+		bool __cdecl SpawnFx(const char* const* def, unsigned int dobjHandle)
+		{
+			fxStarts[context & 1]++;
+			if (context == 0 && def && *def && std::strstr(*def, "geotrail"))
+				geotrails++;
+			const bool viewWeapon = dobjHandle >= 0x880 && dobjHandle < 0xFFF;
+			const bool mute = context == 1 && eventSource != 2 && !viewWeapon;
+			if (mute)
+				fxMuted++;
+			if (context == 1 && def && *def && fxNameCount < 24)
+			{
+				bool seen = false;
+				for (int k = 0; k < fxNameCount; ++k)
+					seen |= fxNames[k] == *def;
+				if (!seen)
+				{
+					fxNames[fxNameCount++] = *def;
+					Coop::Log("split: QA: player 2's cgame %s effect %s", mute ? "leaves player 1's cgame the" : "starts his", *def);
+				}
+			}
+			return mute;
+		}
+
+		void __declspec(naked) SpawnFx_Stub()
+		{
+			__asm
+			{
+				pushad
+				push dword ptr [esp + 32 + 0x14] // dobjHandle
+				push eax
+				call SpawnFx
+				add esp, 8
+				test al, al
+				popad
+				jz spawn
+				xor eax, eax
+				retn
+			spawn:
+				sub esp, 0x10
+				push ebx
+				mov ebx, [esp + 0x18]
+				push 0x471AD8
+				retn
+			}
+		}
+
+		// The effects clock once per engine frame (MW2: "effects shared and its clock stepped once"): every effect is updated
+		// when the system's frameCount moved on (FX_ShouldProcessEffect), and CG_DrawActiveFrame's inlined
+		// FX_SetNextUpdateTime (0x42F6F9: camera.isValid 0xC2158C, msecDraw 0xC21F54, msecNow 0xC21F50, frameCount
+		// 0xC21F58) stepped it in both cgames. In player 2's each effect was updated a second time with his poses: a rocket's
+		// bolted trail jumped between the two players' interpolated rocket positions and spawned its trail by that distance
+		// (QA spe10..13: 24576 of 24576 code mesh indices from the first RPG on, for 25 s). His frame keeps the time and
+		// camera (his view draws the effects from his place) but not the step.
+		int fxClockKept = 0;
+
+		void __declspec(naked) FxClock_Stub()
+		{
+			__asm
+			{
+				mov eax, ds:[0xC21F58] // frameCount
+				cmp dword ptr [context], 1
+				je keep
+				push 0x42F71A
+				retn
+			keep:
+				mov ds:[0xC21F50], esi // msecNow = cg.time
+				inc dword ptr [fxClockKept]
+				push 0x42F731
+				retn
+			}
+		}
+
+		// The pulse text's typing and delete clicks (CL_PlayTextFXPulseSounds: SND_PlayLocalSoundAliasByName 0x5CCD90, name in
+		// EAX, at 0x43CFC9 and 0x43CFF6) once: both cgames draw the same objective and title texts, each with its own sound
+		// clock (MW2: title clicks muted in context 1). Player 2's own sounds (his playerstate events, his weapon's notetracks)
+		// and the loops he keeps going stay; QA spe7: player 1's cgame plays no sound of player 2's entity events.
+		void __declspec(naked) PulseSound_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr [context], 1
+				je mute
+				push 0x5CCD90
+				retn
+			mute:
+				inc dword ptr [soundsMuted]
+				xor eax, eax
 				retn
 			}
 		}
@@ -623,6 +916,33 @@ namespace Components
 			}
 		}
 
+		// QA: the code mesh (effect sprites, tracers: frontEndData +0xB0000; indexCount +0, vb.used +0xC bytes) filled by each
+		// view, the most in 600 frames
+		std::uint32_t meshMax[2][2] = {};
+
+		// QA: the effects system's live elements (FxSystem 0xC21580: activeElemCount +0x194, activeTrailElemCount +0x198,
+		// firstActiveEffect +0x1B0, firstNewEffect +0x1B4), the most in 600 frames
+		int fxMax[3] = {};
+
+		void FxFill()
+		{
+			const auto* system = reinterpret_cast<const volatile long*>(0xC21580);
+			fxMax[0] = (std::max)(fxMax[0], static_cast<int>(system[0x194 / 4]));
+			fxMax[1] = (std::max)(fxMax[1], static_cast<int>(system[0x198 / 4]));
+			fxMax[2] = (std::max)(fxMax[2], static_cast<int>(system[0x1B4 / 4] - system[0x1B0 / 4]));
+		}
+
+		void MeshFill(const std::uint8_t* data, int view)
+		{
+			FxFill();
+			if (!data)
+				return;
+			const std::uint32_t indices = *reinterpret_cast<const std::uint32_t*>(data + 0xB0000);
+			const std::uint32_t bytes = *reinterpret_cast<const std::uint32_t*>(data + 0xB000C);
+			meshMax[view][0] = (std::max)(meshMax[view][0], indices);
+			meshMax[view][1] = (std::max)(meshMax[view][1], bytes);
+		}
+
 		void IssueRenderCommands(int type)
 		{
 			issueType = type;
@@ -634,7 +954,12 @@ namespace Components
 		{
 			const bool test = coop_qa_split && coop_qa_split->current.enabled;
 			if (!test)
+			{
+				*reinterpret_cast<bool*>(SND_LISTENER1_ACTIVE) = false;
 				return Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
+			}
+			fovScale = coop_split_fovscale ? coop_split_fovscale->current.value : 0.75f;
+			splitDrawing = true;
 
 			auto* cgs = reinterpret_cast<int*>(CGS);
 			auto* aspect = reinterpret_cast<float*>(CGS + 0x10);
@@ -648,6 +973,7 @@ namespace Components
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
 			{
+				const auto* firstData = *reinterpret_cast<std::uint8_t**>(0x1621DEC);
 				IssueRenderCommands(1); // BeginScene and player 1's 3D
 				// wait until the render thread has drawn it: the second scene's front end rewrites per-frame culling and cache
 				// state player 1's 3D still reads (MW2's exp11rtwait); R_SyncRenderThread 0x5DAD30 takes the device back
@@ -657,6 +983,7 @@ namespace Components
 				// gfxBuf.skinCache (0x1D35F55) is on, as R_BeginFrame does.
 				if (*reinterpret_cast<volatile bool*>(0x1D35F55))
 					Utils::Hook::Call<void()>(0x5DC750)();
+				MeshFill(firstData, 0);
 				// the second view builds its scene again (R_ClearScene, entities, R_RenderScene): the first scene's entities point
 				// into the frame data handed off with it. The QA test runs player 1's cgame draw once more in the bottom half.
 				if (Player2Ready())
@@ -677,6 +1004,7 @@ namespace Components
 					*aspect = fullAspect * 2.0f;
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 					WaitFrontendWorkers();
+					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
 					float view[3];
 					std::memcpy(view, reinterpret_cast<const void*>(REFDEF_VIEWORG), sizeof(view));
 					SwapContext();
@@ -698,6 +1026,7 @@ namespace Components
 				}
 				else
 				{
+					*reinterpret_cast<bool*>(SND_LISTENER1_ACTIVE) = false;
 					cgs[1] = half;
 					cgs[3] = fullHeight - half;
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
@@ -705,9 +1034,21 @@ namespace Components
 				}
 				splitFrame = true;
 				if (splitFrames++ % 600 == 0)
-					Coop::Log("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d", splitFrames, half,
-						fullHeight - half, secondViewPatches);
+				{
+					const auto* l = reinterpret_cast<const float*>(0x14C8140);
+					Coop::Log("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d, FOV x%.2f, "
+						"listeners %d (%.0f %.0f %.0f) %d (%.0f %.0f %.0f), sounds started: player 1's cgame %d (player 2's entity events %d), "
+						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
+						"cgame %d; effects started %d and %d (left to player 1's %d), clock kept %d; code mesh most %u/%u indices %u/%u bytes; effects most %d "
+						"elements, %d trail elements, %d effects; smoke trails started %d", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
+						*reinterpret_cast<const bool*>(0x14C8140 + 0x34), l[0], l[1], l[2], *reinterpret_cast<const bool*>(SND_LISTENER1_ACTIVE),
+						l[14], l[15], l[16], soundStarts[0], soundsFromP2Entity, soundStarts[1], soundsFromP2Playerstate, soundLoops[0], soundLoops[1], soundsMuted, fxSkipped, fxStarts[0], fxStarts[1], fxMuted, fxClockKept, meshMax[0][0], meshMax[1][0],
+						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails);
+					std::memset(meshMax, 0, sizeof(meshMax));
+					std::memset(fxMax, 0, sizeof(fxMax));
+				}
 			}
+			splitDrawing = false;
 			cgs[3] = fullHeight;
 			*aspect = fullAspect;
 			return drew;
@@ -760,6 +1101,11 @@ namespace Components
 		return true;
 	}
 
+	float CoopSplit::FovScale()
+	{
+		return splitDrawing ? fovScale : 1.0f;
+	}
+
 	int CoopSplit::Context()
 	{
 		return context;
@@ -771,6 +1117,8 @@ namespace Components
 		{
 			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen test (player 1 in the top half; "
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
+			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
+				"of both players (MW2 Enhanced: 0.75)", 0.75f, 0.2f, 2.0f, Game::saved);
 			coop_split_pad = Dvars::Register::Dvar_RegisterInt("coop_split_pad", "Split screen: player 2's XInput pad port (-1: the "
 				"first pad player 1 does not use)", -1, -1, 3, Game::saved);
 			coop_qa_pad2 = Dvars::Register::Dvar_RegisterString("coop_qa_pad2", "QA: player 2's pad state on a split screen (\"lx ly "
@@ -790,7 +1138,18 @@ namespace Components
 		Utils::Hook(0x5C873C, ServerSlice_Stub, HOOK_CALL).install()->quick();         // the server's spare-time slice
 		Utils::Hook(0x42F89A, CreateNewCommands_Stub, HOOK_CALL).install()->quick();  // CG_DrawActiveFrame
 		Utils::Hook(0x42F93E, SetListener_Stub, HOOK_CALL).install()->quick();        // CG_DrawActiveFrame
+		Utils::Hook(0x57084F, GameMessageWindow_Stub, HOOK_CALL).install()->quick();  // UI: game message window ownerdraw
 		Utils::Hook(0x41A33D, EntityEvent_Stub, HOOK_CALL).install()->quick();        // CG_CheckEvents
 		Utils::Hook(0x41A3FF, EntityEvent_Stub, HOOK_CALL).install()->quick();        // CG_CheckEvents
+		Utils::Hook(0x42593E, PlayerstateEvent_Stub, HOOK_CALL).install()->quick();   // CG_CheckPlayerstateEvents
+		Utils::Hook(0x5CC3B0, PlaySound_Stub, HOOK_JUMP).install()->quick();          // SND_PlaySoundAlias_Internal
+		Utils::Hook(0x42F715, FxClock_Stub, HOOK_JUMP).install()->quick();            // CG_DrawActiveFrame: FX clock
+		Utils::Hook(0x471AD0, SpawnFx_Stub, HOOK_JUMP).install()->quick();            // FX_SpawnEffect
+		Utils::Hook(0x41829A, EntityFx_Stub, HOOK_CALL).install()->quick();           // CG_AddCEntity: CG_Fx
+		Utils::Hook(0x4182A3, EntityLoopFx_Stub, HOOK_CALL).install()->quick();       // CG_AddCEntity: CG_LoopFx
+		Utils::Hook(0x418144, FxThrough_Stub, HOOK_CALL).install()->quick();          // entity type change
+		Utils::Hook(0x42AD0E, FxThrough_Stub, HOOK_CALL).install()->quick();          // snapshot entity reset
+		Utils::Hook(0x43CFC9, PulseSound_Stub, HOOK_CALL).install()->quick();         // CL_PlayTextFXPulseSounds
+		Utils::Hook(0x43CFF6, PulseSound_Stub, HOOK_CALL).install()->quick();         // CL_PlayTextFXPulseSounds
 	}
 }

@@ -11,5 +11,7 @@ namespace Components
 		// the server's think for player 2 (G_RunFrame, after player 1's usercmds): runs the usercmds his own client context made
 		// since the last server frame and returns true; false when the split screen does not feed him (the test bot then)
 		static bool RunPlayer2();
+		// the field of view scale while the split screen draws (coop_split_fovscale), else 1
+		static float FovScale();
 	};
 }

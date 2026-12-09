@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopSplit.hpp"
 
 namespace Components
 {
@@ -158,7 +159,7 @@ namespace Components
 
 	float Renderer::CG_GetViewFov(int localClientNum)
 	{
-		const float view_fov = CalcViewFov(Dvars::cg_fov->current.value, Dvars::cg_fovScale->current.value);
+		const float view_fov = CalcViewFov(Dvars::cg_fov->current.value, Dvars::cg_fovScale->current.value) * CoopSplit::FovScale();
 		float scale = 1.0f;
 		if (Dvars::cg_weaponFov && Dvars::cg_weaponFov->current.value > 0.0f)
 		{
