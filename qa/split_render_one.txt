@@ -1,0 +1,28 @@
+# Split screen phase A (CoopSplit.cpp), one copy: the renderer draws two views in one frame (player 1's cgame draw in the
+# top half, then again in the bottom half; hand-off type 1, then the frame's type 2). Checks: both halves drawn with the
+# world, weapon, actors, effects and HUD; no crash over 60 s with firing; "split: QA frame" lines; full screen after
+# coop_qa_split 0.
+set sv_allowCheats 1
+wait 3000
+devmap bog_a
+waitlevel 3000
+god
+notarget
+set coop_qa_split 1
+wait 3000
+screenshotJPEG
+setviewpos 12087 4373 210 0 -25
+wait 2000
++attack
+wait 400
+screenshotJPEG
+wait 800
+-attack
+wait 20000
+screenshotJPEG
+wait 30000
+screenshotJPEG
+set coop_qa_split 0
+wait 2000
+screenshotJPEG
+quit
