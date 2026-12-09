@@ -1676,6 +1676,11 @@ namespace Components
 		Stop();
 	}
 
+	std::string CoopLobby::Tr(const char* key)
+	{
+		return T(key);
+	}
+
 	void CoopLobby::RegisterStrings()
 	{
 		for (const Text& t : TEXTS)

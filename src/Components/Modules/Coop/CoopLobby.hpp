@@ -16,5 +16,7 @@ namespace Components
 			std::uint16_t peerPort);
 		// a session is set up from the console (coop_host / coop_connect): the lobby lets go of its socket and its waiting menus
 		static void OnSessionSetup();
+		// a text of the co-op table (CoopLobbyStrings.inc) in this game's language and code page; the key itself when unknown
+		static std::string Tr(const char* key);
 	};
 }

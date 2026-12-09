@@ -28,6 +28,7 @@ main()
 	thread qa_commands();
 	thread unstack_spawn();
 	thread maps\_coop_saves::start_checkpoint();
+	thread maps\_coop_ping::init(); // markers for the partner (Z)
 	// a level that put player 1 in a threat bias group before level.players existed: the others join it
 	group = level.player getthreatbiasgroup();
 	if ( isdefined( group ) && group != "" )
@@ -1273,6 +1274,7 @@ qa_keep_health()
 //   "notify <n> <message>"        notify player n (e.g. "switch weapons", as his key would)
 //   "notifyall <message>"         the same notify on every player in one frame
 //   "nearenemy <n> <dist> <dz>"   player n put dist units in front of the enemy AI nearest to player 1, facing it
+//   "aimenemy <n>"               player n looks at the nearest enemy AI he can see (coop_qa_aimenemy = his entity number)
 //   "flagwatch <n> <flag>"        mirror a level flag into dvar coop_f_<flag> (0 / 1)
 //   "flagset <n> <flag>"          set a level flag
 //   "heroes3tp <n> <key> <x> <y> <z>"  move level.heroes3[ key ] there
@@ -1454,6 +1456,29 @@ qa_commands()
 			}
 			continue;
 		}
+		if ( w[ 0 ] == "aimenemy" && w.size >= 2 && int( w[ 1 ] ) < level.players.size )
+		{
+			// player n looks at the eye of the nearest enemy AI he can see (an actor's teleport fails where a player could see it)
+			p = level.players[ int( w[ 1 ] ) ];
+			eye = p geteye();
+			ai = getaiarray( "axis" );
+			best = undefined;
+			for ( k = 0; k < ai.size; k++ )
+			{
+				if ( !isalive( ai[ k ] ) || !sighttracepassed( eye, ai[ k ] geteye(), false, p ) )
+					continue;
+				if ( !isdefined( best ) || distance( ai[ k ].origin, p.origin ) < distance( best.origin, p.origin ) )
+					best = ai[ k ];
+			}
+			if ( isdefined( best ) )
+			{
+				p setplayerangles( vectortoangles( best geteye() - eye ) );
+				setdvar( "coop_qa_aimenemy", best getentitynumber() );
+			}
+			else
+				setdvar( "coop_qa_aimenemy", "none" );
+			continue;
+		}
 		if ( w[ 0 ] == "floorprobe" && w.size >= 8 )
 		{
 			// floorprobe x0 y0 x1 y1 step ztop zbot: the floor under each grid point (a trace down from ztop to zbot), one row per
@@ -1498,6 +1523,8 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "shock" && w.size >= 3 )
 			p shellshock( "default", int( w[ 2 ] ) );
+		else if ( w[ 0 ] == "look" && w.size >= 4 )
+			p setplayerangles( ( int( w[ 2 ] ), int( w[ 3 ] ), 0 ) ); // look <n> <pitch> <yaw>
 		else if ( w[ 0 ] == "ignoreme" && w.size >= 3 )
 			p.ignoreme = ( int( w[ 2 ] ) != 0 );
 		else if ( w[ 0 ] == "tpnear" && w.size >= 5 && int( w[ 2 ] ) < level.players.size )

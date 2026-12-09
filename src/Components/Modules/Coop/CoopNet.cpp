@@ -3,6 +3,7 @@
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
 #include "CoopScripts.hpp"
+#include "CoopPing.hpp"
 
 #include <unordered_set>
 
@@ -2802,6 +2803,7 @@ namespace Components
 	{
 		DrawNameTags();
 		DrawDowned();
+		CoopPing::Draw();
 		if (!Active() || !localBriefDone || !LevelRunning())
 			return;
 		if (lastTickTime && GetTickCount64() - lastTickTime < 500)
@@ -2814,6 +2816,7 @@ namespace Components
 	// (same simulation), so their epochs agree; the lockstep restarts with a new load barrier.
 	void CoopNet::OnLevelStart()
 	{
+		CoopPing::OnLevelStart();
 		if (!Active())
 			return;
 		levelEpoch++;

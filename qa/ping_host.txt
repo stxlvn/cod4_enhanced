@@ -1,0 +1,69 @@
+# Markers for the partner (CoopPing.cpp, maps/_coop_ping.gsc), pair, host side (partner: ping_partner.txt), bog_a from its
+# start. The marker key's taps and the wheel go through the console (+coop_ping / -coop_ping, coop_ping_qa_cursor). Checks: a tap
+# at the ground makes a place marker (coop_ping_last 1_1_place_-1 on both PCs), a quick second tap turns it into danger, the
+# partner's tap makes his own, a tap on an enemy follows him (enemy_<entnum>), the wheel's "going here", a tap on the host's own
+# marker takes it back (coop_ping_cancels); frames of the markers and the wheel; hash bad 0.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host bog_a
+waitlevel 3000
+god
+notarget
+coopqaset coop_qa_cmd look 0 60 0
+wait 500
++coop_ping
+-coop_ping
+waitdvar coop_ping_n 1 5000
+logdvar coop_ping_last
+wait 300
+screenshotJPEG
+# the partner's place marker
+waitdvar coop_ping_n 2 20000
+logdvar coop_ping_last
+wait 500
+screenshotJPEG
+# a double tap: place, then danger (far enough from the first marker: a tap within 48 units of his own marker takes it back)
+coopqaset coop_qa_cmd look 0 25 30
+wait 500
++coop_ping
+-coop_ping
+wait 150
++coop_ping
+-coop_ping
+waitdvar coop_ping_n 4 5000
+logdvar coop_ping_last
+# an enemy: the host looks at the nearest one he can see; the marker must name him (5_1_enemy_<coop_qa_aimenemy>)
+coopqaset coop_qa_cmd aimenemy 0
+wait 700
+logdvar coop_qa_aimenemy
++coop_ping
+-coop_ping
+waitdvar coop_ping_n 5 5000
+logdvar coop_ping_last
+wait 300
+screenshotJPEG
+# the wheel: held, the cursor on sector 2 ("going here"), let go
+coopqaset coop_qa_cmd look 0 40 90
+wait 600
++coop_ping
+wait 600
+coop_ping_qa_cursor 2
+wait 300
+screenshotJPEG
+-coop_ping
+waitdvar coop_ping_n 6 5000
+logdvar coop_ping_last
+wait 400
+screenshotJPEG
+# looking at his own "going here" spot again: the tap takes it back
++coop_ping
+-coop_ping
+waitdvar coop_ping_cancels 1 5000
+logdvar coop_ping_n
+logdvar coop_ping_country
+logdvar coop_ping_voice
+wait 1000
+coop_status
+wait 3000
+quit

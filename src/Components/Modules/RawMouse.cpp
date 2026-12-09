@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopPing.hpp"
 
 namespace Components
 {
@@ -43,6 +44,9 @@ namespace Components
 		{
 			for (int i = ShowCursor(0); i != -1; i = ShowCursor(i < -1))
 				;
+			// co-op fork: the open marker wheel takes the mouse (CoopPing), the view stays
+			if (CoopPing::WheelMouse(dx, dy))
+				return 1;
 			if (!Dvars::Functions::Dvar_FindVar("sv_running")->current.enabled || 
 				Dvars::Functions::Dvar_FindVar("cl_paused")->current.integer != 1)
 			{
