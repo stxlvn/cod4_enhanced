@@ -1,0 +1,28 @@
+# War Pig for two, pair, host side (partner: bogb_finale_partner.txt): the T-72 scene waits for both players by the dark building's
+# door (maps/_coop_bog_b.gsc finale_wait, run here by a QA command from the start "alley"; in the level it follows the marine who
+# blocks the door). Pass: coop_qa_bogbfinale "wait ..." with both away, still with player 1 at the door, "all" once player 2
+# is there too.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start alley
+coop_host bog_b
+waitlevel 9000
+god
+notarget
+coopqaset coop_qa_bogb finale 0
+wait 800
+logdvar coop_qa_bogbfinale
+coopqaset coop_qa_bogb tptrig 0 door_block_trigger
+wait 800
+logdvar coop_qa_bogbtp
+logdvar coop_qa_bogbfinale
+coopqaset coop_qa_bogb tptrig 1 door_block_trigger
+wait 800
+logdvar coop_qa_bogbtp
+logdvar coop_qa_bogbfinale
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

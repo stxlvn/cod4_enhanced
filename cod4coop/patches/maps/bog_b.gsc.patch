@@ -92,3 +92,11 @@ getent( "player_in_seaknight", "targetname" ) waittill( "trigger" );
 @with
 maps\_coop_bog_b::seaknight_board( getent( "player_in_seaknight", "targetname" ) );
 @end
+
+# the T-72 scene from the dark building: once both players are there (or 45 s after the first one)
+@find
+flag_set( "ok_to_do_spotting" );
+@with
+maps\_coop_bog_b::finale_wait( node.origin );
+	flag_set( "ok_to_do_spotting" );
+@end

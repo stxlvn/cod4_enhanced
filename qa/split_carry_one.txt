@@ -1,0 +1,54 @@
+# One Shot, One Kill in split screen: MacMillan on the carrier (maps/_coop_sniperescape.gsc carried_body_on) is in the other player's
+# half only. Player 1 picks him up (start "burnt"), player 2 stands in front of him, then beside him; then player 2 carries and
+# player 1 looks. Pass: the bottom half of frames 1-2 shows MacMillan leaning on player 1, the top half does not; frame 3 the
+# other way round; frame 4 (put down): MacMillan on the ground, no model on anybody.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start burnt
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 500
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split pick sniperescape
+wait 500
+coop_split press kb
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 1
+wait 400
+coop_qa_sdlpad on
+wait 600
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+notarget
+set coop_qa_se "pickprice 0"
+waitdvar coop_qa_secarry carrying_0 15000
+logdvar coop_qa_secarried
+set coop_qa_se "tpfront 1"
+wait 900
+screenshotJPEG
+wait 1500
+set coop_qa_se "tpside 1"
+wait 900
+screenshotJPEG
+wait 1500
+set coop_qa_se "dropprice 0"
+waitdvar coop_qa_secarry down_0 15000
+wait 2000
+screenshotJPEG
+set coop_qa_se "pickprice 1"
+waitdvar coop_qa_secarry carrying_1 15000
+logdvar coop_qa_secarried
+set coop_qa_se "tpfront 0"
+wait 900
+screenshotJPEG
+coop_status
+quit

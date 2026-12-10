@@ -390,7 +390,7 @@ barrett_prompt( trigger )
 	h.vertAlign = "middle";
 	h.fontScale = 1.4;
 	h.hidewheninmenu = true;
-	h settext( &"SNIPERESCAPE_BARRETT_USE" );
+	h settext( &"COOP_HINT_BARRETT_USE" ); // (the game's text has a trigger's "&&1", which a HUD element shows as it is)
 	h.alpha = 1;
 	trigger waittill( "coop_used" );
 	h destroy();
@@ -909,7 +909,7 @@ drop_prompt( trigger )
 	h.vertAlign = "middle";
 	h.fontScale = 1.4;
 	h.hidewheninmenu = true;
-	h settext( &"SNIPERESCAPE_HOLD_1_TO_PUT_CPT_MACMILLAN" );
+	h settext( &"COOP_HINT_PUT_MACMILLAN" );
 	h.alpha = 0;
 	self thread drop_prompt_end( trigger, h );
 	for ( ;; )

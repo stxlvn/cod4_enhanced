@@ -55,6 +55,8 @@ S = [
     ("COOP_HINT_BARRETT_CHOOSE", "Who takes the Barrett?", "Кто будет за снайперкой?"),
     ("COOP_HINT_BARRETT_ME", "[{+activate}]  Me", "[{+activate}]  Я"),
     ("COOP_HINT_BARRETT_PARTNER", "[{+melee}]  My partner", "[{+melee}]  Напарник"),
+    ("COOP_HINT_BARRETT_USE", "Press ^3[{+activate}]^7 to get behind the M82", "Нажмите ^3[{+activate}]^7, чтобы встать за M82"),
+    ("COOP_HINT_PUT_MACMILLAN", "Press ^3[{+activate}]^7 to put MacMillan down", "Нажмите ^3[{+activate}]^7, чтобы опустить МакМиллана на землю"),
     ("COOP_HINT_BARRETT_DEFAULT", "No answer in 15 seconds: the host", "Без ответа через 15 секунд: хост"),
     ("COOP_HINT_BARRETT_YOU", "You take the Barrett", "За снайперкой вы"),
     ("COOP_HINT_BARRETT_WATCH", "Your partner takes the Barrett: watch through your scope", "За снайперкой напарник: смотрите в свой прицел"),

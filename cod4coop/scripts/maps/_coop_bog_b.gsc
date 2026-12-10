@@ -11,6 +11,7 @@
 // - the Sea Knight: the level goes on once every living player is inside; 60 s after the first one, a player still outside is
 //   put in the cabin beside a player inside (the game: the first player inside ended the level 5 s later, wherever the other
 //   one was);
+// - the T-72 scene starts once both players are by the dark building's door, or 45 s after the first one (finale_wait);
 // - the developer start points (arch, alley, ch46) put the other players beside player 1.
 
 
@@ -187,6 +188,39 @@ seaknight_board( trigger )
 	setdvar( "coop_qa_seaknightin", inside ); // (QA)
 }
 
+// the T-72's end is watched from the dark building, whose door the first player's entry makes a marine block: the scene starts
+// when every living player is as near to the marine's place (spot) as the trigger that sent him there, or 45 s after the first
+// one. coop_qa_bogbfinale: "wait <that distance> <each player's>", "all" or "late".
+finale_wait( spot )
+{
+	if ( !coop_on() )
+		return;
+	dist = distance( getent( "door_block_trigger", "targetname" ).origin, spot ) + 300;
+	start = gettime();
+	while ( !all_near( spot, dist ) )
+	{
+		setdvar( "coop_qa_bogbfinale", "wait " + int( dist ) + " " + int( distance( level.players[ 0 ].origin, spot ) ) + " " +
+			int( distance( level.players[ 1 ].origin, spot ) ) ); // (QA)
+		if ( gettime() - start > 45000 )
+		{
+			setdvar( "coop_qa_bogbfinale", "late" );
+			return;
+		}
+		wait 0.1;
+	}
+	setdvar( "coop_qa_bogbfinale", "all" );
+}
+
+all_near( spot, dist )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && distancesquared( level.players[ i ].origin, spot ) > dist * dist )
+			return false;
+	}
+	return true;
+}
+
 all_inside( trigger )
 {
 	for ( i = 0; i < level.players.size; i++ )
@@ -301,6 +335,7 @@ qa_bogb()
 	setdvar( "coop_qa_t72kill0", "" );
 	setdvar( "coop_qa_t72kill1", "" );
 	setdvar( "coop_qa_seaknight", "" );
+	setdvar( "coop_qa_bogbfinale", "" );
 	setdvar( "coop_qa_seaknightin", "" );
 	setdvar( "coop_qa_heliseat1", "" );
 	setdvar( "coop_qa_ignoreme", "" );
@@ -364,6 +399,8 @@ qa_bogb()
 			maps\bog_b::spawn_starting_friendlies( w[ 2 ] );
 			setdvar( "coop_qa_bogbtp", "friendlies " + getaiarray( "allies" ).size );
 		}
+		else if ( w[ 0 ] == "finale" )
+			level thread finale_wait( getnode( "door_blocker_node", "targetname" ).origin );
 		else if ( w[ 0 ] == "exprobe" )
 			qa_exploder_probe( p );
 		else if ( w[ 0 ] == "ignorewho" )
