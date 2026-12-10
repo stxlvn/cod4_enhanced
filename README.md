@@ -104,7 +104,13 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   player 2's Start opens the pause menu and his pad works the menus; his buttons also answer the scripts' key prompts (the
   AC-130's gun and thermal switches). Full-screen overlays (the gas mask) cover each half. A half gets the console's split
   screen filter, no glow, depth of field or blur (as the Xbox 360's split screen). Bot test: all 21 missions load from the
-  split lobby.
+  split lobby. As in MW2 Enhanced, player 2 has the game's aim assist (slowdown, lock-on, the snap when aiming down the
+  sights) on what his own half shows, both pads vibrate (CoD4 PC's empty rumble script calls now play MW2 Enhanced's rumble
+  profiles), the popup name of a friendly is each player's own, the split lobby has the Friendly fire row, and Options ->
+  IW3SP-MOD -> Enhanced opens player 2's gamepad page (look sensitivity, invert, aim assist, vibration).
+- **Enhanced options** (Options -> IW3SP-MOD, as MW2 Enhanced's Enhanced page): borderless full screen, the HUD kept during
+  subtitles, the split screen HUD size, gamepad vibration and dxwrapper's rows (brightness in a window, anisotropic
+  filtering, frame limit, frame counter, lower frame latency; these after a restart).
 - **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module).
 - Screenshots (`screenshotJPEG`) are taken from the game's own frame, not from the screen.
 

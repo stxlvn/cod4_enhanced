@@ -15,6 +15,9 @@ Start iw3sp_mod.exe on both PCs.
   host), then Ready.
 - Console (~) does the same: coop_host <map>, coop_connect <host's IP>, coop_resume (host the last co-op checkpoint),
   coop_stop, coop_name <nickname>.
+- Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
+  top half (keyboard or a gamepad), the next gamepad the bottom half (an XInput gamepad). Player 2's gamepad options:
+  Options, IW3SP-MOD, "Split screen: player 2's gamepad".
 
 === Saves ===
 Co-op checkpoints are the game's own, taken on both PCs at the same moment, only when it is safe for both players (enough
@@ -31,14 +34,19 @@ session ends), partner bodies with animations and jumps, nicknames over heads, l
 for two, the next level for both. Reworked for two: F.N.G., Crew Expendable, The Coup, Blackout, Charlie Don't Surf, The Bog,
 Hunted (cellar, Stinger, AC-130 zones), Death from Above (two AC-130 gunners), Shock and Awe (rides), All In (ropes),
 Game Over (ride), the stealth missions, the dog takedown. The other scripted scenes still follow player 1.
+Split screen as in MW2 Enhanced: each half its own HUD, player 2's aim assist, vibration on both gamepads, the Friendly fire
+row. Options, IW3SP-MOD, Enhanced: borderless full screen, the HUD during subtitles, dxwrapper's brightness in a window,
+anisotropic filtering, frame limit and counter.
 
 === Known issues ===
 - Not yet played between two real PCs.
 - Arcade mode is off in co-op (One Shot, One Kill needs the room).
 - Ambient sounds follow player 1 on both PCs.
+- Split screen: player 2 plays on an XInput gamepad only; player 1 does not see player 2's muzzle flash.
 
 === Licence ===
 GPL-3.0 (LICENSE), as IW3SP-MOD. Fonts: h1-mod's, SIL Open Font License (cod4coop\fonts\H1MOD-FONTS.txt).
+dxwrapper by Elisha Riedlinger (https://github.com/elishacloud/dxwrapper), its own licence: cod4coop\dxwrapper\License.txt.
 Call of Duty and Modern Warfare are trademarks of Activision; fan project, you need your own copy of the game.
 
 
@@ -59,6 +67,9 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
   UDP-порт 28960), потом «Готов».
 - В консоли (~) то же самое: coop_host <карта>, coop_connect <IP хоста>, coop_resume (хост с последней кооперативной точки),
   coop_stop, coop_name <ник>.
+- Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
+  верхнюю половину (клавиатура или геймпад), следующий геймпад — нижнюю (геймпад XInput). Настройки геймпада второго игрока:
+  «Настройки», «IW3SP-MOD», «Разделённый экран: геймпад игрока 2».
 
 === Сохранения ===
 Кооперативные контрольные точки — родные точки игры: они делаются на обоих ПК в один момент и только когда это безопасно для
@@ -75,12 +86,17 @@ players\profiles\<ваш профиль>\save\coop: кооперативная �
 сохранения на двоих, общий переход на следующий уровень. Переделаны под двоих: F.N.G., Crew Expendable, The Coup, Blackout,
 Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), Death from Above (два стрелка AC-130), Shock and Awe
 (поездки), All In (спуск), Game Over (поездка), стелс-миссии, сцена с собакой. Остальные скриптовые сцены пока под первого игрока.
+Разделённый экран как в MW2 Enhanced: у каждой половины свой HUD, помощь в прицеливании для второго игрока, вибрация обоих
+геймпадов, строка «Огонь по своим». «Настройки», «IW3SP-MOD», Enhanced: окно без рамки на весь экран, HUD при субтитрах,
+яркость в окне через dxwrapper, анизотропная фильтрация, ограничение и счётчик кадров.
 
 === Известные проблемы ===
 - Между двумя настоящими ПК ещё не играли.
 - Аркадный режим в кооперативе выключен (One Shot, One Kill не хватает места).
 - Звуки окружения на обоих ПК следуют за первым игроком.
+- Разделённый экран: второй игрок играет только на геймпаде XInput; первый игрок не видит вспышку выстрела второго.
 
 === Лицензия ===
-GPL-3.0 (LICENSE), как у IW3SP-MOD. Шрифты из h1-mod, SIL Open Font License. Call of Duty и Modern Warfare —
+GPL-3.0 (LICENSE), как у IW3SP-MOD. Шрифты из h1-mod, SIL Open Font License. dxwrapper — Elisha Riedlinger
+(https://github.com/elishacloud/dxwrapper), своя лицензия: cod4coop\dxwrapper\License.txt. Call of Duty и Modern Warfare —
 товарные знаки Activision; фанатский проект, нужна своя копия игры.
