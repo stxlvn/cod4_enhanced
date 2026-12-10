@@ -1629,6 +1629,7 @@ namespace Components
 				SetDvar("ui_coop_split_canstart", Ready() && !starting ? "1" : "0");
 				SetDvar("ui_coop_split_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
 				SetDvar("ui_coop_split_skill_name", Translate(SKILL_KEYS[skill & 3]));
+				SetDvar("ui_coop_split_ff_line", T(!coop_friendlyfire || coop_friendlyfire->current.enabled ? "T_FF_ON" : "T_FF_OFF"));
 				SetDvar("ui_coop_split_map", MISSIONS[map]);
 				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
 				SetDvar("ui_coop_split_mission_desc", Translate(MissionKey(map, "_DESC").c_str()));
@@ -1691,7 +1692,10 @@ namespace Components
 				}
 				starting = true;
 				UpdateUi();
-				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on pad %d", MISSIONS[map], skill, device[0], device[1]);
+				const bool ff = !coop_friendlyfire || coop_friendlyfire->current.enabled;
+				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on pad %d, friendly fire %s", MISSIONS[map], skill,
+					device[0], device[1], ff ? "on" : "off");
+				Coop::SetFriendlyFire(ff);
 				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1]);
 				Command::Execute(SKILL_COMMANDS[skill & 3], true);
 				open = false;
@@ -1745,6 +1749,12 @@ namespace Components
 				}
 				else if (name == "skill")
 					skill = arg.empty() ? (skill + 1) & 3 : std::atoi(arg.c_str()) & 3;
+				else if (name == "ff")
+				{
+					// MW2 Enhanced's split screen lobby has the Friendly fire row too; the same saved choice as the online lobby's
+					const bool on = !coop_friendlyfire || coop_friendlyfire->current.enabled;
+					Command::Execute(on ? "set coop_friendlyfire 0" : "set coop_friendlyfire 1", true);
+				}
 				else if (name == "start")
 					Start();
 				else if (name == "press" || name == "back")
@@ -2061,7 +2071,7 @@ namespace Components
 				Action(name, arg);
 			});
 		}
-		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "start", "press", "back" };
+		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "ff", "start", "press", "back" };
 		for (const char* a : splitActions)
 		{
 			const std::string name = a;
@@ -2077,7 +2087,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|start|press|back> [arg]");
+				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|ff|start|press|back> [arg]");
 				return;
 			}
 			Split::Action(params->get(1), params->size() > 2 ? params->get(2) : "");

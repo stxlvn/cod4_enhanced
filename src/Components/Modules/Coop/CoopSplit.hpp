@@ -21,6 +21,8 @@ namespace Components
 		// the key a hint shows for a command ("Press [{+activate}] to ...") while player 2's client state is live: his pad's
 		// button (its picture), as his pad's fixed layout does it; 0 when the usual lookup applies
 		static int Player2PadKey(const char* command);
+		// player 2's pad while the split screen draws his view: its XInput port 0..3, 4 the QA pad (coop_qa_pad2), -1 none
+		static int Player2Device();
 		// the split screen lobby's mode (coop_split): Begin at its Start (player 1's device: -1 the keyboard and mouse, else
 		// his pad's port; player 2's pad port), End back at the main menu (the dvars it changed are restored)
 		static bool Active();

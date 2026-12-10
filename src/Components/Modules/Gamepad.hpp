@@ -82,6 +82,13 @@ namespace Components
 		// co-op fork, split screen: player 1's pad is the port the split screen lobby gave him (-1: none, the keyboard and
 		// mouse; -2: as the game picks it, the first connected pad)
 		static void SetSplitPort(int port);
+		// co-op fork: the XInput port of the pad player 1 plays with now (-1: none in use; the rumble)
+		static int ActivePort();
+		// co-op fork, split screen player 2 (CoopSplit builds his command and turns his view itself): the aim assist on his
+		// pad, with his view's targets in aaGlobArray[0] (swapped with his client state). Gives the slowdown scales for his
+		// turning and adds the lock-on and the ADS snap to output (which starts at input's angles). Player 1's gpad_slowdown,
+		// gpad_lockon and gpad_autoaim options do not apply (his own option is the caller's).
+		static void AimAssistOther(const Game::AimInput* input, Game::AimOutput* output, float* pitchScale, float* yawScale);
 	private:
 		static Game::ButtonToCodeMap_t buttonList[];
 		static Game::StickToCodeMap_t analogStickList[4];

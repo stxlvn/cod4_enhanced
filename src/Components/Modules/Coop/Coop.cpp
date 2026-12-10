@@ -8,6 +8,8 @@
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
 #include "CoopFirewall.hpp"
+#include "CoopRumble.hpp"
+#include "CoopAim.hpp"
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
 #include "CoopDisplay.hpp"
@@ -2190,6 +2192,8 @@ namespace Components
 		CoopVoice::Install();
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();
+		CoopRumble::Install();
+		CoopAim::Install();
 		Scheduler::Loop([]
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)

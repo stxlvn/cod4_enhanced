@@ -23,6 +23,7 @@ main()
 	{
 		level.players[ i ] thread player_regen();
 		level.players[ i ] thread weapon_watch();
+		level.players[ i ] thread damage_rumble();
 	}
 	thread loadout_mirror();
 	thread qa_commands();
@@ -1031,6 +1032,19 @@ body_fire_and_flinch( body, t )
 }
 
 // IW4 flinch_* / death by hit direction: where the damage came from against the view, and how
+// maps\_load::playerDamageRumble for the other players (it waits on level.player only): his pad shakes when he is hurt
+damage_rumble()
+{
+	self endon( "death" );
+	while ( true )
+	{
+		self waittill( "damage" );
+		if ( isdefined( self.specialDamage ) )
+			continue;
+		self PlayRumbleOnEntity( "damage_heavy" );
+	}
+}
+
 hit_watch()
 {
 	while ( true )
@@ -1487,6 +1501,29 @@ qa_commands()
 			}
 			else
 				setdvar( "coop_qa_aimenemy", "none" );
+			continue;
+		}
+		if ( w[ 0 ] == "aimally" && w.size >= 2 && int( w[ 1 ] ) < level.players.size )
+		{
+			// player n looks at the chest of the nearest named allied AI he can see (the popup friend name; coop_qa_aimally "<name>")
+			p = level.players[ int( w[ 1 ] ) ];
+			eye = p geteye();
+			ai = getaiarray( "allies" );
+			best = undefined;
+			for ( k = 0; k < ai.size; k++ )
+			{
+				if ( !isalive( ai[ k ] ) || !isdefined( ai[ k ].name ) || !sighttracepassed( eye, ai[ k ] geteye(), false, p ) )
+					continue;
+				if ( !isdefined( best ) || distance( ai[ k ].origin, p.origin ) < distance( best.origin, p.origin ) )
+					best = ai[ k ];
+			}
+			if ( isdefined( best ) )
+			{
+				p setplayerangles( vectortoangles( best geteye() - ( 0, 0, 12 ) - eye ) );
+				setdvar( "coop_qa_aimally", best.name + " " + best getentitynumber() );
+			}
+			else
+				setdvar( "coop_qa_aimally", "none" );
 			continue;
 		}
 		if ( w[ 0 ] == "floorprobe" && w.size >= 8 )

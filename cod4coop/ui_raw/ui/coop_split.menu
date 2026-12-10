@@ -55,11 +55,12 @@
 
 		CHOICE_MENU_TITLE( "@COOP_MENU_SPLIT_TITLE" )
 
-		// ---- the rows (MW2: Start: <state>, Mission select, Difficulty) ----
+		// ---- the rows (MW2: Start: <state>, Mission select, Difficulty, Friendly fire) ----
 		CHOICE_BUTTON_VIS( 1, dvarString( ui_coop_split_start_line ), uiScript coop_split_start;, when( dvarInt( ui_coop_split_canstart ) == 1 ) )
 		CHOICE_DBUTTON_VIS( 1, dvarString( ui_coop_split_start_line ), when( dvarInt( ui_coop_split_canstart ) != 1 ) )
 		CHOICE_BUTTON( 2, "@MENU_MISSION_SELECT", open coop_levels; )
 		CHOICE_BUTTON( 3, dvarString( ui_coop_split_skill_line ), uiScript coop_split_skill; )
+		CHOICE_BUTTON( 4, dvarString( ui_coop_split_ff_line ), uiScript coop_split_ff; )
 
 		// ---- the mission: name, picture, difficulty, description ----
 		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )

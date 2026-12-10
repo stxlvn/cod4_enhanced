@@ -1130,6 +1130,39 @@ namespace Components
 		return gamePads[0].inUse;
 	}
 
+	int Gamepad::ActivePort()
+	{
+		const auto& gamePad = gamePads[0];
+		if (!Dvars::gpad_enabled || !Dvars::gpad_enabled->current.enabled || !gamePad.enabled || !gamePad.inUse)
+			return -1;
+		return gamePad.portIndex;
+	}
+
+	void Gamepad::AimAssistOther(const Game::AimInput* input, Game::AimOutput* output, float* pitchScale, float* yawScale)
+	{
+		output->pitch = input->pitch;
+		output->yaw = input->yaw;
+		*pitchScale = 1.0f;
+		*yawScale = 1.0f;
+		const auto& aaGlob = Game::aaGlobArray[0];
+		if (!aaGlob.initialized)
+			return;
+		Game::dvar_s* own[] = { Dvars::gpad_slowdown_enabled, Dvars::gpad_lockon_enabled, Dvars::gpad_autoaim_enabled };
+		bool was[3] = {};
+		for (int i = 0; i < 3; ++i)
+		{
+			was[i] = own[i]->current.enabled;
+			own[i]->current.enabled = true;
+		}
+		Game::AimAssist_UpdateTweakables(input);
+		Game::AimAssist_UpdateAdsLerp(input);
+		AimAssist_CalcSlowdown(input, pitchScale, yawScale);
+		AimAssist_ApplyAutoAim(input, output);
+		AimAssist_ApplyLockOn(input, output);
+		for (int i = 0; i < 3; ++i)
+			own[i]->current.enabled = was[i];
+	}
+
 	void Gamepad::OnMouseMove([[maybe_unused]] const int x, [[maybe_unused]] const int y, const int dx, const int dy)
 	{
 		if (dx != 0 || dy != 0)

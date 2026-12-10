@@ -190,6 +190,8 @@ namespace Components
 			{ 0x85BD98, 0x867094 - 0x85BD98 }, // clients[0] (0x9AABC) up to its configstrings
 			{ 0x868692, 0x8F6854 - 0x868692 }, // clients[0] after them (usercmd ring, snapshots, skeleton memory)
 			{ 0x819670, 0x42420 },             // clientConnections[0]
+			{ 0x6E1788, 0xE34 },               // aaGlobArray[0]: the aim assist's targets on each view's screen (CG_DrawActiveFrame
+			                                   // 0x42F610 fills them, AimAssist_UpdateScreenTargets 0x4022E0)
 		};
 		std::vector<std::uint8_t> context1; // player 2's state while player 1's is live (and the other way round)
 		// player 2's server commands (see DeliverPlayer2Commands)
@@ -467,6 +469,10 @@ namespace Components
 		// QA: coop_qa_pad2 "lx ly rx ry lt rt buttons" (sticks -1..1, triggers 0..1, XInput button bits in hex) stands in for it.
 		Game::dvar_s* coop_split_pad = nullptr;
 		Game::dvar_s* coop_qa_pad2 = nullptr;
+		Game::dvar_s* coop_p2_aimassist = nullptr;
+		Game::dvar_s* coop_p2_sensitivity = nullptr;
+		Game::dvar_s* coop_p2_invert = nullptr;
+		int aimLogs = 0, aimLastLock = -1, aimLastAuto = -1;
 
 		struct Pad
 		{
@@ -682,12 +688,60 @@ namespace Components
 			{
 				p.yaw = ps->viewangles[1];
 				p.pitch = ps->viewangles[0];
+				if (p.pitch > 180.0f) // the angles come as 0..360: looking up is 270..360, not a pitch to clamp to 85 (down)
+					p.pitch -= 360.0f;
 				std::memcpy(p.delta, ps->delta_angles, sizeof(p.delta));
 				p.valid = true;
 			}
-			const float aim = pad.lt > 0.3f ? 0.45f : 1.0f;
-			p.yaw -= pad.rx * std::fabs(pad.rx) * 200.0f * aim * dt;
-			p.pitch -= pad.ry * std::fabs(pad.ry) * 140.0f * aim * dt;
+			const float ry = coop_p2_invert && coop_p2_invert->current.enabled ? -pad.ry : pad.ry;
+			const float aim = (pad.lt > 0.3f ? 0.45f : 1.0f) * (coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
+			// the aim assist (MW2 Enhanced's split screen has it for player 2): the game's, as player 1's pad gets it, on his
+			// view's targets (aaGlobArray[0] is swapped with his client state, so this runs while it is his)
+			Game::AimInput in{};
+			Game::AimOutput assist{};
+			float slowPitch = 1.0f, slowYaw = 1.0f;
+			const bool assisting = coop_p2_aimassist && coop_p2_aimassist->current.enabled && context == 1 && dt > 0.0f;
+			if (assisting)
+			{
+				in.deltaTime = dt;
+				in.pitch = p.pitch;
+				in.yaw = p.yaw;
+				in.pitchAxis = -ry;
+				in.yawAxis = -pad.rx;
+				in.forwardAxis = pad.ly;
+				in.rightAxis = pad.lx;
+				in.buttons = pad.lt > 0.3f ? Game::CMD_BUTTON_ADS : 0;
+				in.localClientNum = 0;
+				in.ps = ps;
+				Gamepad::AimAssistOther(&in, &assist, &slowPitch, &slowYaw);
+			}
+			p.yaw -= pad.rx * std::fabs(pad.rx) * 200.0f * aim * slowYaw * dt;
+			p.pitch -= ry * std::fabs(ry) * 140.0f * aim * slowPitch * dt;
+			if (assisting)
+			{
+				p.pitch += assist.pitch - in.pitch;
+				p.yaw += assist.yaw - in.yaw;
+				const auto& aa = Game::aaGlobArray[0];
+				static int rangesWeapon = -1;
+				if (ps->weapon != rangesWeapon && ps->weapon > 0 && aimLogs < 60)
+				{
+					rangesWeapon = ps->weapon;
+					const auto* def = Game::bg_weaponDefs[ps->weapon];
+					Coop::Log("split: player 2's aim assist with weapon %d: range %.0f, ADS %.0f, ADS snap %.0f; regions slowdown %.2f x %.2f, "
+						"lock-on %.2f x %.2f, ADS snap %.2f x %.2f", ps->weapon, def->aimAssistRange, def->aimAssistRangeAds, def->autoAimRange,
+						aa.tweakables.slowdownRegionWidth, aa.tweakables.slowdownRegionHeight, aa.tweakables.lockOnRegionWidth,
+						aa.tweakables.lockOnRegionHeight, aa.tweakables.autoAimRegionWidth, aa.tweakables.autoAimRegionHeight);
+				}
+				const int autoAim = aa.autoAimActive ? aa.autoAimTargetEnt : -1;
+				if ((aa.lockOnTargetEnt != aimLastLock || autoAim != aimLastAuto) && aimLogs < 60)
+				{
+					++aimLogs;
+					Coop::Log("split: player 2's aim assist: targets on his screen %d, lock-on %d, ADS snap %d, slowdown %.2f %.2f",
+						aa.screenTargetCount, aa.lockOnTargetEnt, autoAim, slowPitch, slowYaw);
+				}
+				aimLastLock = aa.lockOnTargetEnt;
+				aimLastAuto = autoAim;
+			}
 			p.pitch = std::max(-85.0f, std::min(85.0f, p.pitch));
 			p.yaw = std::fmod(p.yaw, 360.0f);
 
@@ -1972,6 +2026,11 @@ namespace Components
 		return twoViewsDrawn;
 	}
 
+	int CoopSplit::Player2Device()
+	{
+		return twoViewsDrawn ? padPlayer.device : -1;
+	}
+
 	void CoopSplit::ServerCommand(int player, const char* text)
 	{
 		if (!text || !context1Valid || !SplitOn() || !Player2Ready())
@@ -2123,6 +2182,12 @@ namespace Components
 				"first pad player 1 does not use)", -1, -1, 3, Game::saved);
 			coop_qa_pad2 = Dvars::Register::Dvar_RegisterString("coop_qa_pad2", "QA: player 2's pad state on a split screen (\"lx ly "
 				"rx ry lt rt buttons\", buttons in hex XInput bits; empty: the real pad)", "", Game::none);
+			coop_p2_aimassist = Dvars::Register::Dvar_RegisterBool("coop_p2_aimassist", "Split screen: player 2's aim assist (slowdown "
+				"on a target, lock-on while moving, the snap when aiming down the sights)", true, Game::saved);
+			coop_p2_sensitivity = Dvars::Register::Dvar_RegisterFloat("coop_p2_sensitivity", "Split screen: player 2's look "
+				"sensitivity", 1.0f, 0.25f, 3.0f, Game::saved);
+			coop_p2_invert = Dvars::Register::Dvar_RegisterBool("coop_p2_invert", "Split screen: player 2's look up and down "
+				"inverted", false, Game::saved);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x41CC2D, DrawHudElem_Stub, HOOK_CALL).install()->quick();  // CG_Draw2dHudElems: DrawSingleHudElem2d

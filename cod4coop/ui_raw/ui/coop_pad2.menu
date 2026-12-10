@@ -1,0 +1,56 @@
+// Co-op (game.dll): player 2's gamepad on the split screen (MW2 Enhanced: Options -> Controls -> "Gamepad: Bravo"). Opened from
+// the Enhanced rows of IW3SP-MOD's options page (coop_options.menu); player 1's gamepad keeps IW3SP-MOD's own gamepad options.
+// The dvars (saved) are read by CoopSplit.cpp (sensitivity, invert, aim assist) and CoopRumble.cpp (vibration).
+#include "ui/menudef.h"
+#include "ui_mp/common_macro.inc"
+#define OPTIONS_STYLE			1
+#include "ui_mp/menustyle.inc"
+#include "ui/choices_setup_common.menu"
+
+{
+	menuDef
+	{
+		name			coop_pad2_options
+		fullScreen		0
+		rect			0 0 640 480
+		focusColor		COLOR_FOCUSED
+		soundloop		""
+		onOpen
+		{
+			close options_look;
+			close options_move;
+			close options_shoot;
+			close options_misc;
+			close options_graphics;
+			close options_sound;
+			close options_view;
+			close options_defaults;
+			close options_driverinfo;
+			close options_credits;
+			close options_multi;
+			close options_graphics_defaults;
+			close options_graphics_texture;
+			close options_control_defaults;
+			close iw3sp_mod_gamepad_default;
+			close iw3sp_mod_options;
+			setLocalVarBool ui_hideBack 1;
+		}
+		onClose
+		{
+			setLocalVarBool ui_hideBack 0;
+		}
+		onESC
+		{
+			close self;
+			open iw3sp_mod_options;
+		}
+
+		#include "ui_mp/leftside_options.inc"
+
+		CHOICE_SECTION_TITLE( 21, "@COOP_PAD2_TITLE" )
+		CHOICE_DVARFLOATLIST( 22, "@COOP_PAD2_SENS", coop_p2_sensitivity, { "0.5" 0.5 "0.75" 0.75 "1" 1 "1.25" 1.25 "1.5" 1.5 "2" 2 "2.5" 2.5 "3" 3 }, ; )
+		CHOICE_DVARYESNO( 23, "@COOP_PAD2_INVERT", coop_p2_invert, ; )
+		CHOICE_DVARYESNO( 24, "@COOP_PAD2_AIMASSIST", coop_p2_aimassist, ; )
+		CHOICE_DVARYESNO( 25, "@COOP_PAD2_RUMBLE", coop_p2_rumble, ; )
+	}
+}
