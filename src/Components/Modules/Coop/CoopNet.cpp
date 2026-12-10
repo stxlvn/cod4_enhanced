@@ -248,6 +248,20 @@ namespace Components
 		int pumpFrames = 0;
 		ULONGLONG lastPump = 0, longestFrame = 0, heldMs = 0, holdSince = 0;
 		ULONGLONG waitSince = 0, waitMax = 0; // partner: longest time with no frame to run (the picture stands, then catches up)
+		ULONGLONG waitTotal = 0;              // and all of it
+		int waits = 0, jumpMax = 0;           // how often (over 60 ms), and the most game time one engine frame ran
+
+		// Partner: the picture on a link with jitter and bursts of loss (PlayoutCap). Frames held above a cushion are run a little
+		// faster than real time, not all at once; the cushion grows by what the waits take while they keep coming.
+		Game::dvar_s* coop_net_smooth = nullptr;
+		constexpr int CUSHION = 2 * TICK;        // always kept (one wait less for every late packet)
+		constexpr int BUFFER_MAX = 5 * TICK;     // the most the waits add to it: the partner's own moves come that much later
+		constexpr int BUFFER_DECAY = 25;         // ms taken off it each second without waits
+		constexpr ULONGLONG WAITS_TOGETHER = 10000; // a wait alone (the host's PC loading something) adds nothing: one after another within this time
+		constexpr int SNAP_BEHIND = 1500;        // farther behind than this: the rest at once, as IW4
+		constexpr float CATCHUP_MS = 400.0f;     // behind by this much: twice the speed; less behind, less of it (at least 1.1)
+		float bufferMs = 0, catchUpCarry = 0;
+		ULONGLONG lastWaitEnd = 0, bufferAt = 0;
 		ULONGLONG cutUntil = 0; // QA coop_qa_cut: all co-op traffic of this PC (session and lobby, both ways) is lost until then
 
 		void SendRaw(const void* data, int len)
@@ -1169,6 +1183,44 @@ namespace Components
 				Utils::Hook::Call<void()>(HandOver_f)();
 		}
 
+		// Partner: a wait for a frame of `ms` is over.
+		void WaitEnded(ULONGLONG ms)
+		{
+			const ULONGLONG now = GetTickCount64();
+			waitTotal += ms;
+			if (ms < 60)
+				return;
+			waits++;
+			if (lastWaitEnd && now - lastWaitEnd < WAITS_TOGETHER && ms < 5000)
+				bufferMs = std::min(bufferMs + static_cast<float>(ms) / 2, static_cast<float>(BUFFER_MAX));
+			lastWaitEnd = now;
+		}
+
+		// Partner: the game time to run this engine frame, `cap` ms of it being in the frames held (IW4 runs all of it when more than
+		// 100 ms are held: after each wait the picture jumps by the whole wait, and the next late packet makes it stand again).
+		int PlayoutCap(int msec, int cap)
+		{
+			const ULONGLONG now = GetTickCount64();
+			if (bufferAt && bufferMs > 0)
+				bufferMs = std::max(0.0f, bufferMs - static_cast<float>(now - bufferAt) * BUFFER_DECAY / 1000.0f);
+			bufferAt = now;
+			const int over = cap - (TICK - 1) - CUSHION - static_cast<int>(bufferMs) - msec;
+			if (over > SNAP_BEHIND)
+			{
+				catchUpCarry = 0;
+				return over + msec;
+			}
+			if (over > 0)
+			{
+				const float speed = std::clamp(static_cast<float>(over) / CATCHUP_MS, 0.1f, 1.0f);
+				catchUpCarry += static_cast<float>(msec) * speed;
+				const int extra = std::min(static_cast<int>(catchUpCarry), over);
+				catchUpCarry -= static_cast<float>(static_cast<int>(catchUpCarry));
+				msec += extra;
+			}
+			return std::min(msec, cap);
+		}
+
 		// Time the server stepper may use this engine frame; -1 = skip it (held), like SV_Frame's cl_paused path.
 		int __cdecl StepCap(int msec)
 		{
@@ -1216,15 +1268,23 @@ namespace Components
 					waitMax = std::max(waitMax, now - waitSince);
 				}
 				else
+				{
+					if (waitSince)
+						WaitEnded(GetTickCount64() - waitSince);
 					waitSince = 0;
+				}
 				if (!held || reloadPending)
 					skip = true;
 				else
 				{
 					const int cap = held * TICK + (TICK - 1) - accum;
-					msec = held > 2 ? cap : std::min(msec, cap); // fast forward when more than 100 ms behind (IW4)
+					if (coop_net_smooth && coop_net_smooth->current.enabled)
+						msec = PlayoutCap(msec, cap);
+					else
+						msec = held > 2 ? cap : std::min(msec, cap); // fast forward when more than 100 ms behind (IW4)
 					if (msec < 0)
 						msec = 0;
+					jumpMax = std::max(jumpMax, msec);
 				}
 			}
 			if (skip)
@@ -2636,6 +2696,11 @@ namespace Components
 					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
 				Coop::Log("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
 					localPresses, execPresses[0], execPresses[1], injected);
+				if (role == CoopNet::ROLE_PARTNER)
+					Coop::Log("net: picture: stood %llu ms in %d wait(s), longest %llu ms, longest step %d ms, frames held %zu, cushion %d ms",
+						waitTotal, waits, waitMax, jumpMax, frames.size(), CUSHION + static_cast<int>(bufferMs));
+				waitTotal = 0;
+				waits = jumpMax = 0;
 				SendOOB("coopStat" + stat);
 				pumpFrames = 0;
 				longestFrame = heldMs = waitMax = 0;
@@ -3087,6 +3152,8 @@ namespace Components
 		execRelSeq[0] = execRelSeq[1] = INT_MIN;
 		partnerAck = 0;
 		hostHolding = false;
+		bufferMs = catchUpCarry = 0;
+		lastWaitEnd = bufferAt = waitSince = 0;
 		partnerLoaded = false;
 		hostSawFrames = false;
 		lastExecuted = 0;
@@ -3206,6 +3273,8 @@ namespace Components
 			coop_port = Dvars::Register::Dvar_RegisterInt("coop_port", "UDP port of the co-op session (host 28960; partner 0 = any)", 28960, 0, 65535, Game::none);
 			coop_localbot = Dvars::Register::Dvar_RegisterString("coop_localbot", "Test: a bot drives this PC's player in a session (follow, front, walk, stand; empty = off)", "", Game::none);
 			coop_localbotfire = Dvars::Register::Dvar_RegisterBool("coop_localbotfire", "Test: this PC's bot fires every 4 s", false, Game::none);
+			coop_net_smooth = Dvars::Register::Dvar_RegisterBool("coop_net_smooth",
+				"Co-op partner: catch up smoothly after a wait for the host, and keep a little behind it while the link is bad", true, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
 			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);
 			coop_linklimits = Dvars::Register::Dvar_RegisterBool("coop_linklimits", "Host, test: send limits on a link the link test finds slow (frame resend budget, the partner's input pacing); off: no gain in QA", false, Game::none);

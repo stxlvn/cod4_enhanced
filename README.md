@@ -18,7 +18,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 ## What works
 
 - **Two players in one campaign**: host and partner, lockstep with a state hash check every tick, a load barrier per level,
-  "waiting for the other player" when one PC stalls, the next level for both.
+  "waiting for the other player" when one PC stalls, the next level for both. On a bad connection (jitter, bursts of loss) the
+  partner's picture catches up smoothly instead of standing and jumping; it keeps up to 0.35 s behind the host while the waits
+  go on, so his own moves show that much later (`coop_net_smooth 0` turns it off).
 - **Co-op menus** in MW2 Enhanced's layout: "Two-player online" (host: pick the act and mission, every mission open whatever the
   campaign progress, optional password) and "Join a game" (games found on the network, or an address) on the main menu; a lobby
   with both players, Ready and Start. When a session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
@@ -63,7 +65,7 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
     briefing waits for both (30 s, then the late one is brought).
   - War Pig: both players are hidden from the enemies at the start and in the dark building; the tank's crush and the
     dumpster push start on either player's look, the tank never shells a building a player stands in, the T-72's machine
-    gun hits whoever walks into its zone, enemies chase the nearer player; the Sea Knight waits for both (60 s, then the
+    gun hits whoever walks into its zone, enemies chase the nearer player; the T-72 scene waits for both (45 s); the Sea Knight waits for both (60 s, then the
     late one is put in the cabin).
   - Blackout and All In: each player ropes down on their own rope; both jump into Blackout's evac helicopter, which waits for both.
   - Hunted: the partner flies in the same Blackhawk on a seat beside player 1; after the crash both lie in the grass, Price

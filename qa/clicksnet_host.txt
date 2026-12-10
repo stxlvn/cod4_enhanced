@@ -16,7 +16,7 @@ waitlevel 3000
 god
 waitlevel 6000
 coopqaset coop_qa_cmd give 1 usp
-waitlevel 34000
+waitlevel 25000
 coop_status
 wait 3000
 coop_stop
