@@ -82,7 +82,7 @@ coop_dog_cant_kill_in_one_hit( p )
 		return true;
 	if ( !isdefined( p.coop_dog_counter ) || !isdefined( p.coop_dog_last_time ) || getTime() - p.coop_dog_last_time > 8000 )
 		p.coop_dog_counter = 0;
-	return p.coop_dog_counter < anim.dog_hits_before_kill && p.health > 25;
+	return p.coop_dog_counter < maps\_coop::skill_dog_hits( p ) && p.health > 25;
 }
 
 coop_bite_notetracks( note )
@@ -194,7 +194,7 @@ coop_set_melee_timer( p )
 	self.melee_able_timer = gettime();
 	setdvar( "coop_dog_window" + p.coop_index, "open" ); // QA trace: the melee window
 	p thread coop_dog_hint();
-	wait anim.dog_presstime / 1000;
+	wait maps\_coop::skill_dog_time( p ) / 1000;
 	setdvar( "coop_dog_window" + p.coop_index, "shut" );
 }
 
@@ -218,7 +218,7 @@ coop_dog_hint()
 	h.foreground = true;
 	h.alpha = 1;
 	self.coop_dog_hint_elem = h;
-	wait anim.dog_presstime / 1000;
+	wait maps\_coop::skill_dog_time( self ) / 1000;
 	if ( isdefined( self.coop_dog_hint_elem ) )
 		self.coop_dog_hint_elem maps\_hud_util::destroyElem();
 }
@@ -229,7 +229,7 @@ coop_dog_melee_death( p )
 	self endon( "killanimscript" );
 	self endon( "dog_no_longer_melee_able" );
 	pressed = false;
-	press_time = anim.dog_presstime;
+	press_time = maps\_coop::skill_dog_time( p );
 	self waittill( "dog_early_notetrack" );
 	while ( isalive( p ) && p MeleeButtonPressed() )
 		wait 0.05;

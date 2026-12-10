@@ -1861,6 +1861,8 @@ namespace Components
 			if (!sessionActive || skillApplying)
 			{
 				Utils::Hook::Call<void()>(skillHandlers[N])();
+				if (CoopSplit::Active())
+					CoopSplit::SetSkills(-1, -1); // (a level's menu: both players', instead of the split screen lobby's)
 				return;
 			}
 			if (role == CoopNet::ROLE_HOST)

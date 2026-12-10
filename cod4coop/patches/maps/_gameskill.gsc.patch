@@ -51,3 +51,18 @@ if ( flag( "player_is_invulnerable" ) && !self.a.nonstopFire )
 @with
 if ( ( ( self.enemy == level.player && flag( "player_is_invulnerable" ) ) || isdefined( self.enemy.coop_invul ) ) && !self.a.nonstopFire )
 @end
+
+# split screen: each player's own difficulty (maps/_coop.gsc skills_apply), once the level's is set; the enemy's first misses by
+# the difficulty of the player he shoots at
+@find
+setsaveddvar( "ai_accuracyDistScale", [[ difficulty_func ]]( "accuracyDistScale", current_frac ) );
+@with
+setsaveddvar( "ai_accuracyDistScale", [[ difficulty_func ]]( "accuracyDistScale", current_frac ) );
+	maps\_coop::skills_apply();
+@end
+
+@find
+self setMissTime( anim.missTimeConstant + dist * anim.missTimeDistanceFactor );
+@with
+self setMissTime( maps\_coop::skill_miss_time( self.enemy, dist ) );
+@end

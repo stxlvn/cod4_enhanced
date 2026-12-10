@@ -1120,6 +1120,8 @@ namespace Components
 				out.tag = value;
 			else if (k == "skill")
 				out.skill = std::atoi(value.c_str());
+			else if (k == "skill2")
+				out.skill2 = std::atoi(value.c_str());
 			else if (k == "role")
 				out.split = value == "split";
 			else if (k == "peer")
@@ -2102,7 +2104,11 @@ namespace Components
 				f << "map " << (map && map->current.string ? map->current.string : "") << "\n";
 				f << "save " << save << "\n";
 				f << "tag " << tag << "\n";
-				f << "skill " << (skill ? skill->current.integer : 1) << "\n";
+				int own[2];
+				if (!network && CoopSplit::Skills(own))
+					f << "skill " << own[0] << "\nskill2 " << own[1] << "\n"; // (each player's own; the level's is the higher one)
+				else
+					f << "skill " << (skill ? skill->current.integer : 1) << "\n";
 				f << "role " << (!network ? "split" : CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
 				if (network)
 					f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
@@ -2220,13 +2226,13 @@ namespace Components
 		CoopVoice::Install();
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();
+		CoopPads::Install();
 		CoopRumble::Install();
 		CoopInput::Install();
 		CoopAim::Install();
 		CoopWorld::Install();
 		CoopModelLight::Install();
 		Scheduler::Loop([]
-		CoopPads::Install();
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)
 				return;
@@ -2239,13 +2245,13 @@ namespace Components
 		CoopUpnp::Install();
 		CoopShaderStats::Install();
 		CoopSplit::Install();
+		CoopFlash::Install();
 
 		Log("playerState_s layout %s (size 0x%x, ammo +0x%x, weapons +0x%x)", psLayoutOk ? "matches the exe" : "DOES NOT MATCH",
 			static_cast<int>(sizeof(Game::playerState_s)), static_cast<int>(offsetof(Game::playerState_s, ammo)),
 			static_cast<int>(offsetof(Game::playerState_s, weapons)));
 		Log("co-op module loaded (gentity_s.health at +0x%x, client +0x%x, sentient +0x%x)",
 			static_cast<int>(offsetof(Game::gentity_s, health)), static_cast<int>(offsetof(Game::gentity_s, client)),
-		CoopFlash::Install();
 			static_cast<int>(offsetof(Game::gentity_s, sentient)));
 	}
 }

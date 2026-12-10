@@ -1,0 +1,58 @@
+# Each player's own difficulty in the split screen (the lobby's rows "Difficulty, Alpha / Bravo"): Alpha Recruit (0), Bravo Veteran
+# (3). The log: "start: bog_a at difficulty 0 / 3", "status: g_gameskill 3" (the level plays the higher one); the console log:
+# player_damageMultiplier 0.21 (player 1's: 100 / 475), coop_p2_damage 4.13 (player 2's is that many times more); the same hit of 60
+# costs player 1 12 health and player 2 52. Then two deadly bullets each, 0.4 s apart: player 1 (protected for 4 s after the first)
+# stays up at 1 health, player 2 (0.1 s) goes down.
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 500
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split pick bog_a
+wait 500
+coop_split skill 0
+coop_split skill2 2
+wait 300
+coop_qa_menuitem coop_split coop_split_skill2
+coop_split press kb
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 1
+wait 400
+coop_qa_sdlpad on
+wait 600
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+notarget
+wait 500
+player_damageMultiplier
+player_deathInvulnerableTime
+coop_p2_damage
+coop_p2_shield
+g_gameskill
+coop_hurt 0 60
+wait 300
+coop_hurt 1 60
+wait 300
+coop_status
+wait 9000
+coop_hurt 0 5000 1
+wait 400
+coop_hurt 0 5000 1
+wait 200
+coop_hurt 1 5000 1
+wait 400
+coop_hurt 1 5000 1
+wait 300
+coop_status
+screenshotJPEG
+wait 3000
+quit

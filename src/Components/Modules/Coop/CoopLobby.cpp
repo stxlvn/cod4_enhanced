@@ -1690,7 +1690,9 @@ namespace Components
 		// is in front, the mouse never (it works the menu). A press: a button, a trigger over 100, a stick past 20000.
 		// Player 2 reads a gamepad only (CoopSplit's ReadPad2), so the keyboard and mouse are always player 1's: a keyboard
 		// press after a gamepad took player 1 moves that gamepad to player 2.
-		// Difficulty: one for both (MW2 has one per player; CoD4's g_gameskill is the level's).
+		// Difficulty: each player's own (MW2 Enhanced's two rows, as the console game's two popups): the level plays the higher one
+		// (g_gameskill), each player's own health, protection and the enemies' aim at him are his own (dvars coop_skill_p1 / p2,
+		// maps\_coop.gsc skills_apply; damage: CoopSplit.cpp).
 		// MW2 Enhanced's way in: the main menu's row opens the host's popup (From the checkpoint, Pick a save, Continue, New
 		// campaign, Mission select), then this lobby. Each playthrough of the split screen has its own saves (save\coop\<key>, as
 		// the online lobby's); From the checkpoint and Pick a save offer the split screen's only, and the online lobby its own.
@@ -1707,7 +1709,7 @@ namespace Components
 			// yet; CoopInput::All(): every one)
 			HANDLE p1Keyboard = nullptr, p2Keyboard = nullptr, p2Mouse = nullptr;
 			int map = 0;
-			int skill = 1;
+			int skill[2] = { 1, 1 };  // each player's difficulty
 			std::string eventKey;
 			int eventArg = 0;
 			bool starting = false;
@@ -1951,8 +1953,10 @@ namespace Components
 				SetDvar("ui_coop_split_start_line", starting ? Format("T_SPLIT_STARTING", Translate(MissionKey(map).c_str())) :
 					T(Ready() ? "T_START_GO" : "T_START_NEED_DEVICES"));
 				SetDvar("ui_coop_split_canstart", Ready() && !starting ? "1" : "0");
-				SetDvar("ui_coop_split_skill_line", Format("T_SKILL", Translate(SKILL_KEYS[skill & 3])));
-				SetDvar("ui_coop_split_skill_name", Translate(SKILL_KEYS[skill & 3]));
+				const std::string level[2] = { Translate(SKILL_KEYS[skill[0] & 3]), Translate(SKILL_KEYS[skill[1] & 3]) };
+				SetDvar("ui_coop_split_skill_line", Format("T_SKILL_P1", level[0]));
+				SetDvar("ui_coop_split_skill2_line", Format("T_SKILL_P2", level[1]));
+				SetDvar("ui_coop_split_skill_name", skill[0] == skill[1] ? level[0] : level[0] + " / " + level[1]);
 				SetDvar("ui_coop_split_ff_line", T(!coop_friendlyfire || coop_friendlyfire->current.enabled ? "T_FF_ON" : "T_FF_OFF"));
 				SetDvar("ui_coop_split_map", MISSIONS[map]);
 				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
@@ -1992,12 +1996,14 @@ namespace Components
 				const int cont = ContinueIndex();
 				map = index >= 0 ? index : cont >= 0 ? cont : 0;
 				const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
-				skill = save ? save->skill & 3 : gs ? (gs->current.integer & 3) : 1;
+				skill[0] = skill[1] = save ? save->skill & 3 : gs ? (gs->current.integer & 3) : 1;
+				if (save && save->skill2 >= 0)
+					skill[1] = save->skill2 & 3;
 				std::memset(kbWas, 0, sizeof(kbWas));
 				std::memset(padWas, 0, sizeof(padWas));
 				Poll(true);
 				UpdateUi();
-				Coop::Log("split lobby: open on %s, difficulty %d%s", MISSIONS[map], skill, !save ? "" : Utils::String::VA(", playthrough %s, %s %s",
+				Coop::Log("split lobby: open on %s, difficulty %d / %d%s", MISSIONS[map], skill[0], skill[1], !save ? "" : Utils::String::VA(", playthrough %s, %s %s",
 					save->key.c_str(), save->current ? "from the checkpoint" : "from its start, other co-op script files than the checkpoint", save->tag.c_str()));
 				OpenMenu("coop_split");
 			}
@@ -2035,15 +2041,16 @@ namespace Components
 				Coop::Progress now;
 				const bool load = fromSave && played.current && Coop::ReadProgress(played.key, now) && now.tag == played.tag;
 				const std::string key = onPlaythrough ? played.key : Coop::NewPlaythroughKey();
-				Coop::Log("split lobby: start: %s at difficulty %d%s, playthrough %s%s, player 1 on %d, player 2 on %s %d, friendly fire %s",
-					MISSIONS[map], skill, load ? Utils::String::VA(", from the checkpoint %s", played.tag.c_str()) : "", key.c_str(),
+				Coop::Log("split lobby: start: %s at difficulty %d / %d%s, playthrough %s%s, player 1 on %d, player 2 on %s %d, friendly fire %s",
+					MISSIONS[map], skill[0], skill[1], load ? Utils::String::VA(", from the checkpoint %s", played.tag.c_str()) : "", key.c_str(),
 					onPlaythrough ? "" : " (new)", device[0], device[1] == KBM2 ? "his keyboard and mouse" : "pad", device[1], ff ? "on" : "off");
 				Coop::SetPlaythrough(key);
 				Coop::SetSaveFolder(true); // (before a load puts the co-op save's name into sv_lastSaveGame: single player's is kept)
 				Coop::SetFriendlyFire(ff);
 				CoopInput::SetPlayer2(device[1] == KBM2 ? p2Keyboard : nullptr, device[1] == KBM2 ? p2Mouse : nullptr);
 				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1] == KBM2 ? -1 : device[1]);
-				Command::Execute(SKILL_COMMANDS[skill & 3], true);
+				Command::Execute(SKILL_COMMANDS[(std::max)(skill[0], skill[1]) & 3], true);
+				CoopSplit::SetSkills(skill[0] & 3, skill[1] & 3); // (after the command: a difficulty chosen in a level's menu is both players')
 				open = false;
 				menuSince = 0;
 				startedAt = GetTickCount64();
@@ -2097,9 +2104,10 @@ namespace Components
 					map = ((map + d) % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
 					fromSave = false;
 				}
-				else if (name == "skill")
+				else if (name == "skill" || name == "skill2")
 				{
-					skill = arg.empty() ? (skill + 1) & 3 : std::atoi(arg.c_str()) & 3;
+					int& s = skill[name == "skill2" ? 1 : 0];
+					s = arg.empty() ? (s + 1) & 3 : std::atoi(arg.c_str()) & 3;
 					fromSave = false; // (the checkpoint keeps its own difficulty)
 				}
 				else if (name == "ff")
@@ -2455,7 +2463,7 @@ namespace Components
 				Action(name, arg);
 			});
 		}
-		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "ff", "start", "press", "back" };
+		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "skill2", "ff", "start", "press", "back" };
 		for (const char* a : splitActions)
 		{
 			const std::string name = a;
@@ -2471,7 +2479,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|ff|start|press|back> [arg]");
+				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|skill2|ff|start|press|back> [arg]");
 				return;
 			}
 			Split::Action(params->get(1), params->size() > 2 ? params->get(2) : "");

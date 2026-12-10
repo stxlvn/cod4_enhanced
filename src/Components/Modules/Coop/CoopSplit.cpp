@@ -1713,6 +1713,67 @@ namespace Components
 		Game::dvar_s* coop_split_fovscale = nullptr;
 		float fovScale = 1.0f;
 
+		// Each player's own difficulty: player 2's damage and the time he cannot die after the last hit are the difficulty's dvars
+		// (player 1's: player_damageMultiplier 0xC21578, player_deathInvulnerableTime 0xDD0744) times his own ratio
+		// (maps\_coop.gsc skills_apply). G_Damage 0x4AE5E0: the hit entity in EBP; 0x4AE264: its client in ESI.
+		float p2Ratio = 1.0f;
+
+		void __cdecl Player2Ratio(const void* who, const char* dvar)
+		{
+			p2Ratio = 1.0f;
+			if (!SplitOn() || Coop::Players() != 2 || (who != Coop::Entity(1) && who != Coop::GameClient(1)))
+				return;
+			int own[2];
+			const auto* d = Dvars::Functions::Dvar_FindVar(dvar);
+			if (!CoopSplit::Skills(own) || !d || d->type != Game::dvar_type::string || !d->current.string)
+				return;
+			const float r = static_cast<float>(std::atof(d->current.string));
+			if (r > 0.005f && r < 200.0f) // (Recruit and Veteran: 4.5 times the health, 40 times the protection)
+				p2Ratio = r;
+		}
+
+		const char* const P2_DAMAGE = "coop_p2_damage";
+		const char* const P2_SHIELD = "coop_p2_shield";
+
+		void __declspec(naked) DamageScale_Stub()
+		{
+			__asm
+			{
+				pushad
+				push P2_DAMAGE
+				push ebp
+				call Player2Ratio
+				add esp, 8
+				popad
+				mov ecx, dword ptr ds:[0xC21578]
+				fld dword ptr [ecx + 0xC]
+				fmul dword ptr [p2Ratio]
+				push 0x4AE6E4
+				retn
+			}
+		}
+
+		void __declspec(naked) DeathShield_Stub()
+		{
+			__asm
+			{
+				pushad
+				push P2_SHIELD
+				push esi
+				call Player2Ratio
+				add esp, 8
+				popad
+				push dword ptr [edx + 0xC]
+				fild dword ptr [esp]
+				fmul dword ptr [p2Ratio]
+				fistp dword ptr [esp]
+				pop eax
+				add eax, dword ptr ds:[0xE18E50] // level.time
+				push 0x4AE27A
+				retn
+			}
+		}
+
 		// Sounds once: player 2 hears his own events from his cgame (first person: his "_plr" weapon and step sounds, his
 		// local-only clicks); player 1's cgame plays the same events of his entity in third person, muted here (MW2 keeps
 		// each event's sound once). Which entity's events are playing (CG_EntityEvent 0x418950(localClientNum, cent)) when a sound starts
@@ -2954,6 +3015,16 @@ namespace Components
 		return context;
 	}
 
+	bool CoopSplit::Drawing()
+	{
+		return splitDrawing && context1Valid;
+	}
+
+	void* CoopSplit::Player2Address(std::uintptr_t addr)
+	{
+		return context1Valid ? Context1Ptr(addr) : nullptr;
+	}
+
 	bool CoopSplit::TwoViews()
 	{
 		return twoViewsDrawn;
@@ -3015,16 +3086,6 @@ namespace Components
 			{ "+actionslot 1", Game::K_DPAD_UP }, { "+actionslot 2", Game::K_DPAD_DOWN }, { "+actionslot 3", Game::K_DPAD_LEFT },
 			{ "+actionslot 4", Game::K_DPAD_RIGHT }, { "+nightvision", Game::K_DPAD_UP },
 		};
-	bool CoopSplit::Drawing()
-	{
-		return splitDrawing && context1Valid;
-	}
-
-	void* CoopSplit::Player2Address(std::uintptr_t addr)
-	{
-		return context1Valid ? Context1Ptr(addr) : nullptr;
-	}
-
 		for (const auto& l : layout)
 			if (!_stricmp(command, l.command))
 				return l.key;
@@ -3087,12 +3148,34 @@ namespace Components
 			Utils::String::VA("pad %d", player1Device) : "the keyboard and mouse", player2Pad);
 	}
 
+	// Each player's own difficulty for the level's scripts (maps\_coop.gsc skills_apply reads the dvars as the level starts; empty:
+	// the level's for both).
+	void CoopSplit::SetSkills(int player1, int player2)
+	{
+		const bool own = player1 >= 0 && player2 >= 0 && player1 != player2;
+		Command::Execute(own ? Utils::String::VA("set coop_skill_p1 %d", player1) : "set coop_skill_p1 \"\"", true);
+		Command::Execute(own ? Utils::String::VA("set coop_skill_p2 %d", player2) : "set coop_skill_p2 \"\"", true);
+		if (own)
+			Coop::Log("split: difficulty: player 1 %d, player 2 %d", player1, player2);
+	}
+
+	bool CoopSplit::Skills(int (&out)[2])
+	{
+		const std::string one = DvarText("coop_skill_p1"), two = DvarText("coop_skill_p2");
+		if (!SplitOn() || one.empty() || two.empty())
+			return false;
+		out[0] = std::atoi(one.c_str());
+		out[1] = std::atoi(two.c_str());
+		return true;
+	}
+
 	void CoopSplit::End()
 	{
 		CoopInput::SetPlayer2(nullptr, nullptr); // (his keyboard and mouse are player 1's again)
 		if (!Active() && !saved.active)
 			return;
 		Command::Execute("set coop_split 0", true);
+		SetSkills(-1, -1);
 		Gamepad::SetSplitPort(-2);
 		if (saved.active)
 		{
@@ -3207,6 +3290,8 @@ namespace Components
 		Utils::Hook(0x42593E, PlayerstateEvent_Stub, HOOK_CALL).install()->quick();   // CG_CheckPlayerstateEvents
 		Utils::Hook(0x5CC3B0, PlaySound_Stub, HOOK_JUMP).install()->quick();          // SND_PlaySoundAlias_Internal
 		Utils::Hook(0x42F715, FxClock_Stub, HOOK_JUMP).install()->quick();            // CG_DrawActiveFrame: FX clock
+		Utils::Hook(0x4AE6DB, DamageScale_Stub, HOOK_JUMP).install()->quick();        // G_Damage: player_damageMultiplier
+		Utils::Hook(0x4AE271, DeathShield_Stub, HOOK_JUMP).install()->quick();        // player_deathInvulnerableTime
 		Utils::Hook(0x471AD0, SpawnFx_Stub, HOOK_JUMP).install()->quick();            // FX_SpawnEffect
 		Utils::Hook(0x471F82, WeaponBone_Stub, HOOK_CALL).install()->quick();         // FX_SpawnBoltedEffect: FX_GetBoneOrientation
 		Utils::Hook(0x4758A0, WeaponBone_Stub, HOOK_CALL).install()->quick();         // FX_UpdateEffectBolt: the same

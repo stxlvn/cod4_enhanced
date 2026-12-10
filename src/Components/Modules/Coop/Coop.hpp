@@ -47,6 +47,7 @@ namespace Components
 			std::string save; // relative to the playthrough's folder, '/' separators, no .svg
 			std::string tag;  // <map>_<level time>, the same on both PCs of the session
 			int skill = 1;
+			int skill2 = -1;  // split screen: player 2's own difficulty (-1: player 1's)
 			std::string peer;
 			std::string scripts; // CoopScripts::FilesHash() when it was taken ("" in checkpoints from before 2026-11-30)
 			// the game loads a save only with the script files it was taken with ("Save game saved with different script files"):

@@ -86,6 +86,8 @@ S = [
     ("T_READY_SET", "Ready", "Готов"),
     ("T_READY_UNSET", "Not ready", "Не готов"),
     ("T_SKILL", "Difficulty: %s", "Сложность: %s"),
+    ("T_SKILL_P1", "Difficulty, Alpha: %s", "Сложность, Альфа: %s"),
+    ("T_SKILL_P2", "Difficulty, Bravo: %s", "Сложность, Браво: %s"),
     ("T_FF_ON", "Friendly fire: on", "Огонь по своим: вкл"),
     ("T_FF_OFF", "Friendly fire: off", "Огонь по своим: выкл"),
     ("T_ON", "on", "вкл"),

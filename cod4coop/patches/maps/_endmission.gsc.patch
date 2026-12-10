@@ -1,0 +1,14 @@
+# Co-op patches of the game's maps/_endmission.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# split screen with a difficulty for each player: the mission counts as finished on the easier one
+@find
+if ( int( missionString[ levelOffset ] ) > level.gameskill )
+@with
+if ( int( missionString[ levelOffset ] ) > maps\_coop::skill_mission() )
+@end
+
+@find
+	gameskill = level.gameskill;
+@with
+	gameskill = maps\_coop::skill_mission();
+@end

@@ -242,8 +242,138 @@ threatbias_watch()
 	while ( true )
 	{
 		wait 1;
-		self.threatbias = level.player.threatbias;
+		self.threatbias = int( self skill_own( "threatbias", level.player.threatbias ) );
+		if ( isdefined( level.coop_skill ) )
+		{
+			// (again after a savegame: dvars are not in it)
+			body_dvar( "coop_p2_damage", level.coop_own_damage );
+			body_dvar( "coop_p2_shield", level.coop_own_shield );
+		}
 	}
+}
+
+// ---- each player's own difficulty (split screen) ----
+// MW2 plays a co-op level at the higher of its players' difficulties and gives each player his own health and protection
+// (player.gs, _gameskill updateGameSkill). The split screen lobby's picks come in coop_skill_p1 / coop_skill_p2 (empty when they
+// are the same), g_gameskill is the higher one. The level's numbers (level.*, set by _gameskill for level.player) become player
+// 1's; player 2's are kept in level.coop_own and taken where his own code reads the level's (skill_own), unless the level has
+// changed that one since (sniperescape's fairground). His damage: dvars for game.dll (the ratio to player 1's). One for both, as
+// in MW2: the enemies' health, grenades, number and accuracy at a distance.
+// Called at the end of _gameskill apply_difficulty_frac_with_func (patch).
+skills_apply()
+{
+	if ( !isdefined( level.coop_skill ) )
+	{
+		one = getdvar( "coop_skill_p1" );
+		two = getdvar( "coop_skill_p2" );
+		// (not level.players: an AI's init sets the difficulty before _load has made them)
+		if ( one == "" || two == "" || one == two || getentarray( "player", "classname" ).size < 2 )
+			return;
+		level.coop_skill = [];
+		level.coop_skill[ 0 ] = int( one );
+		level.coop_skill[ 1 ] = int( two );
+	}
+	level.coop_base = [];
+	level.coop_own = [];
+	keys = [];
+	keys[ keys.size ] = "invulTime_preShield";
+	keys[ keys.size ] = "invulTime_onShield";
+	keys[ keys.size ] = "invulTime_postShield";
+	keys[ keys.size ] = "playerHealth_RegularRegenDelay";
+	keys[ keys.size ] = "worthyDamageRatio";
+	keys[ keys.size ] = "longRegenTime";
+	keys[ keys.size ] = "healthOverlayCutoff";
+	keys[ keys.size ] = "threatbias";
+	keys[ keys.size ] = "base_enemy_accuracy";
+	for ( i = 0; i < keys.size; i++ )
+	{
+		level.coop_base[ keys[ i ] ] = skill_number( level.coop_skill[ 0 ], keys[ i ] );
+		level.coop_own[ keys[ i ] ] = skill_number( level.coop_skill[ 1 ], keys[ i ] );
+	}
+	level.coop_base[ "threatbias" ] = int( level.coop_base[ "threatbias" ] );
+	level.invulTime_preShield = level.coop_base[ "invulTime_preShield" ];
+	level.invulTime_onShield = level.coop_base[ "invulTime_onShield" ];
+	level.invulTime_postShield = level.coop_base[ "invulTime_postShield" ];
+	level.playerHealth_RegularRegenDelay = level.coop_base[ "playerHealth_RegularRegenDelay" ];
+	level.worthyDamageRatio = level.coop_base[ "worthyDamageRatio" ];
+	level.longRegenTime = level.coop_base[ "longRegenTime" ];
+	level.healthOverlayCutoff = level.coop_base[ "healthOverlayCutoff" ];
+	anim.player_attacker_accuracy = level.coop_base[ "base_enemy_accuracy" ];
+	level.attackeraccuracy = anim.player_attacker_accuracy;
+	if ( level.auto_adjust_threatbias )
+		level.player.threatbias = level.coop_base[ "threatbias" ];
+
+	health = skill_number( level.coop_skill[ 0 ], "playerDifficultyHealth" );
+	shield = skill_number( level.coop_skill[ 0 ], "player_deathInvulnerableTime" );
+	setsaveddvar( "player_damageMultiplier", 100 / health );
+	setsaveddvar( "player_deathInvulnerableTime", int( shield ) );
+	level.coop_own_damage = health / skill_number( level.coop_skill[ 1 ], "playerDifficultyHealth" );
+	level.coop_own_shield = skill_number( level.coop_skill[ 1 ], "player_deathInvulnerableTime" ) / shield;
+	setdvar( "coop_p2_damage", level.coop_own_damage );
+	setdvar( "coop_p2_shield", level.coop_own_shield );
+}
+
+// a number of a difficulty (0..3), as _gameskill works it out: easy and normal are points of one scale
+skill_number( skill, msg )
+{
+	if ( skill >= 2 )
+		return level.difficultySettings[ msg ][ level.difficultyType[ skill ] ];
+	frac = 0.25;
+	if ( skill == 1 )
+		frac = 0.75;
+	return maps\_gameskill::get_blended_difficulty( msg, frac );
+}
+
+// on a player: his own number where the level's is player 1's
+skill_own( msg, levels )
+{
+	if ( isdefined( level.coop_own ) && self != level.player && levels == level.coop_base[ msg ] )
+		return level.coop_own[ msg ];
+	return levels;
+}
+
+// the difficulty a player plays at
+skill_of( player )
+{
+	if ( !isdefined( level.coop_skill ) )
+		return level.gameskill;
+	if ( player == level.player )
+		return level.coop_skill[ 0 ];
+	return level.coop_skill[ 1 ];
+}
+
+// how long an enemy misses a player at first (_gameskill resetMissTime)
+skill_miss_time( player, dist )
+{
+	if ( !isdefined( level.coop_skill ) )
+		return anim.missTimeConstant + dist * anim.missTimeDistanceFactor;
+	type = level.difficultyType[ skill_of( player ) ];
+	return level.difficultySettings[ "missTimeConstant" ][ type ] + dist * level.difficultySettings[ "missTimeDistanceFactor" ][ type ];
+}
+
+// the time to press melee at a dog's throat, and the bites before it kills (dog_combat)
+skill_dog_time( player )
+{
+	if ( !isdefined( level.coop_skill ) )
+		return anim.dog_presstime;
+	return skill_number( skill_of( player ), "dog_presstime" );
+}
+
+skill_dog_hits( player )
+{
+	if ( !isdefined( level.coop_skill ) )
+		return anim.dog_hits_before_kill;
+	return level.difficultySettings[ "dog_hits_before_kill" ][ level.difficultyType[ skill_of( player ) ] ];
+}
+
+// what the mission counts as finished on (_endmission): the easier of the two
+skill_mission()
+{
+	if ( !isdefined( level.coop_skill ) )
+		return level.gameskill;
+	if ( level.coop_skill[ 0 ] < level.coop_skill[ 1 ] )
+		return level.coop_skill[ 0 ];
+	return level.coop_skill[ 1 ];
 }
 
 // ---- Phase 4: health regen of the other players ----
@@ -257,6 +387,8 @@ player_regen()
 		wait 0.05;
 	self thread red_overlay();
 	self thread maps\_gameskill::playerHurtcheck(); // self.hurtAgain on damage
+	if ( isdefined( level.coop_own ) )
+		self.attackerAccuracy = level.coop_own[ "base_enemy_accuracy" ];
 	regenRate = 0.1;
 	oldratio = 1;
 	lastinvulratio = 1;
@@ -284,7 +416,7 @@ player_regen()
 
 		wasVeryHurt = veryHurt;
 		ratio = self.health / self.maxhealth;
-		if ( ratio <= level.healthOverlayCutoff )
+		if ( ratio <= self skill_own( "healthOverlayCutoff", level.healthOverlayCutoff ) )
 		{
 			veryHurt = true;
 			if ( !wasVeryHurt )
@@ -298,12 +430,12 @@ player_regen()
 
 		if ( ratio >= oldratio )
 		{
-			if ( gettime() - hurtTime < level.playerHealth_RegularRegenDelay )
+			if ( gettime() - hurtTime < self skill_own( "playerHealth_RegularRegenDelay", level.playerHealth_RegularRegenDelay ) )
 				continue;
 			if ( veryHurt )
 			{
 				newHealth = ratio;
-				if ( gettime() > hurtTime + level.longRegenTime )
+				if ( gettime() > hurtTime + self skill_own( "longRegenTime", level.longRegenTime ) )
 					newHealth += regenRate;
 			}
 			else
@@ -318,7 +450,7 @@ player_regen()
 		}
 
 		oldratio = lastinvulratio;
-		invulWorthyHealthDrop = oldratio - ratio >= level.worthyDamageRatio;
+		invulWorthyHealthDrop = oldratio - ratio >= self skill_own( "worthyDamageRatio", level.worthyDamageRatio );
 		if ( self.health <= 1 )
 		{
 			self setnormalhealth( 2 / self.maxhealth );
@@ -332,11 +464,11 @@ player_regen()
 			continue;
 		self.coop_invul = true;
 		if ( veryHurt && !wasVeryHurt )
-			invulTime = level.invulTime_onShield;
+			invulTime = self skill_own( "invulTime_onShield", level.invulTime_onShield );
 		else if ( veryHurt )
-			invulTime = level.invulTime_postShield;
+			invulTime = self skill_own( "invulTime_postShield", level.invulTime_postShield );
 		else
-			invulTime = level.invulTime_preShield;
+			invulTime = self skill_own( "invulTime_preShield", level.invulTime_preShield );
 		invulTime *= getdvarfloat( "scr_playerInvulTimeScale" );
 		lastinvulratio = self.health / self.maxhealth;
 		self thread player_invul( invulTime );
@@ -365,7 +497,7 @@ red_overlay()
 		wait 0.05;
 		if ( self.health <= 0 )
 			break;
-		if ( self.health > self.maxhealth * level.healthOverlayCutoff )
+		if ( self.health > self.maxhealth * self skill_own( "healthOverlayCutoff", level.healthOverlayCutoff ) )
 		{
 			if ( on )
 			{
@@ -398,7 +530,7 @@ player_invul( timer )
 		self.ignoreRandomBulletDamage = true;
 		wait timer;
 	}
-	self.attackerAccuracy = anim.player_attacker_accuracy;
+	self.attackerAccuracy = self skill_own( "base_enemy_accuracy", anim.player_attacker_accuracy );
 	self.ignoreRandomBulletDamage = false;
 	self.coop_invul = undefined;
 }
@@ -433,7 +565,7 @@ fire_watch()
 
 bleedout_time()
 {
-	switch ( level.gameskill )
+	switch ( skill_of( self ) )
 	{
 		case 2:
 			return 90;

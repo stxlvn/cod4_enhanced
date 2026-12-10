@@ -103,7 +103,7 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.
 - **Split screen** (in development; main menu row "Split screen"): two players on one PC, the screen cut in a top and a bottom
-  half as in MW2 Enhanced. Player 1 plays on keyboard and mouse or a pad; player 2 on an XInput pad, on a second keyboard
+  half as in MW2 Enhanced. Player 1 plays on keyboard and mouse or a pad; player 2 on a gamepad, on a second keyboard
   and mouse (raw input tells the devices apart: `CoopInput.cpp`; tested with simulated devices only), or on the keyboard
   and mouse while player 1 is on a pad. Both use the same key bindings.
   Each half has its own HUD at 1.5x, the subtitles and game messages are drawn once, the menus once over the whole screen;
@@ -114,18 +114,24 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   "Continue", "New campaign", "Mission select"), each playthrough keeps its own checkpoints, and split screen and network saves
   are listed apart. As in MW2 Enhanced, player 2 has the game's aim assist (slowdown, lock-on, the snap when aiming down the
   sights) on what his own half shows, both pads vibrate (CoD4 PC's empty rumble script calls now play MW2 Enhanced's rumble
-  profiles), the popup name of a friendly is each player's own, the split lobby has the Friendly fire row, and Options ->
-  IW3SP-MOD -> Enhanced opens player 2's gamepad page (look sensitivity, invert, aim assist, vibration).
+  profiles), the popup name of a friendly is each player's own, the split lobby has the Friendly fire row and a difficulty for
+  each player (the enemies play the higher one; each player's health, protection and the enemies' aim at him are his own), and
+  Options -> IW3SP-MOD -> Enhanced opens player 2's gamepad page (look sensitivity, invert, aim assist, vibration).
   Each player has their own weapons, ammunition, pickups, weapon animations, shell shock, sun flare and night vision goggles,
   and what the levels watch "the player" for (enemies, turrets, triggers, kills) counts both. Grass and trees no longer go
   missing when the two look different ways (the engine's room for lit models is doubled: `CoopModelLight.cpp`).
+- **Gamepads other than Xbox pads** (PlayStation, Switch, 8BitDo in its own mode), through SDL 3 as in MW2 Enhanced, in single
+  player, the network game and split screen. Checked with a simulated pad only, not yet with a real PlayStation pad. Without
+  `cod4coop/SDL3.dll` only Xbox (XInput) pads work.
+- **The partner's muzzle flash**: his shots show at his gun, on the other PC and in the other half of the split screen.
 - **Enhanced options** (Options -> IW3SP-MOD, as MW2 Enhanced's Enhanced page): borderless full screen, the HUD kept during
   subtitles, the split screen HUD size, gamepad vibration and dxwrapper's rows (brightness in a window, anisotropic
   filtering, frame limit, frame counter, lower frame latency; these after a restart).
 - **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module).
 - Screenshots (`screenshotJPEG`) are taken from the game's own frame, not from the screen.
 
-The other missions run in co-op but their scripted scenes still follow player 1 only.
+The other missions (Heat, The Sins of the Father, All In, No Fighting in the War Room, Mile High Club) have their co-op changes
+too; a scripted scene that is not described here may still follow player 1 only.
 
 ## Playing (for testers)
 
@@ -187,6 +193,8 @@ GPL-3.0, as IW3SP-MOD ([LICENSE](LICENSE)). IW3SP-MOD and its credits: [docs/IW3
 dxwrapper by Elisha Riedlinger ([elishacloud/dxwrapper](https://github.com/elishacloud/dxwrapper), zlib licence for its own code; its
 `License.txt`, with the notices of the code it includes, ships next to it in `cod4coop/dxwrapper`) gives brightness in a window and in borderless full screen, the frame
 limit, forced anisotropic filtering and the flip model; the release takes its pinned v1.9.8700.25 build (`tools/dxwrapper.sh`).
+[SDL](https://libsdl.org) 3 (Sam Lantinga and contributors, zlib licence) reads the pads that are not Xbox pads: `cod4coop/SDL3.dll`
+is its official 3.4.20 build, unchanged (`tools/sdl3.sh`), with its licence next to it.
 References used while building it: KisakCOD (the CoD4 decompilation), IW4x, the IW4 Spec Ops design.
 
 Call of Duty and Modern Warfare are trademarks of Activision. This is a fan project, not affiliated with Activision or Infinity

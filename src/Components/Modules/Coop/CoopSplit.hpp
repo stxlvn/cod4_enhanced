@@ -32,5 +32,8 @@ namespace Components
 		static bool Active();
 		static void Begin(int player1Device, int player2Pad);
 		static void End();
+		// each player's own difficulty (0..3), as the lobby set them; Skills: false when they are the same or not set
+		static void SetSkills(int player1, int player2);
+		static bool Skills(int (&out)[2]);
 	};
 }
