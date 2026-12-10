@@ -20,6 +20,8 @@ namespace Components
 		static void ClearShowOnly();
 		// player's PC shows target's camera (-1: his own again); cleared at each level start (ClearShowOnly)
 		static void Spectate(int player, int target);
+		static bool Respawn();            // a player not revived in time comes back beside the other (the lobby's row); else the mission fails
+		static bool Watching(int player); // does his PC show the other player's camera now
 		// nicknames: this PC's (dvar coop_name; empty = the Steam name, else "Player 1" / "Player 2") and the other PC's (coopNick)
 		static std::string OwnNickUtf8();
 		static void SetPeerNick(const std::string& utf8);

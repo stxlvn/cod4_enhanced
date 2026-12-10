@@ -7,7 +7,7 @@
 
 // the mission panel under the rows (as in coop_lobby.menu)
 #define MISSION_X			40
-#define MISSION_Y			154
+#define MISSION_Y			178
 #define MISSION_W			260
 #define PIC_W				150
 #define PIC_H				145
@@ -62,6 +62,7 @@
 		CHOICE_BUTTON( 3, dvarString( ui_coop_split_skill_line ), uiScript coop_split_skill; )
 		CHOICE_BUTTON( 4, dvarString( ui_coop_split_skill2_line ), uiScript coop_split_skill2; )
 		CHOICE_BUTTON( 5, dvarString( ui_coop_split_ff_line ), uiScript coop_split_ff; )
+		CHOICE_BUTTON( 6, dvarString( ui_coop_split_down_line ), uiScript coop_split_down; )
 
 		// ---- the mission: name, picture, difficulty, description ----
 		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )

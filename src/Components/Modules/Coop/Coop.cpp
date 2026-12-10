@@ -2007,6 +2007,16 @@ namespace Components
 		{
 			Game::Scr_AddInt(entref.entnum < 2 ? reviveUse[entref.entnum] : 0);
 		}, false);
+		// cooprespawn(): the lobby's "If not revived" row: 1 = back beside the partner, 0 = the mission fails
+		GSC::AddFunction("cooprespawn", []()
+		{
+			Game::Scr_AddInt(CoopNet::Respawn() ? 1 : 0);
+		}, false);
+		// player cooplinked(): linked to something by a script (a ride, a rig: pm_type PM_NORMAL_LINKED)
+		GSC::AddMethod("cooplinked", [](Game::scr_entref_t entref)
+		{
+			Game::Scr_AddInt(entref.entnum < static_cast<unsigned>(players) && *reinterpret_cast<int*>(GameClient(entref.entnum) + GC_PMTYPE) == 1 ? 1 : 0);
+		}, false);
 		GSC::AddMethod("coopsetdowned", [](Game::scr_entref_t entref)
 		{
 			SetDown(entref.entnum, Game::Scr_GetInt(0) != 0);

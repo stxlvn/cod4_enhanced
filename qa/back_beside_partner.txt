@@ -1,0 +1,22 @@
+# The lobby's "If not revived: back in action", pair, partner side (see back_beside_host.txt).
+set sv_allowCheats 1
+set coop_respawn 0
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 6000
+coophurt 100000
+waitlevel 8000
+screenshotJPEG
+coop_status
+waitlevel 50000
+coop_status
+waitlevel 53500
+coop_status
+screenshotJPEG
+waitlevel 61000
+coophurt 100000
+wait 8000
+quit

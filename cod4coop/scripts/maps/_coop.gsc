@@ -542,7 +542,8 @@ player_invul( timer )
 // down -> invulnerable, ignored by the AI, weapons off; 0.3 s later his pistol (when he has one), 0.25 s later vulnerable again,
 // the AI sees him again once he fires or after 4 s; the next hit puts the pistol away, shell shock, invulnerable and ignored.
 // The partner revives him by holding Use within 128 units for 1.5 s (both frozen, the bleed-out timer paused) -> full health.
-// Bleed-out 120 / 120 / 90 / 60 s by difficulty; bleed-out or both down -> mission failed. The dvars coop_downtime<n> /
+// Bleed-out 120 / 120 / 90 / 60 s by difficulty; bleed-out or both down -> mission failed. With the lobby's "If not revived: back
+// in action" (cooprespawn) a bleed-out (45 s at most then) brings him back beside his partner instead; both down still fails. The dvars coop_downtime<n> /
 // coop_revive<n> feed each PC's on-screen text (native overlay).
 downed_watch()
 {
@@ -602,11 +603,15 @@ downed()
 	self setstance( "crouch" );
 	self thread down_part1();
 
-	left = bleedout_time() * 20; // server frames
+	seconds = bleedout_time();
+	respawn = cooprespawn();
+	if ( respawn && seconds > 45 )
+		seconds = 45;
+	left = seconds * 20; // server frames
 	held = 0;
 	revived = false;
 	quote = "A downed player was not revived in time.";
-	while ( left > 0 )
+	while ( left > 0 || respawn )
 	{
 		if ( isdefined( partner.coop_isdown ) || partner.health <= 0 )
 		{
@@ -626,6 +631,17 @@ downed()
 			if ( held )
 				self revive_freeze( partner, false );
 			held = 0;
+			if ( left <= 0 )
+			{
+				// (he stays down while there is no place beside his partner: a ride, a scene, a jump)
+				if ( self back_beside( partner ) )
+				{
+					revived = true;
+					break;
+				}
+				wait 0.05;
+				continue;
+			}
 			left--; // the bleed-out timer pauses while the partner revives (coop_pause_bleedout_timer)
 		}
 		setdvar( "coop_downtime" + i, int( ( left + 19 ) / 20 ) );
@@ -658,6 +674,30 @@ downed()
 	}
 	self notify( "coop_revived" );
 	self get_up();
+}
+
+// The lobby's "If not revived: back in action": the downed player is put beside his partner (a free spot round him with a clear
+// line, coopspotnear: the native hull test), looking where he looks; false while he cannot be (tried again every server frame).
+// A player linked to something himself (a ride, a scene's rig) gets up where he is.
+back_beside( partner )
+{
+	if ( self cooplinked() )
+	{
+		println( "coop: player " + ( self.coop_index + 1 ) + " back in action where he is (linked)" );
+		coopmarkline( self.coop_index, "back" );
+		return true;
+	}
+	if ( partner cooplinked() || isdefined( partner.coop_scene_hide ) || !( partner isonground() ) )
+		return false;
+	yaw = partner getplayerangles()[ 1 ];
+	spot = coopspotnear( partner.origin, yaw, 1 );
+	if ( !isdefined( spot ) )
+		return false;
+	self setorigin( spot );
+	self setplayerangles( ( 0, yaw, 0 ) );
+	println( "coop: player " + ( self.coop_index + 1 ) + " back in action beside the other player" );
+	coopmarkline( self.coop_index, "back" );
+	return true;
 }
 
 // player_coop_freeze_players (self = the downed player)

@@ -1,0 +1,39 @@
+# The lobbies' "If not revived" row, one copy: the host's lobby in password mode (its nine rows), the row pressed (back in
+# action), the split screen lobby's row, the options page with the Partner marker row. Checks: the rows and the mission panel in
+# the frames (nothing over anything), coop_respawn 1 then 0.
+set coop_qa_skipmenu 1
+set coop_respawn 0
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 800
+coop_lobby access
+# as a click on the row runs it
+coop_qa_menuitem coop_lobby coop_lobby_down
+wait 800
+screenshotJPEG
+logdvar coop_respawn
+coop_lobby down
+wait 800
+screenshotJPEG
+logdvar coop_respawn
+coop_lobby leave
+wait 1000
+coop_split open
+wait 600
+coop_qa_menuitem coop_split coop_split_down
+wait 600
+logdvar coop_respawn
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_down
+wait 300
+logdvar coop_respawn
+coop_split leave
+wait 1000
+openmenu iw3sp_mod_options
+wait 1200
+screenshotJPEG
+quit

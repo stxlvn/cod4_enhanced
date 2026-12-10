@@ -3,6 +3,7 @@
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
 #include "CoopPing.hpp"
+#include "CoopSplit.hpp"
 
 // Markers for the partner (MW2 Enhanced's "pings": its src/ping.c, src/markers.c and maps\_mw2coop_ping.gsc; the model there was
 // Apex Legends' ping and its wheel). The key is Z (+coop_ping; bound once, on a PC whose config binds Z to nothing else):
@@ -16,6 +17,8 @@
 // the game's own icons (the ones the death screen and the HUD load on every level), the distance in metres under the icon (MW2
 // Enhanced's markers.c), an arrow at the edge of the view when the marker is off it, and a line "<nick>: <what>" at the left of
 // the view (coopmarkline). Nothing drawn here touches the simulation.
+//
+// The partner's own marker (MW2 Enhanced's: the Spec Ops partner icon with the distance, maps\_mw2coop_partner.gsc): DrawPartner.
 //
 // Script functions (both PCs call them alike, from the simulation):
 //   coopmarkset( slot, kind, owner, entnum, pos [, title] )  slot 0..15; kind "enemy", "place", ...; owner 0 / 1 (the colour);
@@ -62,6 +65,15 @@ namespace Components
 			float color[3] = {};
 		};
 		std::deque<Line> lines;
+
+		// the partner's marker
+		Game::dvar_s* coop_partner_marker = nullptr;
+		Mark partner;             // the drawn place (chases his 20 Hz origin as a marker on an entity does)
+		float partnerAlpha = 0.0f;
+		bool partnerNear = false;
+		ULONGLONG partnerUnseenAt = 0;
+		ULONGLONG partnerHurtAt = 0;
+		int partnerHealth = -1;
 
 		bool held = false;
 		ULONGLONG pressAt = 0;
@@ -286,67 +298,201 @@ namespace Components
 				out[i] = m.shown[i];
 		}
 
-		void DrawMarks(float dt)
+		// where a marker of the world goes in this view: its place, or the edge of the view towards it (dir: out of the view)
+		struct Spot
+		{
+			bool onScreen = false;
+			float x = 0, y = 0;
+			float dirX = 0, dirY = 0;
+			int metres = 0;
+		};
+
+		bool Locate(const float* world, Spot& s)
 		{
 			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
 			if (!placement || placement->scaleVirtualToReal[0] <= 0.0f || placement->scaleVirtualToReal[1] <= 0.0f)
-				return;
+				return false;
 			const float vw = placement->realViewportSize[0] / placement->scaleVirtualToReal[0];
 			const float vh = placement->realViewportSize[1] / placement->scaleVirtualToReal[1];
 			const auto& rd = Game::cgs->refdef;
+			const float d[3] = { world[0] - rd.vieworg[0], world[1] - rd.vieworg[1], world[2] - rd.vieworg[2] };
+			s.metres = static_cast<int>(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * UNITS_TO_METRES + 0.5f);
+			float dirX = 0, dirY = 0;
+			const bool front = Project(world, s.x, s.y, dirX, dirY);
+			const float margin = 24.0f;
+			s.onScreen = front && s.x >= margin && s.x <= vw - margin && s.y >= margin && s.y <= vh - margin;
+			if (s.onScreen)
+				return true;
+			// at the edge, towards it: on an ellipse inside the view (the IW games' offscreen pointers)
+			float len = std::sqrt(dirX * dirX + dirY * dirY);
+			if (len < 0.0001f)
+			{
+				dirX = 0.0f;
+				dirY = -1.0f;
+				len = 1.0f;
+			}
+			s.dirX = dirX / len;
+			s.dirY = dirY / len;
+			// (further from the bottom edge: the compass)
+			const float rx = vw * 0.5f - margin - 8.0f, ry = vh * 0.5f - margin - (dirY < 0.0f ? 56.0f : 8.0f);
+			const float t = 1.0f / std::sqrt((s.dirX * s.dirX) / (rx * rx) + (s.dirY * s.dirY) / (ry * ry));
+			s.x = vw * 0.5f + s.dirX * t;
+			s.y = vh * 0.5f - s.dirY * t;
+			return true;
+		}
+
+		// a picture turned round its middle: (x, y) its middle and its size in virtual units, the angle in degrees clockwise
+		void DrawTurned(const char* material, float x, float y, float size, float angle, const float* color)
+		{
+			Game::Material* m = FindMaterial(material);
+			if (!m)
+				return;
+			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			const float px = x * placement->scaleVirtualToReal[0] + placement->realViewableMin[0];
+			const float py = y * placement->scaleVirtualToReal[1] + placement->realViewableMin[1];
+			const float w = size * placement->scaleVirtualToReal[0], h = size * placement->scaleVirtualToReal[1];
+			DrawRotated(px - w / 2.0f, py - h / 2.0f, w, h, angle, color, m);
+		}
+
+		// the pointer beyond an icon at the edge of the view, pointing out
+		void DrawEdgePointer(const Spot& s, float iconSize, const float* color)
+		{
+			DrawTurned("hud_offscreenobjectivepointer", s.x + s.dirX * (iconSize * 0.5f + 9.0f), s.y - s.dirY * (iconSize * 0.5f + 9.0f), 12.0f,
+				std::atan2(s.dirX, s.dirY) * 57.2957795f, color); // 0 = up, clockwise
+		}
+
+		void DrawDistance(const Spot& s, float iconSize, float alpha)
+		{
+			char dist[32];
+			snprintf(dist, sizeof(dist), CoopNet::GameRussian() ? "%d \xEC" : "%d m", s.metres); // ("м" in Windows-1251)
+			const float tc[4] = { 1.0f, 1.0f, 1.0f, alpha };
+			DrawText(dist, s.x, s.y + iconSize / 2.0f + 11.0f, 0.25f, tc, true);
+		}
+
+		void DrawMarks(float dt)
+		{
 			for (Mark& m : marks)
 			{
 				if (!m.used)
 					continue;
 				float world[3];
 				MarkPlace(m, world, dt);
+				Spot s;
+				if (!Locate(world, s))
+					return;
 				float c3[3];
 				ColorOf(m.kind, m.owner, c3);
 				const float color[4] = { c3[0], c3[1], c3[2], 0.95f };
 				const float size = IconSize(m.kind);
-				float sx = 0, sy = 0, dirX = 0, dirY = 0;
-				const bool front = Project(world, sx, sy, dirX, dirY);
-				const float margin = 24.0f;
-				const bool onScreen = front && sx >= margin && sx <= vw - margin && sy >= margin && sy <= vh - margin;
-				const float d[3] = { world[0] - rd.vieworg[0], world[1] - rd.vieworg[1], world[2] - rd.vieworg[2] };
-				const int metres = static_cast<int>(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * UNITS_TO_METRES + 0.5f);
-				char dist[32];
-				snprintf(dist, sizeof(dist), "%d m", metres);
-				if (onScreen)
+				DrawPic(MaterialOf(m.kind), s.x - size / 2.0f, s.y - size / 2.0f, size, size, color);
+				if (!s.onScreen)
+					DrawEdgePointer(s, size, color);
+				DrawDistance(s, size, 0.85f);
+			}
+		}
+
+		int DvarInt(const char* name)
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar(name);
+			if (!d)
+				return 0;
+			switch (d->type)
+			{
+			case Game::dvar_type::string: return d->current.string ? std::atoi(d->current.string) : 0;
+			case Game::dvar_type::boolean: return d->current.enabled ? 1 : 0;
+			default: return d->current.integer;
+			}
+		}
+
+		// The partner's marker, as MW2's Spec Ops and MW2 Enhanced show him (maps\_coop.gsc friendlyIcon: the green diamond pinned to
+		// the edge of the view while he is off it, orange for half a second when he is hit; maps\_mw2coop_partner.gsc: the distance
+		// on it, gone while he is nearer than 5 m; src/markers.c). Here also while he is in the view with his head out of sight, behind
+		// a wall (his nickname is over his head only in sight: CoopNet DrawNameTags). While he is down: the health icon on him and at
+		// the edge at any distance, yellow, then orange and red as his bleed-out time runs out, white while he is being revived.
+		// Not where a scene hides his body (coop_tag<n>), while this PC watches his camera, or with the HUD gone (the compass dvar
+		// is 0 in a scene). Not in the split screen: both views are on this screen.
+		void DrawPartner(float dt)
+		{
+			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
+			const int other = 1 - me;
+			const bool allowed = coop_partner_marker && coop_partner_marker->current.enabled && !CoopSplit::TwoViews() && !CatcherBusy() &&
+				!CoopNet::Watching(me) && DvarInt(other ? "coop_tag1" : "coop_tag0");
+			if (!allowed)
+			{
+				partnerAlpha = 0.0f;
+				partner.haveShown = false;
+				return;
+			}
+			const ULONGLONG now = GetTickCount64();
+			const auto* ent = reinterpret_cast<const Game::gentity_s*>(Coop::Entity(other));
+			const bool down = Coop::Downed(other);
+			const float* origin = reinterpret_cast<const float*>(Coop::GameClient(other) + 0x1C); // ps.origin
+			partner.ent = other;
+			partner.pos[0] = partner.pos[1] = 0.0f;
+			partner.pos[2] = down ? 24.0f : 48.0f;
+			float world[3];
+			MarkPlace(partner, world, dt);
+			Spot s;
+			if (!Locate(world, s))
+				return;
+
+			const float* eye = Game::cgs->refdef.vieworg;
+			const float d[3] = { origin[0] - eye[0], origin[1] - eye[1], origin[2] + 56.0f - eye[2] };
+			const float dist = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * UNITS_TO_METRES;
+			partnerNear = dist < 5.0f || (partnerNear && dist < 5.3f);
+			if (DvarInt(other ? "coop_tagvis1" : "coop_tagvis0"))
+				partnerUnseenAt = 0;
+			else if (!partnerUnseenAt)
+				partnerUnseenAt = now;
+			const bool unseen = partnerUnseenAt && now - partnerUnseenAt > 700;
+			if (partnerHealth >= 0 && ent->health < partnerHealth)
+				partnerHurtAt = now;
+			partnerHealth = ent->health;
+
+			const bool show = down || (ent->health > 0 && !partnerNear && DvarInt("compass") && (!s.onScreen || unseen));
+			const float step = dt / 0.25f;
+			partnerAlpha = show ? std::min(1.0f, partnerAlpha + step) : std::max(0.0f, partnerAlpha - step);
+			{
+				// (the log: what is shown, as it changes)
+				static int lastState = -1;
+				const int state = !show ? 0 : (down ? 4 : 0) + (s.onScreen ? 2 : 1);
+				if (state != lastState)
 				{
-					DrawPic(MaterialOf(m.kind), sx - size / 2.0f, sy - size / 2.0f, size, size, color);
-					const float tc[4] = { 1.0f, 1.0f, 1.0f, 0.85f };
-					DrawText(dist, sx, sy + size / 2.0f + 11.0f, 0.25f, tc, true);
-				}
-				else
-				{
-					// at the edge, towards it: on an ellipse inside the view (the IW games' offscreen pointers)
-					float len = std::sqrt(dirX * dirX + dirY * dirY);
-					if (len < 0.0001f)
-					{
-						dirX = 0.0f;
-						dirY = -1.0f;
-						len = 1.0f;
-					}
-					dirX /= len;
-					dirY /= len;
-					const float rx = vw * 0.5f - margin - 8.0f, ry = vh * 0.5f - margin - 8.0f;
-					const float t = 1.0f / std::sqrt((dirX * dirX) / (rx * rx) + (dirY * dirY) / (ry * ry));
-					const float ex = vw * 0.5f + dirX * t, ey = vh * 0.5f - dirY * t;
-					DrawPic(MaterialOf(m.kind), ex - size / 2.0f, ey - size / 2.0f, size, size, color);
-					// the arrow beyond the icon, pointing out (physical pixels: the rotated draw)
-					const float ax = ex + dirX * (size * 0.5f + 9.0f), ay = ey - dirY * (size * 0.5f + 9.0f);
-					const float px = ax * placement->scaleVirtualToReal[0] + placement->realViewableMin[0];
-					const float py = ay * placement->scaleVirtualToReal[1] + placement->realViewableMin[1];
-					const float aw = 12.0f * placement->scaleVirtualToReal[0], ah = 12.0f * placement->scaleVirtualToReal[1];
-					const float angle = std::atan2(dirX, dirY) * 57.2957795f; // 0 = up, clockwise
-					Game::Material* arrow = FindMaterial("hud_offscreenobjectivepointer");
-					if (arrow)
-						DrawRotated(px - aw / 2.0f, py - ah / 2.0f, aw, ah, angle, color, arrow);
-					const float tc[4] = { 1.0f, 1.0f, 1.0f, 0.85f };
-					DrawText(dist, ex, ey + size / 2.0f + 11.0f, 0.25f, tc, true);
+					lastState = state;
+					const char* const names[] = { "off", "at the edge", "on him, out of sight", "", "", "down, at the edge", "down, on him" };
+					Coop::Log("partner marker: %s, %d m", names[state], s.metres);
 				}
 			}
+			if (partnerAlpha <= 0.0f)
+				return;
+			if (down)
+			{
+				const int left = DvarInt(other ? "coop_downtime1" : "coop_downtime0");
+				const bool revived = DvarInt(other ? "coop_revive1" : "coop_revive0") > 0;
+				const float pulse = revived ? 1.0f : 0.75f + 0.25f * std::sin(static_cast<float>(now % 6283) * 0.006f);
+				float color[4] = { 1.0f, 1.0f, 1.0f, partnerAlpha * pulse };
+				if (!revived)
+				{
+					color[1] = left > 20 ? 1.0f : left > 10 ? 0.65f : 0.2f; // (MW2's level.coop_icon_yellow, _orange, _red)
+					color[2] = 0.2f;
+				}
+				const float size = 22.0f;
+				DrawPic("hint_health", s.x - size / 2.0f, s.y - size / 2.0f, size, size, color);
+				if (!s.onScreen)
+					DrawEdgePointer(s, size, color);
+				DrawDistance(s, size, 0.85f * partnerAlpha);
+				return;
+			}
+			const bool hurt = partnerHurtAt && now - partnerHurtAt < 500;
+			const float a = partnerAlpha * (s.onScreen ? 0.6f : 0.9f);
+			const float back[4] = { 0.0f, 0.0f, 0.0f, a * 0.6f };
+			const float color[4] = { hurt ? 1.0f : 0.635f, hurt ? 0.65f : 0.929f, hurt ? 0.2f : 0.604f, a };
+			const float size = 8.0f;
+			DrawTurned("white", s.x, s.y, size + 2.5f, 45.0f, back);
+			DrawTurned("white", s.x, s.y, size, 45.0f, color);
+			if (!s.onScreen)
+				DrawEdgePointer(s, size + 3.0f, color);
+			DrawDistance(s, size + 3.0f, a);
 		}
 
 		void DrawLines()
@@ -480,6 +626,11 @@ namespace Components
 			m = Mark();
 		lines.clear();
 		held = wheelOpen = false;
+		partner = Mark();
+		partnerAlpha = 0.0f;
+		partnerNear = false;
+		partnerUnseenAt = partnerHurtAt = 0;
+		partnerHealth = -1;
 	}
 
 	void CoopPing::Draw()
@@ -505,6 +656,7 @@ namespace Components
 		}
 		if (*reinterpret_cast<int*>(0xE19904)) // the mission failed screen is up
 			return;
+		DrawPartner(dt);
 		DrawMarks(dt);
 		DrawLines();
 		if (wheelOpen && !CatcherBusy())
@@ -532,6 +684,8 @@ namespace Components
 		Events::OnDvarInit([]
 		{
 			Dvars::Register::Dvar_RegisterBool("coop_ping_bound", "Co-op: the marker key (Z) was bound once", false, Game::saved);
+			coop_partner_marker = Dvars::Register::Dvar_RegisterBool("coop_partner_marker",
+				"Co-op: the marker that shows where your partner is, with the distance", true, Game::saved);
 		});
 		Scheduler::Loop([]
 		{

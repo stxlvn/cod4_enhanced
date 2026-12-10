@@ -1,0 +1,57 @@
+# The partner's marker (CoopPing.cpp DrawPartner), one process: player 2 stands 10 m from player 1. Checks (the log's "partner
+# marker:" lines and the frames): off while he is in sight, at the edge with the distance while player 1 looks away, off nearer
+# than 5 m, on him while a wall hides him (player 2 put behind the killhouse's walls), and while he is down the health icon at the
+# edge and on him at any distance.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_qa_keephealth 1
+devmap killhouse
+waitlevel 4500
+wait 4500
+setviewpos 3151 -1456 62 90
+wait 600
+set coop_qa_cmd "tpnear 1 0 400 90"
+wait 800
+set coop_qa_cmd "look 0 0 90"
+wait 1500
+screenshotJPEG
+# behind the player, to his left, over the top of the view
+set coop_qa_cmd "look 0 0 -90"
+wait 1200
+screenshotJPEG
+set coop_qa_cmd "look 0 0 0"
+wait 1200
+screenshotJPEG
+set coop_qa_cmd "look 0 80 90"
+wait 1200
+screenshotJPEG
+# near: no marker
+set coop_qa_cmd "tpnear 1 0 120 90"
+wait 600
+set coop_qa_cmd "look 0 0 -90"
+wait 1200
+screenshotJPEG
+# far behind walls, in the view
+set coop_qa_cmd "tpnear 1 0 1500 0"
+wait 600
+set coop_qa_cmd "look 0 0 0"
+wait 2000
+screenshotJPEG
+# down: the icon on him, then at the edge
+set coop_qa_cmd "tpnear 1 0 400 90"
+wait 800
+coop_hurt 1 100000
+wait 600
+set coop_qa_cmd "look 0 0 90"
+wait 1200
+screenshotJPEG
+set coop_qa_cmd "look 0 0 -60"
+wait 1200
+screenshotJPEG
+set coop_partner_marker 0
+wait 600
+screenshotJPEG
+set coop_partner_marker 1
+wait 600
+quit

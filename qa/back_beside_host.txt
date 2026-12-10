@@ -1,0 +1,25 @@
+# The lobby's "If not revived: back in action" (coop_respawn, maps\_coop.gsc back_beside), pair, host side (partner:
+# back_beside_partner.txt). The host has it on (the partner's own is off: the host's value comes in coopLaunch). At 6 s the
+# partner's player goes down about 10 m from the host's, nobody revives him: after 45 s he is put beside the host's player with
+# full health ("back in action beside the other player" in both consoles, the line "<nick>: back in action"), the mission goes
+# on. Then both go down: the mission still fails. hash bad 0.
+set sv_allowCheats 1
+set coop_respawn 1
+coop_host killhouse
+waitlevel 4000
+setviewpos 3151 -1456 62 90
+waitlevel 8000
+screenshotJPEG
+coop_status
+waitlevel 50000
+coop_status
+waitlevel 53500
+coop_status
+screenshotJPEG
+waitlevel 60000
+coophurt 100000
+waitlevel 62000
+coop_status
+wait 4000
+screenshotJPEG
+quit

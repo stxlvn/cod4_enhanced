@@ -38,14 +38,15 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x25; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x26; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
 		                               // press counts (SendInput, InjectPresses); 0x24: a link test before the level (coopAccept's
 		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend);
 		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire), 12th..14th:
-		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions)
+		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions);
+		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1616,6 +1617,9 @@ namespace Components
 		// Friendly fire between the players: the host's coop_friendlyfire (the lobby's row), taken when the session launches and
 		// kept for it (a change in the console later would make the two PCs simulate different damage)
 		bool sessionFriendlyFire = true;
+		// The lobby's "If not revived" row, the host's coop_respawn, taken the same way: false = the mission fails (MW2's Spec Ops),
+		// true = the downed player comes back beside his partner (maps\_coop.gsc downed)
+		bool sessionRespawn = false;
 
 		// Session options (MW2 Enhanced's [gameplay]): fall damage, jump height, gravity. The host's coop_fall_damage,
 		// coop_jump_height and coop_gravity, taken when the session launches and sent in coopLaunch (12th..14th fields), are written
@@ -2004,6 +2008,7 @@ namespace Components
 			RestoreOwnEngineValues();
 			sessionOptions = GameOptions();
 			sessionFriendlyFire = true;
+			sessionRespawn = false;
 			Coop::SetFriendlyFire(true);
 			hostLanguage = -1;
 			havePeer = false;
@@ -2044,15 +2049,18 @@ namespace Components
 			{
 				const auto* ff = Dvars::Functions::Dvar_FindVar("coop_friendlyfire");
 				sessionFriendlyFire = !ff || ff->current.enabled;
+				const auto* back = Dvars::Functions::Dvar_FindVar("coop_respawn");
+				sessionRespawn = back && back->current.enabled;
 				sessionOptions.fallDamage = !coop_fall_damage || coop_fall_damage->current.enabled ? 1 : 0;
 				sessionOptions.jumpHeight = OptionValue(coop_jump_height ? coop_jump_height->current.value : 39.0f);
 				sessionOptions.gravity = OptionValue(coop_gravity ? coop_gravity->current.value : 800.0f);
 			}
 			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire;
-			// the session options: fall damage 1 / 0, jump height, gravity)
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f", mapName.c_str(), serverId, seed, HostSkill(),
+			// the session options: fall damage 1 / 0, jump height, gravity; a bleed-out: 1 = back beside the partner)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f %d", mapName.c_str(), serverId, seed, HostSkill(),
 				OwnLanguage(), loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(),
-				bwDown, linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0, sessionOptions.fallDamage, sessionOptions.jumpHeight, sessionOptions.gravity);
+				bwDown, linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0, sessionOptions.fallDamage, sessionOptions.jumpHeight, sessionOptions.gravity,
+				sessionRespawn ? 1 : 0);
 		}
 
 		void Launch()
@@ -2068,6 +2076,7 @@ namespace Components
 				role == CoopNet::ROLE_HOST ? "host" : "partner");
 			Coop::SetFriendlyFire(sessionFriendlyFire);
 			Coop::Log("net: friendly fire between the players %s (the host's choice)", sessionFriendlyFire ? "on" : "off");
+			Coop::Log("net: a player not revived in time: %s (the host's choice)", sessionRespawn ? "comes back beside the other" : "the mission fails");
 			Coop::Log("net: session options (the host's): fall damage %s, jump height %.1f, gravity %.1f", sessionOptions.fallDamage ? "on" : "off",
 				sessionOptions.jumpHeight, sessionOptions.gravity);
 			if (!loadSave.empty())
@@ -2220,8 +2229,10 @@ namespace Components
 				int up = 0;
 				int limits = 0;
 				int ff = 1;
+				int back = 0;
 				GameOptions opts;
-				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff >> opts.fallDamage >> opts.jumpHeight >> opts.gravity;
+				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff >> opts.fallDamage >> opts.jumpHeight >> opts.gravity >>
+					back;
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -2233,6 +2244,8 @@ namespace Components
 					Coop::Log("net: the host's friendly fire is now %s", ff != 0 ? "on" : "off");
 				sessionFriendlyFire = ff != 0;
 				Coop::SetFriendlyFire(sessionFriendlyFire);
+				if (!launched)
+					sessionRespawn = back != 0;
 				// (the engine's limits: jump height 0..1000, gravity at least 1)
 				if (!launched)
 				{
@@ -3218,6 +3231,19 @@ namespace Components
 		spectating[player] = (target >= 0 && target < 2 && target != player) ? target : -1;
 		if (spectating[player] < 0 && player == LocalClient())
 			SpectateCgame(false);
+	}
+
+	bool CoopNet::Respawn()
+	{
+		if (Active())
+			return sessionRespawn;
+		const auto* back = Dvars::Functions::Dvar_FindVar("coop_respawn"); // the split screen, a test in one process
+		return back && back->current.enabled;
+	}
+
+	bool CoopNet::Watching(int player)
+	{
+		return player >= 0 && player < 2 && spectating[player] >= 0;
 	}
 
 	int CoopNet::LocalClient()
