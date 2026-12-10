@@ -135,7 +135,7 @@
 		// co-op (cod4coop, tools/menus/gen_main_text.py): MW2 Enhanced's "Two-player online" and "Join a game"
 		CHOICE_BUTTON_VIS( 6, "@COOP_MENU_ONLINE", uiScript coop_lobby_hostmenu; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
 		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_join_line ), uiScript coop_lobby_find; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
-		CHOICE_BUTTON_VIS( 8, "@COOP_MENU_SPLIT", uiScript coop_split_open; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
+		CHOICE_BUTTON_VIS( 8, "@COOP_MENU_SPLIT", uiScript coop_lobby_splitmenu; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
 		CHOICE_SEPARATOR_VIS( CHOICE_SEP_2, when( !localvarBool( ui_hideBack ) ); )
 		CHOICE_BUTTON_VIS( 9, "@IW3SP_MOD_LOC_MENU_STATS", uiScript get_career_info; open stats; LOCAL_ARCADE_RESET, when( !localvarBool( ui_hideBack ) ); )
  		CHOICE_SEPARATOR_VIS( CHOICE_SEP_1, when( !localvarBool( ui_hideBack ) ); )		

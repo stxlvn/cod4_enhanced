@@ -6,7 +6,7 @@ Run from the mod folder (local/cod4/mod). CoopMenus.cpp loads cod4coop/ui_raw/ui
 menu parser; a menu of ours that has the name of a loaded one replaces it. coop_main_text.menu is IW3SP-MOD's main_text menuDef
 (iw3sp_mod_ff_src/raw/ui/main.menu, with its header of defines) with MW2 Enhanced's two co-op buttons as a group of their own
 after the campaign group (MW2 has them on its Campaign page under Mission Select): "Two-player online" (the host's popup),
-"Join a game" (its text shows the search; the list popup opens after it) and "Split screen" (its lobby: two players on this PC).
+"Join a game" (its text shows the search; the list popup opens after it) and "Split screen" (the same popup, then its lobby).
 They are items 6 to 8: the buttons after them move down three places, a third separator closes their group, and the list
 starts higher (CHOICE_Y_START) by the height they add.
 Re-run after an IW3SP-MOD update of main.menu.
@@ -30,7 +30,7 @@ COOP_BUTTONS = [
     'when( !localvarBool( ui_hideBack ) ); )\r\n',
     '\t\tCHOICE_BUTTON_VIS( 7, dvarString( ui_coop_join_line ), uiScript coop_lobby_find; LOCAL_ARCADE_RESET, '
     'when( !localvarBool( ui_hideBack ) ); )\r\n',
-    '\t\tCHOICE_BUTTON_VIS( 8, "@COOP_MENU_SPLIT", uiScript coop_split_open; LOCAL_ARCADE_RESET, '
+    '\t\tCHOICE_BUTTON_VIS( 8, "@COOP_MENU_SPLIT", uiScript coop_lobby_splitmenu; LOCAL_ARCADE_RESET, '
     'when( !localvarBool( ui_hideBack ) ); )\r\n',
     '\t\tCHOICE_SEPARATOR_VIS( CHOICE_SEP_2, when( !localvarBool( ui_hideBack ) ); )\r\n',
 ]

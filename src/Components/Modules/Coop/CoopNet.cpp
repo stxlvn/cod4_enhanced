@@ -2019,6 +2019,7 @@ namespace Components
 					Coop::Log("net: WARNING: the checkpoint %s is from other co-op script files (%s, here %s): the game may refuse it",
 						loadTag.c_str(), own.scripts.empty() ? "unknown" : own.scripts.c_str(), CoopScripts::FilesHash().c_str());
 				Coop::Log("net: continuing from the checkpoint %s (save\\coop\\%s)", loadTag.c_str(), loadSave.c_str());
+				Coop::SetSaveFolder(true); // (before the load puts the co-op save's name into sv_lastSaveGame: single player's is kept)
 				Command::Execute(Utils::String::VA("loadgame coop/%s", loadSave.c_str()), false);
 				return;
 			}

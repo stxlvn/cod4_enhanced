@@ -45,12 +45,13 @@
 		}
 
 {
-	// "Two-player online": where the session starts (the host's own progress, the first mission, or a mission picked by act)
+	// "Two-player online" and "Split screen": where the session starts (a save, the host's own progress, the first mission, or a
+	// mission picked by act), then the lobby
 	menuDef
 	{
 		CENTER_POPUP_SETUP( coop_host, 7, ;, 1 )
 
-		CHOICE_POPMENU_TITLE( "@COOP_MENU_ONLINE" )
+		CHOICE_POPMENU_TITLE( dvarString( ui_coop_host_title ) )
 		// (the newest playthrough's last co-op checkpoint, save\coop\<playthrough>\progress.txt: both PCs load their own copy when
 		// the tags match; the lobby moves to the newest one the partner who joins has played)
 		CHOICE_BUTTON_VIS( 2, dvarString( ui_coop_resume_line ), uiScript coop_lobby_resume;, when( dvarInt( ui_coop_canresume ) == 1 ) )

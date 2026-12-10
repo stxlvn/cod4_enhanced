@@ -273,6 +273,8 @@ namespace Components
 		// (save\coop\<key>\progress.txt, re-read every second, the newest first), the one the host's lobby is on and whether it
 		// continues from its checkpoint, and on the partner's PC the playthrough and checkpoint the host's lobby continues from
 		std::vector<Coop::Progress> saves;
+		std::vector<Coop::Progress> splitSaves; // the split screen's own (MW2 Enhanced: a split screen goes on from a split screen's save)
+		bool splitMenu = false;     // the host's popup (and its saves and act pages) was opened by the main menu's Split screen
 		Coop::Progress progress;     // host: the lobby's playthrough's checkpoint
 		bool haveProgress = false;
 		ULONGLONG lastProgressRead = 0;
@@ -589,6 +591,18 @@ namespace Components
 			return out.empty() ? p.peer : out;
 		}
 
+		// when a playthrough's last checkpoint was taken, as Windows writes dates and times here
+		std::string SaveDate(const Coop::Progress& p)
+		{
+			SYSTEMTIME utc{}, t{};
+			char date[40] = {}, time[40] = {};
+			if (!FileTimeToSystemTime(&p.time, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &t))
+				return "";
+			GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &t, nullptr, date, sizeof(date));
+			GetTimeFormatA(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &t, nullptr, time, sizeof(time));
+			return std::string(date) + " " + time;
+		}
+
 		void UpdateUi()
 		{
 			// what this PC's lobby is doing (QA waits for it: waitdvar ui_coop_state host / lobby)
@@ -608,21 +622,24 @@ namespace Components
 			const int cont = ContinueIndex();
 			SetDvar("ui_coop_cancontinue", cont >= 0 ? "1" : "0");
 			SetDvar("ui_coop_continue_line", cont >= 0 ? Format("T_CONTINUE", Translate(MissionKey(cont).c_str())) : "");
+			SetDvar("ui_coop_host_title", T(splitMenu ? "COOP_MENU_SPLIT" : "COOP_MENU_ONLINE"));
 			// the newest playthrough (From the checkpoint) and the list of the newest four (Pick a save)
-			const int resumeMap = !saves.empty() ? MissionIndex(saves[0].map) : -1;
+			const auto& rows = splitMenu ? splitSaves : saves;
+			const int resumeMap = !rows.empty() ? MissionIndex(rows[0].map) : -1;
 			SetDvar("ui_coop_canresume", resumeMap >= 0 ? "1" : "0");
 			// (a checkpoint from other script files cannot be loaded: the row offers its mission from the start)
-			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format(saves[0].current ? "T_RESUME" : "T_RESUME_OLD",
+			SetDvar("ui_coop_resume_line", resumeMap >= 0 ? Format(rows[0].current ? "T_RESUME" : "T_RESUME_OLD",
 				Translate(MissionKey(resumeMap).c_str())) : "");
 			for (int i = 0; i < SAVE_ROWS; i++)
 			{
 				std::string line;
-				const int m = i < static_cast<int>(saves.size()) ? MissionIndex(saves[i].map) : -1;
+				const int m = i < static_cast<int>(rows.size()) ? MissionIndex(rows[i].map) : -1;
 				if (m >= 0)
 				{
-					const std::string names = MemberNames(saves[i]);
+					// (in split screen both always play here: when it was played tells the saves apart)
+					const std::string names = splitMenu ? SaveDate(rows[i]) : MemberNames(rows[i]);
 					line = Translate(MissionKey(m).c_str()) + " - " + (names.empty() ? T("T_SAVE_NOBODY") : names) +
-						(saves[i].current ? "" : T("T_SAVE_OLD"));
+						(rows[i].current ? "" : T("T_SAVE_OLD"));
 				}
 				SetDvar(Utils::String::VA("ui_coop_save%d", i), line);
 			}
@@ -776,6 +793,7 @@ namespace Components
 				return;
 			lastProgressRead = now;
 			saves = Coop::ListProgress(MAX_SAVES);
+			splitSaves = Coop::ListProgress(SAVE_ROWS, true);
 			FindLobbySave();
 			if (!haveProgress)
 				resume = false;
@@ -1298,6 +1316,7 @@ namespace Components
 				return false;
 			}
 			mode = Mode::Host;
+			splitMenu = false;
 			nonce = static_cast<std::uint32_t>(timeGetTime()) * 2654435761u | 1;
 			const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
 			skill = gs ? (gs->current.integer & 3) : 1;
@@ -1455,7 +1474,11 @@ namespace Components
 		// Player 2 reads a gamepad only (CoopSplit's ReadPad2), so the keyboard and mouse are always player 1's: a keyboard
 		// press after a gamepad took player 1 moves that gamepad to player 2.
 		// Difficulty: one for both (MW2 has one per player; CoD4's g_gameskill is the level's).
-		// Start: CoopSplit::Begin (coop_split 1, two players, player 1's and player 2's pads), the difficulty, devmap <map>.
+		// MW2 Enhanced's way in: the main menu's row opens the host's popup (From the checkpoint, Pick a save, Continue, New
+		// campaign, Mission select), then this lobby. Each playthrough of the split screen has its own saves (save\coop\<key>, as
+		// the online lobby's); From the checkpoint and Pick a save offer the split screen's only, and the online lobby its own.
+		// Start: CoopSplit::Begin (coop_split 1, two players, player 1's and player 2's pads), the difficulty, then devmap <map>,
+		// or loadgame of the playthrough's last checkpoint.
 		// Back at the main menu after the levels: CoopSplit::End gives the dvars back.
 		namespace Split
 		{
@@ -1478,6 +1501,9 @@ namespace Components
 			ULONGLONG menuSince = 0;   // the main menu without a level since (CoopSplit::End)
 			ULONGLONG startedAt = 0;
 			bool sawLevel = false;     // a level ran since Start
+			bool onPlaythrough = false; // the lobby was opened on a save: Start goes on saving into its playthrough (else a new one)
+			bool fromSave = false;     // Start loads its checkpoint (until another mission or difficulty is picked)
+			Coop::Progress played;     // that save
 
 			constexpr DWORD PAD_BACK = XINPUT_GAMEPAD_BACK;
 
@@ -1713,7 +1739,8 @@ namespace Components
 				SetDvar("ui_coop_split_ff_line", T(!coop_friendlyfire || coop_friendlyfire->current.enabled ? "T_FF_ON" : "T_FF_OFF"));
 				SetDvar("ui_coop_split_map", MISSIONS[map]);
 				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
-				SetDvar("ui_coop_split_mission_desc", Translate(MissionKey(map, "_DESC").c_str()));
+				SetDvar("ui_coop_split_mission_desc", fromSave ? T(played.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
+					Translate(MissionKey(map, "_DESC").c_str()));
 				for (int p = 0; p < 2; p++)
 				{
 					const int d = device[p];
@@ -1726,10 +1753,17 @@ namespace Components
 				SetDvar("ui_coop_split_status", eventKey.empty() ? "" : eventArg ? FormatInt(eventKey.c_str(), eventArg) : T(eventKey.c_str()));
 			}
 
-			void Open()
+			// on a mission (-1: the campaign's next one) of a new playthrough, or on a save
+			void Open(int index, const Coop::Progress* save = nullptr)
 			{
 				if (mode == Mode::Find)
 					Stop();
+				onPlaythrough = fromSave = save != nullptr;
+				played = save ? *save : Coop::Progress{};
+				CloseMenu("coop_host");
+				CloseMenu("coop_saves");
+				for (const char* m : LEVEL_MENUS)
+					CloseMenu(m);
 				CoopSplit::End(); // (a split screen left over from levels that did not end at the main menu)
 				open = true;
 				starting = false;
@@ -1739,14 +1773,15 @@ namespace Components
 				CoopInput::ClearPresses();
 				eventKey.clear();
 				const int cont = ContinueIndex();
-				map = cont >= 0 ? cont : 0;
+				map = index >= 0 ? index : cont >= 0 ? cont : 0;
 				const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
-				skill = gs ? (gs->current.integer & 3) : 1;
+				skill = save ? save->skill & 3 : gs ? (gs->current.integer & 3) : 1;
 				std::memset(kbWas, 0, sizeof(kbWas));
 				std::memset(padWas, 0, sizeof(padWas));
 				Poll(true);
 				UpdateUi();
-				Coop::Log("split lobby: open on %s, difficulty %d", MISSIONS[map], skill);
+				Coop::Log("split lobby: open on %s, difficulty %d%s", MISSIONS[map], skill, !save ? "" : Utils::String::VA(", playthrough %s, %s %s",
+					save->key.c_str(), save->current ? "from the checkpoint" : "from its start, other co-op script files than the checkpoint", save->tag.c_str()));
 				OpenMenu("coop_split");
 			}
 
@@ -1763,6 +1798,7 @@ namespace Components
 				if (index < 0)
 					return;
 				map = index;
+				fromSave = false;
 				for (const char* m : LEVEL_MENUS)
 					CloseMenu(m);
 				Coop::Log("split lobby: mission %s", MISSIONS[map]);
@@ -1778,8 +1814,15 @@ namespace Components
 				starting = true;
 				UpdateUi();
 				const bool ff = !coop_friendlyfire || coop_friendlyfire->current.enabled;
-				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on %s %d, friendly fire %s", MISSIONS[map], skill,
-					device[0], device[1] == KBM2 ? "his keyboard and mouse" : "pad", device[1], ff ? "on" : "off");
+				// the checkpoint, if it is still the playthrough's last one
+				Coop::Progress now;
+				const bool load = fromSave && played.current && Coop::ReadProgress(played.key, now) && now.tag == played.tag;
+				const std::string key = onPlaythrough ? played.key : Coop::NewPlaythroughKey();
+				Coop::Log("split lobby: start: %s at difficulty %d%s, playthrough %s%s, player 1 on %d, player 2 on %s %d, friendly fire %s",
+					MISSIONS[map], skill, load ? Utils::String::VA(", from the checkpoint %s", played.tag.c_str()) : "", key.c_str(),
+					onPlaythrough ? "" : " (new)", device[0], device[1] == KBM2 ? "his keyboard and mouse" : "pad", device[1], ff ? "on" : "off");
+				Coop::SetPlaythrough(key);
+				Coop::SetSaveFolder(true); // (before a load puts the co-op save's name into sv_lastSaveGame: single player's is kept)
 				Coop::SetFriendlyFire(ff);
 				CoopInput::SetPlayer2(device[1] == KBM2 ? p2Keyboard : nullptr, device[1] == KBM2 ? p2Mouse : nullptr);
 				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1] == KBM2 ? -1 : device[1]);
@@ -1788,7 +1831,10 @@ namespace Components
 				menuSince = 0;
 				startedAt = GetTickCount64();
 				sawLevel = false;
-				Command::Execute(Utils::String::VA("devmap %s", MISSIONS[map]), false);
+				if (load)
+					Command::Execute(Utils::String::VA("loadgame coop/%s", played.LoadPath().c_str()), false);
+				else
+					Command::Execute(Utils::String::VA("devmap %s", MISSIONS[map]), false);
 			}
 
 			void Tick(ULONGLONG now)
@@ -1823,7 +1869,7 @@ namespace Components
 			{
 				Coop::Log("split lobby: action %s %s", name.c_str(), arg.c_str());
 				if (name == "open")
-					Open();
+					Open(-1);
 				else if (name == "leave")
 					Leave();
 				else if (name == "pick")
@@ -1832,9 +1878,13 @@ namespace Components
 				{
 					const int d = arg.empty() ? 1 : std::atoi(arg.c_str());
 					map = ((map + d) % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT;
+					fromSave = false;
 				}
 				else if (name == "skill")
+				{
 					skill = arg.empty() ? (skill + 1) & 3 : std::atoi(arg.c_str()) & 3;
+					fromSave = false; // (the checkpoint keeps its own difficulty)
+				}
 				else if (name == "ff")
 				{
 					// MW2 Enhanced's split screen lobby has the Friendly fire row too; the same saved choice as the online lobby's
@@ -1859,14 +1909,35 @@ namespace Components
 		{
 			Coop::Log("lobby: action %s %s", name.c_str(), arg.c_str());
 			launching = false;
-			if (name == "hostmenu")
+			if (name == "hostmenu" || name == "splitmenu")
 			{
-				// the main menu's "Two-player online": the host's popup (Continue / New campaign / Mission select)
+				// the main menu's "Two-player online" and "Split screen" (MW2 Enhanced: the same popup): the host's popup (From the
+				// checkpoint / Pick a save / Continue / New campaign / Mission select)
+				splitMenu = name == "splitmenu";
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
 				if (mode == Mode::Find)
 					Stop();
 				status.clear();
 				UpdateUi();
 				OpenMenu("coop_host");
+			}
+			else if (splitMenu && !Split::open && (name == "continue" || name == "resume" || name == "save" || name == "new" || name == "pick"))
+			{
+				// the same rows from the split screen's popup: its lobby
+				lastProgressRead = 0;
+				RefreshProgress(GetTickCount64());
+				const size_t i = name == "save" ? static_cast<size_t>(std::atoi(arg.c_str())) : 0;
+				if (name != "resume" && name != "save")
+					Split::Open(name == "new" ? 0 : name == "continue" ? ContinueIndex() :
+						MissionIndex(arg.empty() ? DvarString(ui_coop_pick) : arg));
+				else if (i < splitSaves.size() && MissionIndex(splitSaves[i].map) >= 0)
+				{
+					const Coop::Progress save = splitSaves[i];
+					Split::Open(MissionIndex(save.map), &save);
+				}
+				else
+					Coop::Log("lobby: %s: no split screen checkpoint %d on this PC", name.c_str(), static_cast<int>(i));
 			}
 			else if (name == "host")
 			{
@@ -2144,7 +2215,7 @@ namespace Components
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "hostmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "access", "pwedit",
+		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
 		for (const char* a : actions)
 		{

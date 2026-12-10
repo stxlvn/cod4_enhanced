@@ -778,6 +778,9 @@ namespace Components
 				CoopNet::OnLevelStart();
 			}
 			players = want >= 2 ? 2 : 1;
+			// where this level's saves go: also here, as a level that comes with a savegame reads no scripts (FindScriptRawfile, where
+			// the folder is chosen too), and the main menu's Resume after a co-op session went on saving into the co-op folder
+			Coop::SetSaveFolder(players > 1);
 			actorRoom = (players > 1 && actorRoomOk) ? 1 : 0;
 			if (actorRoomOk)
 				HoldActorLimit();
@@ -1110,6 +1113,8 @@ namespace Components
 				out.tag = value;
 			else if (k == "skill")
 				out.skill = std::atoi(value.c_str());
+			else if (k == "role")
+				out.split = value == "split";
 			else if (k == "peer")
 				out.peer = value;
 			else if (k == "scripts")
@@ -1135,14 +1140,14 @@ namespace Components
 		return GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
 	}
 
-	std::vector<Coop::Progress> Coop::ListProgress(size_t max)
+	std::vector<Coop::Progress> Coop::ListProgress(size_t max, bool split)
 	{
 		std::vector<Progress> all;
 		const std::string dir = CoopSaveDir();
 		if (dir.empty())
 			return all;
 		Progress p;
-		if (ReadProgress("", p))
+		if (ReadProgress("", p) && p.split == split)
 			all.push_back(p);
 		WIN32_FIND_DATAA fd;
 		const HANDLE h = FindFirstFileA((dir + "\\*").c_str(), &fd);
@@ -1151,7 +1156,7 @@ namespace Components
 			do
 			{
 				const std::string key = fd.cFileName;
-				if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !key.empty() && ValidPlaythroughKey(key) && ReadProgress(key, p))
+				if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !key.empty() && ValidPlaythroughKey(key) && ReadProgress(key, p) && p.split == split)
 					all.push_back(p);
 			} while (FindNextFileA(h, &fd));
 			FindClose(h);
@@ -2033,7 +2038,7 @@ namespace Components
 			const auto* map = Dvars::Functions::Dvar_FindVar("mapname");
 			std::string rest = SessionSaveName(last ? last->current.string : nullptr);
 			const std::string name = map && map->current.string ? map->current.string : "";
-			if (!CoopNet::Active() || name.empty() || (rest != name && rest != "autosave/" + name))
+			if (!(CoopNet::Active() || CoopSplit::Active()) || name.empty() || (rest != name && rest != "autosave/" + name))
 				rest.clear();
 			// only a save written in this level life: a level loaded from a save brings back start_checkpoint's thread too (run cp4
 			// resume_view: it tried to record the loaded start save once more)
@@ -2057,7 +2062,8 @@ namespace Components
 			const char* tag = Game::Scr_GetString(0);
 			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
 			const std::string dir = PlaythroughDir(playthrough);
-			if (!tag || !last || !last->current.string || dir.empty() || !CoopNet::Active())
+			const bool network = CoopNet::Active();
+			if (!tag || !last || !last->current.string || dir.empty() || !(network || CoopSplit::Active()))
 			{
 				Log("checkpoint %s: not recorded (%s)", tag ? tag : "?", !last || !last->current.string ? "no sv_lastSaveGame" :
 					dir.empty() ? "no co-op save folder" : "no session");
@@ -2074,7 +2080,7 @@ namespace Components
 			Progress before;
 			ReadProgress(playthrough, before);
 			std::vector<std::string> members = before.members;
-			const std::string peerNick = CoopNet::PeerNickUtf8();
+			const std::string peerNick = network ? CoopNet::PeerNickUtf8() : "";
 			if (!peerNick.empty() && std::find(members.begin(), members.end(), peerNick) == members.end())
 			{
 				if (members.size() >= 8)
@@ -2090,8 +2096,9 @@ namespace Components
 				f << "save " << save << "\n";
 				f << "tag " << tag << "\n";
 				f << "skill " << (skill ? skill->current.integer : 1) << "\n";
-				f << "role " << (CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
-				f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
+				f << "role " << (!network ? "split" : CoopNet::Role() == CoopNet::ROLE_HOST ? "host" : "partner") << "\n";
+				if (network)
+					f << "peer " << CoopNet::NickForDraw(1 - CoopNet::LocalClient()) << "\n";
 				f << "scripts " << CoopScripts::FilesHash() << "\n";
 				for (const std::string& m : members)
 					f << "member " << m << "\n";

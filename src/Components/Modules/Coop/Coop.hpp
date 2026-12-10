@@ -50,6 +50,7 @@ namespace Components
 			// the game loads a save only with the script files it was taken with ("Save game saved with different script files"):
 			// a checkpoint from another version of the mod's scripts starts its mission from the beginning instead
 			bool current = false;
+			bool split = false; // played in split screen (role "split"): only a split screen loads it, as in MW2 Enhanced
 			std::vector<std::string> members; // the partners who played it, UTF-8 nicknames, the first first
 			FILETIME time{};                  // progress.txt's last write
 			// the save relative to save\coop, as loadgame coop/<it> takes it
@@ -58,8 +59,8 @@ namespace Components
 		// the session's playthrough (Playthrough()), or the one named
 		static bool ReadProgress(Progress& out);
 		static bool ReadProgress(const std::string& key, Progress& out);
-		// every playthrough with a checkpoint that is still there, the newest first, at most max
-		static std::vector<Progress> ListProgress(size_t max);
+		// every playthrough of two PCs, or of a split screen, with a checkpoint that is still there, the newest first, at most max
+		static std::vector<Progress> ListProgress(size_t max, bool split = false);
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).
 		static std::uint8_t* Entity(int num);
 		static std::uint8_t* GameClient(int num);
