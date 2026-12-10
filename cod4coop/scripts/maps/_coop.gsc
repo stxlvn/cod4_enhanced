@@ -402,7 +402,11 @@ downed()
 	if ( !revived )
 	{
 		self.coop_bled_out = true; // his body plays its death
-		setdvar( "ui_deadquote", quote ); // the fail screen's line (the same text on both PCs)
+		// the fail screen's line: one of the game's own death quotes (localized), the same on both PCs; not over a failure the
+		// level already named (its quote stays)
+		if ( !level.missionfailed )
+			setdvar( "ui_deadquote", coop_dead_quote() );
+		println( "coop: mission failed: " + quote );
 		maps\_utility::missionFailedWrapper();
 		return;
 	}
@@ -1957,4 +1961,93 @@ players_init()
 	setdvar( "coop_script_players", level.players.size );
 	if ( level.players.size > 1 )
 		thread main();
+}
+
+// The game's own death quotes (maps\_quotes::setDeadQuote's table; it waits for level.player's death, and a co-op player bleeds
+// out instead): one at random, the same on both PCs (lockstep random numbers), as MW2 Enhanced's co-op failure.
+coop_dead_quote()
+{
+	q = [];
+	q[ q.size ] = "@DEADQUOTE_IT_IS_FATAL_TO_ENTER";
+	q[ q.size ] = "@DEADQUOTE_IN_WAR_YOU_WIN_OR_LOSE";
+	q[ q.size ] = "@DEADQUOTE_SO_LONG_AS_THERE_ARE";
+	q[ q.size ] = "@DEADQUOTE_OLDER_MEN_DECLARE_WAR";
+	q[ q.size ] = "@DEADQUOTE_WAR_DOES_NOT_DETERMINE";
+	q[ q.size ] = "@DEADQUOTE_PATRIOTS_ALWAYS_TALK";
+	q[ q.size ] = "@DEADQUOTE_ALL_THAT_IS_NECESSARY";
+	q[ q.size ] = "@DEADQUOTE_THE_REAL_AND_LASTING";
+	q[ q.size ] = "@DEADQUOTE_WAR_IS_DELIGHTFUL_TO";
+	q[ q.size ] = "@DEADQUOTE_YOU_CANT_SAY_CIV";
+	q[ q.size ] = "@DEADQUOTE_IF_YOU_KNOW_THE_ENEMY";
+	q[ q.size ] = "@DEADQUOTE_COST_B2_BOMBER";
+	q[ q.size ] = "@DEADQUOTE_COST_AC130U";
+	q[ q.size ] = "@DEADQUOTE_COST_F22";
+	q[ q.size ] = "@DEADQUOTE_COST_F117A";
+	q[ q.size ] = "@DEADQUOTE_COST_TOMAHAWK";
+	q[ q.size ] = "@DEADQUOTE_COST_JAVELIN";
+	q[ q.size ] = "@DEADQUOTE_FROM_TIME_TO_TIME_THE";
+	q[ q.size ] = "@DEADQUOTE_DIPLOMATS_ARE_JUST_AS";
+	q[ q.size ] = "@DEADQUOTE_THE_TYRANT_ALWAYS_TALKS";
+	q[ q.size ] = "@DEADQUOTE_NOTHING_IN_LIFE_IS_SO";
+	q[ q.size ] = "@DEADQUOTE_EVERY_TYRANT_WHO_HAS";
+	q[ q.size ] = "@DEADQUOTE_TYRANTS_HAVE_ALWAYS_SOME";
+	q[ q.size ] = "@DEADQUOTE_IN_WAR_TRUTH_IS_THE_FIRST";
+	q[ q.size ] = "@DEADQUOTE_ALL_WARFARE_IS_BASED";
+	q[ q.size ] = "@DEADQUOTE_A_LEADER_LEADS_BY_EXAMPLE";
+	q[ q.size ] = "@DEADQUOTE_LET_YOUR_PLANS_BE_DARK";
+	q[ q.size ] = "@DEADQUOTE_WE_SLEEP_SAFELY_IN_OUR";
+	q[ q.size ] = "@DEADQUOTE_IF_A_MAN_DOES_HIS_BEST";
+	q[ q.size ] = "@DEADQUOTE_THE_BURSTING_RADIUS_OF";
+	q[ q.size ] = "@DEADQUOTE_WHEN_THE_PIN_IS_PULLED";
+	q[ q.size ] = "@DEADQUOTE_SOME_PEOPLE_LIVE_AN_ENTIRE";
+	q[ q.size ] = "@DEADQUOTE_FREEDOM_IS_NOT_FREE_BUT";
+	q[ q.size ] = "@DEADQUOTE_THE_DEADLIEST_WEAPON";
+	q[ q.size ] = "@DEADQUOTE_IT_IS_GENERALLY_INADVISABLE";
+	q[ q.size ] = "@DEADQUOTE_THERE_ARE_ONLY_TWO_KINDS";
+	q[ q.size ] = "@DEADQUOTE_FIVE_SECOND_FUSES_ONLY";
+	q[ q.size ] = "@DEADQUOTE_ANYONE_WHO_TRULY_WANTS";
+	q[ q.size ] = "@DEADQUOTE_AIM_TOWARDS_THE_ENEMY";
+	q[ q.size ] = "@DEADQUOTE_TRACERS_WORK_BOTH_WAYS";
+	q[ q.size ] = "@DEADQUOTE_CLUSTER_BOMBING_FROM";
+	q[ q.size ] = "@DEADQUOTE_IF_THE_ENEMY_IS_IN_RANGE";
+	q[ q.size ] = "@DEADQUOTE_TRY_TO_LOOK_UNIMPORTANT";
+	q[ q.size ] = "@DEADQUOTE_WHOEVER_SAID_THE_PEN";
+	q[ q.size ] = "@DEADQUOTE_IF_YOUR_ATTACK_IS_GOING";
+	q[ q.size ] = "@DEADQUOTE_THE_TRUTH_OF_THE_MATTER";
+	q[ q.size ] = "@DEADQUOTE_ANY_SOLDIER_WORTH_HIS";
+	q[ q.size ] = "@DEADQUOTE_IF_WE_CANT_PERSUADE_NATIONS";
+	q[ q.size ] = "@DEADQUOTE_IN_THE_END_IT_WAS_LUCK";
+	q[ q.size ] = "@DEADQUOTE_I_THINK_THE_HUMAN_RACE";
+	q[ q.size ] = "@DEADQUOTE_THE_INDEFINITE_COMBINATION";
+	q[ q.size ] = "@DEADQUOTE_A_SHIP_WITHOUT_MARINES";
+	q[ q.size ] = "@DEADQUOTE_ANY_MILITARY_COMMANDER";
+	q[ q.size ] = "@DEADQUOTE_THEYLL_BE_NO_LEARNING";
+	q[ q.size ] = "@DEADQUOTE_IF_THE_WINGS_ARE_TRAVELING";
+	q[ q.size ] = "@DEADQUOTE_THE_PRESS_IS_OUR_CHIEF";
+	q[ q.size ] = "@DEADQUOTE_KEEP_LOOKING_BELOW_SURFACE";
+	q[ q.size ] = "@DEADQUOTE_IT_DOESNT_TAKE_A_HERO";
+	q[ q.size ] = "@DEADQUOTE_INCOMING_FIRE_HAS_THE";
+	q[ q.size ] = "@DEADQUOTE_CONCENTRATED_POWER_HAS";
+	q[ q.size ] = "@DEADQUOTE_I_THINK_THAT_TECHNOLOGIES";
+	q[ q.size ] = "@DEADQUOTE_THE_COMMANDER_IN_THE";
+	q[ q.size ] = "@DEADQUOTE_NO_BATTLE_PLAN_SURVIVES";
+	q[ q.size ] = "@DEADQUOTE_THE_MORE_MARINES_I_HAVE";
+	q[ q.size ] = "@DEADQUOTE_HEROES_MAY_NOT_BE_BRAVER";
+	q[ q.size ] = "@DEADQUOTE_WHETHER_YOU_LIKE_IT_OR";
+	q[ q.size ] = "@DEADQUOTE_THE_WORLD_WILL_NOT_ACCEPT";
+	q[ q.size ] = "@DEADQUOTE_YOU_CAN_MAKE_A_THRONE";
+	q[ q.size ] = "@DEADQUOTE_A_MAN_MAY_DIE_NATIONS";
+	q[ q.size ] = "@DEADQUOTE_TEAMWORK_IS_ESSENTIAL";
+	q[ q.size ] = "@DEADQUOTE_WHOEVER_DOES_NOT_MISS";
+	q[ q.size ] = "@DEADQUOTE_WERE_IN_A_NEW_WORLD_WERE";
+	q[ q.size ] = "@DEADQUOTE_FRIENDLY_FIRE_ISNT_UNKNOWN";
+	q[ q.size ] = "@DEADQUOTE_WHOEVER_STANDS_BY_A_JUST";
+	q[ q.size ] = "@DEADQUOTE_IF_YOU_CANT_REMEMBER";
+	q[ q.size ] = "@DEADQUOTE_IF_AT_FIRST_YOU_DONT";
+	q[ q.size ] = "@DEADQUOTE_NEVER_FORGET_THAT_YOUR";
+	q[ q.size ] = "@DEADQUOTE_I_KNOW_NOT_WITH_WHAT";
+	q[ q.size ] = "@DEADQUOTE_MANKIND_MUST_PUT_AN_END";
+	q[ q.size ] = "@DEADQUOTE_MY_FIRST_WISH_IS_TO_SEE";
+	q[ q.size ] = "@DEADQUOTE_NEARLY_ALL_MEN_CAN_STAND";
+	return q[ randomint( q.size ) ];
 }

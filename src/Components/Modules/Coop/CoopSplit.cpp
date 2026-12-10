@@ -302,6 +302,23 @@ namespace Components
 			}
 		}
 
+		// A level restart without a map load (SV_MapRestart 0x5C4B20: the reload after a death or a failed mission, loadgame_continue;
+		// a checkpoint or save loaded in the level) resets the live client state only, player 1's (CL_Restart 0x4373C0, called at
+		// 0x5C4BE3: CG_MapInit(1), then SV_InitSnapshot / CL_FirstSnapshot number the snapshots from the start again). Player 2's
+		// context kept the old level's cg_s, and his first frame after it stopped the game: "CG_ProcessSnapshots: n <
+		// cgameGlob->latestSnapshotNum" (run dlr2, a failure in split: Com_Error in context 1). His context is taken again from
+		// player 1's fresh one before his next frame, as after CG_Init.
+		int restarts = 0; // QA
+
+		void __cdecl ClRestart()
+		{
+			Utils::Hook::Call<void()>(0x4373C0)();
+			if (context1Valid)
+				Coop::Log("split: level restart (SV_MapRestart) with context %d live: player 2's client context is taken again", context);
+			context1Valid = false;
+			restarts++;
+		}
+
 		// Player 2's server commands. SP hands the server's reliable commands of client 0 to the local client each server frame
 		// (SV_SendClientMessages, inlined at 0x5C82CB: CL_ParseCommandString 0x447360, ESI = svs.clients[0].reliableCommands, runs
 		// the client's pending commands and takes the new ones), and CoopNet drops the targeted ones of client 1 (on two PCs his
@@ -1939,6 +1956,7 @@ namespace Components
 		Utils::Hook(0x447710, ViewUiRefresh, HOOK_CALL).install()->quick(); // CL_CGameRendering: UI_Refresh
 		Utils::Hook(0x447872, ScreenField, HOOK_CALL).install()->quick();   // SCR_UpdateFrame: the screen field
 		Utils::Hook(0x411107, CgMenus_Stub, HOOK_CALL).install()->quick();  // CG_Draw2D: the cgame's Menu_PaintAll
+		Utils::Hook(0x5C4BE3, ClRestart, HOOK_CALL).install()->quick();
 		Utils::Hook(0x4477E1, ScreenUiRefresh, HOOK_CALL).install()->quick(); // the screen field's UI_Refresh calls
 		Utils::Hook(0x44780D, ScreenUiRefresh, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();

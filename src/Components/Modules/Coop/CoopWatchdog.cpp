@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "CoopWatchdog.hpp"
+#include "CoopSplit.hpp"
 #include <tlhelp32.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
@@ -366,6 +367,8 @@ namespace Components
 			size_t n = strlen(buf);
 			while (n && (buf[n - 1] == '\n' || buf[n - 1] == '\r'))
 				buf[--n] = 0;
+			if (CoopSplit::Active() && n + 32 < sizeof(buf)) // whose frame it was: the split screen's live client context
+				_snprintf_s(buf + n, sizeof(buf) - n, _TRUNCATE, " (split: context %d)", CoopSplit::Context());
 			if (code >= 0)
 				Coop::LogFileOnly(Utils::String::VA("error: %s %d: %s", kind, code, buf));
 			else
