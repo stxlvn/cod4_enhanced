@@ -11,6 +11,8 @@
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
 #include "CoopDisplay.hpp"
+#include "CoopDxWrapper.hpp"
+#include "CoopHud.hpp"
 #include "CoopUpnp.hpp"
 #include "CoopShaderStats.hpp"
 #include "CoopSplit.hpp"
@@ -2178,6 +2180,8 @@ namespace Components
 		CoopReport::Install();
 		CoopVoice::Install();
 		CoopDisplay::Install();
+		CoopDxWrapper::Install();
+		CoopHud::Install();
 		CoopUpnp::Install();
 		CoopShaderStats::Install();
 		CoopSplit::Install();

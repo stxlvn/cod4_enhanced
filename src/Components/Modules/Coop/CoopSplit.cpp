@@ -102,6 +102,7 @@ namespace Components
 		// While RB_Draw3D (0x62A9E0) draws a split hand-off (drawType 1 = the top view, 2 = the bottom view), a clear without
 		// rectangles clears that view's half of the target only.
 		volatile int clipType = -1;
+		volatile int clearViewportFixed = 0; // QA: split clears that needed the half's viewport
 		std::uintptr_t draw3dTarget = 0x62A9E0;
 		using Clear_t = HRESULT(__stdcall*)(IDirect3DDevice9*, DWORD, const D3DRECT*, DWORD, D3DCOLOR, float, DWORD);
 		Clear_t origClear = nullptr;
@@ -120,7 +121,23 @@ namespace Components
 					target->Release();
 					const LONG half = static_cast<LONG>(desc.Height / 2);
 					const D3DRECT r = { 0, type == 1 ? 0 : half, static_cast<LONG>(desc.Width), type == 1 ? half : static_cast<LONG>(desc.Height) };
-					return origClear(device, 1, &r, flags, color, z, stencil);
+					// D3D9 clips a clear's rectangles to the current viewport, and the engine's R_SetRenderTarget skips SetRenderTarget
+					// (which would reset the viewport) when the target is already bound: the bottom view's clear then ran inside the
+					// top view's viewport and cleared nothing, so the half kept the last frame's colour and depth, the 3D failed the
+					// stale depth where the view moved, and the film was applied to the same pixels again each frame (player 2's half
+					// turned black and white in bog_b and the killhouse). The clear gets the half's viewport, then the old one back.
+					D3DVIEWPORT9 old{};
+					const bool haveOld = SUCCEEDED(device->GetViewport(&old));
+					if (haveOld && (static_cast<LONG>(old.X) <= r.x1 && static_cast<LONG>(old.Y) <= r.y1
+						&& static_cast<LONG>(old.X + old.Width) >= r.x2 && static_cast<LONG>(old.Y + old.Height) >= r.y2))
+						return origClear(device, 1, &r, flags, color, z, stencil);
+					const D3DVIEWPORT9 vp = { 0, static_cast<DWORD>(r.y1), static_cast<DWORD>(r.x2), static_cast<DWORD>(r.y2 - r.y1), 0.0f, 1.0f };
+					device->SetViewport(&vp);
+					const HRESULT hr = origClear(device, 1, &r, flags, color, z, stencil);
+					if (haveOld)
+						device->SetViewport(&old);
+					clearViewportFixed++;
+					return hr;
 				}
 			}
 			return origClear(device, count, rects, flags, color, z, stencil);
@@ -613,6 +630,81 @@ namespace Components
 			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.lx * 127.0f));
 		}
 
+		// Player 2's pad works the game's menus (MW2 Enhanced: "Start pauses; player 2's pad works the menus"): his Start is the
+		// game's Escape (the pause menu in a level, and out of it again), and while a menu has the keys (KEYCATCH_UI) his d-pad
+		// and left stick are the arrow keys, A Enter, B Escape. They go through CL_KeyEvent (0x443D60) as the keyboard's keys, so
+		// the game's own menu logic runs; player 1's pad keeps IW3SP-MOD's own handling. Only in the lobby's split screen.
+		struct
+		{
+			unsigned buttons = 0;
+			int stick = 0;
+			DWORD next = 0;
+		} padMenu;
+
+		void PadKey(int key)
+		{
+			const unsigned t = GetTickCount();
+			Utils::Hook::Call<void(int, int, int, unsigned)>(0x443D60)(0, key, 1, t);
+			Utils::Hook::Call<void(int, int, int, unsigned)>(0x443D60)(0, key, 0, t);
+		}
+
+		void PadMenu()
+		{
+			if (!coop_split || !coop_split->current.enabled)
+			{
+				padMenu.buttons = 0;
+				padMenu.stick = 0;
+				return;
+			}
+			Pad pad;
+			if (ReadPad2(pad) < 0)
+			{
+				padMenu.buttons = 0;
+				padMenu.stick = 0;
+				return;
+			}
+			const unsigned pressed = pad.buttons & ~padMenu.buttons;
+			padMenu.buttons = pad.buttons;
+			if (pressed & XINPUT_GAMEPAD_START)
+			{
+				Coop::Log("split: player 2's Start: %s", Game::Key_IsCatcherActive(Game::KEYCATCH_UI) ? "out of the menu" : "the pause menu");
+				PadKey(Game::K_ESCAPE);
+				return;
+			}
+			if (!Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+			{
+				padMenu.stick = 0;
+				return;
+			}
+			if (pressed & XINPUT_GAMEPAD_DPAD_UP)
+				PadKey(Game::K_UPARROW);
+			if (pressed & XINPUT_GAMEPAD_DPAD_DOWN)
+				PadKey(Game::K_DOWNARROW);
+			if (pressed & XINPUT_GAMEPAD_DPAD_LEFT)
+				PadKey(Game::K_LEFTARROW);
+			if (pressed & XINPUT_GAMEPAD_DPAD_RIGHT)
+				PadKey(Game::K_RIGHTARROW);
+			if (pressed & XINPUT_GAMEPAD_A)
+				PadKey(Game::K_ENTER);
+			if (pressed & XINPUT_GAMEPAD_B)
+				PadKey(Game::K_ESCAPE);
+			// the left stick up and down as the arrows, repeating while it is held
+			const int dir = pad.ly > 0.6f ? 1 : pad.ly < -0.6f ? -1 : 0;
+			const DWORD now = GetTickCount();
+			if (dir != padMenu.stick)
+			{
+				padMenu.stick = dir;
+				padMenu.next = now + 400;
+				if (dir)
+					PadKey(dir > 0 ? Game::K_UPARROW : Game::K_DOWNARROW);
+			}
+			else if (dir && static_cast<int>(now - padMenu.next) >= 0)
+			{
+				padMenu.next = now + 150;
+				PadKey(dir > 0 ? Game::K_UPARROW : Game::K_DOWNARROW);
+			}
+		}
+
 		void __cdecl Player2NewCommand()
 		{
 			std::uint8_t cmd[USERCMD] = {};
@@ -1023,11 +1115,56 @@ namespace Components
 		// the bottom of the screen fell outside both halves. Each view's cgame draw gets the placement of its half (2D
 		// coordinates are relative to the view), the whole screen after them.
 		constexpr std::uintptr_t SCR_PLACE_VIEW = 0x8F8C20;
+		Game::dvar_s* coop_split_hudscale = nullptr;
 
-		void SetViewPlacement(float width, float height)
+		// The 2D of a half one and a half times as large (MW2 Enhanced's hudsplitscale 150, from the Xbox 360's
+		// cg_hudLegacySplitscreenScale 1.5, "Screen scale for hud elements in splitscreen"): the placement scales by the viewport's
+		// height / 480, so in a half every HUD element was half the size of single player's. After ScrPlace_SetupFloatViewport the
+		// virtual-to-real scales are multiplied by the factor, the real-to-virtual ones and the virtual viewable rectangle divided,
+		// and the 4:3 area is centred again (subScreenLeft): every element grows from its own anchor (the HUD menus are anchored to
+		// the half's edges and centre). The full-screen alignment (virtualToFull: 640 x 480 virtual units over the whole half) is
+		// left alone, so full-screen overlays still cover the half exactly. As in MW2 Enhanced the scripted HUD elements (timers,
+		// the AC-130's HUD, hint lines) keep the half's own scale: they were made for one picture and grew out of the half.
+		// CoD4's ScreenPlacement (KisakCOD ui_shared.h): 17 floats.
+		struct Placement
+		{
+			float virtualToReal[2], virtualToFull[2], realToVirtual[2], virtualViewableMin[2], virtualViewableMax[2];
+			float realViewportSize[2], realViewableMin[2], realViewableMax[2], subScreenLeft;
+		};
+		static_assert(sizeof(Placement) == 0x44, "ScreenPlacement");
+
+		// the half's placement without the HUD scale and with it (SetViewPlacement keeps both): the scripted HUD elements are
+		// drawn with the plain one (DrawHudElem)
+		Placement plainPlacement, scaledPlacement;
+		bool placementScaled = false;
+		float viewSize[2] = {}; // the half's size in pixels, as SetViewPlacement got it
+
+		void SetViewPlacement(float width, float height, float scale = 1.0f)
 		{
 			Utils::Hook::Call<void(void*, float, float, float, float)>(0x448B70)(reinterpret_cast<void*>(SCR_PLACE_VIEW), 0.0f, 0.0f,
 				width, height);
+			placementScaled = scale > 1.0f;
+			viewSize[0] = width;
+			viewSize[1] = height;
+			std::memcpy(&plainPlacement, reinterpret_cast<void*>(SCR_PLACE_VIEW), sizeof(Placement));
+			if (scale > 1.0f)
+			{
+				auto* p = reinterpret_cast<Placement*>(SCR_PLACE_VIEW);
+				for (int i = 0; i < 2; ++i)
+				{
+					p->virtualToReal[i] *= scale;
+					p->realToVirtual[i] /= scale;
+					p->virtualViewableMin[i] /= scale;
+					p->virtualViewableMax[i] /= scale;
+				}
+				p->subScreenLeft = (std::max)(0.0f, (p->realViewportSize[0] - 640.0f * p->virtualToReal[0]) * 0.5f);
+				std::memcpy(&scaledPlacement, p, sizeof(Placement));
+			}
+		}
+
+		float HudScale()
+		{
+			return coop_split_hudscale ? coop_split_hudscale->current.value : 1.5f;
 		}
 
 		// Skeleton cache stamps (seen as stretched palm trees, tanks and wreckage in player 1's half of bog_b, sb1..sb5): a DObj
@@ -1096,7 +1233,21 @@ namespace Components
 		void __cdecl ViewOverlay()
 		{
 			if (splitDrawing && Player2Ready())
+			{
+				// the name tag and the downed texts map the world to this half with realViewportSize; it was 0 here (dl7: the tag
+				// at the half's top left corner, "place size 0 0"), so it is set from the half's own size first
+				auto* p = reinterpret_cast<Placement*>(SCR_PLACE_VIEW);
+				static bool logged = false;
+				if (!logged && (p->realViewportSize[0] != viewSize[0] || p->realViewportSize[1] != viewSize[1]))
+				{
+					logged = true;
+					Coop::Log("split: the view placement's viewport size was %g x %g at the overlay; %g x %g", p->realViewportSize[0],
+						p->realViewportSize[1], viewSize[0], viewSize[1]);
+				}
+				p->realViewportSize[0] = viewSize[0];
+				p->realViewportSize[1] = viewSize[1];
 				CoopNet::DrawViewOverlay(context, reinterpret_cast<Game::ScreenPlacement*>(SCR_PLACE_VIEW));
+			}
 		}
 
 		void __declspec(naked) EndOfList_Stub()
@@ -1111,6 +1262,147 @@ namespace Components
 			}
 		}
 
+		// The menus (the pause menu, the objectives, the options) once over the whole picture. CL_CGameRendering (0x4476A0) draws
+		// them itself when a menu has the keys (KEYCATCH_UI: UI_Refresh 0x565360, called at 0x447710, into the view's 2D list),
+		// so with two views each half had the pause menu at half size, its map cut. In a split frame the views leave it out, and
+		// SCR_UpdateFrame's screen field (0x447730, called at 0x447872 with "the cgame drew") is told nothing drew: it calls
+		// UI_Refresh itself, as on the main menu, into the frame's shared 2D list over the whole screen.
+		bool uiLeftOut = false;
+
+		void __cdecl ViewUiRefresh()
+		{
+			if (splitDrawing)
+			{
+				uiLeftOut = true;
+				return;
+			}
+			Utils::Hook::Call<void()>(0x565360)();
+		}
+
+		// The cgame paints its own menu context too (CG_Draw2D: Menu_PaintAll 0x5716A0 with ESI = cgDC 0x6F65E0, called at
+		// 0x411107), and while the pause menu is open that context paints it as well: in single player both copies sit on the
+		// same spot (the menu's darkening twice: shot 0745), in a split frame each half got one more copy with its own half's
+		// placement (smaller, under the real menu: the squeezed copies of the pause menu, shot 0736). While a menu has the keys,
+		// the halves leave the cgame's menus out, and the screen field paints them once over the whole screen right before its
+		// UI_Refresh (calls at 0x4477E1 and 0x44780D), as single player has them.
+		int cgMenusLeftOut = 0;
+		bool cgMenusSkipped = false; // this frame's halves left the cgame's menus out
+		bool cgMenusOnce = false;    // the screen field paints them once
+
+		bool __cdecl CgMenusLeaveOut()
+		{
+			if (!splitDrawing || !Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+				return false;
+			cgMenusLeftOut++;
+			cgMenusSkipped = true;
+			return true;
+		}
+
+		void __declspec(naked) CgMenus_Stub()
+		{
+			__asm
+			{
+				pushad
+				call CgMenusLeaveOut
+				test al, al
+				popad
+				jnz skip
+				push 0x5716A0
+				retn
+			skip:
+				retn
+			}
+		}
+
+		void __cdecl ScreenUiRefresh()
+		{
+			if (cgMenusOnce)
+			{
+				cgMenusOnce = false;
+				__asm
+				{
+					pushad
+					mov esi, 0x6F65E0
+					mov eax, 0x5716A0
+					call eax
+					popad
+				}
+			}
+			Utils::Hook::Call<void()>(0x565360)();
+		}
+
+		void __cdecl ScreenField(int cgameDrew)
+		{
+			const bool ui = uiLeftOut;
+			uiLeftOut = false;
+			cgMenusOnce = cgMenusSkipped;
+			cgMenusSkipped = false;
+			Utils::Hook::Call<void(int)>(0x447730)(ui ? 0 : cgameDrew);
+			cgMenusOnce = false;
+		}
+
+		int drawView = 0; // the view being drawn in the split screen: 0 top, 1 bottom
+
+		// The intro's title lines once over the whole picture (MW2 Enhanced's exp11titles, the owner there: one copy at single
+		// player's size and place). The co-op patch of maps/_introscreen.gsc gives the title elements (the corner lines, the
+		// centred lines, the date line) the sort 1.0078125 instead of 1 as a marker. Each half's 2D is placed relative to its own
+		// half and clipped to it, so DrawSingleHudElem2d (0x41C980: EDI the element, the local client on the stack; its one call
+		// in CG_Draw2dHudElems 0x41CC2D) draws a marked element in both halves with the whole screen's placement (no HUD scale),
+		// player 2's copy 240 virtual units up (half the screen at the whole screen's height / 480): each half shows its part of
+		// the one layout. Before, each half had the whole title at half size.
+		constexpr float TITLE_SORT = 1.0078125f;
+
+		void DrawHudElem(int localClient, const Game::hudelem_s* elem)
+		{
+			const Game::hudelem_s* draw = elem;
+			Game::hudelem_s copy;
+			std::uint8_t saved[sizeof(Placement)];
+			const bool title = splitDrawing && elem && elem->sort == TITLE_SORT;
+			const bool plain = splitDrawing && !title && placementScaled;
+			if (plain)
+				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), &plainPlacement, sizeof(Placement));
+			if (title)
+			{
+				std::memcpy(saved, reinterpret_cast<const void*>(SCR_PLACE_VIEW), sizeof(saved));
+				// the whole screen's placement for this element only (not SetViewPlacement: the half's plain and scaled copies stay)
+				Utils::Hook::Call<void(void*, float, float, float, float)>(0x448B70)(reinterpret_cast<void*>(SCR_PLACE_VIEW), 0.0f, 0.0f,
+					static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)), static_cast<float>(*reinterpret_cast<int*>(0x85BCA8)));
+				if (drawView == 1)
+				{
+					copy = *elem;
+					copy.y -= 240.0f;
+					copy.fromY -= 240.0f;
+					draw = &copy;
+				}
+			}
+			__asm
+			{
+				push edi
+				mov edi, draw
+				push localClient
+				mov eax, 0x41C980
+				call eax
+				add esp, 4
+				pop edi
+			}
+			if (title)
+				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), saved, sizeof(saved));
+			if (plain)
+				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), &scaledPlacement, sizeof(Placement));
+		}
+
+		__declspec(naked) void DrawHudElem_Stub()
+		{
+			__asm
+			{
+				push edi          // the element
+				push [esp + 8]    // the local client (the caller's argument)
+				call DrawHudElem
+				add esp, 8
+				retn
+			}
+		}
+
 		// Shell shock and flash bang screens per view. The cgame saves the screen (CG_DrawShellShockSavedScreenBlendBlurred and
 		// ...Flashed: R_AddCmdSaveScreen 0x42A4A0, ESI = timer slot = localClientNum 0) and blends the saved screen back over
 		// the view (R_AddCmdBlendSavedScreenShockBlurred 0x5DC420 / ...Flashed 0x5DC490) with the texture rectangle of the
@@ -1119,7 +1411,6 @@ namespace Components
 		// the split draws, each view's commands take their own half of the saved picture and their own timer slot (MW2: timer
 		// slot 1 for player 2, copy only the view's rectangle). One saved picture is shared: when both players are shocked at
 		// once the bottom view's trail is its current frame (no ghost) and the top view's holds its last HUD.
-		int drawView = 0; // the view being drawn in the split screen: 0 top, 1 bottom
 		int shockCommands = 0;
 
 		void __cdecl ShockCommand()
@@ -1231,7 +1522,7 @@ namespace Components
 				PatchClear(device);
 			const float screenWidth = static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)); // cls.vidConfig.displayWidth
 			const float screenHeight = static_cast<float>(*reinterpret_cast<int*>(0x85BCA8));
-			SetViewPlacement(screenWidth, static_cast<float>(half));
+			SetViewPlacement(screenWidth, static_cast<float>(half), HudScale());
 			drawView = 0;
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
@@ -1270,7 +1561,7 @@ namespace Components
 					cgs[2] = viewWidth;
 					cgs[3] = fullHeight - half;
 					*aspect = fullAspect * 2.0f;
-					SetViewPlacement(screenWidth, static_cast<float>(fullHeight - half));
+					SetViewPlacement(screenWidth, static_cast<float>(fullHeight - half), HudScale());
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 					WaitFrontendWorkers();
 					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
@@ -1307,6 +1598,8 @@ namespace Components
 				if (splitFrames++ % 600 == 0)
 				{
 					const auto* l = reinterpret_cast<const float*>(0x14C8140);
+					Coop::Log("split: QA frame %d: clears that needed the half's viewport %d, cgame menus left out under a menu %d", splitFrames,
+						clearViewportFixed, cgMenusLeftOut);
 					Coop::Log("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d, FOV x%.2f, "
 						"listeners %d (%.0f %.0f %.0f) %d (%.0f %.0f %.0f), sounds started: player 1's cgame %d (player 2's entity events %d), "
 						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
@@ -1505,12 +1798,21 @@ namespace Components
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
 			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
 				"of both players (MW2 Enhanced: 0.75)", 0.75f, 0.2f, 2.0f, Game::saved);
+			coop_split_hudscale = Dvars::Register::Dvar_RegisterFloat("coop_split_hudscale", "Split screen: size of each half's HUD "
+				"(1: half of single player's; MW2 Enhanced and the Xbox 360: 1.5)", 1.5f, 1.0f, 2.0f, Game::saved);
 			coop_split_pad = Dvars::Register::Dvar_RegisterInt("coop_split_pad", "Split screen: player 2's XInput pad port (-1: the "
 				"first pad player 1 does not use)", -1, -1, 3, Game::saved);
 			coop_qa_pad2 = Dvars::Register::Dvar_RegisterString("coop_qa_pad2", "QA: player 2's pad state on a split screen (\"lx ly "
 				"rx ry lt rt buttons\", buttons in hex XInput bits; empty: the real pad)", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x41CC2D, DrawHudElem_Stub, HOOK_CALL).install()->quick();  // CG_Draw2dHudElems: DrawSingleHudElem2d
+		Scheduler::Loop(PadMenu, Scheduler::Pipeline::MAIN);
+		Utils::Hook(0x447710, ViewUiRefresh, HOOK_CALL).install()->quick(); // CL_CGameRendering: UI_Refresh
+		Utils::Hook(0x447872, ScreenField, HOOK_CALL).install()->quick();   // SCR_UpdateFrame: the screen field
+		Utils::Hook(0x411107, CgMenus_Stub, HOOK_CALL).install()->quick();  // CG_Draw2D: the cgame's Menu_PaintAll
+		Utils::Hook(0x4477E1, ScreenUiRefresh, HOOK_CALL).install()->quick(); // the screen field's UI_Refresh calls
+		Utils::Hook(0x44780D, ScreenUiRefresh, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x447715, EndOfList_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42A58A, SaveScreen_Stub, HOOK_CALL).install()->quick();    // CG_DrawShellShockSavedScreenBlendBlurred

@@ -167,8 +167,8 @@ S = [
     ("COOP_MENU_SPLIT", "Split screen", "Разделение экрана"),
     ("COOP_MENU_SPLIT_TITLE", "Split screen", "Разделение экрана"),
     ("T_START_NEED_DEVICES", "Start: the players choose their devices", "Старт: игроки выбирают устройства"),
-    ("COOP_SPLIT_PLAYER1", "Player 1", "Игрок 1"),
-    ("COOP_SPLIT_PLAYER2", "Player 2", "Игрок 2"),
+    ("COOP_SPLIT_PLAYER1", "Alpha", "Альфа"),
+    ("COOP_SPLIT_PLAYER2", "Bravo", "Браво"),
     ("T_SPLIT_PRESS", "Press a button: keyboard or gamepad", "Нажмите кнопку: клавиатура или геймпад"),
     ("T_SPLIT_PRESS_PAD", "Press a button on your gamepad", "Нажмите кнопку на своём геймпаде"),
     ("T_SPLIT_KEYBOARD", "Keyboard and mouse", "Клавиатура и мышь"),
@@ -185,6 +185,18 @@ S = [
     ("T_SPLIT_EV_BACK1", "Player 1 released the device", "Игрок 1 освободил устройство"),
     ("T_SPLIT_EV_BACK2", "Player 2 released the device", "Игрок 2 освободил устройство"),
     ("T_SPLIT_STARTING", "Starting: %s", "Запуск: %s"),
+    # the Enhanced rows on IW3SP-MOD's options page (ui/coop_options.menu; MW2 Enhanced's MW2COOP_ENH_*)
+    ("COOP_ENH_TITLE", "Enhanced", "Enhanced"),
+    ("COOP_ENH_BORDERLESS", "Borderless full screen", "На весь экран без рамки"),
+    ("COOP_ENH_SUBHUD", "Keep the HUD during subtitles", "Не скрывать HUD при субтитрах"),
+    ("COOP_ENH_SPLITHUD", "Split screen HUD size", "Размер HUD при разделении"),
+    ("COOP_ENH_DXWRAPPER", "dxwrapper*", "dxwrapper*"),
+    ("COOP_ENH_GAMMA", "Brightness in a window*", "Яркость в окне*"),
+    ("COOP_ENH_ANISO", "Anisotropic filtering*", "Анизотропная фильтрация*"),
+    ("COOP_ENH_MAXFPS", "Frame rate limit*", "Ограничение частоты кадров*"),
+    ("COOP_ENH_FPSCOUNTER", "Frame rate counter*", "Счётчик кадров*"),
+    ("COOP_ENH_LOWLAT", "Lower frame latency*", "Меньше задержка кадра*"),
+    ("COOP_ENH_RESTART_NOTE", "* after the game is restarted", "* после перезапуска игры"),
 ]
 
 

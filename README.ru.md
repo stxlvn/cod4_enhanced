@@ -111,5 +111,7 @@
 
 ## Лицензия
 
-GPL-3.0, как у IW3SP-MOD. Шрифты в `cod4coop/fonts` — из h1-mod, SIL Open Font License. Call of Duty и Modern Warfare —
+GPL-3.0, как у IW3SP-MOD. Шрифты в `cod4coop/fonts` — из h1-mod, SIL Open Font License. dxwrapper Элиши Ридлингера
+([elishacloud/dxwrapper](https://github.com/elishacloud/dxwrapper), лицензия zlib для его кода; `License.txt` с условиями всех частей лежит рядом в
+`cod4coop/dxwrapper`) даёт яркость в окне и в полноэкранном окне без рамки, ограничение кадров, анизотропную фильтрацию и flip model. Call of Duty и Modern Warfare —
 товарные знаки Activision; это фанатский проект, нужна своя копия игры.

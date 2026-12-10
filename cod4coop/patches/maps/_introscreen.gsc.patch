@@ -8,3 +8,17 @@
 	level.player linkto( ent );
 	if ( isdefined( level.players ) && level.players.size > 1 ) thread maps\_coop_intro::flying_partners( origin, zoomHeight, extra_delay, ent.angles );
 @end
+
+# the title lines (corner lines, centred lines, the date line) get the sort 1.0078125 instead of 1: game.dll's split screen
+# draws elements with this marker once over the whole picture (CoopSplit.cpp DrawHudElem); 1 + 1/128 keeps their order
+@find all
+sort = 1; // force to draw after the background
+@with
+sort = 1.0078125; // force to draw after the background (co-op: the split screen's title marker)
+@end
+
+@find all
+	introtime.sort = 1;
+@with
+	introtime.sort = 1.0078125;
+@end

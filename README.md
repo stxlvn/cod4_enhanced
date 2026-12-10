@@ -160,6 +160,9 @@ deploy the mod into them and run the tests in `tools/qa/`. How to set them up an
 
 GPL-3.0, as IW3SP-MOD ([LICENSE](LICENSE)). IW3SP-MOD and its credits: [docs/IW3SP-MOD.md](docs/IW3SP-MOD.md). The fonts in
 `cod4coop/fonts` are h1-mod's, SIL Open Font License ([cod4coop/fonts/H1MOD-FONTS.txt](cod4coop/fonts/H1MOD-FONTS.txt)).
+dxwrapper by Elisha Riedlinger ([elishacloud/dxwrapper](https://github.com/elishacloud/dxwrapper), zlib licence for its own code; its
+`License.txt`, with the notices of the code it includes, ships next to it in `cod4coop/dxwrapper`) gives brightness in a window and in borderless full screen, the frame
+limit, forced anisotropic filtering and the flip model; the release takes its pinned v1.9.8700.25 build (`tools/dxwrapper.sh`).
 References used while building it: KisakCOD (the CoD4 decompilation), IW4x, the IW4 Spec Ops design.
 
 Call of Duty and Modern Warfare are trademarks of Activision. This is a fan project, not affiliated with Activision or Infinity

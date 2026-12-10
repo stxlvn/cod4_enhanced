@@ -2100,7 +2100,10 @@ namespace Components
 			char qa[8];
 			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || params->size() < 3)
 				return;
-			const std::string menuName = params->get(1), text = params->join(2);
+			const std::string menuName = params->get(1);
+			std::string text = params->join(2);
+			if (text.rfind("open:", 0) == 0) // "open:<menu>": the item whose action opens that menu (not one that only closes it)
+				text = "\"open\" \"" + text.substr(5) + "\"";
 			Game::UiContext& dc = Game::uiInfo->uiDC;
 			for (int m = 0; m < dc.menuCount && m < 640; m++)
 			{

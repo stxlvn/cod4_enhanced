@@ -2886,10 +2886,12 @@ namespace Components
 					lastLog = now;
 					const float* pos = reinterpret_cast<const float*>(Coop::GameClient(other) + 0x1C); // ps.origin
 					Coop::Log("tag: view (%.0f %.0f %.0f) axes f (%.2f %.2f %.2f) l (%.2f %.2f %.2f) u (%.2f %.2f %.2f) tan %.3f %.3f | head point (%.0f %.0f %.0f) "
-						"player (%.0f %.0f %.0f) | proj %.0f %.0f %.0f -> (%.0f, %.0f) alpha %.2f",
+						"player (%.0f %.0f %.0f) | proj %.0f %.0f %.0f -> (%.0f, %.0f) alpha %.2f | place size %.0f %.0f min %.0f %.0f v2r %.3f %.3f",
 						rd.vieworg[0], rd.vieworg[1], rd.vieworg[2], rd.viewaxis[0][0], rd.viewaxis[0][1], rd.viewaxis[0][2], rd.viewaxis[1][0],
 						rd.viewaxis[1][1], rd.viewaxis[1][2], rd.viewaxis[2][0], rd.viewaxis[2][1], rd.viewaxis[2][2], rd.tanHalfFovX, rd.tanHalfFovY,
-						org[0], org[1], org[2], pos[0], pos[1], pos[2], proj[0], proj[1], proj[2], sx, sy, alpha);
+						org[0], org[1], org[2], pos[0], pos[1], pos[2], proj[0], proj[1], proj[2], sx, sy, alpha, placement->realViewportSize[0],
+						placement->realViewportSize[1], placement->realViewableMin[0], placement->realViewableMin[1], placement->scaleVirtualToReal[0],
+						placement->scaleVirtualToReal[1]);
 				}
 			}
 			if (sx < -50.0f || sx > virtualW + 50.0f || sy < -20.0f || sy > virtualH + 20.0f)
@@ -2975,7 +2977,11 @@ namespace Components
 	{
 		const int me = Active() ? LocalClient() : 0;
 		std::string u8;
-		if (player == me)
+		if (CoopSplit::Active())
+			// the lobby's split screen: the console's call signs over the players (MW2 Enhanced: Alpha, Bravo; "Альфа", "Браво")
+			u8 = player == 0 ? (GameIsRussian() ? "\xD0\x90\xD0\xBB\xD1\x8C\xD1\x84\xD0\xB0" : "Alpha")
+				: (GameIsRussian() ? "\xD0\x91\xD1\x80\xD0\xB0\xD0\xB2\xD0\xBE" : "Bravo");
+		else if (player == me)
 			u8 = OwnNickUtf8();
 		else
 			u8 = Active() && !peerNick.empty() ? peerNick : DefaultNick(player);

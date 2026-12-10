@@ -94,6 +94,11 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" "$IW3SP_URL"
           echo "${IW3SP_SHA256}  $RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" | sha256sum -c -
 
+      - name: Download dxwrapper (pinned)
+        if: steps.moved.outputs.build == 'true'
+        shell: bash
+        run: sh tools/dxwrapper.sh
+
       - name: Build the two archives
         if: steps.moved.outputs.build == 'true'
         run: |

@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopDxWrapper.hpp"
 
 namespace Components
 {
@@ -860,12 +861,12 @@ namespace Components
 		if (Dvars::r_d3d9ex && Dvars::r_d3d9ex->current.enabled)
 		{
 			IDirect3D9Ex* test = nullptr;
-			if (FAILED(Direct3DCreate9Ex(sdk, &test))) return nullptr;
+			if (FAILED(CoopDxWrapper::Create9Ex(sdk, &test))) return nullptr; // (through dxwrapper when it is on: Coop/CoopDxWrapper.cpp)
 
 			return (new D3D9(test));
 		}
 
-		return Direct3DCreate9(sdk);
+		return CoopDxWrapper::Create9(sdk);
 	}
 
 	D3D9Ex::D3D9Ex()

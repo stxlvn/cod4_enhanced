@@ -5,4 +5,5 @@
 	loadMenu { "ui/coop_levels.menu" }
 	loadMenu { "ui/coop_popups.menu" }
 	loadMenu { "ui/coop_about.menu" }
+	loadMenu { "ui/coop_options.menu" }
 }
