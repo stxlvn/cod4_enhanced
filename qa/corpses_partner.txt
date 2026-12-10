@@ -1,0 +1,16 @@
+# Bodies, the two PCs' settings differ, pair, partner side (see corpses_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set ai_corpseCount 16
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 36000
+coop_status
+reset ai_corpseCount
+wait 30000
+quit

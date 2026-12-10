@@ -1,0 +1,24 @@
+# The pause menu's "Last Checkpoint" and "Restart Level" in a network session (CoopNet RestartCommand_Hook), pair, host side
+# (partner: restart_menu_partner.txt). The menu rows run loadgame_continue and fast_restart; so does this. At 8 s the partner's
+# PC tries both: nothing happens there but its note ("not run (the host restarts the level)"). At 15 s the host loads the last
+# checkpoint: both PCs must log "the host's loadgame_continue: both PCs at tick", reload in the same level life and go on (hash
+# bad 0). Then the host restarts the level: the same with fast_restart. Before this each PC reloaded alone and both waited for good.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 15000
+coop_status
+loadgame_continue
+wait 15000
+coop_skipbriefing
+wait 8000
+coop_status
+screenshotJPEG
+fast_restart
+wait 15000
+coop_skipbriefing
+wait 10000
+coop_status
+screenshotJPEG
+wait 2000
+quit

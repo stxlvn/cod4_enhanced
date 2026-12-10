@@ -1,0 +1,26 @@
+# Bodies (CoopNet HoldCorpseCount): the two PCs have different "number of corpses" settings (ai_corpseCount: 3 here, 16 on the
+# partner's), pair, host side (partner: corpses_partner.txt), bog_a. Enemies die in waves; both PCs must log "bodies: 10 on both
+# PCs (this PC's setting: 3 / 16)" and the hash must stay bad 0. With the engine's own reading, more than 3 dead was a desync.
+# (ai_corpseCount is saved in the test copies' configs: each side resets it at the end.)
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set ai_corpseCount 3
+set start end
+coop_host bog_a
+waitlevel 4000
+coopqaset coop_qa_cmd killaxis 0
+wait 8000
+coop_status
+coopqaset coop_qa_cmd killaxis 1
+wait 8000
+coop_status
+coopqaset coop_qa_cmd killaxis 2
+wait 8000
+coop_status
+coopqaset coop_qa_cmd killaxis 3
+wait 8000
+coop_status
+screenshotJPEG
+reset ai_corpseCount
+wait 1000
+quit

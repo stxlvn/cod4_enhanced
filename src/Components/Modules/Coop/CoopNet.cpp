@@ -30,15 +30,13 @@
 // End:      coopDis <reason> (left the level, game closed, coop_stop) or 10 s of silence; the lobby takes over (EndSession ->
 //           CoopLobby::OnSessionEnd: both PCs back in the host's lobby where it makes sense, see CoopLobby.cpp).
 //
-// Not yet (TODO, see NOTES): reliable client commands in frames (host runs its own locally, the partner's are dropped), delta usercmds,
-// determinism guards beyond the seed (getdvar filter, FX visibility, buttonpressed, real-time death delay), restart/save sync,
-// continuing a mission after a drop (needs co-op saves; now the mission starts again from the lobby).
+// Restart:  the host's "Last Checkpoint" / "Restart Level" in the pause menu go through the frames (RestartCommand_Hook): both PCs.
 
 namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x26; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x27; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -46,7 +44,8 @@ namespace Components
 		                               // 4th field, test packets [proto][2], coopBwRes, coopLaunch's 9th and 10th fields: LinkTestSend);
 		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire), 12th..14th:
 		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions);
-		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn)
+		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn); 0x27: the host's restart goes through
+		                               // the frames (cooprestart), the seed grows with each level life, 10 bodies on both PCs
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -101,6 +100,7 @@ namespace Components
 		ULONGLONG reloadPendingSince = 0;
 
 		std::string pendingCmd = "loadgame_continue\n"; // the level command of reloadTick (death reload, level exit)
+		bool ownReload = false; // the session itself queued a level command: RestartCommand_Hook lets it run
 		std::string hostMap;                     // partner: map of the host's newest level life (coopMap)
 		std::uint32_t hostMapLife = 0;
 		ULONGLONG hostMapSeen = 0;
@@ -110,6 +110,7 @@ namespace Components
 			Coop::Log("net: level command at tick %d: %s", reloadTick, pendingCmd.c_str());
 			reloadTick = 0;
 			reloadPending = false;
+			ownReload = true;
 			Game::Cbuf_AddText(0, pendingCmd.c_str());
 			pendingCmd = "loadgame_continue\n";
 		}
@@ -947,6 +948,7 @@ namespace Components
 
 		void ExecuteInputs(const Frame& f);
 		void ApplySessionSkill(int skill, int tick);
+		void ArmRestart(int command, int tick);
 
 		void Execute(const Frame& f)
 		{
@@ -1057,6 +1059,12 @@ namespace Components
 						if (p == 0)
 							ApplySessionSkill(std::atoi(text.c_str() + 10), f.time);
 					}
+					// the host's restart or last checkpoint from the pause menu (RestartCommand_Hook): both PCs at this tick
+					else if (text.rfind("cooprestart ", 0) == 0)
+					{
+						if (p == 0)
+							ArmRestart(std::atoi(text.c_str() + 12), f.time);
+					}
 					// QA (cheats only): "coophurt <damage> [attacker]" = damage this player through G_Damage, on both PCs at this tick
 					// (attacker: the player 1 or 2 the damage comes from, else the world)
 					else if (text.rfind("coophurt ", 0) == 0 && cheats && cheats->current.enabled)
@@ -1098,6 +1106,8 @@ namespace Components
 			}
 		}
 
+		void HoldCorpseCount();
+
 		// G_RunFrame state 1: the co-op frame for tick T = level.time.
 		void __cdecl HandOver1()
 		{
@@ -1107,6 +1117,7 @@ namespace Components
 				return;
 			}
 			const int t = LevelTime();
+			HoldCorpseCount();
 			if (role == CoopNet::ROLE_HOST)
 			{
 				if (!partnerLoaded)
@@ -1700,8 +1711,34 @@ namespace Components
 			Utils::Hook::Call<void(Game::dvar_s*, float, int)>(0x589040)(dvar, value, source);
 		}
 
+		// Bodies: ai_corpseCount (how many stay lying, the oldest go) is each PC's own setting, saved in its config, and the engine
+		// reads it every frame (G_UpdateActorCorpses, 0x4BB284; G_InitGame, 0x4B98AD) through the pointer at 0xDCF778. Two PCs with
+		// different values keep different bodies: not the same entities, a desync once the smaller number is dead. IW4's co-op
+		// puts a constant 10 in its place (re/iw4-net-determinism.md); so does this, with a copy of the dvar behind that pointer:
+		// the player's own value stays in the dvar (menus, config). Each level start registers the dvar again, which puts the
+		// pointer back, so every tick checks it.
+		constexpr DWORD AI_CORPSECOUNT = 0xDCF778;
+		constexpr int SESSION_CORPSES = 10;
+		Game::dvar_s sessionCorpses{};
+		Game::dvar_s* ownCorpses = nullptr;
+
+		void HoldCorpseCount()
+		{
+			auto*& dvar = *reinterpret_cast<Game::dvar_s**>(AI_CORPSECOUNT);
+			if (!dvar || dvar == &sessionCorpses)
+				return;
+			ownCorpses = dvar;
+			sessionCorpses = *dvar;
+			sessionCorpses.current.integer = SESSION_CORPSES;
+			dvar = &sessionCorpses;
+			Coop::Log("net: bodies: %d on both PCs (this PC's setting: %d)", SESSION_CORPSES, ownCorpses->current.integer);
+		}
+
 		void RestoreOwnEngineValues()
 		{
+			auto*& corpses = *reinterpret_cast<Game::dvar_s**>(AI_CORPSECOUNT);
+			if (ownCorpses && corpses == &sessionCorpses)
+				corpses = ownCorpses;
 			if (!ownEngine.saved)
 				return;
 			ownEngine.saved = false;
@@ -1963,6 +2000,78 @@ namespace Components
 				found[k]->function = hooks[k];
 			done = true;
 			Coop::Log("net: difficulty commands hooked (a menu's choice in a session goes to both PCs)");
+		}
+
+		// Restart from a menu: the pause menu's "Last Checkpoint" runs loadgame_continue and "Restart Level" fast_restart, on the PC
+		// where it was clicked. Alone, that PC began a new level life: the other one's packets are of the old life and both wait
+		// for each other for good. Spec Ops (IW4): the host's fast_restart sends coopRestart and both PCs restart. Here the
+		// host's command goes through the frames ("cooprestart <n>": both PCs at one tick, then as the death reload); the
+		// partner's only shows a line saying so, the level is the host's. The session's own reloads (QueueReload) run.
+		// Hooked like the difficulty commands (HookSkillCommands): the entries of the server's command list.
+		const char* const restartCommands[] = { "loadgame_continue", "fast_restart", "map_restart" };
+		void(__cdecl* restartStock[std::size(restartCommands)])() = {};
+
+		void ArmRestart(int command, int tick)
+		{
+			if (command < 0 || command >= static_cast<int>(std::size(restartCommands)) || reloadTick || reloadPending)
+				return;
+			reloadTick = tick + 2 * TICK;
+			pendingCmd = std::string(restartCommands[command]) + "\n";
+			Coop::Log("net: the host's %s: both PCs at tick %d", restartCommands[command], reloadTick);
+			if (role == CoopNet::ROLE_PARTNER)
+				CoopChat::LocalLine(CoopNet::TextForGame(CoopNet::GameRussian() ?
+					(command == 0 ? "\xD0\xA5\xD0\xBE\xD1\x81\xD1\x82 \xD0\xB7\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB6\xD0\xB0\xD0\xB5\xD1\x82 \xD0\xBF\xD0\xBE\xD1\x81\xD0\xBB\xD0\xB5\xD0\xB4\xD0\xBD\xD1\x8E\xD1\x8E \xD0\xBA\xD0\xBE\xD0\xBD\xD1\x82\xD1\x80\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBD\xD1\x83\xD1\x8E \xD1\x82\xD0\xBE\xD1\x87\xD0\xBA\xD1\x83." : "\xD0\xA5\xD0\xBE\xD1\x81\xD1\x82 \xD0\xBD\xD0\xB0\xD1\x87\xD0\xB8\xD0\xBD\xD0\xB0\xD0\xB5\xD1\x82 \xD1\x83\xD1\x80\xD0\xBE\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C \xD0\xB7\xD0\xB0\xD0\xBD\xD0\xBE\xD0\xB2\xD0\xBE.") :
+					(command == 0 ? "The host loads the last checkpoint." : "The host restarts the level.")));
+		}
+
+		template <int N>
+		void __cdecl RestartCommand_Hook()
+		{
+			if (!sessionActive || ownReload)
+			{
+				ownReload = false;
+				restartStock[N]();
+				return;
+			}
+			if (role == CoopNet::ROLE_HOST)
+			{
+				Coop::Log("net: %s from a menu: both PCs, through the frames", restartCommands[N]);
+				Command::Execute(Utils::String::VA("cooprestart %d", N), false); // (an unknown command: sent as this client's command)
+				return;
+			}
+			Coop::Log("net: %s from a menu on the partner's PC: not run (the host restarts the level)", restartCommands[N]);
+			CoopChat::LocalLine(CoopNet::TextForGame(CoopNet::GameRussian() ? "\xD0\x9F\xD0\xB5\xD1\x80\xD0\xB5\xD0\xB7\xD0\xB0\xD0\xBF\xD1\x83\xD1\x81\xD1\x82\xD0\xB8\xD1\x82\xD1\x8C \xD1\x83\xD1\x80\xD0\xBE\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C \xD0\xB8\xD0\xBB\xD0\xB8 \xD0\xB7\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB7\xD0\xB8\xD1\x82\xD1\x8C \xD0\xBA\xD0\xBE\xD0\xBD\xD1\x82\xD1\x80\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBD\xD1\x83\xD1\x8E \xD1\x82\xD0\xBE\xD1\x87\xD0\xBA\xD1\x83 \xD0\xBC\xD0\xBE\xD0\xB6\xD0\xB5\xD1\x82 \xD1\x82\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBA\xD0\xBE \xD1\x85\xD0\xBE\xD1\x81\xD1\x82." :
+				"Only the host can restart the level or load a checkpoint."));
+		}
+
+		// (registered by the engine after this module installs: from Pump, once all are in the list)
+		void HookRestartCommands()
+		{
+			static bool done = false;
+			if (done)
+				return;
+			void(__cdecl* const hooks[])() = { RestartCommand_Hook<0>, RestartCommand_Hook<1>, RestartCommand_Hook<2> };
+			Game::cmd_function_s* found[std::size(restartCommands)] = {};
+			for (auto* c = *reinterpret_cast<Game::cmd_function_s**>(0xF789E4); c; c = c->next)
+			{
+				for (size_t k = 0; k < std::size(restartCommands); k++)
+				{
+					if (c->name && c->function && !_stricmp(c->name, restartCommands[k]))
+						found[k] = c;
+				}
+			}
+			for (const auto* c : found)
+			{
+				if (!c)
+					return;
+			}
+			for (size_t k = 0; k < std::size(restartCommands); k++)
+			{
+				restartStock[k] = found[k]->function;
+				found[k]->function = hooks[k];
+			}
+			done = true;
+			Coop::Log("net: restart commands hooked (the host's restart in a session is both PCs')");
 		}
 
 		void UseHostSkill(int skill)
@@ -2491,6 +2600,7 @@ namespace Components
 		{
 			sessionActive = CoopNet::Active() ? 1 : 0;
 			HookSkillCommands();
+			HookRestartCommands();
 			// IW3SP-MOD's own code reads the local player's game client through Game::g_clients (stock 0xE0DA00, no longer used since
 			// level.clients is a 2-entry array of ours): point it at this PC's player.
 			Game::g_clients = *reinterpret_cast<void**>(0xE18E18) ? reinterpret_cast<Game::gclient_s*>(Coop::GameClient(CoopNet::LocalClient()))
@@ -2606,7 +2716,16 @@ namespace Components
 						const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
 						Game::Cbuf_AddText(0, Utils::String::VA("%s %s\n", cheats && cheats->current.enabled ? "spdevmap" : "spmap", hostMap.c_str()));
 					}
-					hostMapSeen = now; // once per 3 s at most
+					else if (mapname && running && !reloadTick && !reloadPending && now - hostMapSeen > 6000)
+					{
+						// the same map started again there (a reload this PC knows nothing of): both would wait for each other for good
+						Coop::Log("net: the host started %s again (its level life %u, here %u): loading the last checkpoint", hostMap.c_str(),
+							hostMapLife, LifeId());
+						QueueReload();
+						reloadPending = true; // no more steps of this level life
+					}
+					if (!mapname || hostMap != mapname->current.string || reloadPending)
+						hostMapSeen = now; // once per 3 s at most
 				}
 			}
 			if (role == CoopNet::ROLE_PARTNER)
@@ -3153,6 +3272,8 @@ namespace Components
 		ApplySessionOptions();
 		reloadTick = 0;
 		reloadPending = false;
+		ownReload = false;
+		pendingCmd = "loadgame_continue\n";
 		frames.clear();
 		partnerQueue.clear();
 		partnerQueuedTime = INT_MIN;
@@ -3188,7 +3309,7 @@ namespace Components
 		*reinterpret_cast<int*>(0xE19878) = 0;
 		if (reloadTick || reloadPending)
 			return;
-		const int delay = (*reinterpret_cast<Game::dvar_s**>(0xDCF7A0))->current.integer;
+		const int delay = (*reinterpret_cast<Game::dvar_s**>(0xDCF7A0))->reset.integer; // (g_deathDelay is saved in each PC's own config)
 		reloadTick = LevelTime() + delay;
 		Coop::Log("net: death reload armed at tick %d (player 1 died or mission failed), reload at tick %d", LevelTime(), reloadTick);
 	}
@@ -3261,9 +3382,10 @@ namespace Components
 		return cutUntil && GetTickCount64() < cutUntil;
 	}
 
+	// (IW4 adds 1000 on every restart, on both PCs: a level played again after a reload does not draw the same numbers)
 	int CoopNet::Seed()
 	{
-		return seed;
+		return static_cast<int>(static_cast<unsigned>(seed) + 1000u * levelEpoch);
 	}
 
 	// A snapshot of svs.clients[local] (SV_BuildAndSendClientSnapshot 0x5C8A50) with that player's own body and owned
