@@ -399,3 +399,128 @@ ai_near_or_seen( ai, fDist )
 	}
 	return false;
 }
+
+// ---- The game's level objects that served level.player only ----
+
+nearest_player( org )
+{
+	best = level.player;
+	if ( !isdefined( level.players ) )
+		return best;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( isdefined( p.coop_isdown ) || p.health <= 0 )
+			continue;
+		if ( isdefined( best.coop_isdown ) || best.health <= 0 || distancesquared( p.origin, org ) < distancesquared( best.origin, org ) )
+			best = p;
+	}
+	return best;
+}
+
+// maps\_load::ammo_pickup (self: a box of launcher rounds, a rocket, C4 or a claymore lying in the level): for any player who
+// carries the weapon and has room for it; player 2 walked over them in vain
+ammo_pickup( type )
+{
+	trig = spawn( "trigger_radius", self.origin, 0, 25, 32 );
+	weapon = undefined;
+	p = undefined;
+	while ( !isdefined( weapon ) )
+	{
+		trig waittill( "trigger", p );
+		if ( isdefined( p ) && isplayer( p ) && !isdefined( p.coop_isdown ) )
+			weapon = p ammo_weapon( type );
+	}
+	p setweaponammostock( weapon, p getweaponammostock( weapon ) + 1 );
+	p playlocalsound( "grenade_pickup" );
+	setdvar( "coop_qa_ammo", p.coop_index + " " + weapon ); // (QA)
+	trig delete();
+	self delete();
+}
+
+ammo_weapon( type )
+{
+	names = [];
+	if ( type == "grenade_launcher" )
+		names = strtok( "m203_m4 m203 gp25 m4m203_silencer_reflex m203_m4_silencer_reflex", " " );
+	else if ( type == "rpg" )
+		names = strtok( "rpg rpg_player rpg_straight", " " );
+	else
+		names[ 0 ] = type;
+	list = self getweaponslist();
+	for ( i = 0; i < list.size; i++ )
+	{
+		for ( k = 0; k < names.size; k++ )
+		{
+			if ( list[ i ] == names[ k ] && self getfractionmaxammo( list[ i ] ) < 1 )
+				return list[ i ];
+		}
+	}
+	return undefined;
+}
+
+// maps\_load::no_prone_think / no_crouch_or_prone_think: each player by where he is (in it player 1 alone was kept up, and by
+// whoever had walked in)
+no_prone_think( trigger )
+{
+	trigger stance_limit( false );
+}
+
+no_crouch_or_prone_think( trigger )
+{
+	trigger stance_limit( true );
+}
+
+stance_limit( crouch_too )
+{
+	for ( ;; )
+	{
+		self waittill( "trigger" );
+		kept = [];
+		any = true;
+		while ( any )
+		{
+			any = false;
+			for ( i = 0; i < level.players.size; i++ )
+			{
+				p = level.players[ i ];
+				inside = p istouching( self );
+				if ( inside )
+					any = true;
+				if ( !inside && !isdefined( kept[ i ] ) )
+					continue;
+				p allowprone( !inside );
+				if ( crouch_too )
+					p allowcrouch( !inside );
+				kept[ i ] = undefined;
+				if ( inside )
+					kept[ i ] = true;
+			}
+			wait 0.05;
+		}
+	}
+}
+
+// a tank that fires by him (maps\_vehicle, self: the tank): its shock for the other players
+tank_shock_partners( shock_distance )
+{
+	if ( !isdefined( level.players ) )
+		return;
+	for ( i = 1; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		dist = distance( self.origin, p.origin );
+		if ( dist > shock_distance || isdefined( p.coop_isdown ) )
+			continue;
+		if ( isdefined( p.flashendtime ) && p.flashendtime - gettime() > 200 )
+			continue;
+		p shellshock( level.vehicle_shoot_shock[ self.model ], 4 - 3 * dist / shock_distance );
+	}
+}
+
+// level.player giveweapon( name ) in a level's script: every player
+players_giveweapon( name )
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] giveweapon( name );
+}

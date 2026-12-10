@@ -24,6 +24,9 @@ main()
 		level.players[ i ] thread player_regen();
 		level.players[ i ] thread weapon_watch();
 		level.players[ i ] thread damage_rumble();
+		level.players[ i ] thread flash_watch();
+		level.players[ i ] thread blast_watch();
+		level.players[ i ] thread threatbias_watch();
 	}
 	thread loadout_mirror();
 	thread qa_commands();
@@ -121,19 +124,125 @@ loadout_mirror()
 // ---- Phase 4: a weapon in the other players' hands ----
 // The weapon in hand is the client's choice: switchToWeapon only sends "sw" to the player's client. After a loaded save the
 // partner's client has none selected (its state is not in the save), and a level script may give weapons to level.player only.
-// So once a second: a player who stands with nothing in his hands but has primaries takes the first one.
+// So a player who stands with nothing in his hands but has primaries takes the first one: after his hands were empty for 1 s,
+// and not within 2 s of a change of his weapons (MW2 Enhanced's rule: a pickup from the ground leaves the hands "none" for a
+// moment between the weapon dropped and the one taken, and the switch then put the picked weapon away).
 weapon_watch()
+{
+	had = "";
+	changed = 0;
+	empty = 0;
+	while ( true )
+	{
+		wait 0.25;
+		list = self getweaponslistprimaries();
+		has = "";
+		for ( i = 0; i < list.size; i++ )
+			has += list[ i ] + " ";
+		if ( has != had )
+		{
+			had = has;
+			changed = gettime();
+		}
+		if ( isdefined( self.coop_isdown ) || self.health <= 0 || !list.size || self getcurrentweapon() != "none" )
+		{
+			empty = 0;
+			continue;
+		}
+		empty++;
+		if ( empty < 4 || gettime() - changed < 2000 )
+			continue;
+		empty = 0;
+		self switchtoweapon( list[ 0 ] );
+	}
+}
+
+// ---- What the game's scripts do to level.player only: the other players ----
+// A flashbang (maps\_utility::flashMonitor: the closer and the more he faces it, the longer, 6 s at most from the enemy and 3 s
+// from a friend): player 2 was never blinded. The AI lets a blinded player be by his flashendtime (animscripts\combat_utility).
+flash_watch()
+{
+	while ( true )
+	{
+		self waittill( "flashbang", near, facing, attacker, team );
+		if ( getdvar( "noflash" ) == "1" || isdefined( self.coop_isdown ) )
+			continue;
+		close = ( near - 0.75 ) * 4;
+		if ( close > facing )
+			facing = close;
+		if ( facing < 0.5 )
+			facing = 0.5;
+		else if ( facing > 0.8 )
+			facing = 1;
+		near = near / 0.8;
+		if ( near > 1 )
+			near = 1;
+		seconds = near * facing * 3;
+		if ( team == "axis" )
+			seconds *= 2;
+		if ( seconds < 0.25 )
+			continue;
+		if ( isdefined( self.maxflashedseconds ) && seconds > self.maxflashedseconds )
+			seconds = self.maxflashedseconds;
+		self.flashingteam = team;
+		self notify( "flashed" );
+		self.flashendtime = gettime() + seconds * 1000;
+		self shellshock( "flashbang", seconds );
+		setdvar( "coop_qa_flashed", self.coop_index + " " + seconds ); // (QA)
+		if ( seconds > 2 )
+			self thread flash_rumble( 0.75 );
+		else
+			self thread flash_rumble( 0.25 );
+		if ( team != "allies" )
+			self thread maps\_utility::flashNearbyAllies( seconds, team );
+	}
+}
+
+flash_rumble( seconds )
+{
+	end = gettime() + seconds * 1000;
+	while ( gettime() < end )
+	{
+		self playrumbleonentity( "damage_heavy" );
+		wait 0.05;
+	}
+}
+
+// The shock of an explosion (maps\_load::playerDamageShellshock: 1 to 4 s by the damage)
+blast_watch()
+{
+	while ( true )
+	{
+		self waittill( "damage", damage, attacker, dir, point, cause );
+		if ( isdefined( self.coop_isdown ) || !isdefined( cause ) )
+			continue;
+		if ( cause != "MOD_EXPLOSIVE" && cause != "MOD_GRENADE" && cause != "MOD_GRENADE_SPLASH" && cause != "MOD_PROJECTILE" && cause != "MOD_PROJECTILE_SPLASH" )
+			continue;
+		hurt = damage * self.maxhealth / 100;
+		seconds = 0;
+		if ( hurt >= 90 )
+			seconds = 4;
+		else if ( hurt >= 50 )
+			seconds = 3;
+		else if ( hurt >= 25 )
+			seconds = 2;
+		else if ( hurt > 10 )
+			seconds = 1;
+		if ( seconds )
+		{
+			self shellshock( "default", seconds );
+			setdvar( "coop_qa_blast", self.coop_index + " " + seconds ); // (QA)
+		}
+	}
+}
+
+// How much the enemies prefer him as a target: the difficulty (and some levels) set it on level.player
+threatbias_watch()
 {
 	while ( true )
 	{
 		wait 1;
-		if ( isdefined( self.coop_isdown ) || self.health <= 0 )
-			continue;
-		if ( self getcurrentweapon() != "none" )
-			continue;
-		list = self getweaponslistprimaries();
-		if ( list.size )
-			self switchtoweapon( list[ 0 ] );
+		self.threatbias = level.player.threatbias;
 	}
 }
 
@@ -587,7 +696,10 @@ body_follow( index )
 		last = pos;
 		view = self getplayerangles();
 		body.origin = pos;
-		body.angles = ( 0, view[ 1 ], 0 );
+		turn = 0; // (moving back at an angle: body_update)
+		if ( isdefined( body.coop_turn ) )
+			turn = body.coop_turn;
+		body.angles = ( 0, view[ 1 ] + turn, 0 );
 		// is his head in sight of the other player (the nickname shows only then, as IW's CG_CanSeeFriendlyHead)?
 		vis = 0;
 		other = level.players[ 1 - index ];
@@ -686,15 +798,24 @@ body_follow( index )
 			body.coop_scene_anim = undefined;
 			fall_end = undefined;
 			key = "";
-			// the move over about three frames: one frame's origin step is noisy (a diagonal walk flipped F / L every frame)
-			if ( !isdefined( body.coop_vel ) )
-				body.coop_vel = vel;
-			body.coop_vel = ( body.coop_vel + vel ) * 0.5;
-			smooth = body.coop_vel;
+			smooth = self body_velocity( body, vel );
 			self body_update( body, length( ( smooth[ 0 ], smooth[ 1 ], 0 ) ), smooth, view );
 		}
+		// QA (coop_qa_feet 1): the body's place and its feet, one dvar set a server frame (in the console log): how much the feet
+		// slide while they stand on the ground
+		if ( getdvar( "coop_qa_feet" ) == "1" )
+			body_feet_log( self, body, index, speed );
 		wait 0.05;
 	}
+}
+
+body_feet_log( player, body, index, speed )
+{
+	l = body gettagorigin( "j_ball_le" );
+	r = body gettagorigin( "j_ball_ri" );
+	o = body.origin;
+	setdvar( "coop_qa_feetlog", index + " " + gettime() + " " + body.coop_key + " " + speed + " " + body.angles[ 1 ] + " "
+		+ o[ 0 ] + " " + o[ 1 ] + " " + o[ 2 ] + " " + l[ 0 ] + " " + l[ 1 ] + " " + l[ 2 ] + " " + r[ 0 ] + " " + r[ 1 ] + " " + r[ 2 ] );
 }
 
 // a dvar for game.dll, set only when it differs (a set dvar is "modified" for every reader)
@@ -799,6 +920,7 @@ body_update( body, speed, vel, view )
 			body.coop_action = start;
 			body.coop_action_end = t + int( getanimlength( a ) * 1000 );
 			body.coop_key = start;
+			body.coop_moveset = "";
 			body.coop_aim = false;
 			setdvar( "coop_pose" + self.coop_index, start );
 			if ( start == "jump" )
@@ -858,38 +980,58 @@ body_update( body, speed, vel, view )
 	}
 	else if ( speed > 15 && ( ( flags & 32768 ) || body_in( ws, 22, 24 ) ) )
 		key = "sprint";
-	else if ( speed > 140 || ( speed > 115 && issubstr( body.coop_key, "run_" ) ) ) // hysteresis: backwards runs at about 130
-		key = "run_" + dir;
 	else if ( speed > 15 )
-		key = "walk_" + dir;
+	{
+		// run or walk: by the speed he would have forward (the game's strafes are 0.8 and its steps back 0.7 of it)
+		ahead = speed;
+		if ( dir == "B" )
+			ahead = speed / 0.7;
+		else if ( dir != "F" )
+			ahead = speed / 0.8;
+		if ( ahead > 120 || ( ahead > 105 && issubstr( body.coop_key, "run_" ) ) )
+			key = "run_" + dir;
+		else
+			key = "walk_" + dir;
+	}
 	else
 		key = "stand";
 	if ( pistol && ( key == "stand" || key == "crouch" ) )
 		key = key + "_pistol";
-	a = body_anim( key );
-	if ( key != body.coop_key )
+	turn = 0;
+	if ( body_is_move( key ) && key != "prone_move" )
 	{
-		body.coop_key = key;
-		setdvar( "coop_pose" + self.coop_index, key ); // QA trace
-		body setanimknoball( a, %root, 1, 0.2, 1 ); // the whole branch up to the root gets weight 1
-		body.coop_aim = body body_aim_setup( key );
+		if ( key != body.coop_key )
+		{
+			body.coop_key = key;
+			setdvar( "coop_pose" + self.coop_index, key ); // QA trace
+			body.coop_aim = false;
+		}
+		turn = body body_move( key, vel, view[ 1 ], speed );
 	}
-	// the move animations play at the player's speed (no sliding feet); the ladder stands still when he does
-	if ( body_is_move( key ) )
+	else
 	{
+		body.coop_moveset = "";
+		a = body_anim( key );
+		if ( key != body.coop_key )
+		{
+			body.coop_key = key;
+			setdvar( "coop_pose" + self.coop_index, key ); // QA trace
+			body setanimknoball( a, %root, 1, 0.2, 1 ); // the whole branch up to the root gets weight 1
+			body.coop_aim = body body_aim_setup( key );
+		}
+	}
+	if ( !isdefined( body.coop_turn ) )
+		body.coop_turn = 0;
+	body.coop_turn = body.coop_turn + ( turn - body.coop_turn ) * 0.4;
+	if ( key == "prone_move" )
+	{
+		a = body_anim( key );
 		own = body_anim_speed( key, a );
 		if ( own > 1 )
-		{
-			rate = speed / own;
-			if ( rate < 0.5 )
-				rate = 0.5;
-			if ( rate > 1.8 )
-				rate = 1.8;
-		}
-		body setanim( a, 1, 0.2, rate );
+			body setanim( a, 1, 0.2, body_clamp( speed / own, 0.2, 2 ) );
 	}
 	else if ( key == "ladder_up" || key == "ladder_down" )
-		body setanim( a, 1, 0.2, rate );
+		body setanim( body_anim( key ), 1, 0.2, rate );
 	if ( body.coop_aim )
 		body body_aim_pitch( view[ 0 ] );
 	self body_fire_and_flinch( body, t );
@@ -924,6 +1066,133 @@ body_move_dir( vel, yaw, had )
 	if ( r >= 0 )
 		return "R";
 	return "L";
+}
+
+// The player's move: his velocity as the game has it (at once when he starts and stops; the origin's steps lag and are noisy). A
+// player carried by a script (linked, a cinematic) moves with no velocity of his own: then the origin's steps, over about three
+// frames, once they have gone on for three.
+body_velocity( body, step )
+{
+	own = self getvelocity();
+	if ( !isdefined( body.coop_vel ) )
+	{
+		body.coop_vel = step;
+		body.coop_carried = 0;
+	}
+	body.coop_vel = ( body.coop_vel + step ) * 0.5;
+	if ( length( ( own[ 0 ], own[ 1 ], 0 ) ) < 5 && length( ( step[ 0 ], step[ 1 ], 0 ) ) > 15 )
+		body.coop_carried++;
+	else
+		body.coop_carried = 0;
+	if ( body.coop_carried >= 3 )
+		return body.coop_vel;
+	return own;
+}
+
+body_clamp( value, low, high )
+{
+	if ( value < low )
+		return low;
+	if ( value > high )
+		return high;
+	return value;
+}
+
+// The move animations, as the AI's (animscripts\run.gsc UpdateRunWeights, generic_human.atr's loopsync): ahead at an angle is the
+// forward animation blended with the side one, in step with each other; back is not blended (the feet go the other way round), the
+// body turns toward the move instead (returned: degrees, at most 35), as IW's BG_PlayerAngles turns the legs. The weights are by
+// the animations' own ground travel, so that the blend travels in the player's direction, and the rate is the one at which it
+// travels at his speed (as BG_RunLerpFrameRate: the feet stand on the ground). self = the body
+body_move( key, vel, yaw, speed )
+{
+	forward = anglestoforward( ( 0, yaw, 0 ) );
+	right = anglestoright( ( 0, yaw, 0 ) );
+	f = ( vel[ 0 ] * forward[ 0 ] + vel[ 1 ] * forward[ 1 ] ) / speed;
+	r = ( vel[ 0 ] * right[ 0 ] + vel[ 1 ] * right[ 1 ] ) / speed;
+	group = "run";
+	if ( key == "sprint" )
+		group = "sprint";
+	else if ( issubstr( key, "walk_" ) )
+		group = "walk";
+	else if ( issubstr( key, "crouch_" ) )
+		group = "crouch";
+	sidegroup = group;
+	aheadkey = group + "_F";
+	if ( group == "sprint" )
+	{
+		sidegroup = "run";
+		aheadkey = "sprint";
+	}
+
+	// back: steeper than 115 degrees off his view (until it is clearly a side step again)
+	limit = -0.42;
+	if ( isdefined( self.coop_moveset ) && issubstr( self.coop_moveset, "_B" ) )
+		limit = -0.2;
+	if ( f < limit )
+	{
+		a = body_anim( sidegroup + "_B" );
+		if ( !isdefined( self.coop_moveset ) || self.coop_moveset != sidegroup + "_B" )
+		{
+			self.coop_moveset = sidegroup + "_B";
+			self setanimknoball( a, %root, 1, 0.2, 1 );
+		}
+		own = body_anim_speed( sidegroup + "_B", a );
+		if ( own > 1 )
+			self setanim( a, 1, 0.2, body_clamp( speed / own, 0.2, 2 ) );
+		return body_clamp( asin( body_clamp( r, -1, 1 ) ), -35, 35 ); // (his right, moving back: the body turns left)
+	}
+
+	turn = 0;
+	if ( f < 0 )
+	{
+		// a side step, a little back: the side animation, the body turned with it
+		turn = body_clamp( asin( body_clamp( 0 - f, 0, 1 ) ), 0, 35 );
+		if ( r > 0 )
+			turn = 0 - turn;
+		f = 0;
+	}
+	side = "L";
+	other = "R";
+	if ( r > 0 )
+	{
+		side = "R";
+		other = "L";
+	}
+	s = abs( r );
+	ahead = body_anim( aheadkey );
+	aside = body_anim( sidegroup + "_" + side );
+	if ( !isdefined( self.coop_moveset ) || self.coop_moveset != group )
+	{
+		self.coop_moveset = group;
+		self setanimknoball( ahead, %root, 1, 0.2, 1 ); // the whole branch up to the root gets weight 1
+	}
+	speed_f = body_anim_speed( aheadkey, ahead );
+	speed_s = body_anim_speed( sidegroup + "_" + side, aside );
+	len_f = getanimlength( ahead );
+	len_s = getanimlength( aside );
+	wf = 1;
+	ws = 0;
+	rate = 1;
+	if ( speed_f > 1 && speed_s > 1 )
+	{
+		// travel a cycle: forward and sideways; the weights in inverse proportion to it
+		cf = f / ( speed_f * len_f );
+		cs = s / ( speed_s * len_s );
+		total = cf + cs;
+		wf = cf / total;
+		ws = cs / total;
+		rate = body_clamp( speed * total / ( wf / len_f + ws / len_s ), 0.2, 2 );
+	}
+	if ( group == "crouch" )
+		self setanimlimited( ahead, wf, 0.15, rate );
+	else
+	{
+		self setanimlimited( %combatrun_forward, wf, 0.15, 1 ); // (the forward animations' branch; the side ones stand beside it)
+		self setanimlimited( ahead, 1, 0.15, rate );
+	}
+	self setanimlimited( aside, ws, 0.15, rate );
+	self setanimlimited( body_anim( sidegroup + "_" + other ), 0, 0.15, rate );
+	return turn;
 }
 
 body_is_move( key )
@@ -1594,6 +1863,29 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "switch" && w.size >= 3 )
 			p switchtoweapon( w[ 2 ] );
+		else if ( w[ 0 ] == "putweapon" && w.size >= 3 )
+		{
+			// putweapon <n> <weapon>: that weapon on the ground 40 units in front of player n, who looks down at it
+			yaw = p getplayerangles()[ 1 ];
+			spawn( "weapon_" + w[ 2 ], p.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), 40 ) + ( 0, 0, 16 ) );
+			p setplayerangles( ( 50, yaw, 0 ) );
+		}
+		else if ( w[ 0 ] == "flash" && w.size >= 2 && int( w[ 1 ] ) < level.players.size ) // as a flashbang at his feet
+			level.players[ int( w[ 1 ] ) ] notify( "flashbang", 1, 1, level.player, "axis" );
+		else if ( w[ 0 ] == "blast" && w.size >= 2 && int( w[ 1 ] ) < level.players.size ) // as a grenade's splash
+			level.players[ int( w[ 1 ] ) ] notify( "damage", 60, level.player, ( 0, 0, 1 ), level.players[ int( w[ 1 ] ) ].origin, "MOD_GRENADE_SPLASH" );
+		else if ( w[ 0 ] == "inv" )
+		{
+			// inv <n>: both players' weapons (clip/stock), and the one in hand (dvar coop_qa_inv, in the console log)
+			for ( k = 0; k < level.players.size; k++ )
+			{
+				line = "player " + ( k + 1 ) + " holds " + level.players[ k ] getcurrentweapon() + ":";
+				list = level.players[ k ] getweaponslist();
+				for ( j = 0; j < list.size; j++ )
+					line = line + " " + list[ j ] + " " + level.players[ k ] getweaponammoclip( list[ j ] ) + "/" + level.players[ k ] getweaponammostock( list[ j ] );
+				setdvar( "coop_qa_inv", line );
+			}
+		}
 		else if ( w[ 0 ] == "killaxis" )
 		{
 			// every enemy AI dies (moves a level past a fight the test does not play)

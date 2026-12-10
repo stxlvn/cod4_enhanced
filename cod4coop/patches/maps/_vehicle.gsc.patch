@@ -1,0 +1,9 @@
+# Co-op patches of the game's maps/_vehicle.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# a tank's shot shocks whoever stands by it, not player 1 only (maps/_coop_common.gsc tank_shock_partners)
+@find
+player_distance = distance( self.origin, level.player.origin );
+@with
+self maps\_coop_common::tank_shock_partners( shock_distance );
+		player_distance = distance( self.origin, level.player.origin );
+@end

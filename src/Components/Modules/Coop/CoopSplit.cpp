@@ -178,7 +178,8 @@ namespace Components
 		// (CG_ProcessSnapshots 0x42BF60 calls the server's post-frame 0x5C8270: SV_BuildAndSendClientSnapshot of svs.clients[0],
 		// then CG_CreateNextSnap), so his client state can be swapped in and out around his cgame draw without a lock.
 		// Swapped: cgs_t, cg_s, cg_entities, clients[0] (clientActive_t, without its configstrings: one game state for both),
-		// clientConnections[0]. Kept once (shared): client DObjs, effects, sounds, renderer entity links, the weapon DObjs.
+		// clientConnections[0]; the first-person weapons apart (SwapWeapons). Kept once (shared): the other client DObjs, effects,
+		// sounds, renderer entity links.
 		struct Range
 		{
 			std::uintptr_t addr;
@@ -193,6 +194,10 @@ namespace Components
 			{ 0x819670, 0x42420 },             // clientConnections[0]
 			{ 0x6E1788, 0xE34 },               // aaGlobArray[0]: the aim assist's targets on each view's screen (CG_DrawActiveFrame
 			                                   // 0x42F610 fills them, AimAssist_UpdateScreenTargets 0x4022E0)
+			{ 0x6E4338, 4 },                   // s_cameraShakeSet[0].phase: rolled anew by each draw without a shake (CG_ShakeCamera
+			                                   // 0x40A4A0): with one for both, a shake only one player felt jumped every frame
+			{ 0x1628FE0, 0x48 },               // s_shadowHistory[0]: the spot lights a view picked for shadows (R_ChooseShadowedLights
+			                                   // 0x5DD8C0 skips the second view of the same time)
 		};
 		std::vector<std::uint8_t> context1; // player 2's state while player 1's is live (and the other way round)
 		// player 2's server commands (see DeliverPlayer2Commands)
@@ -209,6 +214,8 @@ namespace Components
 		int p2CommandsTaken = 0, p2CommandsDelivered = 0, p2CommandsDropped = 0;
 		bool context1Valid = false;         // taken from player 1's after CG_Init (0x43824C) of this level
 		int context = 0;                    // whose client state is live: 0 player 1, 1 player 2
+		bool splitDrawing = false;
+		long long splitMicros = 0;          // when this client frame's drawing began (QueryPerformanceCounter)
 		int serverFrames = 0;               // server post-frames that gave player 1's cgame a snapshot
 		int p2ServerFrame = 0;              // the last of them player 2's cgame got its own snapshot for
 		int p2Snapshots = 0;
@@ -229,6 +236,121 @@ namespace Components
 				std::swap(a[i], b[i]);
 		}
 
+		// The first-person weapons: cg_weaponsArray[0] (128 x weaponInfo_s: each weapon's view model, its animation tree and the
+		// animation it last started, iPrevAnim) and their client DObj handles (0x880 + weapon). With one set for both, each player's
+		// draw started his own animation in the same tree: one player sprinting put both into the sprint pose, and neither blended
+		// (a restarted animation every draw). Player 2 has a set of his own (MW2 Enhanced sets his view model up as a local client of
+		// his own): empty at first, so the game builds his models, and swapped with his context but never copied from player 1's.
+		constexpr std::uintptr_t WEAPONS = 0x6F7C88;          // cg_weaponsArray[0]
+		constexpr std::size_t WEAPON_INFO = 0x48;             // sizeof(weaponInfo_s)
+		constexpr int MAX_WEAPONS = 128;
+		constexpr std::uintptr_t WEAPON_HANDLES = 0xFC3D30;   // clientObjMap[0x880] (int16 a handle)
+		std::uint8_t otherWeapons[MAX_WEAPONS * WEAPON_INFO]{};
+		std::uint8_t otherHandles[MAX_WEAPONS * 2]{};
+		struct AnimTree // XAnimTree_s as the exe has it (8 bytes)
+		{
+			void* anims;
+			std::uint16_t children;
+			std::uint16_t pad;
+		};
+		AnimTree p2Trees[MAX_WEAPONS]{};
+		int p2WeaponsMade = 0; // QA
+
+		void SwapWeapons()
+		{
+			SwapBytes(reinterpret_cast<std::uint8_t*>(WEAPONS), otherWeapons, sizeof(otherWeapons));
+			SwapBytes(reinterpret_cast<std::uint8_t*>(WEAPON_HANDLES), otherHandles, sizeof(otherHandles));
+		}
+
+		// CG_CreateWeaponViewModelXAnim (0x430EA0: XAnimCreateAnims and a tree, both from the level's hunk). Player 2's tree is of
+		// the same animations as player 1's, and not from the hunk: the level is running when his is made.
+		void* __cdecl CreateWeaponTree(const void* weapDef)
+		{
+			if (context == 1)
+			{
+				for (int i = 1; i < MAX_WEAPONS; i++)
+				{
+					if (reinterpret_cast<const void**>(0x14227A8)[i] != weapDef) // bg_weaponDefs
+						continue;
+					const auto* tree = *reinterpret_cast<AnimTree**>(otherWeapons + i * WEAPON_INFO + 0x30);
+					if (!tree)
+						break;
+					p2WeaponsMade++;
+					p2Trees[i] = { tree->anims, 0, 0 };
+					return &p2Trees[i];
+				}
+			}
+			return Utils::Hook::Call<void*(const void*)>(0x430EA0)(weapDef);
+		}
+
+		// CG_FreeWeapons (0x4211D0: frees the view models, clears their trees, empties the table): the other player's too
+		void __cdecl FreeWeapons()
+		{
+			SwapWeapons();
+			Utils::Hook::Call<void()>(0x4211D0)();
+			SwapWeapons();
+			Utils::Hook::Call<void()>(0x4211D0)();
+		}
+
+		// The weapons player 1 has view models of (CG_Init registers the level's, later ones as they are first drawn): player 2's,
+		// before his cgame frame looks at them (CG_SetNextSnap changes a view model's model without registering its weapon). A weapon
+		// gets its view model with the hands (his snapshot's viewmodelIndex, CG_UpdateHandViewmodels): until his first snapshot has
+		// them, player 1's, or the weapon's draw reads a null model (0x430A28).
+		void RegisterPlayer2Weapons()
+		{
+			void* hands = nullptr;
+			for (int i = 1; i < MAX_WEAPONS; i++)
+			{
+				const auto* p1 = reinterpret_cast<void* const*>(otherWeapons + i * WEAPON_INFO); // viewModelDObj, handModel
+				const auto* p2 = reinterpret_cast<void* const*>(WEAPONS + i * WEAPON_INFO);
+				if (p1[0x34 / 4] && !p2[0x34 / 4]) // weaponInfo_s::registered
+					Utils::Hook::Call<void(int)>(0x430FF0)(i); // CG_RegisterWeapon
+				if (p1[0] && !p2[0])
+					hands = p1[1];
+			}
+			if (hands)
+				Utils::Hook::Call<void(void*)>(0x431700)(hands); // CG_UpdateHandViewmodels
+		}
+
+		// An effect's pieces are born only where the last camera that drew effects sees them (fx_cull_elem_spawn: FX_CullElemForSpawn
+		// 0x471510 with FxSystem::cameraPrev 0xC21630), and the effects are stepped in player 1's frame: the last camera is player
+		// 2's, so player 1 lost the dust, sparks and smoke of everything player 2 did not see. A piece is left out only when
+		// neither view has it.
+		constexpr std::uintptr_t FX_CAMERA_PREV = 0xC21630;
+		std::uint8_t fxCameras[2][0xB0]{};
+		const std::uint8_t* otherFxCamera = nullptr; // the live player's camera of his last draw
+
+		void __declspec(naked) CullElem_Stub()
+		{
+			// replaces CALL 0x471510 at 0x472E1B (the origin in EAX, the element in ECX, the camera on the stack; caller cleans)
+			__asm
+			{
+				push ebx
+				push esi
+				mov ebx, eax
+				mov esi, ecx
+				push dword ptr [esp + 12]
+				mov edx, 0x471510
+				call edx
+				add esp, 4
+				test al, al
+				jz done
+				mov edx, dword ptr [otherFxCamera]
+				test edx, edx
+				jz done
+				push edx
+				mov eax, ebx
+				mov ecx, esi
+				mov edx, 0x471510
+				call edx
+				add esp, 4
+			done:
+				pop esi
+				pop ebx
+				retn
+			}
+		}
+
 		void SwapContext()
 		{
 			std::size_t off = 0;
@@ -237,13 +359,21 @@ namespace Components
 				SwapBytes(reinterpret_cast<std::uint8_t*>(r.addr), context1.data() + off, r.size);
 				off += r.size;
 			}
+			SwapWeapons();
+			std::memcpy(fxCameras[context], reinterpret_cast<const void*>(FX_CAMERA_PREV), sizeof(fxCameras[0]));
 			context ^= 1;
+			otherFxCamera = *reinterpret_cast<const int*>(fxCameras[context] + 0xC) ? fxCameras[context] : nullptr;
+			if (context == 1)
+				RegisterPlayer2Weapons();
 		}
 
 		constexpr std::uintptr_t CL_CMDS = 0x868734;
 		constexpr std::uintptr_t CL_CMDNUMBER = 0x869534;
 		constexpr std::uintptr_t CL_CMDACK = 0x869538;
+		constexpr std::uintptr_t CL_SNAP_TIME = 0x8E9564; // clients[0].snap.serverTime (CL_GetSnapshot 0x437210)
 		constexpr std::size_t USERCMD = 0x38;
+		constexpr std::uintptr_t WEAPON_SELECT = 0x7241FC;    // cg_s::weaponSelect
+		constexpr std::uintptr_t EQUIPPED_OFFHAND = 0x72420C; // cg_s::equippedOffHand
 		int p2Cmds = 0, p2CmdsRun = 0, p2RunSkipped = 0;
 		bool p2Thinking = false;
 
@@ -272,6 +402,25 @@ namespace Components
 				off += r.size;
 			}
 			context1Valid = true;
+			for (int i = 0; i < MAX_WEAPONS; i++)
+				*reinterpret_cast<int*>(otherWeapons + i * WEAPON_INFO + 0x28) = -1; // iPrevAnim: his weapons' animations start anew
+			{
+				// his selected weapon and grenade, not player 1's
+				const auto* ps = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
+				if (ps->weapon)
+					*reinterpret_cast<int*>(Context1Ptr(WEAPON_SELECT)) = static_cast<int>(ps->weapon);
+				if (ps->offHandIndex)
+					*reinterpret_cast<int*>(Context1Ptr(EQUIPPED_OFFHAND)) = static_cast<int>(ps->offHandIndex);
+			}
+			// A ragdoll's handle counts as a reference, and an object of the physics has one owner: the copies would be let go twice
+			// (CG_ShutdownEntity 0x42ACF0: cent +8 ragdollHandle, +0xC physObjId). His cgame takes its own when it next draws them.
+			for (int i = 0; i < 0x880; i++)
+			{
+				std::uint8_t* cent = reinterpret_cast<std::uint8_t*>(Context1Ptr(0x72B6E8)) + i * 0x180;
+				*reinterpret_cast<int*>(cent + 8) = 0;
+				if (*reinterpret_cast<int*>(cent + 0xC) != -1)
+					*reinterpret_cast<int*>(cent + 0xC) = 0;
+			}
 			p2Commands.clear(); // his context has player 1's commands up to now
 			// player 1's usercmds not yet run by the server are not his
 			*reinterpret_cast<int*>(Context1Ptr(CL_CMDACK)) = *reinterpret_cast<int*>(Context1Ptr(CL_CMDNUMBER));
@@ -290,6 +439,7 @@ namespace Components
 		void __cdecl OnCgInit()
 		{
 			context1Valid = false;
+			otherFxCamera = nullptr;
 		}
 
 		void __declspec(naked) CgInit_Stub()
@@ -372,6 +522,99 @@ namespace Components
 			}
 		}
 
+		// QA: how smooth each view is (coop_qa_jitlog 1: cod4coop/jitlog.csv, test copies only). "F,us,view,cg.time,x,y,z,yaw,pitch,
+		// snap time,next snap time,interpolation": a view's camera after its cgame draw; "A,entity,x,y,z,anim": each character's
+		// (and co-op body's, dvars coop_body0/1) drawn place in it (cg_entities pose: eType
+		// +2, 14 an actor; origin +0x14). "S,us,server frame,changed,of": the server's entities that moved between player 1's
+		// snapshot and player 2's of the same server frame (entityState_s.lerp.pos.trBase +0x18).
+		Game::dvar_s* coop_qa_jitlog = nullptr;
+		std::FILE* jitFile = nullptr;
+		std::vector<float> jitServer;
+
+		long long Micros()
+		{
+			LARGE_INTEGER now, freq;
+			QueryPerformanceCounter(&now);
+			QueryPerformanceFrequency(&freq);
+			return now.QuadPart * 1000000 / freq.QuadPart;
+		}
+
+		bool JitOn()
+		{
+			char qa[8];
+			static const bool test = GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) != 0;
+			const bool on = test && coop_qa_jitlog && coop_qa_jitlog->current.enabled;
+			if (on && !jitFile)
+			{
+				if (fopen_s(&jitFile, "cod4coop\\jitlog.csv", "w") || !jitFile)
+					jitFile = nullptr;
+				else
+					std::setvbuf(jitFile, nullptr, _IOFBF, 1 << 20);
+			}
+			else if (!on && jitFile)
+			{
+				std::fclose(jitFile);
+				jitFile = nullptr;
+			}
+			return jitFile != nullptr;
+		}
+
+		float LeafTime(const std::uint8_t* dobj);
+
+		void JitView(int view)
+		{
+			if (!JitOn())
+				return;
+			const float* o = reinterpret_cast<const float*>(REFDEF_VIEWORG);
+			const float* axis = o + 3;
+			std::fprintf(jitFile, "F,%lld,%d,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%d,%d,%.4f\n", Micros(), view, *reinterpret_cast<const int*>(0x714B9C),
+				o[0], o[1], o[2], std::atan2(axis[1], axis[0]) * 57.29578f, std::atan2(-axis[2], std::sqrt(axis[0] * axis[0] +
+				axis[1] * axis[1])) * 57.29578f, (*reinterpret_cast<const int* const*>(0x6FA5B4))[1],
+				(*reinterpret_cast<const int* const*>(0x6FA5B8))[1], *reinterpret_cast<const float*>(0x714B90));
+			int body[2] = { -1, -1 };
+			for (int n = 0; n < 2; ++n)
+			{
+				const auto* d = Dvars::Functions::Dvar_FindVar(n ? "coop_body1" : "coop_body0");
+				if (d && d->type == Game::dvar_type::string && d->current.string)
+					body[n] = std::atoi(d->current.string);
+			}
+			for (int i = 0; i < 0x880; ++i)
+			{
+				const auto* cent = reinterpret_cast<const std::uint8_t*>(0x72B6E8 + i * 0x180);
+				const bool isBody = i > 1 && (i == body[0] || i == body[1]);
+				if (cent[2] != 14 && i > 1 && !isBody)
+					continue;
+				const float* p = reinterpret_cast<const float*>(cent + 0x14);
+				const int dobj = reinterpret_cast<const std::int16_t*>(0xFC2C30)[i];
+				std::fprintf(jitFile, "%s,%d,%.4f,%.4f,%.4f,%.4f,%d,%d\n", isBody || i < 2 ? "B" : "A", i, p[0], p[1], p[2],
+					dobj ? LeafTime(reinterpret_cast<const std::uint8_t*>(0xF8F918 + dobj * 100)) : -2.0f, cent[2], cent[0xC8]);
+			}
+		}
+
+		void JitServer(bool take)
+		{
+			if (!JitOn())
+				return;
+			if (take)
+				jitServer.assign(0x880 * 3, 0.0f);
+			else if (jitServer.empty())
+				return;
+			int moved = 0, used = 0;
+			for (int i = 0; i < 0x880; ++i)
+			{
+				const std::uint8_t* e = Coop::Entity(i);
+				if (!e[0xA8])
+					continue;
+				++used;
+				if (take)
+					std::memcpy(&jitServer[i * 3], e + 0x18, 12);
+				else if (std::memcmp(&jitServer[i * 3], e + 0x18, 12) != 0)
+					++moved;
+			}
+			if (!take)
+				std::fprintf(jitFile, "S,%lld,%d,%d,%d\n", Micros(), serverFrames, moved, used);
+		}
+
 		// CG_ProcessSnapshots' call of the server post-frame (0x42BF78). Player 1: the stock one. Player 2 (context 1 live): once per
 		// server frame his own snapshot, SV_BuildAndSendClientSnapshot of svs.clients[1] (CL_PacketEvent parses it into his
 		// clients[0] and clientConnections[0]) and CG_CreateNextSnap into his cg_s; message numbers follow player 1's.
@@ -382,11 +625,18 @@ namespace Components
 				if (p2ServerFrame == serverFrames)
 					return 0;
 				p2ServerFrame = serverFrames;
+				JitServer(false);
 				std::uint8_t* c0 = Coop::ServerClient(0);
 				std::uint8_t* c1 = Coop::ServerClient(1);
 				*reinterpret_cast<int*>(c1 + 0xD724) = *reinterpret_cast<int*>(c0 + 0xD724) - 1; // netchan.outgoingSequence
 				DeliverPlayer2Commands();
 				CoopNet::BuildSnapshotFor(1);
+				// Its time (clients[0].snap.serverTime) is player 1's snapshot's: the post-frame (0x5C8270) sends his and then
+				// already moves the server on to the next frame (SV_PreFrame 0x5C8090), so this one, made after it, came out
+				// 50 ms late with the same state. Between a snapshot that is not due yet and the one after it there is nothing
+				// to interpolate (CG_SetFrameInterpolation 0x4164E0: 0): in player 2's half every character, body and mover stood
+				// still for a whole server frame and jumped, 20 steps a second.
+				*reinterpret_cast<int*>(CL_SNAP_TIME) = *reinterpret_cast<int*>(Context1Ptr(CL_SNAP_TIME));
 				const float dt = static_cast<float>(*reinterpret_cast<int*>(0x14B1110)) * 0.001f; // partial frame time, as 0x5C82EC
 				Utils::Hook::Call<void(int, float, int)>(0x42B1C0)(0, dt, 1);
 				p2Snapshots++;
@@ -394,7 +644,10 @@ namespace Components
 			}
 			const int r = Utils::Hook::Call<int()>(0x5C8270)();
 			if (r)
+			{
 				serverFrames++;
+				JitServer(true);
+			}
 			return r;
 		}
 
@@ -495,6 +748,55 @@ namespace Components
 			}
 		}
 
+		// The animations of what only player 2's snapshot has (player 1's body, left out of his own): CG_UpdateEntInfo steps the
+		// client models of cg.nextSnap's entities, and player 1's has none of these, so they moved on with the server's state
+		// alone, 20 times a second, and lost every frame in between (seen as player 1's body that jerks in the bottom half; the
+		// engine's rule, which MW2 Enhanced restores with animonce, is one step of each model per client frame).
+		int ownAnimSteps = 0;
+
+		void __declspec(noinline) StepModel(const std::uint8_t* dobj, float dtime)
+		{
+			__asm
+			{
+				push 0
+				push dtime
+				mov edi, dobj
+				mov eax, 0x59ECC0 // DObjUpdateClientInfo (DObj in EDI, dtime, notify)
+				call eax
+				add esp, 8
+			}
+		}
+
+		void __cdecl StepOwnAnimations()
+		{
+			std::uint32_t seen[0x880 / 32] = {};
+			const auto* theirs = *reinterpret_cast<const std::uintptr_t*>(Context1Ptr(0x6FA5B8)) // player 1's cg.nextSnap
+				? Context1Ptr(*reinterpret_cast<const std::uintptr_t*>(Context1Ptr(0x6FA5B8))) : nullptr;
+			const auto* mine = *reinterpret_cast<const std::uint8_t* const*>(0x6FA5B8);
+			if (!theirs || !mine)
+				return;
+			const auto mark = [&](const std::uint8_t* snap, auto&& each) // numEntities +0xB2E0, entityNums +0xB2E4
+			{
+				const int n = std::min(*reinterpret_cast<const int*>(snap + 0xB2E0), 0x800);
+				for (int i = 0; i < n; ++i)
+				{
+					const int e = reinterpret_cast<const int*>(snap + 0xB2E4)[i];
+					if (e >= 0 && e < 0x880)
+						each(e);
+				}
+			};
+			mark(theirs, [&](int e) { seen[e >> 5] |= 1u << (e & 31); });
+			const float dtime = static_cast<float>(*reinterpret_cast<const int*>(0x714B98)) * 0.001f; // cg.animFrametime
+			mark(mine, [&](int e)
+			{
+				const int handle = reinterpret_cast<const std::int16_t*>(0xFC2C30)[e];
+				if (!handle || (seen[e >> 5] >> (e & 31) & 1))
+					return;
+				StepModel(reinterpret_cast<const std::uint8_t*>(0xF8F918 + handle * 100), dtime);
+				++ownAnimSteps;
+			});
+		}
+
 		// Work done once per engine frame, skipped in player 2's cgame frame: DObj animation step (CG_UpdateEntInfo 0x42F140),
 		// usercmds from this PC's keyboard and mouse (CL_CreateNewCommands 0x440370: his own come from Player2NewCommand), other
 		// entities' events (CG_EntityEvent 0x418950 from
@@ -508,6 +810,9 @@ namespace Components
 				push 0x42F140
 				retn
 			skip:
+				pushad
+				call StepOwnAnimations
+				popad
 				retn
 			}
 		}
@@ -541,12 +846,36 @@ namespace Components
 		// think was reached with his context live by this path only).
 		int slicesSkipped = 0;
 
+		// Nor between the two players' snapshots of one server frame (seen as characters that jerk in player 2's half): SP's
+		// CG_CreateNextSnap copies every entity's state straight from the server's (SV_GetEntityState is the gentity's), and
+		// CG_DrawActiveFrame calls the slice (0x42F858) after it took the snapshot (0x42F697). So player 1's draw went on with
+		// the next server frame, as far as its time budget let it, and player 2's draw after it took characters that had moved
+		// on or not, for the same snapshot time: one step of theirs missing, the next double. The slice waits until player 2
+		// has his snapshot too, the next client frame's (coop_split_snaphold 0: as before).
+		Game::dvar_s* coop_split_snaphold = nullptr;
+		int slicesHeld = 0;
+
+		bool __cdecl HoldSlice()
+		{
+			if (context == 1)
+				return true;
+			if (!splitDrawing || !context1Valid || p2ServerFrame == serverFrames || !Player2Ready())
+				return false;
+			if (!coop_split_snaphold || !coop_split_snaphold->current.enabled)
+				return false;
+			slicesHeld++;
+			return true;
+		}
+
 		void __declspec(naked) ServerSlice_Stub()
 		{
 			__asm
 			{
-				cmp dword ptr [context], 1
-				je skip
+				pushad
+				call HoldSlice
+				test al, al
+				popad
+				jnz skip
 				push 0x4BAB40
 				retn
 			skip:
@@ -583,16 +912,12 @@ namespace Components
 			bool valid = false;           // yaw/pitch taken from his playerstate
 			float yaw = 0, pitch = 0;     // his view, absolute (usercmd angles are relative to ps.delta_angles)
 			float delta[3] = {};
-			DWORD last = 0;
+			long long last = 0;           // splitMicros of his last usercmd
 			unsigned prev = 0;            // buttons of the last usercmd (edges)
 			DWORD bDown = 0;              // B held since (tap: crouch, hold: prone)
 			bool crouch = false, prone = false, sprint = false;
-			int weapon = 0;               // his selection (Y), else the server's
-			int serverSelect = 0;         // the last server weapon select seen
 			int device = -2;              // logged on change: -1 bot, 0..3 pad port, 4 QA pad
 			unsigned prevTriggers = 0;    // bit 0 right trigger, bit 1 left trigger down (edges)
-			int lastPrimary = 0;          // his last primary weapon (an action slot's weapon toggles back to it)
-			DWORD lastSlot = 0;           // the last action slot that did something (the game waits 250 ms between them)
 		} padPlayer;
 
 		// Key command notifications for player 2 (script notifyOnCommand: the helicopter jumps at the end of cargoship and
@@ -704,73 +1029,65 @@ namespace Components
 			return w > 0 && w < 128 && ((ps->weapons[w >> 5] >> (w & 31)) & 1);
 		}
 
-		// the next primary weapon he has after the given one (Y; an action slot's weapon toggled off), 0 none
-		int NextPrimary(const Game::playerState_s* ps, int from, bool withAlt)
+		// His weapon is his own cgame's choice, as MW2 Enhanced has it: Y, the d-pad and the keys run the game's own commands
+		// (CG_NextWeapon_f 0x433E20, CG_PrevWeapon_f 0x433EF0, CG_ActionSlotDown_f 0x4343A0) in his context, the server's "sw"
+		// reaches his cgame with his other server commands, and an empty weapon changes by itself (CG_OutOfAmmoChange); his usercmd
+		// and his HUD both take cg.weaponSelect. Before, the choice was kept here, beside the cgame: after a change or a pickup his
+		// ammo, icon and action slots went on showing the weapon selected when his context was taken (player 1's).
+		int p2Slot = -1; // the action slot he pressed, for the command's argument (ActionParms 0x434330)
+
+		int __cdecl ActionParms(int* slot)
 		{
-			for (int k = 1; k < 128; ++k)
-			{
-				const int w = (from + k) % 128;
-				const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
-				if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY && (!withAlt || def->altWeaponIndex))
-					return w;
-			}
-			return 0;
+			if (p2Slot < 0)
+				return Utils::Hook::Call<int(int*)>(0x434330)(slot);
+			*slot = p2Slot;
+			return 1;
 		}
 
-		// A d-pad direction: an action slot as the game's cgame does it for player 1 (CG_ActionSlotDown_f: up slot 1, down 2,
-		// left 3, right 4 as on the console; the co-op scripts give player 2 the level's slots, maps\_coop_common): a slot's weapon
-		// (C4, claymores, air support; again: back to his last primary), the weapon's alternate (the grenade launcher; again:
-		// back), night vision (BUTTON_NIGHTVISION for one usercmd). Returns true when it did something.
-		bool PadActionSlot(const Game::playerState_s* ps, PadPlayer& p, int slot, int& buttons)
+		void SelectWeapon(int weapon)
 		{
-			// ActionSlotUsageAllowed: not while the weapon drops, frozen or just spawned (PMF_RESPAWNED | PMF_FROZEN), weapFlags
-			// 0x80, in a vehicle (eFlags 0x20000)
-			if (ps->weaponstate == Game::WEAPON_DROPPING || ps->weaponstate == Game::WEAPON_DROPPING_QUICK || (ps->pm_flags & 0xC00) ||
-				(ps->weapFlags & 0x80) || (ps->eFlags & 0x20000))
-				return false;
-			switch (ps->actionSlotType[slot])
+			__asm
 			{
-			case Game::ACTIONSLOTTYPE_SPECIFYWEAPON:
-			{
-				const int w = static_cast<int>(ps->actionSlotParam[slot].specifyWeapon.index);
-				if (w == p.weapon)
-				{
-					const int back = HasWeapon(ps, p.lastPrimary) && p.lastPrimary != w ? p.lastPrimary : NextPrimary(ps, w, false);
-					if (!back)
-						return false;
-					p.weapon = back;
-				}
-				else if (HasWeapon(ps, w) && static_cast<int>(ps->weapon) != w)
-					p.weapon = w;
-				else
-					return false;
-				if (ps->eFlags & 0x300) // on a turret: off it first (use)
-					buttons |= 0x20;
-				return true;
+				pushad
+				mov eax, weapon
+				mov ecx, 0x435520 // CG_SelectWeaponIndex (the weapon in EAX)
+				call ecx
+				popad
 			}
-			case Game::ACTIONSLOTTYPE_ALTWEAPONTOGGLE:
-			{
-				if (ps->weaponstate == Game::WEAPON_RAISING_ALTSWITCH)
-					return false;
-				// CG_AltWeaponToggleIndex: the selected weapon's alternate, else the next primary that has one
-				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
-				int alt = def ? static_cast<int>(def->altWeaponIndex) : 0;
-				if (!alt)
-				{
-					const int primary = NextPrimary(ps, p.weapon, true);
-					alt = primary ? static_cast<int>(Game::bg_weaponDefs[primary]->altWeaponIndex) : 0;
-				}
-				if (!alt)
-					return false;
-				p.weapon = alt;
-				return true;
-			}
-			case Game::ACTIONSLOTTYPE_NIGHTVISION:
-				buttons |= 0x40000;
-				return true;
-			default:
-				return false;
-			}
+		}
+
+		void NextWeapon(bool forward)
+		{
+			Utils::Hook::Call<void()>(forward ? 0x433E20 : 0x433EF0)();
+		}
+
+		void ActionSlot(int slot)
+		{
+			const int was = *reinterpret_cast<int*>(WEAPON_SELECT);
+			p2Slot = slot;
+			Utils::Hook::Call<void()>(0x4343A0)();
+			p2Slot = -1;
+			const int now = *reinterpret_cast<int*>(WEAPON_SELECT);
+			static int logged = 0;
+			if (now != was && logged++ < 12)
+				Coop::Log("split: player 2's action slot %d: weapon %d, was %d", slot + 1, was, now);
+		}
+
+		// The rest of his usercmd from his cgame, as CL_CreateCmd (0x43FFxx) adds it for player 1 (CL_SetUserCmdWeapons 0x4111D0):
+		// the weapon and the grenade he selected, the buttons his cgame asks for (night vision, off a turret), and where his weapon
+		// points (gunPitch, gunYaw, its offset: CalcMuzzlePoints fires along them, not along his view).
+		void CgameCommand(std::uint8_t* cmd)
+		{
+			const auto* ps = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
+			const int weapon = *reinterpret_cast<int*>(WEAPON_SELECT);
+			if (!HasWeapon(ps, weapon) && HasWeapon(ps, static_cast<int>(ps->weapon)))
+				SelectWeapon(static_cast<int>(ps->weapon)); // it was taken from him
+			cmd[0x14] = *reinterpret_cast<std::uint8_t*>(WEAPON_SELECT);
+			cmd[0x15] = *reinterpret_cast<std::uint8_t*>(EQUIPPED_OFFHAND);
+			int& extra = *reinterpret_cast<int*>(0x868724); // clients[0].cgameExtraButtons
+			*reinterpret_cast<int*>(cmd + 0x4) |= extra;
+			extra = 0;
+			std::memcpy(cmd + 0x1C, reinterpret_cast<const void*>(0x868704), 0x14); // cgameUserCmdGunPitch .. GunZOfs
 		}
 
 		// his usercmd from the pad (the CoD4 console layout): left stick moves, right stick looks, RT fire, LT aim, A jump,
@@ -781,8 +1098,10 @@ namespace Components
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
 			auto& p = padPlayer;
 			const DWORD now = GetTickCount();
-			const float dt = p.last ? static_cast<float>(std::min<DWORD>(now - p.last, 200)) * 0.001f : 0.0f;
-			p.last = now;
+			// (GetTickCount moves every 15.6 ms only: at 60 frames a second and more the view turned in one frame and not in
+			// the next)
+			const float dt = p.last ? static_cast<float>(std::min(splitMicros - p.last, 200000LL)) * 0.000001f : 0.0f;
+			p.last = splitMicros;
 			bool deltaMoved = false;
 			for (int k = 0; k < 3; ++k)
 				deltaMoved |= std::fabs(ps->delta_angles[k] - p.delta[k]) > 0.01f;
@@ -796,7 +1115,8 @@ namespace Components
 				p.valid = true;
 			}
 			const float ry = coop_p2_invert && coop_p2_invert->current.enabled ? -pad.ry : pad.ry;
-			const float aim = (pad.lt > 0.3f ? 0.45f : 1.0f) * (coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
+			// (a scope turns by its zoom, cgameFOVSensitivityScale, as player 1's)
+			const float aim = (pad.lt > 0.3f ? std::min(0.45f, *reinterpret_cast<const float*>(0x868718)) : 1.0f) * (coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
 			// the aim assist (MW2 Enhanced's split screen has it for player 2): the game's, as player 1's pad gets it, on his
 			// view's targets (aaGlobArray[0] is swapped with his client state, so this runs while it is his)
 			Game::AimInput in{};
@@ -812,7 +1132,7 @@ namespace Components
 				in.yawAxis = -pad.rx;
 				in.forwardAxis = pad.ly;
 				in.rightAxis = pad.lx;
-				in.buttons = pad.lt > 0.3f ? Game::CMD_BUTTON_ADS : 0;
+				in.buttons = (pad.lt > 0.3f ? Game::CMD_BUTTON_ADS : 0) | (pad.buttons & XINPUT_GAMEPAD_RIGHT_THUMB ? Game::CMD_BUTTON_MELEE : 0);
 				in.localClientNum = 0;
 				in.ps = ps;
 				Gamepad::AimAssistOther(&in, &assist, &slowPitch, &slowYaw);
@@ -823,6 +1143,8 @@ namespace Components
 			{
 				p.pitch += assist.pitch - in.pitch;
 				p.yaw += assist.yaw - in.yaw;
+				reinterpret_cast<Game::usercmd_s*>(cmd)->meleeChargeYaw = assist.meleeChargeYaw; // the knife's lunge
+				reinterpret_cast<Game::usercmd_s*>(cmd)->meleeChargeDist = static_cast<char>(assist.meleeChargeDist);
 				const auto& aa = Game::aaGlobArray[0];
 				static int rangesWeapon = -1;
 				if (ps->weapon != rangesWeapon && ps->weapon > 0 && aimLogs < 60)
@@ -893,22 +1215,13 @@ namespace Components
 			if (pressed & XINPUT_GAMEPAD_LEFT_THUMB) p.sprint = true;
 			if (pad.ly < 0.5f) p.sprint = false;
 			if (p.sprint) buttons |= 0x2;
+			if (b & XINPUT_GAMEPAD_LEFT_THUMB) buttons |= 0x2000;     // hold breath (+breath_sprint does both)
 			if (b & XINPUT_GAMEPAD_RIGHT_THUMB) buttons |= 0x4;       // melee
 			if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) buttons |= 0x4000; // frag
 			if (b & XINPUT_GAMEPAD_LEFT_SHOULDER) buttons |= 0x8000;  // special grenade
 
-			// the weapon: a new server select (switchToWeapon) wins, Y steps to his next primary weapon
-			const int select = Coop::BotWeaponSelect();
-			if (select > 0 && select != p.serverSelect)
-				p.weapon = select;
-			p.serverSelect = select;
-			if (!HasWeapon(ps, p.weapon))
-				p.weapon = static_cast<int>(ps->weapon);
 			if (pressed & XINPUT_GAMEPAD_Y)
-			{
-				if (const int w = NextPrimary(ps, p.weapon, false))
-					p.weapon = w;
-			}
+				NextWeapon(true);
 			static constexpr unsigned dpad[4] = { XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
 				XINPUT_GAMEPAD_DPAD_RIGHT };
 			static constexpr const char* slotCommand[4] = { "+actionslot 1", "+actionslot 2", "+actionslot 3", "+actionslot 4" };
@@ -917,27 +1230,13 @@ namespace Components
 				if (!(pressed & dpad[slot]))
 					continue;
 				Player2KeyCommand(slotCommand[slot]);
-				if (now - p.lastSlot >= 250 && PadActionSlot(ps, p, slot, buttons))
-				{
-					p.lastSlot = now;
-					static int logged = 0;
-					if (logged++ < 12)
-						Coop::Log("split: player 2's action slot %d (type %d): weapon %d, buttons 0x%x", slot + 1,
-							static_cast<int>(ps->actionSlotType[slot]), p.weapon, buttons);
-				}
-			}
-			{
-				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
-				if (def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
-					p.lastPrimary = p.weapon;
+				ActionSlot(slot);
 			}
 
 			*reinterpret_cast<int*>(cmd + 0x4) = buttons;
 			reinterpret_cast<int*>(cmd + 0x8)[0] = AngleToShort(p.pitch - ps->delta_angles[0]);
 			reinterpret_cast<int*>(cmd + 0x8)[1] = AngleToShort(p.yaw - ps->delta_angles[1]);
 			reinterpret_cast<int*>(cmd + 0x8)[2] = AngleToShort(0.0f - ps->delta_angles[2]);
-			cmd[0x14] = static_cast<std::uint8_t>(p.weapon);
-			cmd[0x15] = static_cast<std::uint8_t>(ps->offHandIndex);
 			cmd[0x16] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.ly * 127.0f));
 			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.lx * 127.0f));
 		}
@@ -983,25 +1282,12 @@ namespace Components
 			return a.size() == std::strlen(b) && !_strnicmp(a.data(), b, a.size());
 		}
 
-		// the previous primary weapon he has before the given one (weapprev), 0 none
-		int PrevPrimary(const Game::playerState_s* ps, int from)
-		{
-			for (int k = 1; k < 128; ++k)
-			{
-				const int w = ((from - k) % 128 + 128) % 128;
-				const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
-				if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
-					return w;
-			}
-			return 0;
-		}
-
 		void KbmCommand(std::uint8_t* cmd)
 		{
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
 			auto& p = padPlayer;
 			const DWORD now = GetTickCount();
-			p.last = now;
+			p.last = splitMicros;
 			bool deltaMoved = false;
 			for (int k = 0; k < 3; ++k)
 				deltaMoved |= std::fabs(ps->delta_angles[k] - p.delta[k]) > 0.01f;
@@ -1074,14 +1360,6 @@ namespace Components
 				});
 			}
 
-			// the weapon: a new server select (switchToWeapon) wins (as PadCommand)
-			const int select = Coop::BotWeaponSelect();
-			if (select > 0 && select != p.serverSelect)
-				p.weapon = select;
-			p.serverSelect = select;
-			if (!HasWeapon(ps, p.weapon))
-				p.weapon = static_cast<int>(ps->weapon);
-
 			// the keys he pressed: the one-shot commands, and the scripts' key notifications (Player2KeyCommand)
 			for (int i = 0; i < in.pressedCount; ++i)
 			{
@@ -1147,21 +1425,10 @@ namespace Components
 					}
 					else if (Is(c, "+gostand") || Is(c, "+moveup"))
 						p.crouch = p.prone = false;
-					else if (Is(c, "weapnext"))
-					{
-						if (const int w = NextPrimary(ps, p.weapon, false))
-							p.weapon = w;
-					}
-					else if (Is(c, "weapprev"))
-					{
-						if (const int w = PrevPrimary(ps, p.weapon))
-							p.weapon = w;
-					}
+					else if (Is(c, "weapnext") || Is(c, "weapprev"))
+						NextWeapon(Is(c, "weapnext"));
 					else if (c.size() == 13 && !_strnicmp(c.data(), "+actionslot ", 12) && c[12] >= '1' && c[12] <= '4')
-					{
-						if (now - p.lastSlot >= 250 && PadActionSlot(ps, p, c[12] - '1', buttons))
-							p.lastSlot = now;
-					}
+						ActionSlot(c[12] - '1');
 				});
 			}
 			for (int i = 0; i < in.releasedCount; ++i)
@@ -1170,12 +1437,6 @@ namespace Components
 					if (Is(c, "+smoke"))
 						Player2KeyCommand("-smoke");
 				});
-			{
-				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
-				if (def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
-					p.lastPrimary = p.weapon;
-			}
-
 			if (aim != kbm.ads) // (as CL_KeyMove: KEY_SPEED held flips the toggle's state)
 				buttons |= 0x800;
 			if (throwing)
@@ -1196,8 +1457,6 @@ namespace Components
 			reinterpret_cast<int*>(cmd + 0x8)[0] = AngleToShort(p.pitch - ps->delta_angles[0]);
 			reinterpret_cast<int*>(cmd + 0x8)[1] = AngleToShort(p.yaw - ps->delta_angles[1]);
 			reinterpret_cast<int*>(cmd + 0x8)[2] = AngleToShort(0.0f - ps->delta_angles[2]);
-			cmd[0x14] = static_cast<std::uint8_t>(p.weapon);
-			cmd[0x15] = static_cast<std::uint8_t>(ps->offHandIndex);
 			cmd[0x16] = static_cast<std::uint8_t>(static_cast<std::int8_t>(f * 127.0f));
 			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(r * 127.0f));
 		}
@@ -1309,6 +1568,10 @@ namespace Components
 				PadCommand(cmd, Pad{}); // he stands where he is, looking where he looked
 			else
 				Coop::BotCmd(cmd);
+			if (device >= 0 || real)
+				CgameCommand(cmd);
+			else
+				std::memcpy(cmd + 0x1C, reinterpret_cast<const void*>(0x868704), 0x14); // (the test bot picks its own weapon)
 			int& number = *reinterpret_cast<int*>(CL_CMDNUMBER);
 			++number;
 			std::memcpy(reinterpret_cast<std::uint8_t*>(CL_CMDS) + (number & 63) * USERCMD, cmd, USERCMD);
@@ -1384,7 +1647,6 @@ namespace Components
 		// CoopSplit::FovScale() in Renderer::CG_GetViewFov (the mod's hook of CG_GetViewFov at 0x42E1D1; ADS and turret FOV
 		// included).
 		Game::dvar_s* coop_split_fovscale = nullptr;
-		bool splitDrawing = false;
 		float fovScale = 1.0f;
 
 		// Sounds once: player 2 hears his own events from his cgame (first person: his "_plr" weapon and step sounds, his
@@ -1582,6 +1844,68 @@ namespace Components
 			return mute;
 		}
 
+		// An effect on a view weapon (the muzzle flash, the barrel's smoke) is bolted to the DObj handle 0x880 + weapon and placed
+		// anew as the effects are stepped, in player 1's frame: at player 1's weapon, as if he had fired. Those of player 2 are
+		// spawned on the handle 0x900 + weapon, which no model has, and placed by his own weapon and view weapon pose (MW2 Enhanced's
+		// weaponfov.c, fx_owner_bone: "an effect on player 2's view model is placed with his view while player 1's runs").
+		int ownFxPlaced = 0; // QA
+
+		bool __cdecl Player2WeaponBone(int handle, int bone, float* orient)
+		{
+			const int weapon = handle - 0x900;
+			const bool live = context == 1;
+			if (bone < 0 || (!live && !context1Valid))
+				return false;
+			const short object = (live ? reinterpret_cast<const short*>(WEAPON_HANDLES) : reinterpret_cast<const short*>(otherHandles))[weapon];
+			if (!object)
+				return false;
+			const auto* dobj = reinterpret_cast<const std::uint8_t*>(0xF8F918) + object * 0x64;
+			if (bone >= dobj[0xA])
+				return false;
+			constexpr std::uintptr_t VIEWMODEL_POSE = 0x728E44; // cg_s::viewModelPose
+			const void* pose = live ? reinterpret_cast<const void*>(VIEWMODEL_POSE) : Context1Ptr(VIEWMODEL_POSE);
+			ownFxPlaced++;
+			int placed = 0;
+			__asm // CG_DObjGetWorldBoneMatrix 0x416880: the pose in EAX, the bone in ECX, the axis in ESI; dobj, origin
+			{
+				push esi
+				mov eax, pose
+				mov ecx, bone
+				mov edx, dobj
+				mov esi, orient
+				push esi
+				add esi, 12
+				push edx
+				mov ebx, 0x416880
+				call ebx
+				add esp, 8
+				mov placed, eax
+				pop esi
+			}
+			return placed != 0;
+		}
+
+		void __declspec(naked) WeaponBone_Stub()
+		{
+			// FX_GetBoneOrientation 0x475420: the handle in EAX, the bone in ECX; the local client and the orientation on the stack
+			__asm
+			{
+				cmp eax, 0x900
+				jl theirs
+				cmp eax, 0x980
+				jge theirs
+				push dword ptr [esp + 8]
+				push ecx
+				push eax
+				call Player2WeaponBone
+				add esp, 12
+				retn
+			theirs:
+				push 0x475420
+				retn
+			}
+		}
+
 		void __declspec(naked) SpawnFx_Stub()
 		{
 			__asm
@@ -1597,6 +1921,14 @@ namespace Components
 				xor eax, eax
 				retn
 			spawn:
+				cmp dword ptr [context], 1
+				jne go
+				cmp dword ptr [esp + 0x14], 0x880
+				jl go
+				cmp dword ptr [esp + 0x14], 0x900
+				jge go
+				add dword ptr [esp + 0x14], 0x80
+			go:
 				sub esp, 0x10
 				push ebx
 				mov ebx, [esp + 0x18]
@@ -2117,6 +2449,87 @@ namespace Components
 				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), &scaledPlacement, sizeof(Placement));
 		}
 
+		// The crosshair (CG_DrawCrosshair 0x413DE0: the spread, a scope's picture) and the friendly fire icon (0x40FE10) are
+		// measured on the view, 480 units its height: with the HUD's 1.5x a scope was cut off above and below and the spread was
+		// drawn half as wide again as it is; the icon took the whole screen's placement (scrPlaceFull 0x8F8C68) and stood at the
+		// split line. Both with the half's own, unscaled placement.
+		constexpr std::uintptr_t SCR_PLACE_FULL = 0x8F8C68;
+		std::uint8_t viewPlacement[sizeof(Placement)], fullPlacement[sizeof(Placement)];
+		bool plainView = false;
+
+		void __cdecl BeginPlainView()
+		{
+			plainView = splitDrawing;
+			if (!plainView)
+				return;
+			std::memcpy(viewPlacement, reinterpret_cast<const void*>(SCR_PLACE_VIEW), sizeof(Placement));
+			std::memcpy(fullPlacement, reinterpret_cast<const void*>(SCR_PLACE_FULL), sizeof(Placement));
+			Placement plain = plainPlacement;
+			plain.realViewportSize[0] = viewSize[0];
+			plain.realViewportSize[1] = viewSize[1];
+			std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), &plain, sizeof(Placement));
+			std::memcpy(reinterpret_cast<void*>(SCR_PLACE_FULL), &plain, sizeof(Placement));
+		}
+
+		void __cdecl EndPlainView()
+		{
+			if (!plainView)
+				return;
+			std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), viewPlacement, sizeof(Placement));
+			std::memcpy(reinterpret_cast<void*>(SCR_PLACE_FULL), fullPlacement, sizeof(Placement));
+		}
+
+		void __declspec(naked) Crosshair_Stub()
+		{
+			__asm
+			{
+				pushad
+				call BeginPlainView
+				popad
+				push dword ptr [esp + 4] // the local client
+				mov eax, 0x413DE0
+				call eax
+				add esp, 4
+				pushad
+				call EndPlainView
+				popad
+				retn
+			}
+		}
+
+		void __declspec(naked) FriendlyIcon_Stub()
+		{
+			__asm
+			{
+				pushad
+				call BeginPlainView
+				popad
+				mov eax, 0x40FE10 // (the cgame in EDX)
+				call eax
+				pushad
+				call EndPlainView
+				popad
+				retn
+			}
+		}
+
+		// Shell shock: each player's draw without one ends the shock's sound (EndShellShockSound 0x42A740: the channel volumes
+		// and the reverb are one for both), so the other player's was cut off every frame.
+		constexpr std::uintptr_t SHOCK_START = 0x728DF0, SHOCK_DURATION = 0x728DF4, SHOCK_LOOP_END = 0x728DF8; // cg_s::shellshock
+
+		void __cdecl EndShockSound()
+		{
+			const auto* start = context1Valid ? reinterpret_cast<const int*>(Context1Ptr(SHOCK_START)) : nullptr;
+			const auto* duration = context1Valid ? reinterpret_cast<const int*>(Context1Ptr(SHOCK_DURATION)) : nullptr;
+			const int time = *reinterpret_cast<const int*>(0x714B9C); // cg.time
+			if (start && duration && *start && time >= *start && time < *start + *duration)
+			{
+				*reinterpret_cast<int*>(SHOCK_LOOP_END) = 0;
+				return;
+			}
+			Utils::Hook::Call<void()>(0x42A740)();
+		}
+
 		__declspec(naked) void DrawHudElem_Stub()
 		{
 			__asm
@@ -2273,6 +2686,7 @@ namespace Components
 			}
 			fovScale = coop_split_fovscale ? coop_split_fovscale->current.value : 0.75f;
 			splitDrawing = true;
+			splitMicros = Micros();
 			CheckRagdolls();
 
 			auto* cgs = reinterpret_cast<int*>(CGS);
@@ -2291,6 +2705,7 @@ namespace Components
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
 			{
+				JitView(0);
 				const auto* firstData = *reinterpret_cast<std::uint8_t**>(0x1621DEC);
 				IssueRenderCommands(1); // BeginScene and player 1's 3D
 				// wait until the render thread has drawn it: the second scene's front end rewrites per-frame culling and cache
@@ -2334,6 +2749,7 @@ namespace Components
 					else if (Dvars::gpad_in_use && CoopInput::Player2Kbm()) // (his keyboard: the keyboard's slots, whatever player 1 holds)
 						Dvars::gpad_in_use->current.enabled = false;
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
+					JitView(1);
 					if (Dvars::gpad_in_use)
 						Dvars::gpad_in_use->current.enabled = gpadWas;
 					WaitFrontendWorkers();
@@ -2348,20 +2764,22 @@ namespace Components
 						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
 						const auto* ps1 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(0));
 						Coop::Log("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x; "
-							"weapon / state / ADS / eFlags / weapAnim: player 1 %u %d %.2f 0x%x 0x%x, player 2 %u %d %.2f 0x%x 0x%x",
+							"weapon / state / ADS / eFlags / weapAnim: player 1 %u %d %.2f 0x%x 0x%x, player 2 %u %d %.2f 0x%x 0x%x; player 2's gun points %.0f %.0f, his cgame's weapon %d",
 							p2Frames, ps2->origin[0], ps2->origin[1], ps2->origin[2], ps2->viewangles[0], ps2->viewangles[1], ps2->weapon,
 							ps2->pm_flags, padPlayer.prev, ps1->weapon, ps1->weaponstate, ps1->fWeaponPosFrac, ps1->eFlags, ps1->weapAnim,
-							ps2->weapon, ps2->weaponstate, ps2->fWeaponPosFrac, ps2->eFlags, ps2->weapAnim);
+							ps2->weapon, ps2->weaponstate, ps2->fWeaponPosFrac, ps2->eFlags, ps2->weapAnim,
+							*reinterpret_cast<const float*>(Coop::GameClient(1) + 0xB370), *reinterpret_cast<const float*>(Coop::GameClient(1) + 0xB374),
+							*reinterpret_cast<const int*>(Context1Ptr(WEAPON_SELECT)));
 					}
 					if (p2Frames++ % 600 == 0)
 					{
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
 						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
 							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d); "
-							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all); ragdolls %d, torn apart %d",
+							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all), of his own models stepped %d; his own weapon models made %d, weapon effects placed %d; ragdolls %d, torn apart %d",
 							p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots, serverFrames, p2Cmds,
 							p2CmdsRun, p2RunSkipped, deferredFrames, slicesSkipped, transfersSkipped, transfersP2, transfersSetBack,
-							transfersSetBackSum, ragdollCount, ragdollApartCount);
+							transfersSetBackSum, ownAnimSteps, p2WeaponsMade, ownFxPlaced, ragdollCount, ragdollApartCount);
 					}
 				}
 				else
@@ -2416,6 +2834,9 @@ namespace Components
 	{
 		if (!SplitOn() || !context1Valid || !Player2Ready())
 			return false;
+		// level scripts give the view hands (setViewModel: ps.viewmodelIndex +0xE0) only to level.player: player 2 wears the same
+		// (as CoopNet's Execute does over the network)
+		*reinterpret_cast<int*>(Coop::GameClient(1) + 0xE0) = *reinterpret_cast<int*>(Coop::GameClient(0) + 0xE0);
 		if (context != 0 || p2Thinking) // his ring is in the buffer only while player 1's context is live; no nested think
 		{
 			p2RunSkipped++;
@@ -2601,6 +3022,7 @@ namespace Components
 				Command::Execute("set gpad_enabled " + saved.gpad, true);
 		}
 		context1Valid = false;
+		otherFxCamera = nullptr;
 		Coop::Log("split: the lobby's split screen ended");
 	}
 
@@ -2614,6 +3036,10 @@ namespace Components
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
 			coop_split_animonce = Dvars::Register::Dvar_RegisterBool("coop_split_animonce", "Split screen: each character's "
 				"animation taken over from the server once per server frame (0: also in player 2's snapshot, as before)", true, Game::none);
+			coop_split_snaphold = Dvars::Register::Dvar_RegisterBool("coop_split_snaphold", "Split screen: the server's next "
+				"frame waits until both players have their snapshot (0: as before)", true, Game::none);
+			coop_qa_jitlog = Dvars::Register::Dvar_RegisterBool("coop_qa_jitlog", "QA: each view's camera and characters per frame "
+				"into cod4coop\\jitlog.csv", false, Game::none);
 			coop_split_skelfresh = Dvars::Register::Dvar_RegisterBool("coop_split_skelfresh", "Split screen: bones worked out "
 				"for one player's view are not used after the other's is in (0: as before)", true, Game::none);
 			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
@@ -2652,6 +3078,11 @@ namespace Components
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
 		Utils::Hook(0x447852, CGameRendering, HOOK_CALL).install()->quick();  // SCR_UpdateFrame
 		Utils::Hook(0x4478A2, FrameIssue, HOOK_CALL).install()->quick();       // SCR_UpdateFrame's R_IssueRenderCommands
+		// each player's own first-person weapons
+		Utils::Hook(0x431083, CreateWeaponTree, HOOK_CALL).install()->quick(); // CG_RegisterWeapon
+		Utils::Hook(0x431472, CreateWeaponTree, HOOK_CALL).install()->quick(); // ChangeViewmodelDobj
+		for (const auto site : { 0x42136A, 0x421380, 0x4B94B9, 0x4B97FB })
+			Utils::Hook(site, FreeWeapons, HOOK_CALL).install()->quick();
 		Utils::Hook(0x43824C, CgInit_Stub, HOOK_CALL).install()->quick();             // CL_InitCGame's CG_Init
 		Utils::Hook(0x42BF78, PostFrame, HOOK_CALL).install()->quick();               // CG_ProcessSnapshots' server post-frame
 		Utils::Hook(0x42F7E8, UpdateEntInfo_Stub, HOOK_CALL).install()->quick();      // CG_DrawActiveFrame
@@ -2669,6 +3100,14 @@ namespace Components
 		Utils::Hook(0x5CC3B0, PlaySound_Stub, HOOK_JUMP).install()->quick();          // SND_PlaySoundAlias_Internal
 		Utils::Hook(0x42F715, FxClock_Stub, HOOK_JUMP).install()->quick();            // CG_DrawActiveFrame: FX clock
 		Utils::Hook(0x471AD0, SpawnFx_Stub, HOOK_JUMP).install()->quick();            // FX_SpawnEffect
+		Utils::Hook(0x471F82, WeaponBone_Stub, HOOK_CALL).install()->quick();         // FX_SpawnBoltedEffect: FX_GetBoneOrientation
+		Utils::Hook(0x4758A0, WeaponBone_Stub, HOOK_CALL).install()->quick();         // FX_UpdateEffectBolt: the same
+		Utils::Hook(0x472E1B, CullElem_Stub, HOOK_CALL).install()->quick();           // FX_SpawnElem: FX_CullElemForSpawn
+		Utils::Hook(0x4110DD, Crosshair_Stub, HOOK_CALL).install()->quick();          // CG_Draw2D: CG_DrawCrosshair
+		Utils::Hook(0x4110D3, FriendlyIcon_Stub, HOOK_CALL).install()->quick();       // CG_Draw2D: the friendly fire icon
+		Utils::Hook(0x42AC7E, EndShockSound, HOOK_CALL).install()->quick();           // CG_UpdateShellShock
+		Utils::Hook(0x42A7EC, EndShockSound, HOOK_CALL).install()->quick();           // UpdateShellShockSound
+		Utils::Hook(0x4343CD, ActionParms, HOOK_CALL).install()->quick();             // CG_ActionSlotDown_f
 		Utils::Hook(0x41829A, EntityFx_Stub, HOOK_CALL).install()->quick();           // CG_AddCEntity: CG_Fx
 		Utils::Hook(0x4182A3, EntityLoopFx_Stub, HOOK_CALL).install()->quick();       // CG_AddCEntity: CG_LoopFx
 		Utils::Hook(0x418144, FxThrough_Stub, HOOK_CALL).install()->quick();          // entity type change

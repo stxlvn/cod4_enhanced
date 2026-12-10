@@ -110,6 +110,7 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   sights) on what his own half shows, both pads vibrate (CoD4 PC's empty rumble script calls now play MW2 Enhanced's rumble
   profiles), the popup name of a friendly is each player's own, the split lobby has the Friendly fire row, and Options ->
   IW3SP-MOD -> Enhanced opens player 2's gamepad page (look sensitivity, invert, aim assist, vibration).
+  Each player has their own weapons, ammunition, pickups, weapon animations and shell shock.
 - **Enhanced options** (Options -> IW3SP-MOD, as MW2 Enhanced's Enhanced page): borderless full screen, the HUD kept during
   subtitles, the split screen HUD size, gamepad vibration and dxwrapper's rows (brightness in a window, anisotropic
   filtering, frame limit, frame counter, lower frame latency; these after a restart).

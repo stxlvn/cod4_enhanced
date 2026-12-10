@@ -2249,3 +2249,37 @@ qa_watch_lz()
 	wait 1;
 	setdvar( "coop_qa_selz", "1" );
 }
+
+// The fair's supplies for the last stand (maps\sniperescape: claymores, C4, grenades, and on the lower difficulties full
+// ammo): the game gave them to player 1 only
+fair_resupply()
+{
+	if ( !coop_on() )
+		return;
+	claymores = 8;
+	c4 = 3;
+	if ( level.gameskill >= 2 )
+	{
+		claymores = 10;
+		c4 = 6;
+	}
+	for ( i = 1; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		p giveweapon( "claymore" );
+		p giveweapon( "c4" );
+		p setweaponammoclip( "claymore", claymores );
+		p setweaponammoclip( "c4", c4 );
+		p giveweapon( "fraggrenade" );
+		p giveweapon( "flash_grenade" );
+		p setoffhandsecondaryclass( "flash" );
+		if ( level.gameskill > 1 )
+			continue;
+		list = p getweaponslist();
+		for ( k = 0; k < list.size; k++ )
+		{
+			if ( isdefined( level.legit_weapons[ list[ k ] ] ) && list[ k ] != "rpg" )
+				p givemaxammo( list[ k ] );
+		}
+	}
+}

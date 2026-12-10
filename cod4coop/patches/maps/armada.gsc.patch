@@ -35,3 +35,10 @@ level.player notifyOnCommand( notifyName, command );
 @with
 maps\_coop_armada::players_notifyoncommand( notifyName, command );
 @end
+
+# the claymores on the ground: every player's
+@find
+level.player giveweapon("claymore");
+@with
+maps\_coop_common::players_giveweapon( "claymore" );
+@end

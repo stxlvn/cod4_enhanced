@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_spawner.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the enemies a level sends after the player go after the nearest one (always player 1 before)
+@find all
+self setgoalentity( level.player );
+@with
+self setgoalentity( maps\_coop_common::nearest_player( self.origin ) );
+@end

@@ -1163,6 +1163,8 @@ namespace Components
 		Game::AimAssist_UpdateAdsLerp(input);
 		AimAssist_CalcSlowdown(input, pitchScale, yawScale);
 		AimAssist_ApplyAutoAim(input, output);
+		Game::AimAssist_ApplyAutoMelee(input, output);
+		Game::AimAssist_ApplyMeleeCharge(input, output);
 		AimAssist_ApplyLockOn(input, output);
 		for (int i = 0; i < 3; ++i)
 			own[i]->current.enabled = was[i];

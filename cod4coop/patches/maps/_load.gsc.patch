@@ -49,3 +49,8 @@ thread [[ level.start_functions[ level.start_point ] ]]();
 thread [[ level.start_functions[ level.start_point ] ]]();
 		maps\_coop_common::partners_beside_player1();
 @end
+
+# boxes of ammo and the triggers that keep a player up: any player (maps/_coop_common.gsc)
+@replace ammo_pickup maps\_coop_common::ammo_pickup
+@replace no_prone_think maps\_coop_common::no_prone_think
+@replace no_crouch_or_prone_think maps\_coop_common::no_crouch_or_prone_think

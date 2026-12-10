@@ -42,3 +42,11 @@ if ( getdvar( "claymore_hint" ) == "claymore" )
 @with
 if ( !maps\_coop_sniperescape::coop_on() && getdvar( "claymore_hint" ) == "claymore" )
 @end
+
+# the fair's supplies (claymores, C4, grenades, ammo) for the other players too (maps/_coop_sniperescape.gsc fair_resupply)
+@find
+// more ammo for final battle
+@with
+maps\_coop_sniperescape::fair_resupply();
+	// more ammo for final battle
+@end

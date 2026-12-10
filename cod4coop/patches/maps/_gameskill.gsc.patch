@@ -37,3 +37,17 @@ level.player coophudnext();
 	hudelem = newHudElem();
 	hudelem add_hudelm_position_internal();
 @end
+
+# the enemy's manners with the player (the first shots miss, a pause in the fire while he is protected, less pain while they
+# shoot at him) with any player: player 2 was shot at as if he were one of the AI
+@find all
+if ( self.enemy != level.player )
+@with
+if ( !isplayer( self.enemy ) )
+@end
+
+@find
+if ( flag( "player_is_invulnerable" ) && !self.a.nonstopFire )
+@with
+if ( ( ( self.enemy == level.player && flag( "player_is_invulnerable" ) ) || isdefined( self.enemy.coop_invul ) ) && !self.a.nonstopFire )
+@end
