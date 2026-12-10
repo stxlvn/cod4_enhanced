@@ -98,6 +98,13 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 - **Engine fixes for two players**: the other player's weapon events (an empty weapon) no longer switch this PC's weapon, player 2 fires triggers, the actor pool keeps room for the second player's sentient,
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.
+- **Split screen** (in development; main menu row "Split screen"): two players on one PC, the screen cut in a top and a bottom
+  half as in MW2 Enhanced. Player 1 plays on keyboard and mouse or a pad, player 2 on an XInput pad.
+  Each half has its own HUD at 1.5x, the subtitles and game messages are drawn once, the menus once over the whole screen;
+  player 2's Start opens the pause menu and his pad works the menus; his buttons also answer the scripts' key prompts (the
+  AC-130's gun and thermal switches). Full-screen overlays (the gas mask) cover each half. A half gets the console's split
+  screen filter, no glow, depth of field or blur (as the Xbox 360's split screen). Bot test: all 21 missions load from the
+  split lobby.
 - **Russian game**: the text drawn with fonts closer to the English original (port of MW2 Enhanced's font module).
 - Screenshots (`screenshotJPEG`) are taken from the game's own frame, not from the screen.
 
