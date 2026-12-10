@@ -1,0 +1,31 @@
+# The partner's game started again after the crash (see broke_crash_host.txt): the main menu's question (coop_qa_rejoin 1: QA
+# runs are not asked otherwise), Yes, back in the host's lobby, the level from the checkpoint. Then the host's game is killed:
+# this one waits for his lobby (up to 10 min) and goes on again.
+set coop_qa_rejoin 1
+set coop_qa_keephealth 1
+set coop_port 28961
+set coop_name Tester
+wait 12000
+screenshotJPEG
+coop_qa_menuitem coop_rejoin coop_lobby_rejoinyes
+wait 1500
+screenshotJPEG
+waitdvar ui_coop_state lobby 60000
+wait 2000
+logdvar ui_coop_status
+waitdvar sv_running 1 30000
+waitlevel 6000
+coop_status
+screenshotJPEG
+waitdvar ui_coop_state rejoining 90000
+wait 2000
+screenshotJPEG
+waitdvar ui_coop_state lobby 180000
+wait 2000
+waitdvar sv_running 1 30000
+waitlevel 6000
+coop_status
+wait 4000
+screenshotJPEG
+wait 8000
+quit

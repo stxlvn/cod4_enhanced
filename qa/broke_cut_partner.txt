@@ -1,0 +1,46 @@
+# A session that broke off goes on, pair, partner side (see broke_cut_host.txt): the cable out for 14 s at level.time 6000; no
+# "coop_lobby ready" after the first one: the way back, Ready and the start come by themselves.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+coop_qa_cut 14000
+waitdvar ui_coop_state rejoining 30000
+wait 2000
+screenshotJPEG
+waitdvar ui_coop_state lobby 60000
+wait 2000
+logdvar ui_coop_status
+screenshotJPEG
+waitdvar sv_running 1 30000
+waitlevel 6000
+coop_status
+screenshotJPEG
+waitdvar ui_coop_state rejoining 60000
+wait 1500
+screenshotJPEG
+waitdvar ui_coop_state lobby 60000
+wait 2000
+waitdvar sv_running 1 60000
+waitlevel 6000
+coop_status
+waitdvar ui_coop_state lobby 60000
+wait 2000
+waitdvar sv_running 1 60000
+waitlevel 6000
+coop_status
+screenshotJPEG
+wait 12000
+quit

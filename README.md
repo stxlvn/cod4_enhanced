@@ -23,6 +23,10 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   campaign progress, optional password) and "Join a game" (games found on the network, or an address) on the main menu; a lobby
   with both players, Ready and Start. When a session ends (a player left the mission or closed the game, the connection was lost) both land back in the lobby with a note
   saying why, and the partner rejoins the host's lobby automatically.
+- **Back in the game after a break**: when the connection was lost or a game error stopped the mission, both are ready by
+  themselves and the host's lobby goes on from the last checkpoint after 5 seconds (Not ready stops the count). When a game
+  crashed, the next start asks on the main menu whether to go on (up to 30 minutes after it); meanwhile the other player's game
+  waits in the lobby (host) or tries to join again for 10 minutes (partner).
 - **Bodies**: each player sees the other as a soldier with stances, movement, firing, reloads, throws, ladders, mantling, jumps
   and deaths (CoD4's AI animations).
 - **Last stand and revive** in the IW4 Spec Ops style (pistol on the ground, bleed-out timer, hold Use next to the partner).

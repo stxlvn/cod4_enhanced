@@ -1,0 +1,35 @@
+# A crash in a session, pair, host side (partner: broke_crash_partner.txt, then broke_crash_again.txt in a game started again;
+# the runner kills the partner's game at "qa: kill me"): the host's lobby waits, the partner's game asks at its main menu, Yes
+# brings him back, and both go on from the checkpoint by themselves. Then this game is killed: the same from the host's side
+# (broke_crash_hostagain.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby new
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+coop_lobby start
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+waitdvar ui_coop_state host 60000
+wait 2000
+waitdvar ui_coop_p2_here 1 120000
+wait 2500
+screenshotJPEG
+waitdvar sv_running 1 30000
+waitlevel 6000
+coop_status
+wait 3000
+logdvar coop_qa_killme
+wait 60000
+quit

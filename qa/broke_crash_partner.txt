@@ -1,0 +1,20 @@
+# A crash in a session, pair, partner side (see broke_crash_host.txt): killed by the runner at level.time 6000.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+logdvar coop_qa_killme
+wait 60000
+quit

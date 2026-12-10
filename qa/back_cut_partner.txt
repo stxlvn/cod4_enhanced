@@ -1,6 +1,6 @@
 # Back to the lobby, pair, partner side (see back_cut_host.txt): coop_connect; at level.time 6000 the cable is out for 16 s
 # (coop_qa_cut 16000): the note "connection with the host lost / returning to the host's lobby..." on the main menu, then the
-# host's lobby by itself; Ready; the level; quit the mission ("disconnect"): main menu, no lobby; join again by address; Ready;
+# host's lobby by itself, ready by itself; the level (the host's count); quit the mission ("disconnect"): main menu, no lobby; join again by address; Ready;
 # the level; close the game. The second and third levels are the session's playthrough loaded from its level-start checkpoint
 # (the host's lobby continues it after a session): no briefing. Frames: the note while the cable is out, the lobby after it, the
 # main menu after quitting.
@@ -20,7 +20,6 @@ screenshotJPEG
 waitdvar ui_coop_state lobby 60000
 wait 1500
 screenshotJPEG
-coop_lobby ready
 waitdvar sv_running 1 90000
 waitlevel 4000
 coop_status

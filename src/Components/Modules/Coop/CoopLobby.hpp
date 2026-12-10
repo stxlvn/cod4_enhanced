@@ -9,7 +9,8 @@ namespace Components
 		// the menus' localized texts (COOP_MENU_*), set before the menus load
 		static void RegisterStrings();
 		// a network session ended (CoopNet's EndSession): reason COOP_LEFT (left the level) / COOP_QUIT (game closed) / COOP_STOPPED
-		// (console coop_stop) / COOP_TIMEOUT (other PC silent), of this PC or of the other one (remote); map = the level it was in;
+		// (console coop_stop) / COOP_TIMEOUT (other PC silent) / COOP_ERROR (a game error stopped the level), of this PC or of the
+		// other one (remote); map = the level it was in;
 		// peerIp / peerPort = the other PC's session address (network order). true: the lobby takes over (back to the lobby, or a
 		// note on the main menu) and this PC leaves a running level quietly; false: as before (no lobby).
 		static bool OnSessionEnd(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp,

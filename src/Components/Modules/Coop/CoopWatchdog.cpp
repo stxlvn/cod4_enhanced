@@ -375,13 +375,19 @@ namespace Components
 				Coop::LogFileOnly(Utils::String::VA("error: %s: %s", kind, buf));
 		}
 
+		std::atomic<ULONGLONG> lastDrop{ 0 };
+		std::atomic<bool> fatal{ false };
+
 		void __cdecl LogComError(int code, const char* fmt, va_list ap)
 		{
+			if (code != 0 && code != 2 && code != 3) // not ERR_FATAL (Sys_Error follows), ERR_SERVERDISCONNECT, ERR_DISCONNECT
+				lastDrop = GetTickCount64();
 			LogError("Com_Error", code, fmt, ap);
 		}
 
 		void __cdecl LogSysError(const char* fmt, va_list ap)
 		{
+			fatal = true;
 			LogError("Sys_Error (fatal)", -1, fmt, ap);
 			CoopWatchdog::LowerFullscreenWindow("error");
 		}
@@ -502,6 +508,16 @@ namespace Components
 				return {};
 			return Utils::String::VA("%u.%u.%u.%u", HIWORD(fixed->dwFileVersionMS), LOWORD(fixed->dwFileVersionMS), HIWORD(fixed->dwFileVersionLS), LOWORD(fixed->dwFileVersionLS));
 		}
+	}
+
+	ULONGLONG CoopWatchdog::LastDrop()
+	{
+		return lastDrop;
+	}
+
+	bool CoopWatchdog::Fatal()
+	{
+		return fatal;
 	}
 
 	void CoopWatchdog::LogLine(const char* text)

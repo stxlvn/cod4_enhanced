@@ -980,6 +980,11 @@ namespace Components
 		}
 	}
 
+	std::string Coop::SaveDir()
+	{
+		return CoopSaveDir();
+	}
+
 	bool Coop::ValidPlaythroughKey(const std::string& key)
 	{
 		if (key.empty())

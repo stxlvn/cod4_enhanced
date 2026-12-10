@@ -8,6 +8,7 @@
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
 #include "CoopSplit.hpp"
+#include "CoopWatchdog.hpp"
 
 #include <unordered_set>
 
@@ -2471,7 +2472,9 @@ namespace Components
 						notRunningSince = now;
 					else if (now - notRunningSince > 3000)
 					{
-						EndSession("COOP_LEFT", nullptr);
+						// (a game error stopped it: both go on from the last checkpoint, as after a lost connection)
+						const ULONGLONG drop = CoopWatchdog::LastDrop();
+						EndSession(drop && now - drop < 15000 ? "COOP_ERROR" : "COOP_LEFT", nullptr);
 						return;
 					}
 				}
@@ -3010,6 +3013,15 @@ namespace Components
 		return peerNick;
 	}
 
+	bool CoopNet::PeerAddress(std::uint32_t& ip, std::uint16_t& port)
+	{
+		if (!havePeer)
+			return false;
+		ip = peer.sin_addr.s_addr;
+		port = peer.sin_port;
+		return true;
+	}
+
 	void CoopNet::DrawViewOverlay(int player, Game::ScreenPlacement* placement, Game::ScreenPlacement* textPlacement)
 	{
 		DrawNameTags(player, placement);
@@ -3412,7 +3424,11 @@ namespace Components
 		// the game quits: tell the other PC at once (else it notices after coop_hosttimeout)
 		Scheduler::OnGameShutdown([]
 		{
-			if (CoopNet::Active())
+			if (!CoopNet::Active())
+				return;
+			if (CoopWatchdog::Fatal()) // (the game stops with an error: the record of the session stays, CoopRejoin)
+				SendOOB("coopDis COOP_ERROR");
+			else
 				EndSession("COOP_QUIT", nullptr);
 		});
 	}

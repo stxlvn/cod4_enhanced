@@ -27,6 +27,8 @@ namespace Components
 		static std::string PeerNickUtf8();
 		// player n's nickname in the game's code page (1251 in the Russian game, else 1252), for drawing
 		static std::string NickForDraw(int player);
+		// the other PC's session address (network order); false without one
+		static bool PeerAddress(std::uint32_t& ip, std::uint16_t& port);
 		// any UTF-8 text in the game's code page (for menus and HUD text); whether the game runs in Russian
 		static std::string TextForGame(const std::string& utf8);
 		static bool GameRussian();

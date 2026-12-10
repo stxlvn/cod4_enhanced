@@ -1,7 +1,8 @@
 # Back to the lobby, pair, host side (partner: back_cut_partner.txt), three session ends in a row:
 # 1. a session set up from the console (coop_host killhouse); the partner pulls his cable for 16 s (coop_qa_cut): both PCs time
 #    out after 10 s; the host must be in his lobby on killhouse with the note "connection lost", the partner back in it once his
-#    cable is in again (the note closes). Both Ready, Start.
+#    cable is in again (the note closes), both ready, the 5 s count runs. The host takes his Ready back: the count stops ("rejoin:
+#    the count stopped"), no start in 8 s (sv_running 0); Ready again: the count runs anew and starts by itself.
 # 2. the partner quits the mission: the host in his lobby with the note "the other player left the mission". The partner joins
 #    again by address, both Ready, Start.
 # 3. the partner closes his game: the host in his lobby with the note "the other player closed the game".
@@ -20,9 +21,11 @@ waitdvar ui_coop_p2_here 1 60000
 wait 1500
 screenshotJPEG
 coop_lobby ready
-waitdvar ui_coop_canstart 1 60000
-wait 500
-coop_lobby start
+wait 8000
+logdvar sv_running
+logdvar ui_coop_status
+coop_lobby ready
+waitdvar sv_running 1 30000
 waitlevel 4000
 coop_status
 waitdvar ui_coop_state host 60000

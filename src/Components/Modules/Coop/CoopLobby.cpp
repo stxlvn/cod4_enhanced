@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
+#include "CoopRejoin.hpp"
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
 #include "CoopInput.hpp"
@@ -63,6 +64,13 @@
 // it goes), except when the partner quit the mission himself (main menu: he left the pair) or the host closed the game (a note on
 // the main menu). The host lets the last session's partner (his IP) back in without the password until a player joins. Menus wait
 // until this PC is out of the level and the game's main menu is up.
+//
+// A session that broke off goes on by itself (CoopRejoin.cpp; MW2 Enhanced's rejoin.c and rejoin_lobby_tick): the link was lost
+// or a game error stopped the level. The host's lobby is ready and waits on the last checkpoint; the partner's game joins it
+// again for 10 minutes and is ready; with the same checkpoint on both PCs (or none: the mission from its start) the host's
+// lobby starts after 5 s. Either player stops the count with Ready or Back; a session that broke off within a minute of such
+// a start is not started by itself again. After a crash, or a game closed in the lobby, the main menu asks at the next start
+// (popup coop_rejoin): the host's lobby opens again, the partner joins the host again.
 
 namespace Components
 {
@@ -85,7 +93,10 @@ namespace Components
 		const char* const MENUS_TO_CLOSE_ON_JOIN[] = { "coop_lobbies", "coop_address", "coop_password", "coop_notice" };
 		constexpr int JOIN_TRIES = 10;     // 5 s (a join request every 500 ms)
 		constexpr int REJOIN_TRIES = 120;  // 60 s: the partner's way back into the host's lobby after a session
+		constexpr int BROKE_TRIES = 1200;  // 10 min: after one that broke off (the host's PC may have to start the game again)
+		constexpr int GO_ON_SECONDS = 5;   // both back after a break: the host's lobby starts
 		constexpr DWORD UI_MENU_TYPE = 0x1E209B4; // g_currentMenuType: 1 = UIMENU_MAIN
+		constexpr DWORD CLIENT_STATE = 0x85BD7C;  // the client's connection state: 0 = none (no intro film, no level), 4 = in a level
 		const char* const LEVEL_MENUS[] = { "coop_act_pre", "coop_act_one", "coop_act_two", "coop_act_three", "coop_act_ep", "coop_levels" };
 
 		struct Text
@@ -337,6 +348,10 @@ namespace Components
 		std::string notice;            // the note popup's line (ui_coop_notice): why the session ended
 		std::uint32_t rejoinIp = 0;    // host: the last session's partner (his IP) may come back without the password, until a player joins
 		bool rejoining = false;        // partner: joining the host's lobby again after a session
+		ULONGLONG goOnSince = 0;       // host: both are back after a break, the count to the start runs since then (0: not)
+		bool goOnStarted = false;      // host: the count started the last session
+		bool goOnHold = false;         // host: that session broke off at once: the host starts the next one
+		ULONGLONG liveSince = 0;       // the running session's begin
 
 		bool LevelRunning()
 		{
@@ -863,6 +878,35 @@ namespace Components
 			SetStatus(Format("T_CONNECTING", Addr(addr)));
 		}
 
+		void SendReady()
+		{
+			SendTo(hostAddr, Utils::String::VA("coopReady %d %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
+		}
+
+		void ShowNotice(const std::string& text);
+
+		// the partner's way back into the host's lobby, under a note that says why
+		void JoinAgain(const sockaddr_in& addr, std::uint32_t n, const std::string& pass, const std::string& why)
+		{
+			const sockaddr_in a = addr;
+			const std::string p = pass;
+			Stop();
+			Join(a, n, p);
+			rejoining = true;
+			SetStatus(T("T_REJOINING"));
+			ShowNotice(why);
+		}
+
+		// the host starts the session: coopGo to the partner for 1.5 s, then the level (Tick)
+		void StartSession(ULONGLONG now)
+		{
+			going = true;
+			goUntil = now + 1500;
+			lastGoSend = 0;
+			goOnStarted = false;
+			SetStatus(T("T_STARTING"));
+		}
+
 		// right after a session the menus wait until this PC is out of the level (Tick opens them), else the main menu that the
 		// game opens on leaving it would close them
 		void OpenMenu(const char* name)
@@ -949,7 +993,8 @@ namespace Components
 					partner.holds.clear();
 					partner.heard = false;
 					autoMoved = false; // (a new partner: From the checkpoint may move to that partner's playthrough)
-					rejoinIp = 0;
+					if (CoopRejoin::Now() != CoopRejoin::HOST_WAIT) // (after a break until the session goes on)
+						rejoinIp = 0;
 					SetStatus(Format("T_JOINED", ToGame(partner.nick)));
 					if (!notice.empty())
 					{
@@ -1021,13 +1066,19 @@ namespace Components
 					{
 						if (rejoining)
 							Coop::Log("lobby: back in the host's lobby after %d request(s)", joinTries);
+						const bool goOn = CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN;
 						joined = true;
 						rejoining = false;
 						notice.clear();
 						joinFromList = false;
 						lastLobbyRecv = GetTickCount64();
 						SetJoinLine("T_JOIN_IDLE");
-						SetStatus("");
+						SetStatus(goOn ? T("T_BACK_HERE") : "");
+						if (goOn)
+						{
+							myReady = true;
+							SendReady();
+						}
 						for (const char* m : MENUS_TO_CLOSE_ON_JOIN)
 							CloseMenu(m);
 						OpenMenu("coop_lobby");
@@ -1048,8 +1099,9 @@ namespace Components
 					SetStatus(T(hadPass ? "T_BADPASS" : "T_NEEDPASS"));
 					OpenMenu("coop_password");
 				}
-				else
+				else if (CoopRejoin::Now() != CoopRejoin::CLIENT_JOIN || what == "proto")
 				{
+					// (on the way back after a break "full" is asked again: the host's lobby may still hold this PC's last connection)
 					JoinFailed(T(what == "full" ? "T_FULL" : what == "locked" ? "T_LOCKED" : "T_PROTO"));
 				}
 				return;
@@ -1069,6 +1121,7 @@ namespace Components
 			}
 			else if (cmd == "coopLeave")
 			{
+				CoopRejoin::End("the host left the lobby");
 				SetStatus("");
 				Stop();
 				CloseMenu("coop_lobby");
@@ -1113,13 +1166,17 @@ namespace Components
 
 		namespace Split
 		{
+			extern bool open;
 			void Tick(ULONGLONG now);
 		}
+		void RejoinTick(ULONGLONG now);
+		void GoOnTick(ULONGLONG now);
 
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
 			Split::Tick(now);
+			RejoinTick(now);
 			if (mode != Mode::Off || !LevelRunning()) // (not in a mission: the folders are not listed every second while one runs)
 				RefreshProgress(now);
 			// single player's last save back in sv_lastSaveGame once no session and no level runs (Coop::KeepSoloLastSave)
@@ -1166,6 +1223,7 @@ namespace Components
 					SetStatus(T("T_PLAYERLEFT"));
 				}
 				MoveToPartnersSave(); // (once per partner; also when From the checkpoint comes after the partner's list)
+				GoOnTick(now);
 				if (partner.joined && now - lastLobbySend > 500)
 				{
 					lastLobbySend = now;
@@ -1208,10 +1266,12 @@ namespace Components
 				{
 					if (now - lastJoinSend > 500)
 					{
-						if (joinTries >= (rejoining ? REJOIN_TRIES : JOIN_TRIES))
+						const int tries = !rejoining ? JOIN_TRIES : CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN ? BROKE_TRIES : REJOIN_TRIES;
+						if (joinTries >= tries)
 						{
 							if (rejoining)
-								Coop::Log("lobby: the host's lobby did not answer for %d s", REJOIN_TRIES / 2);
+								Coop::Log("lobby: the host's lobby did not answer for %d s", tries / 2);
+							CoopRejoin::End("no answer from the host's lobby");
 							JoinFailed(rejoining ? T("T_REJOIN_FAILED") : Format("T_NOANSWER", Addr(hostAddr)));
 						}
 						else
@@ -1230,7 +1290,13 @@ namespace Components
 						lastPingSend = now;
 						SendPing();
 					}
-					if (now > lastLobbyRecv + 6000) // (not now - lastLobbyRecv: see partner.lastSeen above)
+					if (now > lastLobbyRecv + 6000 && CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN)
+					{
+						// (after a break, before the session goes on: the link broke again, or the host's game stopped; joined again)
+						CloseMenu("coop_lobby");
+						JoinAgain(hostAddr, hostNonce, joinPass, T("T_END_HOST_LOST"));
+					}
+					else if (now > lastLobbyRecv + 6000) // (not now - lastLobbyRecv: see partner.lastSeen above)
 					{
 						SetStatus("");
 						Stop();
@@ -1386,6 +1452,167 @@ namespace Components
 					p.key.empty() ? "root" : p.key.c_str(), p.scripts.empty() ? "unknown" : p.scripts.c_str(), CoopScripts::FilesHash().c_str(), p.map.c_str());
 		}
 
+		// the host's lobby again, on the last session's mission and playthrough, from its last checkpoint when it has one the game
+		// can load (both PCs took it at the same tick); not moved to another playthrough when the partner comes back
+		bool HostAgain(const std::string& map, const std::string& key)
+		{
+			Stop();
+			if (!StartHosting())
+				return false; // the port is busy
+			const int i = MissionIndex(map);
+			if (i >= 0)
+				mapIndex = i;
+			onSave = true;
+			savePicked = true;
+			saveKey = key;
+			lastProgressRead = 0;
+			RefreshProgress(GetTickCount64());
+			const int at = haveProgress && progress.current ? MissionIndex(progress.map) : -1;
+			if (at >= 0)
+			{
+				mapIndex = at;
+				resume = true;
+				skill = progress.skill & 3;
+			}
+			Coop::Log("lobby: the lobby is on the playthrough %s%s", saveKey.empty() ? "root" : saveKey.c_str(),
+				resume ? Utils::String::VA(", from the checkpoint %s", progress.tag.c_str()) : "");
+			return true;
+		}
+
+		// the host's lobby after a break: both back and ready on the same checkpoint: the session goes on in 5 s
+		void GoOnTick(ULONGLONG now)
+		{
+			if (CoopRejoin::Now() != CoopRejoin::HOST_WAIT || going || launching || afterLevel)
+			{
+				goOnSince = 0;
+				return;
+			}
+			const CoopRejoin::Info& session = CoopRejoin::Session();
+			// the partner of that session: from the same address, or one who holds the playthrough (another address after a restart)
+			const bool same = partner.joined && (partner.addr.sin_addr.s_addr == session.ip || (onSave && PartnerHoldsKey(saveKey)));
+			// the checkpoint: the same one on both PCs, or none the game can load (the mission from its start)
+			const bool match = !(resume && haveProgress && progress.current) || ResumeMatches();
+			if (!partner.joined)
+				SetStatus(T("T_BACK_WAIT"));
+			else if (!same && partner.heard)
+				SetStatus(T("T_BACK_OTHER"));
+			if (!same || !partner.heard || !match || !hostReady || !partner.ready || goOnHold || Locked())
+			{
+				if (goOnSince)
+				{
+					Coop::Log("rejoin: the count stopped (partner %s, ready %d / %d)", partner.joined ? "here" : "gone", hostReady ? 1 : 0,
+						partner.ready ? 1 : 0);
+					if (partner.joined)
+						SetStatus("");
+				}
+				goOnSince = 0;
+				return;
+			}
+			if (!goOnSince)
+			{
+				goOnSince = now;
+				Coop::Log("rejoin: the partner is back and ready (%s): the lobby starts in %d s", resume && haveProgress && progress.current ?
+					progress.tag.c_str() : "no checkpoint", GO_ON_SECONDS);
+			}
+			const int left = GO_ON_SECONDS - static_cast<int>((now - goOnSince) / 1000);
+			if (left > 0)
+			{
+				const std::string f = T("T_BACK_GO");
+				char buf[256];
+				snprintf(buf, sizeof(buf), f.c_str(), ToGame(partner.nick).c_str(), left);
+				SetStatus(buf);
+				return;
+			}
+			goOnSince = 0;
+			Coop::Log("rejoin: going on");
+			StartSession(now);
+			goOnStarted = true;
+		}
+
+		// after a crash (or a game closed in the lobby) in a session: the main menu asks once whether to go on (popup coop_rejoin)
+		void OfferTick(ULONGLONG now)
+		{
+			static bool asked = false;
+			static ULONGLONG since = 0;
+			if (asked)
+				return;
+			if (LevelRunning() || mode != Mode::Off || Split::open || launching || CoopNet::Role() != CoopNet::ROLE_OFF ||
+				*reinterpret_cast<int*>(UI_MENU_TYPE) != 1 || *reinterpret_cast<int*>(CLIENT_STATE) != 0 || Coop::SaveDir().empty())
+			{
+				since = 0;
+				return;
+			}
+			if (!since)
+				since = now;
+			if (now - since < 1500)
+				return;
+			asked = true;
+			// (a QA run leaves such a record whenever the runner stops a game: asked only with coop_qa_rejoin 1)
+			char qa[8];
+			if (GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) && DvarInt("coop_qa_rejoin", 0) != 1)
+				return;
+			if (!CoopRejoin::TakeOffer())
+				return;
+			const CoopRejoin::Info& session = CoopRejoin::Session();
+			SetDvar("ui_coop_rejoin_who", Format(session.host ? "T_REJOIN_WHO_PARTNER" : "T_REJOIN_WHO_HOST",
+				session.nick.empty() ? "?" : ToGame(session.nick)));
+			SetDvar("ui_coop_rejoin_ask", T(session.host ? "T_REJOIN_ASK_HOST" : "T_REJOIN_ASK_PARTNER"));
+			OpenMenu("main_text"); // (under it: the game starts on its title screen)
+			OpenMenu("coop_rejoin");
+		}
+
+		// the popup's Yes
+		void GoOnAfterRestart()
+		{
+			const CoopRejoin::Info session = CoopRejoin::Session();
+			CloseMenu("coop_rejoin");
+			goOnHold = goOnStarted = false;
+			if (session.host)
+			{
+				CoopRejoin::Set(CoopRejoin::HOST_WAIT, "the host opens the lobby again");
+				if (!HostAgain(session.map, session.key))
+				{
+					ShowNotice(status); // the port is busy
+					return;
+				}
+				rejoinIp = session.ip;
+				hostReady = true;
+				OpenMenu("coop_lobby");
+				return;
+			}
+			CoopRejoin::Set(CoopRejoin::CLIENT_JOIN, "the partner joins the host again");
+			sockaddr_in a{};
+			a.sin_family = AF_INET;
+			a.sin_addr.s_addr = session.ip;
+			a.sin_port = session.port;
+			JoinAgain(a, 0, "", T("COOP_MENU_REJOIN_TITLE"));
+		}
+
+		// the session that runs, in CoopRejoin's record; the question after a crash
+		void RejoinTick(ULONGLONG now)
+		{
+			if (!CoopNet::Active())
+			{
+				OfferTick(now);
+				return;
+			}
+			if (CoopRejoin::Now() != CoopRejoin::LIVE)
+				liveSince = now;
+			static ULONGLONG last = 0;
+			if (CoopRejoin::Now() == CoopRejoin::LIVE && now - last < 500)
+				return;
+			last = now;
+			CoopRejoin::Info info;
+			if (!CoopNet::PeerAddress(info.ip, info.port))
+				return;
+			const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
+			info.host = CoopNet::Role() == CoopNet::ROLE_HOST;
+			info.nick = CoopNet::PeerNickUtf8();
+			info.key = Coop::Playthrough();
+			info.map = LevelRunning() && mapname && mapname->current.string ? mapname->current.string : CoopRejoin::Session().map;
+			CoopRejoin::Live(info);
+		}
+
 		// a network session ended (see the top of the file and CoopLobby.hpp)
 		bool SessionEnded(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp, std::uint16_t peerPort)
 		{
@@ -1393,9 +1620,14 @@ namespace Components
 			Coop::Log("lobby: session over: %s, %s by %s, map %s", host ? "host" : "partner", reason.c_str(), remote ? "the other PC" : "this PC",
 				map.c_str());
 			launching = false;
+			const bool error = reason == "COOP_ERROR";
+			const bool lost = reason == "COOP_TIMEOUT" || error; // it broke off: it goes on by itself (CoopRejoin)
+			if (lost)
+				CoopRejoin::Set(host ? CoopRejoin::HOST_WAIT : CoopRejoin::CLIENT_JOIN, reason.c_str());
+			else
+				CoopRejoin::End(reason.c_str());
 			if (!remote && (reason == "COOP_QUIT" || reason == "COOP_STOPPED"))
 				return false; // this game closes, or the console's coop_stop (the level goes on here alone)
-			const bool lost = reason == "COOP_TIMEOUT";
 			afterLevel = true;
 			afterLevelSince = GetTickCount64();
 			outOfLevelSince = 0;
@@ -1404,35 +1636,23 @@ namespace Components
 			if (host)
 			{
 				// the lobby again, on the mission of the session; the partner may come back (or another player join)
-				Stop();
-				if (!StartHosting())
+				if (!HostAgain(map, Coop::Playthrough()))
 				{
 					ShowNotice(status); // the port is busy
 					return true;
 				}
-				const int i = MissionIndex(map);
-				if (i >= 0)
-					mapIndex = i;
-				// on the session's playthrough, from its last checkpoint when it has one the game can load (both PCs took it at the
-				// same tick); not moved to another playthrough when the partner comes back
-				onSave = true;
-				savePicked = true;
-				saveKey = Coop::Playthrough();
-				lastProgressRead = 0;
-				RefreshProgress(GetTickCount64());
-				const int at = haveProgress && progress.current ? MissionIndex(progress.map) : -1;
-				if (at >= 0)
-				{
-					mapIndex = at;
-					resume = true;
-					skill = progress.skill & 3;
-				}
-				Coop::Log("lobby: the lobby is on the playthrough %s%s", saveKey.empty() ? "root" : saveKey.c_str(),
-					resume ? Utils::String::VA(", from the checkpoint %s", progress.tag.c_str()) : "");
 				rejoinIp = peerIp;
+				if (lost)
+				{
+					goOnHold = goOnStarted && GetTickCount64() - liveSince < 60000;
+					hostReady = !goOnHold;
+					if (goOnHold)
+						Coop::Log("rejoin: it broke off within a minute of the count's start: the host starts the next one");
+				}
+				goOnStarted = false;
 				OpenMenu("coop_lobby");
 				if (remote || reason != "COOP_LEFT") // (the host quit the mission himself: just the lobby)
-					ShowNotice(T(lost ? "T_END_LOST" : reason == "COOP_QUIT" ? "T_END_PARTNER_QUIT" : "T_END_PARTNER_LEFT"));
+					ShowNotice(T(error ? "T_END_ERROR" : lost ? "T_END_LOST" : reason == "COOP_QUIT" ? "T_END_PARTNER_QUIT" : "T_END_PARTNER_LEFT"));
 				return true;
 			}
 			if (!remote && reason == "COOP_LEFT")
@@ -1456,11 +1676,7 @@ namespace Components
 			a.sin_addr.s_addr = peerIp;
 			a.sin_port = peerPort;
 			const bool sameHost = hostAddr.sin_addr.s_addr == peerIp;
-			Stop();
-			Join(a, sameHost ? hostNonce : 0, sameHost ? joinPass : "");
-			rejoining = true;
-			SetStatus(T("T_REJOINING"));
-			ShowNotice(T(lost ? "T_END_HOST_LOST" : "T_END_HOST_LEFT"));
+			JoinAgain(a, sameHost ? hostNonce : 0, sameHost ? joinPass : "", T(error ? "T_END_ERROR" : lost ? "T_END_HOST_LOST" : "T_END_HOST_LEFT"));
 			return true;
 		}
 
@@ -1909,6 +2125,11 @@ namespace Components
 		{
 			Coop::Log("lobby: action %s %s", name.c_str(), arg.c_str());
 			launching = false;
+			// the player does something else than go on with the session that broke off
+			static const char* const otherWay[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "save", "new", "pick", "mission", "map", "leave",
+				"find", "join", "address", "rejoinno" };
+			if (std::any_of(std::begin(otherWay), std::end(otherWay), [&](const char* o) { return name == o; }))
+				CoopRejoin::End(("the player's action " + name).c_str());
 			if (name == "hostmenu" || name == "splitmenu")
 			{
 				// the main menu's "Two-player online" and "Split screen" (MW2 Enhanced: the same popup): the host's popup (From the
@@ -2061,18 +2282,13 @@ namespace Components
 				else if (mode == Mode::Client && joined)
 				{
 					myReady = !myReady;
-					SendTo(hostAddr, Utils::String::VA("coopReady %d %s", myReady ? 1 : 0, Hex(CoopNet::OwnNickUtf8()).c_str()));
+					SendReady();
 				}
 			}
 			else if (name == "start" && mode == Mode::Host)
 			{
 				if (partner.joined && partner.ready && hostReady && !going && !Locked())
-				{
-					going = true;
-					goUntil = GetTickCount64() + 1500;
-					lastGoSend = 0;
-					SetStatus(T("T_STARTING"));
-				}
+					StartSession(GetTickCount64());
 			}
 			else if (name == "leave")
 			{
@@ -2104,12 +2320,21 @@ namespace Components
 				if (rejoining && mode == Mode::Client && !joined)
 				{
 					Coop::Log("lobby: way back to the host's lobby cancelled");
+					CoopRejoin::End("the way back was cancelled");
 					Stop();
 					SetJoinLine("T_JOIN_IDLE");
 					status.clear();
 				}
 				notice.clear();
 				CloseMenu("coop_notice");
+			}
+			else if (name == "rejoinyes")
+			{
+				GoOnAfterRestart();
+			}
+			else if (name == "rejoinno")
+			{
+				CloseMenu("coop_rejoin");
 			}
 			else if (name == "findstop")
 			{
@@ -2216,7 +2441,8 @@ namespace Components
 		}, Scheduler::Pipeline::MAIN);
 
 		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "access", "pwedit",
-			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose" };
+			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose",
+			"rejoinyes", "rejoinno" };
 		for (const char* a : actions)
 		{
 			const std::string name = a;

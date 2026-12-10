@@ -1,0 +1,55 @@
+# A network session, then the split screen in the same run of the game, pair, host side (partner: net_then_split_partner.txt): the
+# split screen's saves must go to a playthrough of their own ("split lobby: start: ... playthrough <key> (new)", "checkpoint ...
+# save\coop\<that key>"), not to the network session's: before 5ad8424 the session's key was left over.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby new
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+coop_lobby start
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+logdvar sv_lastSaveGame
+disconnect
+waitdvar ui_coop_state host 60000
+wait 3000
+coop_lobby leave
+wait 500
+closemenu coop_lobby
+wait 1000
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split press kb
+coop_split press 1
+wait 300
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+logdvar sv_lastSaveGame
+screenshotJPEG
+wait 1000
+disconnect
+wait 6000
+logdvar sv_lastSaveGame
+coop_lobby hostmenu
+wait 1500
+logdvar ui_coop_save0
+coop_lobby splitmenu
+wait 1500
+logdvar ui_coop_save0
+quit

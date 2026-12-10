@@ -30,6 +30,8 @@ namespace Components
 		static std::string Playthrough();
 		// a key no playthrough folder of this PC has yet
 		static std::string NewPlaythroughKey();
+		// the profile's save/coop, with backslashes ("" without a profile)
+		static std::string SaveDir();
 		// 8 hex digits, or "" (save/coop itself)
 		static bool ValidPlaythroughKey(const std::string& key);
 		// the playthrough of a save path relative to save/coop ("<key>/autosave/x" -> "<key>", "autosave/x" -> "")

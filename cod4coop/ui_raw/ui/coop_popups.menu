@@ -169,6 +169,20 @@
 		CHOICE_BUTTON_VIS( 4, "@COOP_MENU_OK", uiScript coop_lobby_noticeclose;, when( dvarInt( ui_coop_rejoining ) != 1 ) )
 	}
 
+	// after a crash in a network session (MW2's mw2coop_rejoin; CoopLobby.cpp opens it once at the main menu): Yes opens the lobby
+	// again (the host) or joins the host again (the partner)
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_rejoin, 6, uiScript coop_lobby_rejoinno;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_MENU_REJOIN_TITLE" )
+		COOP_NOTE_ROW( 2, dvarString( ui_coop_rejoin_who ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_rejoin_ask ), 1 1 1 1 )
+		COOP_NOTE_ROW( 4, locString( "@COOP_MENU_REJOIN_FROM" ), 1 1 1 1 )
+		CHOICE_BUTTON( 5, "@COOP_MENU_YES", uiScript coop_lobby_rejoinyes; )
+		CHOICE_BUTTON( 6, "@COOP_MENU_NO", uiScript coop_lobby_rejoinno; )
+	}
+
 	// Windows Firewall keeps the other player out (MW2's mw2coop_firewall; CoopFirewall.cpp opens it over the host's lobby): Yes runs
 	// the fix with administrator rights (one Windows prompt), No leaves it
 	menuDef

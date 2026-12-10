@@ -1,6 +1,7 @@
 # Back to the lobby, pair, partner side (see back_fail_host.txt): coop_connect; cable out for 20 s at level.time 6000; the way
-# back to the host's lobby starts, the host leaves his lobby and closes his game: after 60 s of requests the note must say "the
-# host does not answer" with OK (state off). Frames: the note while it tries, the note after it gave up.
+# back to the host's lobby starts, the host leaves his lobby and closes his game: the requests go on (10 min, CoopLobby.cpp
+# BROKE_TRIES) until Cancel on the note: state off, "rejoin: over", the main menu, no record left. Frames: the note while it
+# tries, the main menu after Cancel.
 set coop_qa_keephealth 1
 set coop_port 28961
 set coop_name Bravo
@@ -13,10 +14,10 @@ coop_qa_cut 20000
 waitdvar ui_coop_state rejoining 30000
 wait 2000
 screenshotJPEG
-waitdvar ui_coop_state off 90000
-wait 1500
-screenshotJPEG
+wait 40000
+logdvar ui_coop_state
 coop_lobby noticeclose
 wait 1500
+logdvar ui_coop_state
 screenshotJPEG
 quit

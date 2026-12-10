@@ -1,0 +1,20 @@
+# A network session, then the host's split screen, partner side (see net_then_split_host.txt).
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2000
+coop_lobby ready
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+waitdvar sv_running 0 60000
+wait 8000
+quit
