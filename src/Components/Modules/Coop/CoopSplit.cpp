@@ -487,6 +487,8 @@ namespace Components
 			int serverSelect = 0;         // the last server weapon select seen
 			int device = -2;              // logged on change: -1 bot, 0..3 pad port, 4 QA pad
 			unsigned prevTriggers = 0;    // bit 0 right trigger, bit 1 left trigger down (edges)
+			int lastPrimary = 0;          // his last primary weapon (an action slot's weapon toggles back to it)
+			DWORD lastSlot = 0;           // the last action slot that did something (the game waits 250 ms between them)
 		} padPlayer;
 
 		// Key command notifications for player 2 (script notifyOnCommand: the helicopter jumps at the end of cargoship and
@@ -594,9 +596,78 @@ namespace Components
 			return w > 0 && w < 128 && ((ps->weapons[w >> 5] >> (w & 31)) & 1);
 		}
 
+		// the next primary weapon he has after the given one (Y; an action slot's weapon toggled off), 0 none
+		int NextPrimary(const Game::playerState_s* ps, int from, bool withAlt)
+		{
+			for (int k = 1; k < 128; ++k)
+			{
+				const int w = (from + k) % 128;
+				const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
+				if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY && (!withAlt || def->altWeaponIndex))
+					return w;
+			}
+			return 0;
+		}
+
+		// A d-pad direction: an action slot as the game's cgame does it for player 1 (CG_ActionSlotDown_f: up slot 1, down 2,
+		// left 3, right 4 as on the console; the co-op scripts give player 2 the level's slots, maps\_coop_common): a slot's weapon
+		// (C4, claymores, air support; again: back to his last primary), the weapon's alternate (the grenade launcher; again:
+		// back), night vision (BUTTON_NIGHTVISION for one usercmd). Returns true when it did something.
+		bool PadActionSlot(const Game::playerState_s* ps, PadPlayer& p, int slot, int& buttons)
+		{
+			// ActionSlotUsageAllowed: not while the weapon drops, frozen or just spawned (PMF_RESPAWNED | PMF_FROZEN), weapFlags
+			// 0x80, in a vehicle (eFlags 0x20000)
+			if (ps->weaponstate == Game::WEAPON_DROPPING || ps->weaponstate == Game::WEAPON_DROPPING_QUICK || (ps->pm_flags & 0xC00) ||
+				(ps->weapFlags & 0x80) || (ps->eFlags & 0x20000))
+				return false;
+			switch (ps->actionSlotType[slot])
+			{
+			case Game::ACTIONSLOTTYPE_SPECIFYWEAPON:
+			{
+				const int w = static_cast<int>(ps->actionSlotParam[slot].specifyWeapon.index);
+				if (w == p.weapon)
+				{
+					const int back = HasWeapon(ps, p.lastPrimary) && p.lastPrimary != w ? p.lastPrimary : NextPrimary(ps, w, false);
+					if (!back)
+						return false;
+					p.weapon = back;
+				}
+				else if (HasWeapon(ps, w) && static_cast<int>(ps->weapon) != w)
+					p.weapon = w;
+				else
+					return false;
+				if (ps->eFlags & 0x300) // on a turret: off it first (use)
+					buttons |= 0x20;
+				return true;
+			}
+			case Game::ACTIONSLOTTYPE_ALTWEAPONTOGGLE:
+			{
+				if (ps->weaponstate == Game::WEAPON_RAISING_ALTSWITCH)
+					return false;
+				// CG_AltWeaponToggleIndex: the selected weapon's alternate, else the next primary that has one
+				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
+				int alt = def ? static_cast<int>(def->altWeaponIndex) : 0;
+				if (!alt)
+				{
+					const int primary = NextPrimary(ps, p.weapon, true);
+					alt = primary ? static_cast<int>(Game::bg_weaponDefs[primary]->altWeaponIndex) : 0;
+				}
+				if (!alt)
+					return false;
+				p.weapon = alt;
+				return true;
+			}
+			case Game::ACTIONSLOTTYPE_NIGHTVISION:
+				buttons |= 0x40000;
+				return true;
+			default:
+				return false;
+			}
+		}
+
 		// his usercmd from the pad (the CoD4 console layout): left stick moves, right stick looks, RT fire, LT aim, A jump,
-		// B crouch (hold: prone), X use/reload, Y next weapon, LS sprint, RS melee, RB frag, LB special grenade, d-pad left
-		// night vision
+		// B crouch (hold: prone), X use/reload, Y next weapon, LS sprint, RS melee, RB frag, LB special grenade, the d-pad the
+		// action slots (up night vision, left the grenade launcher, right / down the level's C4, claymores, air support)
 		void PadCommand(std::uint8_t* cmd, const Pad& pad)
 		{
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
@@ -666,7 +737,6 @@ namespace Components
 			if (b & XINPUT_GAMEPAD_RIGHT_THUMB) buttons |= 0x4;       // melee
 			if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) buttons |= 0x4000; // frag
 			if (b & XINPUT_GAMEPAD_LEFT_SHOULDER) buttons |= 0x8000;  // special grenade
-			if (b & XINPUT_GAMEPAD_DPAD_LEFT) buttons |= 0x40000;     // night vision
 
 			// the weapon: a new server select (switchToWeapon) wins, Y steps to his next primary weapon
 			const int select = Coop::BotWeaponSelect();
@@ -677,16 +747,30 @@ namespace Components
 				p.weapon = static_cast<int>(ps->weapon);
 			if (pressed & XINPUT_GAMEPAD_Y)
 			{
-				for (int k = 1; k < 128; ++k)
+				if (const int w = NextPrimary(ps, p.weapon, false))
+					p.weapon = w;
+			}
+			static constexpr unsigned dpad[4] = { XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT,
+				XINPUT_GAMEPAD_DPAD_RIGHT };
+			static constexpr const char* slotCommand[4] = { "+actionslot 1", "+actionslot 2", "+actionslot 3", "+actionslot 4" };
+			for (int slot = 0; slot < 4; ++slot)
+			{
+				if (!(pressed & dpad[slot]))
+					continue;
+				Player2KeyCommand(slotCommand[slot]);
+				if (now - p.lastSlot >= 250 && PadActionSlot(ps, p, slot, buttons))
 				{
-					const int w = (p.weapon + k) % 128;
-					const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
-					if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
-					{
-						p.weapon = w;
-						break;
-					}
+					p.lastSlot = now;
+					static int logged = 0;
+					if (logged++ < 12)
+						Coop::Log("split: player 2's action slot %d (type %d): weapon %d, buttons 0x%x", slot + 1,
+							static_cast<int>(ps->actionSlotType[slot]), p.weapon, buttons);
 				}
+			}
+			{
+				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
+				if (def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
+					p.lastPrimary = p.weapon;
 			}
 
 			*reinterpret_cast<int*>(cmd + 0x4) = buttons;
@@ -1900,6 +1984,37 @@ namespace Components
 		p2Commands.emplace_back(text);
 		if (p2CommandsTaken++ < 12)
 			Coop::Log("split: server command for player 2's cgame: %.80s", text);
+	}
+
+	int CoopSplit::Player2PadKey(const char* command)
+	{
+		if (Context() != 1 || !command)
+			return 0;
+		// PadCommand's layout (both sticks move and look; B taps crouch, holds prone; LB the special grenade)
+		static constexpr struct { const char* command; Game::keyNum_t key; } layout[] = {
+			{ "+attack", Game::K_BUTTON_RTRIG },
+			{ "+speed_throw", Game::K_BUTTON_LTRIG }, { "+speed", Game::K_BUTTON_LTRIG }, { "+toggleads_throw", Game::K_BUTTON_LTRIG },
+			{ "toggleads", Game::K_BUTTON_LTRIG },
+			{ "+gostand", Game::K_BUTTON_A }, { "+moveup", Game::K_BUTTON_A },
+			{ "+stance", Game::K_BUTTON_B }, { "togglecrouch", Game::K_BUTTON_B }, { "toggleprone", Game::K_BUTTON_B },
+			{ "gocrouch", Game::K_BUTTON_B }, { "goprone", Game::K_BUTTON_B }, { "+movedown", Game::K_BUTTON_B },
+			{ "+prone", Game::K_BUTTON_B }, { "lowerstance", Game::K_BUTTON_B }, { "raisestance", Game::K_BUTTON_A },
+			{ "+activate", Game::K_BUTTON_X }, { "+usereload", Game::K_BUTTON_X }, { "+reload", Game::K_BUTTON_X },
+			{ "weapnext", Game::K_BUTTON_Y }, { "weapprev", Game::K_BUTTON_Y },
+			{ "+melee", Game::K_BUTTON_RSTICK }, { "+melee_breath", Game::K_BUTTON_RSTICK },
+			{ "+breath_sprint", Game::K_BUTTON_LSTICK }, { "+holdbreath", Game::K_BUTTON_LSTICK }, { "+sprint", Game::K_BUTTON_LSTICK },
+			{ "+frag", Game::K_BUTTON_RSHLDR }, { "+smoke", Game::K_BUTTON_LSHLDR },
+			{ "+actionslot 1", Game::K_DPAD_UP }, { "+actionslot 2", Game::K_DPAD_DOWN }, { "+actionslot 3", Game::K_DPAD_LEFT },
+			{ "+actionslot 4", Game::K_DPAD_RIGHT }, { "+nightvision", Game::K_DPAD_UP },
+		};
+		for (const auto& l : layout)
+			if (!_stricmp(command, l.command))
+				return l.key;
+		// (hud element directives such as the intro titles' FAKE_INTRO_SECONDS:05 come here first: not commands)
+		static int unmapped = 0;
+		if (!std::strchr(command, ':') && !std::isupper(static_cast<unsigned char>(command[0])) && unmapped++ < 8)
+			Coop::Log("split: a hint in player 2's view asks for \"%.40s\": no button on his pad for it, the usual key shown", command);
+		return 0;
 	}
 
 	// ---- the split screen lobby's mode (phase F) ----

@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Gamepad.hpp"
+#include "Coop/CoopSplit.hpp"
 
 namespace Components
 {
@@ -1006,6 +1007,13 @@ namespace Components
 
 		(*keys)[0] = -1;
 		(*keys)[1] = -1;
+
+		// the split screen: player 2's view names his pad's buttons, whatever player 1 uses
+		if (const int padKey = CoopSplit::Player2PadKey(cmd))
+		{
+			(*keys)[0] = padKey;
+			return 1;
+		}
 
 		if (gamePads[0].inUse)
 		{
