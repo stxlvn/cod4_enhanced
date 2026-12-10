@@ -5,7 +5,8 @@
 Needs build/bin/Release/game.dll (see the README) and the official IW3SP-MOD v4.1.5 release zip
 (https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip, checked by SHA-256 here).
 Writes, each with a <name>.sha256 file next to it:
-- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw}, cod4coop/dxwrapper/{dxwrapper.dll,
+- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw}, cod4coop/cod4coop-firewall.ps1 (the
+  host's Windows Firewall check runs it), cod4coop/dxwrapper/{dxwrapper.dll,
   License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), cod4coop/{SDL3.dll,SDL3-LICENSE.txt} (sh
   tools/sdl3.sh), README.txt, LICENSE;
 - <out>/cod4_enhanced-<version>-full.zip: the IW3SP-MOD zip's files byte for byte, its game.dll as
@@ -63,6 +64,7 @@ def mod_files():
         if not os.path.isfile(full):
             sys.exit("no " + full + ": run sh tools/sdl3.sh first")
         out.append(("cod4coop/" + to, full))
+    out.append(("cod4coop/cod4coop-firewall.ps1", os.path.join(REPO, "cod4coop", "cod4coop-firewall.ps1")))
     for sub in ("scripts", "patches", "fonts", "ui_raw"):
         base = os.path.join(REPO, "cod4coop", sub)
         for dirpath, dirnames, names in os.walk(base):

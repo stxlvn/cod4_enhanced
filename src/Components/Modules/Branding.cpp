@@ -7,7 +7,7 @@ namespace Components
 	{
 		if (Dvars::Functions::Dvar_FindVar("cg_drawBrandingInfo")->current.enabled)
 		{
-			const char* text = "IW3SP-MOD " VERSION;
+			const char* text = "CoD4 Enhanced " VERSION; // co-op fork: the version is this mod's, not IW3SP-MOD's
 
 			float alpha = 0.65f + 0.075f * std::sin(0.001f * Game::Sys_MilliSeconds());
 			const float color[4] = { 0.83f, 0.92f, 0.81f, alpha };

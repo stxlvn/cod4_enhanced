@@ -1,9 +1,9 @@
 Call of Duty 4: Modern Warfare Enhanced {VERSION} (commit {COMMIT})
 Campaign co-op for two players. Source code and details: https://github.com/stxlvn/cod4_enhanced
 
-{NOTE}EARLY ALPHA: tested with two game copies on one PC; a session between two real PCs has not been played yet.
+{NOTE}BETA: tested by bots with two game copies on one PC. On two real PCs only older builds and a few missions have been played.
 
-=== Install (on both PCs) ===
+=== Install (on both PCs, the same build) ===
 1. Call of Duty 4: Modern Warfare 1.0 (Steam).
 {INSTALL_EN}
 
@@ -15,6 +15,9 @@ Start iw3sp_mod.exe on both PCs.
   host), then Ready.
 - Console (~) does the same: coop_host <map>, coop_connect <host's IP>, coop_resume (host the last co-op checkpoint),
   coop_stop, coop_name <nickname>.
+- In the game: tap Z marks what you look at for your partner (hold: a wheel of signals), T is the chat, CapsLock held talks.
+  Pause menu, "Report a bug": a zip with both PCs' logs in cod4coop\reports (the logs hold the IP addresses you connected by).
+- While you host, the router is asked over UPnP to forward UDP port 28960 to your PC; coop_upnp 0 in the console turns it off.
 - Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
   top half (a keyboard or a gamepad), the next one the bottom half: a gamepad, a second keyboard (then a right click
   on his mouse), or the keyboard and mouse when player 1 is on a gamepad. Player 2's options: Options, IW3SP-MOD,
@@ -34,14 +37,16 @@ Lockstep co-op (both PCs run the level, only input goes over the network), co-op
 session ends), partner bodies with animations and jumps, nicknames over heads, last stand and revive, checkpoints and saves
 for two, the next level for both. Reworked for two: F.N.G., Crew Expendable, The Coup, Blackout, Charlie Don't Surf, The Bog,
 Hunted (cellar, Stinger, AC-130 zones), Death from Above (two AC-130 gunners), Shock and Awe (rides), All In (ropes),
-Game Over (ride), the stealth missions, the dog takedown. The other scripted scenes still follow player 1.
+Game Over (ride), the stealth missions, the dog takedown. The other missions have their co-op changes too; a scripted scene
+that is not named here may still follow player 1.
 Split screen as in MW2 Enhanced: each half its own HUD, player 2's aim assist, vibration on both gamepads, the Friendly fire
 row, a difficulty for each player. Gamepads: Xbox, and PlayStation, Switch or 8BitDo pads through SDL 3 (not yet tried with
 a real PlayStation pad). Options, IW3SP-MOD, Enhanced: borderless full screen, the HUD during subtitles, dxwrapper's brightness in a window,
 anisotropic filtering, frame limit and counter.
 
 === Known issues ===
-- Not yet played between two real PCs.
+- This build has not been played between two real PCs, and nobody is known to have played the whole campaign with the mod.
+- Voice, the Windows Firewall fix and the UPnP port forward have not been tried for real yet.
 - Arcade mode is off in co-op (One Shot, One Kill needs the room).
 - Ambient sounds follow player 1 on both PCs.
 - Split screen: two keyboards and mice were tested with simulated devices only; both players use the same key bindings.
@@ -56,9 +61,9 @@ Call of Duty and Modern Warfare are trademarks of Activision; fan project, you n
 Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 Совместное прохождение кампании на двоих. Исходники: https://github.com/stxlvn/cod4_enhanced
 
-РАННЯЯ АЛЬФА: проверено на двух копиях игры на одном ПК; между двумя настоящими ПК ещё не играли.
+БЕТА: проверено ботами на двух копиях игры на одном ПК. На двух настоящих ПК играли только на старых сборках, несколько миссий.
 
-=== Установка (на обоих ПК) ===
+=== Установка (на обоих ПК, одна и та же сборка) ===
 1. Call of Duty 4: Modern Warfare 1.0 (Steam).
 {INSTALL_RU}
 
@@ -70,6 +75,10 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
   UDP-порт 28960), потом «Готов».
 - В консоли (~) то же самое: coop_host <карта>, coop_connect <IP хоста>, coop_resume (хост с последней кооперативной точки),
   coop_stop, coop_name <ник>.
+- В игре: короткое нажатие Z отмечает для напарника то, на что вы смотрите (удержание — колесо сигналов), T — чат, пока зажат
+  CapsLock, напарник вас слышит. Меню паузы, «Сообщить об ошибке»: архив с логами обоих ПК в cod4coop\reports (в логах есть
+  IP-адреса, по которым вы соединялись).
+- Пока вы хост, игра просит роутер по UPnP пробросить порт UDP 28960 на ваш ПК; coop_upnp 0 в консоли выключает это.
 - Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
   верхнюю половину (клавиатура или геймпад), следующее — нижнюю: второй геймпад, вторая клавиатура (потом правая кнопка его
   мыши) или клавиатура и мышь, если первый игрок на геймпаде. Настройки второго игрока: «Настройки», «IW3SP-MOD»,
@@ -89,14 +98,16 @@ players\profiles\<ваш профиль>\save\coop: кооперативная �
 сессии), тела партнёров с анимациями и прыжками, ники над головой, «последний рубеж» и поднятие, контрольные точки и
 сохранения на двоих, общий переход на следующий уровень. Переделаны под двоих: F.N.G., Crew Expendable, The Coup, Blackout,
 Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), Death from Above (два стрелка AC-130), Shock and Awe
-(поездки), All In (спуск), Game Over (поездка), стелс-миссии, сцена с собакой. Остальные скриптовые сцены пока под первого игрока.
+(поездки), All In (спуск), Game Over (поездка), стелс-миссии, сцена с собакой. В остальных миссиях тоже есть правки под двоих;
+не названная здесь сцена может пока идти только под первого игрока.
 Разделённый экран как в MW2 Enhanced: у каждой половины свой HUD, помощь в прицеливании для второго игрока, вибрация обоих
 геймпадов, строка «Огонь по своим», своя сложность у каждого. Геймпады: Xbox, а через SDL 3 ещё PlayStation, Switch и
 8BitDo (с настоящим геймпадом PlayStation ещё не пробовали). «Настройки», «IW3SP-MOD», Enhanced: окно без рамки на весь экран, HUD при субтитрах,
 яркость в окне через dxwrapper, анизотропная фильтрация, ограничение и счётчик кадров.
 
 === Известные проблемы ===
-- Между двумя настоящими ПК ещё не играли.
+- На двух настоящих ПК эту сборку ещё не проверяли, и о полном прохождении кампании с модом пока ничего не известно.
+- Голос, исправление брандмауэра Windows и проброс порта по UPnP по-настоящему ещё не пробовали.
 - Аркадный режим в кооперативе выключен (One Shot, One Kill не хватает места).
 - Звуки окружения на обоих ПК следуют за первым игроком.
 - Разделённый экран: две клавиатуры и мыши проверены только на имитации устройств; раскладка клавиш у обоих игроков одна.

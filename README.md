@@ -10,10 +10,11 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 
 Русская версия: [README.ru.md](README.ru.md).
 
-> **Status: early alpha (0.2.0-alpha), no release yet.** Test builds of the newest code: the rolling
-> [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) pre-release (tested only by compiling it), or build
-> it from source (below). Everything below runs in automated tests with two game copies on one PC ([qa/](qa/README.md)); a
-> session between two real PCs has not been played yet.
+> **Status: beta.** The first release: [0.1.0-beta](https://github.com/stxlvn/cod4_enhanced/releases/tag/v0.1.0-beta). The
+> newest code: the rolling [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) pre-release (tested only by
+> compiling it), or build it from source (below). The mod is tested by bots with two game copies on one PC
+> ([qa/](qa/README.md)). On two real PCs only older builds and a few missions have been played so far; nobody is known to have
+> played the whole campaign through.
 
 ## What works
 
@@ -46,6 +47,14 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   so a playthrough continues only with a partner who played it; anyone else gets "your partner did not play this save" and
   you start a new campaign or a mission. New campaign, Continue and Mission select start a new playthrough. After a session
   ends (a lost connection, a player who left), the host's lobby stays on its playthrough, from its last checkpoint.
+- **Markers, chat and voice** (from MW2 Enhanced): tap Z to mark what the cross hair is on for your partner, hold it for a
+  wheel of eight signals; T opens a chat line; CapsLock held talks (the microphone opens at the first press only).
+- **For the host**: the Friendly fire row in the lobby; `coop_fall_damage`, `coop_jump_height`, `coop_gravity`; a Windows
+  Firewall check that offers to let the game through; and, while you host, the router is asked over UPnP to forward the co-op
+  port to your PC (`coop_upnp 0` turns it off).
+- **Report a bug** (pause menu, or `coop_report` in the console): a zip in `cod4coop\reports` with the logs of both PCs, a
+  screenshot and the newest crash dump. User names and folders are taken out of it; the logs still hold the IP addresses the
+  two PCs connected by.
 - **Nicknames** over the partner's head the way IW3 MP / IW4 draw overhead names (shown while the partner's head is in sight, faded,
   smaller with distance). `coop_name` sets yours; empty = your Steam name, else Player 1 / Player 2.
 - **Missions reworked for two so far**:
@@ -135,12 +144,15 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
 The other missions (Heat, The Sins of the Father, All In, No Fighting in the War Room, Mile High Club) have their co-op changes
 too; a scripted scene that is not described here may still follow player 1 only.
 
-## Playing (for testers)
+## Playing
 
-1. A copy of CoD4 1.0 (Steam). Install [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod/releases) into it.
-2. Take the [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) archive (`cod4_enhanced-nightly-...zip`,
-   or the `-full` one that already holds IW3SP-MOD 4.1.5) and copy its contents into the game folder; or build this repository
-   (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop` folder next to it.
+1. A copy of CoD4 1.0 (Steam).
+2. Take `cod4_enhanced-0.1.0-beta-full.zip` from the [release](https://github.com/stxlvn/cod4_enhanced/releases/tag/v0.1.0-beta)
+   (it holds IW3SP-MOD 4.1.5 too) and copy its contents into the game folder; or, with
+   [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod/releases) 4.1.5 already there, the one without `-full`. Both players need
+   the same build. The [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly) archives install the same way;
+   or build this repository (below) and copy `build/bin/Release/game.dll` over IW3SP-MOD's `game.dll`, and the `cod4coop`
+   folder next to it.
 3. Start `iw3sp_mod.exe` on both PCs. Host: main menu, "Two-player online", pick the mission. Partner: "Join a game", pick
    the host's game or type the host's address (UDP port 28960). In the console the same is `coop_host killhouse` (or any campaign
    map) and `coop_connect <host IP>` (`coop_port` changes the port); `coop_stop` ends the session; `coop_resume` hosts the
