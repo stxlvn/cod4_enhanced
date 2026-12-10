@@ -1544,6 +1544,43 @@ namespace Components
 			}
 		}
 
+		// The fail screen's quote (CG_DrawDeadQuote 0x424650, ownerdraw 97; its one call at 0x424B7B, EAX = the item's rect, ECX = cg)
+		// is laid out with the whole screen's placement (scrPlaceFull 0x8F8C68), so in player 1's half it stood where single player
+		// has it, at its size; a long quote crosses the middle of the screen. Player 2's half (his cgame gets opendeadscreen /
+		// closedeadscreen too) draws the same quote 240 virtual units up: each half shows its part of the one quote (MW2 Enhanced:
+		// one quote for both, laid out for the whole screen, as the intro titles).
+		Game::rectDef_s deadQuoteRect;
+
+		void __declspec(naked) DeadQuote_Stub()
+		{
+			__asm
+			{
+				cmp byte ptr [splitDrawing], 0
+				je go
+				cmp dword ptr [drawView], 1
+				jne go
+				push esi
+				push edi
+				push ecx
+				mov esi, eax
+				lea edi, deadQuoteRect
+				mov ecx, 6
+				rep movsd
+				pop ecx
+				pop edi
+				pop esi
+				lea eax, deadQuoteRect
+				fld dword ptr [eax + 4]
+				push 0xC3700000          // -240.0f
+				fadd dword ptr [esp]
+				add esp, 4
+				fstp dword ptr [eax + 4]
+			go:
+				push 0x424650
+				retn
+			}
+		}
+
 		// Shell shock and flash bang screens per view. The cgame saves the screen (CG_DrawShellShockSavedScreenBlendBlurred and
 		// ...Flashed: R_AddCmdSaveScreen 0x42A4A0, ESI = timer slot = localClientNum 0) and blends the saved screen back over
 		// the view (R_AddCmdBlendSavedScreenShockBlurred 0x5DC420 / ...Flashed 0x5DC490) with the texture rectangle of the
@@ -1837,7 +1874,7 @@ namespace Components
 		while (text[n] && text[n] != ' ')
 			++n;
 		const std::string_view name(text, n);
-		static constexpr std::string_view level[] = { "cs", "scr_blur", "clear_blur", "scr_fade" };
+		static constexpr std::string_view level[] = { "cs", "scr_blur", "clear_blur", "scr_fade", "opendeadscreen", "closedeadscreen" };
 		static constexpr std::string_view own[] = { "sw", "offhand" };
 		bool take = false;
 		if (player < 0)
@@ -1957,6 +1994,7 @@ namespace Components
 		Utils::Hook(0x447872, ScreenField, HOOK_CALL).install()->quick();   // SCR_UpdateFrame: the screen field
 		Utils::Hook(0x411107, CgMenus_Stub, HOOK_CALL).install()->quick();  // CG_Draw2D: the cgame's Menu_PaintAll
 		Utils::Hook(0x5C4BE3, ClRestart, HOOK_CALL).install()->quick();
+		Utils::Hook(0x424B7B, DeadQuote_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x4477E1, ScreenUiRefresh, HOOK_CALL).install()->quick(); // the screen field's UI_Refresh calls
 		Utils::Hook(0x44780D, ScreenUiRefresh, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();
