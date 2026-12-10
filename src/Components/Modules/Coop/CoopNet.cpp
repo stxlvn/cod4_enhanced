@@ -2677,7 +2677,9 @@ namespace Components
 			auto* const placement = place ? place : Game::ScrPlace_GetUnsafeFullPlacement();
 			Game::Font_s* font = Game::R_RegisterFont("fonts/objectiveFont", sizeof("fonts/objectiveFont"));
 			const float width = static_cast<float>(Game::UI_TextWidth(text, 0, font, scale));
-			Game::UI_DrawTextWithGlow(1, 1, placement, text, font, 320.0f - width / 2.0f, y, scale, color, 3, glow, 0, 0);
+			// x from the 4:3 area's left edge (horizontal SUBLEFT), so 320 is the screen's centre on any aspect; LEFT (the viewable
+			// edge) put the text left of the centre on a wide screen and at a split half's left quarter (dls3)
+			Game::UI_DrawTextWithGlow(1, 0, placement, text, font, 320.0f - width / 2.0f, y, scale, color, 3, glow, 0, 0);
 		}
 
 		// Downed and revive texts like IW4 Spec Ops (maps\_coop.gsc player_coop_downed_hud: "Bleeding out" / partner text and a timer
@@ -2967,10 +2969,10 @@ namespace Components
 		return peerNick;
 	}
 
-	void CoopNet::DrawViewOverlay(int player, Game::ScreenPlacement* placement)
+	void CoopNet::DrawViewOverlay(int player, Game::ScreenPlacement* placement, Game::ScreenPlacement* textPlacement)
 	{
 		DrawNameTags(player, placement);
-		DrawDowned(player, placement);
+		DrawDowned(player, textPlacement ? textPlacement : placement);
 	}
 
 	std::string CoopNet::NickForDraw(int player)

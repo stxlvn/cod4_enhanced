@@ -1315,7 +1315,13 @@ namespace Components
 				}
 				p->realViewportSize[0] = viewSize[0];
 				p->realViewportSize[1] = viewSize[1];
-				CoopNet::DrawViewOverlay(context, reinterpret_cast<Game::ScreenPlacement*>(SCR_PLACE_VIEW));
+				// the downed / revive texts (100 units under the centre, top-aligned) with the half's own scale, as the scripted HUD
+				// elements: with the HUD's 1.5x they fell below the half (dls: not seen; dls2: drawn, all conditions met)
+				Placement plain = plainPlacement;
+				plain.realViewportSize[0] = viewSize[0];
+				plain.realViewportSize[1] = viewSize[1];
+				CoopNet::DrawViewOverlay(context, reinterpret_cast<Game::ScreenPlacement*>(SCR_PLACE_VIEW),
+					placementScaled ? reinterpret_cast<Game::ScreenPlacement*>(&plain) : nullptr);
 			}
 		}
 
