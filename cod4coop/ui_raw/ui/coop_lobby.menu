@@ -7,12 +7,13 @@
 #define LOBBY_HOST			( dvarInt( ui_coop_ishost ) == 1 )
 #define LOBBY_PARTNER		( dvarInt( ui_coop_ishost ) != 1 )
 
-// the mission panel under the rows (left aligned like the rows: x 40..300)
+// the mission panel under the rows (left aligned like the rows: x 40..300). The host has eight rows at most (Password is the
+// last one and ends at y 224); the panel and its description end above the Back bar (y 448).
 #define MISSION_X			40
-#define MISSION_Y			208
+#define MISSION_Y			232
 #define MISSION_W			260
-#define PIC_W				150
-#define PIC_H				145
+#define PIC_W				124
+#define PIC_H				120
 #define PANEL_ALIGN			HORIZONTAL_ALIGN_LEFT VERTICAL_ALIGN_TOP
 
 // the players on the right (right aligned: x -300..-20 from the right edge)
