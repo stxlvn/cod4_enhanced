@@ -398,6 +398,103 @@ namespace Components
 			return r;
 		}
 
+		// Animations of the characters (NPCs, the bodies) set back at each snapshot (seen as jerky soldiers in both halves; MW2
+		// Enhanced's "animations at their own speed", native.c animonce). CG_CreateNextSnap (0x42B1C0) hands the server's
+		// animation state to each entity's client model: DObjTransfer (0x59EBC0, client DObj in EDI, called at 0x42B66C with the
+		// entity in ESI) steps the client tree by the partial frame time, then copies the server's old time into it. The client
+		// DObjs are one table for both cgames, so player 2's snapshot (built after player 1's frame has stepped every animation,
+		// CG_UpdateEntInfo) copied the same server state again and threw that frame's step away: 20 times a second every
+		// character lost a frame. An entity whose model player 1's snapshot took over in this server frame is left alone in
+		// player 2's (coop_split_animonce 0: as before).
+		Game::dvar_s* coop_split_animonce = nullptr;
+		int transferFrame[0x880];             // serverFrames of the snapshot that last handed the entity's animation over (player 1)
+		int transfersSkipped = 0, transfersP2 = 0, transfersSetBack = 0;
+		float transfersSetBackSum = 0.0f;     // QA: how far player 2's transfers set the animations back (in anim cycles)
+
+		// QA: the time of a client tree's first leaf animation, in cycles (g_xAnimInfo 0x13E45F8, stride 0x38: children +0xC,
+		// currentAnimTime +0x18, cycleCount +0x20); -1 without one
+		float LeafTime(const std::uint8_t* dobj)
+		{
+			const auto* tree = *reinterpret_cast<const std::uint8_t* const*>(dobj);
+			if (!tree)
+				return -1.0f;
+			unsigned index = *reinterpret_cast<const std::uint16_t*>(tree + 4);
+			for (int depth = 0; index && depth < 16; depth++)
+			{
+				const auto* info = reinterpret_cast<const std::uint8_t*>(0x13E45F8 + index * 0x38);
+				const unsigned child = *reinterpret_cast<const std::uint16_t*>(info + 0xC);
+				if (!child)
+					return static_cast<float>(*reinterpret_cast<const std::int16_t*>(info + 0x20))
+						+ *reinterpret_cast<const float*>(info + 0x18);
+				index = child;
+			}
+			return -1.0f;
+		}
+
+		float transferBefore = -1.0f;
+
+		bool __cdecl SkipTransfer(int entnum, const std::uint8_t* dobj)
+		{
+			transferBefore = -1.0f;
+			if (entnum < 0 || entnum >= 0x880)
+				return false;
+			if (context != 1)
+			{
+				transferFrame[entnum] = serverFrames + 1; // (PostFrame counts the server frame after its snapshot is made)
+				return false;
+			}
+			if (transferFrame[entnum] != serverFrames)
+				return false;
+			if (!coop_split_animonce || coop_split_animonce->current.enabled)
+			{
+				transfersSkipped++;
+				return true;
+			}
+			transfersP2++;
+			transferBefore = LeafTime(dobj);
+			return false;
+		}
+
+		void __cdecl AfterTransfer(const std::uint8_t* dobj)
+		{
+			if (transferBefore < 0.0f)
+				return;
+			const float after = LeafTime(dobj);
+			if (after >= 0.0f && after < transferBefore - 0.0001f)
+			{
+				transfersSetBack++;
+				transfersSetBackSum += transferBefore - after;
+			}
+		}
+
+		void __declspec(naked) Transfer_Stub()
+		{
+			// replaces CALL DObjTransfer at 0x42B66C (EDI the client DObj, ESI the entity; [esp+4] the server DObj, [esp+8] dtime)
+			__asm
+			{
+				pushad
+				push edi
+				push esi
+				call SkipTransfer
+				add esp, 8
+				test al, al
+				popad
+				jnz skip
+				push dword ptr [esp + 8]
+				push dword ptr [esp + 8]
+				mov eax, 0x59EBC0
+				call eax
+				add esp, 8
+				pushad
+				push edi
+				call AfterTransfer
+				add esp, 4
+				popad
+			skip:
+				retn
+			}
+		}
+
 		// Work done once per engine frame, skipped in player 2's cgame frame: DObj animation step (CG_UpdateEntInfo 0x42F140),
 		// usercmds from this PC's keyboard and mouse (CL_CreateNewCommands 0x440370: his own come from Player2NewCommand), other
 		// entities' events (CG_EntityEvent 0x418950 from
@@ -2195,9 +2292,11 @@ namespace Components
 					{
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
 						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
-							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d)",
+							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d); "
+							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all)",
 							p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots, serverFrames, p2Cmds,
-							p2CmdsRun, p2RunSkipped, deferredFrames, slicesSkipped);
+							p2CmdsRun, p2RunSkipped, deferredFrames, slicesSkipped, transfersSkipped, transfersP2, transfersSetBack,
+							transfersSetBackSum);
 					}
 				}
 				else
@@ -2448,6 +2547,8 @@ namespace Components
 				"screen lobby; player 1 in the top half, player 2 on his pad in the bottom half)", false, Game::none);
 			coop_qa_split = Dvars::Register::Dvar_RegisterBool("coop_qa_split", "QA: split screen test (player 1 in the top half; "
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
+			coop_split_animonce = Dvars::Register::Dvar_RegisterBool("coop_split_animonce", "Split screen: each character's "
+				"animation taken over from the server once per server frame (0: also in player 2's snapshot, as before)", true, Game::none);
 			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
 				"of both players (MW2 Enhanced: 0.75)", 0.75f, 0.2f, 2.0f, Game::saved);
 			coop_split_hudscale = Dvars::Register::Dvar_RegisterFloat("coop_split_hudscale", "Split screen: size of each half's HUD "
@@ -2487,6 +2588,7 @@ namespace Components
 		Utils::Hook(0x43824C, CgInit_Stub, HOOK_CALL).install()->quick();             // CL_InitCGame's CG_Init
 		Utils::Hook(0x42BF78, PostFrame, HOOK_CALL).install()->quick();               // CG_ProcessSnapshots' server post-frame
 		Utils::Hook(0x42F7E8, UpdateEntInfo_Stub, HOOK_CALL).install()->quick();      // CG_DrawActiveFrame
+		Utils::Hook(0x42B66C, Transfer_Stub, HOOK_CALL).install()->quick();           // CG_CreateNextSnap's DObjTransfer
 		Utils::Hook(0x5314EA, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // command buffer: pending server frame
 		Utils::Hook(0x5C825B, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // Com_Frame's check
 		Utils::Hook(0x5C847B, PendingServerFrame_Stub, HOOK_CALL).install()->quick(); // the server's frame driver
