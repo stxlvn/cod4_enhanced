@@ -2682,6 +2682,46 @@ namespace Components
 			Game::UI_DrawTextWithGlow(1, 0, placement, text, font, 320.0f - width / 2.0f, y, scale, color, 3, glow, 0, 0);
 		}
 
+		bool GameIsRussian();
+		std::string Utf8ToGame(const std::string& u8);
+
+		// a downed-HUD text in the game's language (the Russian game draws Windows-1251), converted once per language
+		const char* DownedText(int id)
+		{
+			struct Text { const char* en; const char* ru; };
+			static const Text texts[] = {
+				{ "Being revived...", "\xD0\x92\xD0\xB0\xD1\x81 \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD0\xB8\xD0\xBC\xD0\xB0\xD1\x8E\xD1\x82..." }, // Вас поднимают...
+				{ "Reviving partner...", "\xD0\x92\xD1\x8B \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD0\xB8\xD0\xBC\xD0\xB0\xD0\xB5\xD1\x82\xD0\xB5 \xD0\xBD\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA\xD0\xB0..." }, // Вы поднимаете напарника...
+				{ "Bleeding out", "\xD0\x92\xD1\x8B \xD0\xB8\xD1\x81\xD1\x82\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB5\xD1\x82\xD0\xB5 \xD0\xBA\xD1\x80\xD0\xBE\xD0\xB2\xD1\x8C\xD1\x8E" }, // Вы истекаете кровью
+				{ "Partner bleeding out", "\xD0\x9D\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA \xD0\xB8\xD1\x81\xD1\x82\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB5\xD1\x82 \xD0\xBA\xD1\x80\xD0\xBE\xD0\xB2\xD1\x8C\xD1\x8E" }, // Напарник истекает кровью
+				{ "Hold ", "\xD0\xA3\xD0\xB4\xD0\xB5\xD1\x80\xD0\xB6\xD0\xB8\xD0\xB2\xD0\xB0\xD0\xB9\xD1\x82\xD0\xB5 " }, // Удерживайте
+				{ " next to your partner to revive", " \xD1\x80\xD1\x8F\xD0\xB4\xD0\xBE\xD0\xBC \xD1\x81 \xD0\xBD\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA\xD0\xBE\xD0\xBC, \xD1\x87\xD1\x82\xD0\xBE\xD0\xB1\xD1\x8B \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD1\x8F\xD1\x82\xD1\x8C \xD0\xB5\xD0\xB3\xD0\xBE" }, // рядом с напарником, чтобы поднять его
+			};
+			constexpr int count = sizeof(texts) / sizeof(texts[0]);
+			static std::string cache[count];
+			static int cachedRussian = -1;
+			const int russian = GameIsRussian() ? 1 : 0;
+			if (russian != cachedRussian)
+			{
+				cachedRussian = russian;
+				for (int i = 0; i < count; ++i)
+					cache[i] = russian ? Utf8ToGame(texts[i].ru) : std::string(texts[i].en);
+			}
+			return id >= 0 && id < count ? cache[id].c_str() : "";
+		}
+
+		// "Hold <the Use key> next to your partner to revive": the key of this view's player as the game's own hints show it (CoD4's
+		// cursor hint: UI_GetKeyBindingLocalizedString of +activate, KEY_USE when unbound). In a split frame player 2's view is drawn
+		// with his context live, so CoopSplit::Player2PadKey gives his pad's X button picture (Gamepad's key names).
+		std::string ReviveHint()
+		{
+			char key[256] = {};
+			if (!Game::UI_GetKeyBindingLocalizedString(0, "+activate", key, 1) && !Game::UI_GetKeyBindingLocalizedString(0, "+usereload", key, 1))
+				strncpy_s(key, Game::UI_SafeTranslateString("KEY_USE"), _TRUNCATE);
+			const std::string k = key[0] == '^' ? std::string(key) : "[" + std::string(key) + "]"; // a button picture stands alone
+			return std::string(DownedText(4)) + k + DownedText(5);
+		}
+
 		// Downed and revive texts like IW4 Spec Ops (maps\_coop.gsc player_coop_downed_hud: "Bleeding out" / partner text and a timer
 		// below the centre (IW4: 75 units; here 100, under CoD4's own use hints such as "Press [Use] to swap for ..."), "Being revived..." / "Reviving partner..." while the Use button is held). maps/_coop.gsc publishes
 		// coop_downtime<n> = seconds left and coop_revive<n> = revive percent; each PC shows its own player's side.
@@ -2705,15 +2745,15 @@ namespace Components
 				const bool mine = n == me;
 				if (revive > 0)
 				{
-					DrawCentered(mine ? "Being revived..." : "Reviving partner...", 340.0f, 0.45f, white, place);
+					DrawCentered(DownedText(mine ? 0 : 1), 340.0f, 0.45f, white, place);
 					DrawCentered(Utils::String::VA("%d%%", revive), 365.0f, 0.4f, white, place);
 				}
 				else
 				{
-					DrawCentered(mine ? "Bleeding out" : "Partner bleeding out", 340.0f, 0.45f, color, place);
+					DrawCentered(DownedText(mine ? 2 : 3), 340.0f, 0.45f, color, place);
 					DrawCentered(Utils::String::VA("%d:%02d", left / 60, left % 60), 365.0f, 0.4f, color, place);
 					if (!mine)
-						DrawCentered("Hold Use next to your partner to revive", 387.0f, 0.35f, white, place);
+						DrawCentered(ReviveHint().c_str(), 387.0f, 0.35f, white, place);
 				}
 				return; // one downed player at a time (both down = mission failed)
 			}
@@ -2784,10 +2824,10 @@ namespace Components
 		// UTF-8 to the game font's code page (its glyph tables are Windows-1251 in the Russian game, 1252 otherwise)
 		std::string Utf8ToGame(const std::string& u8)
 		{
-			wchar_t wide[64] = {};
-			if (MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), -1, wide, 64) <= 0)
+			wchar_t wide[256] = {};
+			if (MultiByteToWideChar(CP_UTF8, 0, u8.c_str(), -1, wide, 256) <= 0)
 				return u8;
-			char out[128] = {};
+			char out[512] = {};
 			if (WideCharToMultiByte(GameIsRussian() ? 1251 : 1252, 0, wide, -1, out, sizeof(out), "?", nullptr) <= 0)
 				return u8;
 			return out;

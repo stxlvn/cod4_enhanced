@@ -407,6 +407,10 @@ downed()
 		if ( !level.missionfailed )
 			setdvar( "ui_deadquote", coop_dead_quote() );
 		println( "coop: mission failed: " + quote );
+		// the HUD goes as in single player's failure without a death (maps\_friendlyfire::missionfail: hud.menu hides the weapon,
+		// compass and action slots on hud_missionFailed; the checkpoint's saved dvars bring it back with the restart)
+		if ( !level.missionfailed && !isdefined( level.nextmission ) && !maps\_utility::arcadeMode() && getdvar( "failure_disabled" ) != "1" )
+			setsaveddvar( "hud_missionFailed", 1 );
 		maps\_utility::missionFailedWrapper();
 		return;
 	}

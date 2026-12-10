@@ -708,7 +708,10 @@ namespace Components
 			if (released & XINPUT_GAMEPAD_LEFT_SHOULDER) Player2KeyCommand("-smoke");
 			int buttons = 0;
 			if (pad.rt > 0.3f) buttons |= 0x1;        // attack
-			if (pad.lt > 0.3f) buttons |= 0x800;      // ADS
+			// ADS and throw, as the console's LT (+speed_throw: KEY_SPEED and KEY_THROW, KisakCOD IN_Speed_Throw_Down): a weapon
+			// with a detonator (C4) is thrown with BUTTON_THROW and set off with attack (PM_GetWeaponFireButton,
+			// PM_Weapon_CheckForDetonation); with ADS alone his C4 only clicked the detonator (dlx)
+			if (pad.lt > 0.3f) buttons |= 0x800 | 0x80000;
 			if (b & XINPUT_GAMEPAD_A)
 			{
 				buttons |= 0x400;                        // jump / stand up
@@ -856,6 +859,12 @@ namespace Components
 				padMenu.next = now + 150;
 				PadKey(dir > 0 ? Game::K_UPARROW : Game::K_DOWNARROW);
 			}
+		}
+
+		// player 2 plays with a pad: his own (the lobby's split screen gives him one) or the QA pad
+		bool Player2OnPad()
+		{
+			return padPlayer.device >= 0 || (coop_split && coop_split->current.enabled);
 		}
 
 		void __cdecl Player2NewCommand()
@@ -1830,7 +1839,14 @@ namespace Components
 					cgs[3] = fullHeight - half;
 					*aspect = fullAspect * 2.0f;
 					SetViewPlacement(screenWidth, static_cast<float>(fullHeight - half), HudScale());
+					// his HUD as a pad player's (hud.menu's DPad_Console: the action slots round the d-pad picture, not the
+					// keyboard's column of [5] [6] [7] [N]): gpad_in_use, player 1's device, reads true while his view draws
+					const bool gpadWas = Dvars::gpad_in_use && Dvars::gpad_in_use->current.enabled;
+					if (Dvars::gpad_in_use && Player2OnPad())
+						Dvars::gpad_in_use->current.enabled = true;
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
+					if (Dvars::gpad_in_use)
+						Dvars::gpad_in_use->current.enabled = gpadWas;
 					WaitFrontendWorkers();
 					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
 					float view[3];
