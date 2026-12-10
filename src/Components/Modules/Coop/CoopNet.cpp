@@ -101,8 +101,10 @@ namespace Components
 
 		std::string pendingCmd = "loadgame_continue\n"; // the level command of reloadTick (death reload, level exit)
 		bool ownReload = false; // the session itself queued a level command: RestartCommand_Hook lets it run
+		// this level life began with a level restart (not a checkpoint): the host says so in coopMap, for a partner who missed it
+		bool restartQueued = false, lifeRestarted = false, hostLifeRestarted = false;
 		std::string hostMap;                     // partner: map of the host's newest level life (coopMap)
-		std::uint32_t hostMapLife = 0;
+		std::uint32_t hostMapLife = 0;           // that level life's number in this session (levelEpoch there); 0 = not heard yet
 		ULONGLONG hostMapSeen = 0;
 
 		void QueueReload()
@@ -111,6 +113,7 @@ namespace Components
 			reloadTick = 0;
 			reloadPending = false;
 			ownReload = true;
+			restartQueued = pendingCmd.find("_restart") != std::string::npos;
 			Game::Cbuf_AddText(0, pendingCmd.c_str());
 			pendingCmd = "loadgame_continue\n";
 		}
@@ -465,6 +468,12 @@ namespace Components
 			localBriefDone = peerBriefDone = false;
 			lastBriefSend = lastTickTime = 0;
 			wasRunning = false;
+			// the host's map of the session before: kept, it was taken for a newer level life of this session whenever that session's
+			// id was the larger number, and 3 s in the partner's PC loaded the old mission (issue 1, "different missions")
+			hostMap.clear();
+			hostMapLife = 0;
+			hostMapSeen = 0;
+			restartQueued = lifeRestarted = hostLifeRestarted = false;
 		}
 
 		// FNV-1a over the simulation state that must be equal on both PCs: tick, game RNG, every entity in use (number, origin, health).
@@ -2472,17 +2481,22 @@ namespace Components
 			{
 				std::string map;
 				std::uint32_t life = 0;
-				in >> map >> life;
+				int restarted = 0;
+				in >> map >> life >> restarted;
 				if (!ValidMapName(map))
 				{
 					if (ignoredOOB++ < 10)
 						Coop::Log("net: coopMap names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
 					return;
 				}
+				life -= serverId; // (LifeId there: this session's id + the life's number)
+				if (life > 0xFFFF)
+					return; // another session's
 				if (life > hostMapLife)
 				{
 					hostMap = map;
 					hostMapLife = life;
+					hostLifeRestarted = restarted != 0;
 					hostMapSeen = GetTickCount64();
 				}
 				return;
@@ -2703,11 +2717,11 @@ namespace Components
 					if (role == CoopNet::ROLE_HOST)
 					{
 						const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
-						SendOOB(Utils::String::VA("coopMap %s %u", mapname ? mapname->current.string : "", LifeId()));
+						SendOOB(Utils::String::VA("coopMap %s %u %d", mapname ? mapname->current.string : "", LifeId(), lifeRestarted ? 1 : 0));
 					}
 				}
 				// the host is in a newer level life of another map and this PC did not follow by itself within 3 s: load that map
-				if (role == CoopNet::ROLE_PARTNER && hostMapLife > LifeId() && !hostMap.empty() && now - hostMapSeen > 3000)
+				if (role == CoopNet::ROLE_PARTNER && hostMapLife > levelEpoch && !hostMap.empty() && now - hostMapSeen > 3000)
 				{
 					const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
 					if (mapname && hostMap != mapname->current.string)
@@ -2716,11 +2730,13 @@ namespace Components
 						const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
 						Game::Cbuf_AddText(0, Utils::String::VA("%s %s\n", cheats && cheats->current.enabled ? "spdevmap" : "spmap", hostMap.c_str()));
 					}
-					else if (mapname && running && !reloadTick && !reloadPending && now - hostMapSeen > 6000)
+					else if (mapname && running && !reloadPending && now - hostMapSeen > 6000)
 					{
-						// the same map started again there (a reload this PC knows nothing of): both would wait for each other for good
-						Coop::Log("net: the host started %s again (its level life %u, here %u): loading the last checkpoint", hostMap.c_str(),
-							hostMapLife, LifeId());
+						// the same map started again there, and this PC did not get to that tick (the link broke at that moment: the host
+						// goes on alone after 5 s): both would wait for each other for good. A reload armed here is the one to run
+						if (!reloadTick && hostLifeRestarted)
+							pendingCmd = "fast_restart\n";
+						Coop::Log("net: the host started %s again (its level life %u, here %u): following it", hostMap.c_str(), hostMapLife, levelEpoch);
 						QueueReload();
 						reloadPending = true; // no more steps of this level life
 					}
@@ -3273,6 +3289,8 @@ namespace Components
 		reloadTick = 0;
 		reloadPending = false;
 		ownReload = false;
+		lifeRestarted = restartQueued;
+		restartQueued = false;
 		pendingCmd = "loadgame_continue\n";
 		frames.clear();
 		partnerQueue.clear();

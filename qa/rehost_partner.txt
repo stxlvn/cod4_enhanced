@@ -1,0 +1,36 @@
+# Hosting again in the same game, pair, partner side (see rehost_host.txt): joins each of the four sessions.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 10000
+coop_status
+disconnect
+wait 12000
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 10000
+coop_status
+disconnect
+wait 12000
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 10000
+coop_status
+disconnect
+wait 12000
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 10000
+coop_status
+screenshotJPEG
+quit

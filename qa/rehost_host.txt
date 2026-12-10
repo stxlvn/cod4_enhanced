@@ -1,0 +1,29 @@
+# Hosting again in the same game, another mission each time (cod4_enhanced issue 1, "different missions after re-hosting"), pair,
+# host side (partner: rehost_partner.txt). CoopNet kept the old session's map (hostMap / hostMapLife): the partner took it for a
+# newer level of the new session whenever the old session's id was the larger number (one time in two) and loaded the old
+# mission. Four sessions: the partner must be on the host's map each time, and no log may say "the host changed the map".
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 12000
+coop_status
+coop_stop
+disconnect
+wait 8000
+coop_host bog_a
+waitlevel 12000
+coop_status
+coop_stop
+disconnect
+wait 8000
+coop_host killhouse
+waitlevel 12000
+coop_status
+coop_stop
+disconnect
+wait 8000
+coop_host bog_a
+waitlevel 12000
+coop_status
+screenshotJPEG
+quit
