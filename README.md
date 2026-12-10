@@ -202,7 +202,7 @@ The step files are in [qa/](qa/README.md); the tools that make the test copies, 
 Call of Duty 4: Modern Warfare Enhanced stands on other people's work:
 
 - **[IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod)** by JerryALT and contributors: the single-player client this mod is a fork of. Its own credits: [docs/IW3SP-MOD.md](docs/IW3SP-MOD.md).
-- **[KisakCOD](https://github.com/V3nilla/KisakCOD)**, the decompilation of Call of Duty 4: read for how the engine works.
+- **[KisakC4](https://github.com/SwagSoftware/KisakC4)** (formerly KisakCOD), the decompilation of Call of Duty 4: read for how the engine works.
 - **[IW4x](https://github.com/iw4x/iw4x-client)**: the base of IW3SP-MOD, and a reference for the engine.
 - **[h1-mod](https://github.com/auroramod/h1-mod)**: the fonts of the Russian game's new look, SIL Open Font License ([details](cod4coop/fonts/H1MOD-FONTS.txt)).
 - **[dxwrapper](https://github.com/elishacloud/dxwrapper)** by Elisha Riedlinger (zlib license for its own code): the picture options. Shipped unchanged (v1.9.8700.25), its `License.txt` next to it.

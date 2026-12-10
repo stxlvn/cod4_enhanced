@@ -202,7 +202,7 @@ msbuild build\iw3sp_dev.sln -p:Configuration=Release -p:Platform=Win32
 Call of Duty 4: Modern Warfare Enhanced стоит на чужой работе:
 
 - **[IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod)** от JerryALT и участников: клиент одиночной игры, форком которого является этот мод. Его благодарности: [docs/IW3SP-MOD.md](docs/IW3SP-MOD.md).
-- **[KisakCOD](https://github.com/V3nilla/KisakCOD)**, декомпиляция Call of Duty 4: по ней мы разбирались, как устроен движок.
+- **[KisakC4](https://github.com/SwagSoftware/KisakC4)** (раньше KisakCOD), декомпиляция Call of Duty 4: по ней мы разбирались, как устроен движок.
 - **[IW4x](https://github.com/iw4x/iw4x-client)**: основа IW3SP-MOD и справочник по движку.
 - **[h1-mod](https://github.com/auroramod/h1-mod)**: шрифты для русской игры, SIL Open Font License ([подробнее](cod4coop/fonts/H1MOD-FONTS.txt)).
 - **[dxwrapper](https://github.com/elishacloud/dxwrapper)** Элиши Ридлингера (лицензия zlib для его кода): настройки картинки. Идёт без изменений (v1.9.8700.25), рядом лежит его `License.txt`.
