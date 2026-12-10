@@ -155,6 +155,41 @@ namespace Components
 		}
 	}
 
+	namespace
+	{
+		// QA: the game's gamma ramp calls on the device (IDirect3DDevice9::SetGammaRamp, vtable slot 21): the game sends its r_gamma
+		// ramp only when the device has D3DCAPS2_FULLSCREENGAMMA (R_SetColorMappings: vidConfig.deviceSupportsGamma) and
+		// r_ignoreHwGamma is 0, at the end of a frame after r_gamma changed (QA dlm2: one ramp per change, 0.6 -> red[128] 20777)
+		using SetGammaRamp_t = void(__stdcall*)(IDirect3DDevice9*, UINT, DWORD, const D3DGAMMARAMP*);
+		SetGammaRamp_t origSetGammaRamp = nullptr;
+		int gammaCalls = 0;
+		unsigned short gammaMid = 0; // the last ramp's red value at 128
+
+		void __stdcall SetGammaRamp_Hook(IDirect3DDevice9* device, UINT swapChain, DWORD flags, const D3DGAMMARAMP* ramp)
+		{
+			gammaCalls++;
+			if (ramp)
+				gammaMid = ramp->red[128];
+			origSetGammaRamp(device, swapChain, flags, ramp);
+		}
+
+		void PatchGamma()
+		{
+			auto* device = Game::GetDevice();
+			if (!device)
+				return;
+			void** vtable = *reinterpret_cast<void***>(device);
+			if (vtable[21] == reinterpret_cast<void*>(SetGammaRamp_Hook))
+				return;
+			DWORD old = 0;
+			if (!VirtualProtect(&vtable[21], sizeof(void*), PAGE_READWRITE, &old))
+				return;
+			origSetGammaRamp = reinterpret_cast<SetGammaRamp_t>(vtable[21]);
+			vtable[21] = reinterpret_cast<void*>(SetGammaRamp_Hook);
+			VirtualProtect(&vtable[21], sizeof(void*), old, &old);
+		}
+	}
+
 	IDirect3D9* CoopDxWrapper::Create9(UINT sdk)
 	{
 		Load();
@@ -205,7 +240,13 @@ namespace Components
 
 		Command::Add("coop_dxwrapper_status", []
 		{
-			Coop::Log("dxwrapper: %s", create9 ? "active (the game's Direct3D 9 goes through it)" : "not active");
+			Coop::Log("dxwrapper: %s; gamma ramps sent since the device was found %d (red at 128: %u)", create9 ? "active (the game's Direct3D 9 goes through it)" : "not active",
+				gammaCalls, gammaMid);
 		});
+
+		Scheduler::Loop([]
+		{
+			PatchGamma();
+		}, Scheduler::Pipeline::MAIN);
 	}
 }

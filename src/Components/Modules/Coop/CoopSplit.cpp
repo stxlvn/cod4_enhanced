@@ -1289,8 +1289,79 @@ namespace Components
 		bool cgMenusSkipped = false; // this frame's halves left the cgame's menus out
 		bool cgMenusOnce = false;    // the screen field paints them once
 
+		// Full-screen overlays of the cgame's menus, the gas mask (hud.menu's FacemaskOverlay: an item 854 x 480 virtual units
+		// centred on the 640-wide screen, so it covers a 16:9 screen): in a half four times as wide as high its 854 units covered
+		// only the middle of the half (tour shot 0572). While the halves draw, an item wider than the 640-unit screen and as high
+		// as it gets the whole half (x 0, w 640, horizontal FULLSCREEN, which the HUD scale leaves alone); for the whole screen
+		// it has its own rectangle back.
+		struct WideItem
+		{
+			Game::itemDef_s* item;
+			Game::rectDef_s rect;       // the item's place on the screen (Menu_Paint's Item_SetScreenCoords: rectClient + the menu's place)
+			Game::rectDef_s rectClient; // its place in the menu file
+		};
+		std::vector<WideItem> wideItems;
+		int wideMenuCount = -1;
+		void* wideMenu0 = nullptr;
+		bool wideFitted = false;
+
+		void FitWideItems(bool split)
+		{
+			auto& dc = *reinterpret_cast<Game::UiContext*>(0x6F65E0); // cgDC
+			if (dc.menuCount != wideMenuCount || dc.Menus[0] != wideMenu0)
+			{
+				// the HUD menus were loaded again: the old items are gone, nothing to give back
+				wideItems.clear();
+				wideFitted = false;
+				wideMenuCount = dc.menuCount;
+				wideMenu0 = dc.Menus[0];
+				for (int m = 0; m < dc.menuCount && m < 640; m++)
+				{
+					Game::menuDef_t* menu = dc.Menus[m];
+					if (!menu || !menu->items)
+						continue;
+					for (int i = 0; i < menu->itemCount; i++)
+					{
+						Game::itemDef_s* item = menu->items[i];
+						if (!item)
+							continue;
+						const Game::rectDef_s& r = item->window.rect;
+						if (r.w > 640.5f && r.h >= 479.5f && r.horzAlign != 4)
+						{
+							wideItems.push_back({ item, r, item->window.rectClient });
+							Coop::Log("split: wide overlay %s item %d (%g %g %g x %g, align %d %d) gets the whole half", menu->window.name ? menu->window.name : "?",
+								i, r.x, r.y, r.w, r.h, r.horzAlign, r.vertAlign);
+						}
+					}
+				}
+			}
+			if (split == wideFitted)
+				return;
+			for (WideItem& w : wideItems)
+			{
+				Game::rectDef_s& r = w.item->window.rect;
+				Game::rectDef_s& c = w.item->window.rectClient;
+				if (split)
+				{
+					c.x = w.rectClient.x - w.rect.x; // the screen's left edge once the menu's place is added
+					c.w = 640.0f;
+					c.horzAlign = 4;
+					r.x = 0.0f;
+					r.w = 640.0f;
+					r.horzAlign = 4;
+				}
+				else
+				{
+					c = w.rectClient;
+					r = w.rect;
+				}
+			}
+			wideFitted = split;
+		}
+
 		bool __cdecl CgMenusLeaveOut()
 		{
+			FitWideItems(splitDrawing);
 			if (!splitDrawing || !Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
 				return false;
 			cgMenusLeftOut++;
@@ -1319,6 +1390,7 @@ namespace Components
 			if (cgMenusOnce)
 			{
 				cgMenusOnce = false;
+				FitWideItems(false);
 				__asm
 				{
 					pushad

@@ -537,6 +537,12 @@ namespace Components
 		};
 		ShotRequest* volatile shotPending = nullptr;
 		HANDLE shotDone = nullptr;
+		// dxwrapper draws its brightness shader, frame limiter and frame counter in the device's Present (its
+		// ApplyPrePresentFixes), while the game presents through the swap chain (RB_SwapBuffers 0x5FF450:
+		// dx.windows[dx.targetWindowIndex].swapChain->Present): r_gamma did nothing in a window (QA dlm: the same picture at
+		// r_gamma 0.6, 0.8 and 1.4 although the game sent its ramps). With dxwrapper, window 0's present (the device's own swap
+		// chain, dx.targetWindowIndex 0x1626BF0 = 0) goes through the device's Present, the same frame.
+		bool presentThroughDevice = false;
 
 		HRESULT __stdcall SwapPresent_Hook(IDirect3DSwapChain9* sc, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty, DWORD flags)
 		{
@@ -546,6 +552,9 @@ namespace Components
 				req->ok = ScreenshotFromBackBuffer(req->width, req->height, req->buffer);
 				SetEvent(shotDone);
 			}
+			if (presentThroughDevice && *reinterpret_cast<const int*>(0x1626BF0) == 0)
+				if (IDirect3DDevice9* dev = Game::dx ? Game::dx->device : nullptr)
+					return dev->Present(src, dst, wnd, dirty);
 			return swapPresentOriginal(sc, src, dst, wnd, dirty, flags);
 		}
 
@@ -2181,6 +2190,15 @@ namespace Components
 		CoopVoice::Install();
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();
+		Scheduler::Loop([]
+		{
+			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)
+				return;
+			HookSwapPresent();
+			presentThroughDevice = swapPresentOriginal != nullptr;
+			if (presentThroughDevice)
+				Log("dxwrapper: the game's present goes through the device's Present (brightness, frame limit, frame counter)");
+		}, Scheduler::Pipeline::MAIN);
 		CoopHud::Install();
 		CoopUpnp::Install();
 		CoopShaderStats::Install();
