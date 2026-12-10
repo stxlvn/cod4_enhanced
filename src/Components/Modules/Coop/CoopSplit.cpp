@@ -1762,6 +1762,70 @@ namespace Components
 		constexpr std::uintptr_t SKEL_TIME_STAMP = 0x86954C;
 		int skelStampP1 = 0, skelStampP2Own = 0, skelStampP2 = 0;
 
+		// The stamp also moves on at each swap (seen as a soldier stretched across player 1's half in bog_a): CG_UpdateViewOffset
+		// raises it only after CG_ProcessSnapshots, and Ragdoll_Update (Com_Frame, after SCR_UpdateScreen) runs after both
+		// draws. With the stamp of the other player's draw a model that draw had skinned still counted as up to date there,
+		// but its bones are in the other player's skelMemory (the same address now holds this player's) and relative to the
+		// other player's view offset: a soldier dying in player 2's view got the first pose and speed of his ragdoll from
+		// other models' bones and flew apart. coop_split_skelfresh 0: as before.
+		Game::dvar_s* coop_split_skelfresh = nullptr;
+
+		void SetSkelStamp(int stamp)
+		{
+			if (coop_split_skelfresh && coop_split_skelfresh->current.enabled && !++stamp) // (0: no skeleton)
+				stamp = 1;
+			*reinterpret_cast<int*>(SKEL_TIME_STAMP) = stamp;
+		}
+
+		// QA: ragdolls whose bones lie far apart. ragdollBodies 0xFC6398: 32 x 0x9D4; references +0, dobj (entity) +8, state
+		// +0x24 (3: its pose and speed are taken), numBones +0x34, curOrientationBuffer +0x2F0, boneOrientations +0x2F4: 2 x 23 x
+		// 0x20, the origin first.
+		std::uint32_t ragdollsSeen = 0;  // bit: that body has been counted
+		std::uint32_t ragdollsApart = 0; // bit: and its bones were more than 150 units apart
+		int ragdollCount = 0, ragdollApartCount = 0;
+
+		void CheckRagdolls()
+		{
+			for (int i = 0; i < 32; ++i)
+			{
+				const auto* body = reinterpret_cast<const std::uint8_t*>(0xFC6398 + i * 0x9D4);
+				const std::uint32_t bit = 1u << i;
+				const int state = *reinterpret_cast<const int*>(body + 0x24);
+				if (*reinterpret_cast<const int*>(body) <= 0 || state < 3)
+				{
+					ragdollsSeen &= ~bit;
+					ragdollsApart &= ~bit;
+					continue;
+				}
+				if (!(ragdollsSeen & bit))
+				{
+					ragdollsSeen |= bit;
+					++ragdollCount;
+				}
+				const int bones = *reinterpret_cast<const int*>(body + 0x34);
+				const int buffer = *reinterpret_cast<const int*>(body + 0x2F0) & 1;
+				const auto origin = [&](int bone) { return reinterpret_cast<const float*>(body + 0x2F4 + (buffer * 23 + bone) * 0x20); };
+				float apart = 0.0f;
+				bool torn = false;
+				for (int b = 1; b < bones && b < 23; ++b)
+				{
+					const float* o = origin(b);
+					const float* root = origin(0);
+					const float d = std::sqrt((o[0] - root[0]) * (o[0] - root[0]) + (o[1] - root[1]) * (o[1] - root[1]) +
+						(o[2] - root[2]) * (o[2] - root[2]));
+					apart = (std::max)(apart, d);
+					torn |= !(d <= 150.0f); // (a NaN too)
+				}
+				if (torn && !(ragdollsApart & bit))
+				{
+					ragdollsApart |= bit;
+					if (ragdollApartCount++ < 16)
+						Coop::Log("split: the ragdoll of entity %d is torn apart: its bones %.0f units apart (state %d, first bone at %.0f "
+							"%.0f %.0f)", *reinterpret_cast<const int*>(body + 8), apart, state, origin(0)[0], origin(0)[1], origin(0)[2]);
+				}
+			}
+		}
+
 		// Entity models both cgames share (seen as player 2's body drawn as a long thin streak in player 1's half, and gone
 		// from his view after the split, sb8/sb10): the client DObjs (clientObjMap 0xFC2C30) are one table for both cgames,
 		// cloned from the server's when the server's changes (CG_SetNextSnap; no clone else). CG_TransitionSnapshot frees the
@@ -2209,6 +2273,7 @@ namespace Components
 			}
 			fovScale = coop_split_fovscale ? coop_split_fovscale->current.value : 0.75f;
 			splitDrawing = true;
+			CheckRagdolls();
 
 			auto* cgs = reinterpret_cast<int*>(CGS);
 			auto* aspect = reinterpret_cast<float*>(CGS + 0x10);
@@ -2251,7 +2316,7 @@ namespace Components
 					skelStampP1 = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
 					SwapContext();
 					skelStampP2Own = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
-					*reinterpret_cast<int*>(SKEL_TIME_STAMP) = skelStampP1;
+					SetSkelStamp(skelStampP1);
 					// his clients[0].serverTime is set by nobody else: CL_CGameRendering hands it to CG_DrawActiveFrame as cg.time
 					// (else his cgame time stays where his context was taken and his view stands still; MW2's p2time)
 					*reinterpret_cast<int*>(0x867090) = serverTime;
@@ -2277,7 +2342,7 @@ namespace Components
 					std::memcpy(view, reinterpret_cast<const void*>(REFDEF_VIEWORG), sizeof(view));
 					skelStampP2 = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
 					SwapContext();
-					*reinterpret_cast<int*>(SKEL_TIME_STAMP) = skelStampP2;
+					SetSkelStamp(skelStampP2);
 					if (padPlayer.device >= 0 && p2Frames % 120 == 0)
 					{
 						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
@@ -2293,10 +2358,10 @@ namespace Components
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
 						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
 							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d); "
-							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all)",
+							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all); ragdolls %d, torn apart %d",
 							p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots, serverFrames, p2Cmds,
 							p2CmdsRun, p2RunSkipped, deferredFrames, slicesSkipped, transfersSkipped, transfersP2, transfersSetBack,
-							transfersSetBackSum);
+							transfersSetBackSum, ragdollCount, ragdollApartCount);
 					}
 				}
 				else
@@ -2549,6 +2614,8 @@ namespace Components
 				"player 2's own view in the bottom half when he is in the level, else player 1's again)", false, Game::none);
 			coop_split_animonce = Dvars::Register::Dvar_RegisterBool("coop_split_animonce", "Split screen: each character's "
 				"animation taken over from the server once per server frame (0: also in player 2's snapshot, as before)", true, Game::none);
+			coop_split_skelfresh = Dvars::Register::Dvar_RegisterBool("coop_split_skelfresh", "Split screen: bones worked out "
+				"for one player's view are not used after the other's is in (0: as before)", true, Game::none);
 			coop_split_fovscale = Dvars::Register::Dvar_RegisterFloat("coop_split_fovscale", "Split screen: field of view scale "
 				"of both players (MW2 Enhanced: 0.75)", 0.75f, 0.2f, 2.0f, Game::saved);
 			coop_split_hudscale = Dvars::Register::Dvar_RegisterFloat("coop_split_hudscale", "Split screen: size of each half's HUD "
