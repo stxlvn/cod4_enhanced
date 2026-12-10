@@ -1,0 +1,85 @@
+# The other player's muzzle flash in the split screen (CoopFlash.cpp), one copy, at the start of The Bog: player 1 in front of
+# player 2 and looking back past him. Player 2 fires (the QA pad's trigger), then player 1 (+attack), in slow
+# motion, ten frames each: the half of the one who does not fire shows the flash at the other's gun, the half of the one who fires only his own.
+# coop_qa_flash: "player 1's N, player 2's N" grow with the shots, "effects left out of a half" too; with coop_partner_flash 0 the
+# other's shots have none.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+wait 3000
+devmap bog_a
+waitlevel 4000
+god
+notarget
+set failure_disabled 1
+setviewpos 12004 4325 264 65 -2
+set coop_qa_split 1
+wait 3000
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1000
+coop_status
+screenshotJPEG
+set timescale 0.1
+set coop_qa_pad2 "0 0 0 0 0 1 0"
+wait 1500
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+set timescale 1
+coop_qa_flash
+wait 2000
+set timescale 0.1
++attack
+wait 1500
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+screenshotJPEG
+wait 70
+-attack
+set timescale 1
+coop_qa_flash
+wait 2500
+set coop_partner_flash 0
+set coop_qa_pad2 "0 0 0 0 0 1 0"
+wait 1000
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+coop_qa_flash
+set coop_partner_flash 1
+wait 1000
+quit

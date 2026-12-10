@@ -1,0 +1,52 @@
+# A gamepad read by SDL (CoopPads.cpp) as player 2's in split screen: coop_qa_sdlpad makes a virtual DualSense inside SDL. The log:
+# "pads: ... through SDL 3.4.20", "QA virtual pad found through SDL", "is gamepad 1"; the split lobby gives it to player 2
+# ("split lobby: T_SPLIT_EV_PAD2 1"); in the level his stick moves and turns him (coop_status before and after), the right trigger
+# fires (ammo), coop_qa_rumble's shake reaches the pad ("pads: QA pad rumble"), the pad goes away and comes back.
+# Frames: the lobby, the level before, after moving and firing.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 500
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split pick bog_a
+wait 500
+coop_split press kb
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 1
+wait 400
+coop_qa_sdlpad on
+wait 600
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 2500
+coop_qa_sdlpad 0 0 0 0.6 0 0 0
+wait 1000
+coop_qa_sdlpad 0 0 0 0 0 0 1
+wait 2000
+coop_status
+screenshotJPEG
+coop_qa_sdlpad on
+wait 500
+coop_qa_sdlpad off
+wait 2500
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 1500
+coop_qa_sdlpad on
+coop_status
+wait 500
+quit

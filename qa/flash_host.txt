@@ -1,0 +1,45 @@
+# The other player's muzzle flash over the network (CoopFlash.cpp), a pair at the start of The Bog, facing each other past one
+# another: the partner fires for 4 s, then the host. Each log: "muzzle flash: player 1's N, player 2's N" counts the other's shots
+# (not its own), "cases N" his spent cases; the frames of the one who does not fire show the flash at the other's gun.
+set sv_allowCheats 1
+coop_host bog_a
+waitlevel 4000
+god
+notarget
+set failure_disabled 1
+setviewpos 12004 4325 264 65 -2
+waitlevel 16000
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+waitlevel 22000
+coop_qa_flash
++attack
+wait 4000
+-attack
+coop_qa_flash
+waitlevel 31000
+coop_stop
+wait 2000
+quit

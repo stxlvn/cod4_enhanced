@@ -1,0 +1,40 @@
+# The other player's muzzle flash over the network: the partner (see flash_host.txt)
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 15000
++attack
+wait 4000
+-attack
+waitlevel 23000
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+screenshotJPEG
+wait 43
+waitlevel 28000
+coop_qa_flash
+wait 8000
+quit

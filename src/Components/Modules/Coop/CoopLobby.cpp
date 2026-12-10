@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopNet.hpp"
+#include "CoopPads.hpp"
 #include "CoopLobby.hpp"
 #include "CoopRejoin.hpp"
 #include "CoopScripts.hpp"
@@ -1879,7 +1880,7 @@ namespace Components
 					for (int i = 0; i < 4; i++)
 					{
 						XINPUT_STATE s;
-						padHere[i] = XInputGetState(i, &s) == ERROR_SUCCESS;
+						padHere[i] = CoopPads::GetState(i, &s) == ERROR_SUCCESS;
 						if (!padHere[i])
 							padWas[i] = padHeld[i] = 0;
 					}
@@ -1889,7 +1890,7 @@ namespace Components
 					if (!padHere[i])
 						continue;
 					XINPUT_STATE s;
-					if (XInputGetState(i, &s) != ERROR_SUCCESS)
+					if (CoopPads::GetState(i, &s) != ERROR_SUCCESS)
 					{
 						padHere[i] = false;
 						padWas[i] = padHeld[i] = 0;

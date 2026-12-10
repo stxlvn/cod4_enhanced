@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopSplit.hpp"
+#include "CoopPads.hpp"
 #include "CoopRumble.hpp"
 
 // The pads' vibration (asked 2026-12-10: "Все что можешь сам, то делай" after the list of MW2 Enhanced's split screen extras CoD4
@@ -158,9 +159,9 @@ namespace Components
 			const LONG was = InterlockedExchange(&motorsOn[port], packed);
 			if (was == packed)
 				return;
-			const DWORD r = XInputSetState(port, &v);
+			const DWORD r = CoopPads::SetState(port, &v);
 			if (Logging() && (was != 0) != (packed != 0))
-				Coop::Log("rumble: pad %d motors %s (%.2f %.2f, XInput %lu)", port, packed ? "on" : "off", low, high, static_cast<unsigned long>(r));
+				Coop::Log("rumble: pad %d motors %s (%.2f %.2f, result %lu)", port, packed ? "on" : "off", low, high, static_cast<unsigned long>(r));
 		}
 
 		// one client frame for this PC's player n (0 / 1) on pad port (0..3, 4 the QA pad, -1 none)

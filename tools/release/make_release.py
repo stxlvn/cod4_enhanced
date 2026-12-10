@@ -6,7 +6,8 @@ Needs build/bin/Release/game.dll (see the README) and the official IW3SP-MOD v4.
 (https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip, checked by SHA-256 here).
 Writes, each with a <name>.sha256 file next to it:
 - <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw}, cod4coop/dxwrapper/{dxwrapper.dll,
-  License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), README.txt, LICENSE;
+  License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), cod4coop/{SDL3.dll,SDL3-LICENSE.txt} (sh
+  tools/sdl3.sh), README.txt, LICENSE;
 - <out>/cod4_enhanced-<version>-full.zip: the IW3SP-MOD zip's files byte for byte, its game.dll as
   game.dll.iw3sp_mod-4.1.5, then this mod's files, README_cod4_enhanced.txt and LICENSE_cod4_enhanced.txt.
 README text: tools/release/README.txt with {VERSION}, {COMMIT}, {NOTE}, {INSTALL_EN}, {INSTALL_RU}. A version that starts
@@ -45,6 +46,7 @@ def sha256(data):
 
 
 DXWRAPPER_DIR = os.path.join(REPO, "build", "dxwrapper", "1.9.8700.25")  # tools/dxwrapper.sh (pinned by SHA-256)
+SDL3_DIR = os.path.join(REPO, "build", "sdl3", "3.4.20", "x86")  # tools/sdl3.sh (pinned by SHA-256)
 
 
 def mod_files():
@@ -55,6 +57,12 @@ def mod_files():
         if not os.path.isfile(full):
             sys.exit("no " + full + ": run sh tools/dxwrapper.sh first")
         out.append(("cod4coop/dxwrapper/" + n, full))
+    # SDL 3 (zlib license): the gamepads that are not Xbox pads
+    for n, to in (("SDL3.dll", "SDL3.dll"), ("LICENSE.txt", "SDL3-LICENSE.txt")):
+        full = os.path.join(SDL3_DIR, n)
+        if not os.path.isfile(full):
+            sys.exit("no " + full + ": run sh tools/sdl3.sh first")
+        out.append(("cod4coop/" + to, full))
     for sub in ("scripts", "patches", "fonts", "ui_raw"):
         base = os.path.join(REPO, "cod4coop", sub)
         for dirpath, dirnames, names in os.walk(base):

@@ -8,6 +8,8 @@
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
 #include "CoopFirewall.hpp"
+#include "CoopFlash.hpp"
+#include "CoopPads.hpp"
 #include "CoopRumble.hpp"
 #include "CoopInput.hpp"
 #include "CoopAim.hpp"
@@ -2224,6 +2226,7 @@ namespace Components
 		CoopWorld::Install();
 		CoopModelLight::Install();
 		Scheduler::Loop([]
+		CoopPads::Install();
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)
 				return;
@@ -2242,6 +2245,7 @@ namespace Components
 			static_cast<int>(offsetof(Game::playerState_s, weapons)));
 		Log("co-op module loaded (gentity_s.health at +0x%x, client +0x%x, sentient +0x%x)",
 			static_cast<int>(offsetof(Game::gentity_s, health)), static_cast<int>(offsetof(Game::gentity_s, client)),
+		CoopFlash::Install();
 			static_cast<int>(offsetof(Game::gentity_s, sentient)));
 	}
 }

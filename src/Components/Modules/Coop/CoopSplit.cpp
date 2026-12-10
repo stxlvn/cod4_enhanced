@@ -17,7 +17,9 @@
 #include "Coop.hpp"
 #include "CoopSplit.hpp"
 #include "CoopInput.hpp"
+#include "CoopFlash.hpp"
 #include "CoopNet.hpp"
+#include "CoopPads.hpp"
 #include <d3d9.h>
 #include <string_view>
 
@@ -1048,15 +1050,14 @@ namespace Components
 			if (port < 0)
 			{
 				const DWORD now = GetTickCount();
-				if (padPort == -2 || now - padChecked > 2000) // XInputGetCapabilities stalls on empty ports: not every frame
+				if (padPort == -2 || now - padChecked > 2000) // (the ports do not change often)
 				{
 					padChecked = now;
 					padPort = -1;
 					int skip = (Dvars::gpad_enabled && Dvars::gpad_enabled->current.enabled) ? 1 : 0;
 					for (int i = 0; i < XUSER_MAX_COUNT; ++i)
 					{
-						XINPUT_CAPABILITIES caps;
-						if (XInputGetCapabilities(i, XINPUT_FLAG_GAMEPAD, &caps) != ERROR_SUCCESS)
+						if (!CoopPads::Connected(i))
 							continue;
 						if (skip-- > 0)
 							continue;
@@ -1067,7 +1068,7 @@ namespace Components
 				port = padPort;
 			}
 			XINPUT_STATE s;
-			if (port < 0 || port > 3 || XInputGetState(port, &s) != ERROR_SUCCESS)
+			if (port < 0 || port > 3 || CoopPads::GetState(port, &s) != ERROR_SUCCESS)
 				return -1;
 			pad.lx = StickAxis(s.Gamepad.sThumbLX, 0.24f);
 			pad.ly = StickAxis(s.Gamepad.sThumbLY, 0.24f);
@@ -1890,7 +1891,7 @@ namespace Components
 			if (context == 0 && def && *def && std::strstr(*def, "geotrail"))
 				geotrails++;
 			const bool viewWeapon = dobjHandle >= 0x880 && dobjHandle < 0xFFF;
-			const bool mute = context == 1 && eventSource != 2 && !viewWeapon;
+			const bool mute = context == 1 && eventSource != 2 && !viewWeapon && !CoopFlash::Starting();
 			if (mute)
 				fxMuted++;
 			if (context == 1 && def && *def && fxNameCount < 24)
@@ -1919,14 +1920,25 @@ namespace Components
 			const bool live = context == 1;
 			if (bone < 0 || (!live && !context1Valid))
 				return false;
-			const short object = (live ? reinterpret_cast<const short*>(WEAPON_HANDLES) : reinterpret_cast<const short*>(otherHandles))[weapon];
+			constexpr std::uintptr_t VIEWMODEL_POSE = 0x728E44; // cg_s::viewModelPose
+			std::uintptr_t place = VIEWMODEL_POSE;
+			short object;
+			if (handle == CoopFlash::BODY_HANDLE) // player 1's muzzle flash for player 2's half: at his body, as player 2's cgame has it
+			{
+				const int body = CoopFlash::BodyOf(0);
+				if (body < 0)
+					return false;
+				place = CG_ENTITIES + body * CENTITY;
+				object = reinterpret_cast<const short*>(0xFC2C30)[body];
+			}
+			else
+				object = (live ? reinterpret_cast<const short*>(WEAPON_HANDLES) : reinterpret_cast<const short*>(otherHandles))[weapon];
 			if (!object)
 				return false;
 			const auto* dobj = reinterpret_cast<const std::uint8_t*>(0xF8F918) + object * 0x64;
 			if (bone >= dobj[0xA])
 				return false;
-			constexpr std::uintptr_t VIEWMODEL_POSE = 0x728E44; // cg_s::viewModelPose
-			const void* pose = live ? reinterpret_cast<const void*>(VIEWMODEL_POSE) : Context1Ptr(VIEWMODEL_POSE);
+			const void* pose = live ? reinterpret_cast<const void*>(place) : Context1Ptr(place);
 			ownFxPlaced++;
 			int placed = 0;
 			__asm // CG_DObjGetWorldBoneMatrix 0x416880: the pose in EAX, the bone in ECX, the axis in ESI; dobj, origin
@@ -1955,8 +1967,8 @@ namespace Components
 			{
 				cmp eax, 0x900
 				jl theirs
-				cmp eax, 0x980
-				jge theirs
+				cmp eax, 0x980 // CoopFlash::BODY_HANDLE
+				jg theirs
 				push dword ptr [esp + 8]
 				push ecx
 				push eax
@@ -3003,6 +3015,16 @@ namespace Components
 			{ "+actionslot 1", Game::K_DPAD_UP }, { "+actionslot 2", Game::K_DPAD_DOWN }, { "+actionslot 3", Game::K_DPAD_LEFT },
 			{ "+actionslot 4", Game::K_DPAD_RIGHT }, { "+nightvision", Game::K_DPAD_UP },
 		};
+	bool CoopSplit::Drawing()
+	{
+		return splitDrawing && context1Valid;
+	}
+
+	void* CoopSplit::Player2Address(std::uintptr_t addr)
+	{
+		return context1Valid ? Context1Ptr(addr) : nullptr;
+	}
+
 		for (const auto& l : layout)
 			if (!_stricmp(command, l.command))
 				return l.key;

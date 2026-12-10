@@ -8,6 +8,10 @@ namespace Components
 		static void Install();
 		// whose client state is live while the split screen draws: 0 player 1 (always outside it), 1 player 2
 		static int Context();
+		// both halves are being drawn, each from its own player's client state
+		static bool Drawing();
+		// where a variable of player 2's client state is kept while player 1's is live; null when player 2 has none
+		static void* Player2Address(std::uintptr_t addr);
 		// the server's think for player 2 (G_RunFrame, after player 1's usercmds): runs the usercmds his own client context made
 		// since the last server frame and returns true; false when the split screen does not feed him (the test bot then)
 		static bool RunPlayer2();

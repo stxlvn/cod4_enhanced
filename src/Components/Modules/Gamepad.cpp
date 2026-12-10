@@ -2,6 +2,7 @@
 #include "Gamepad.hpp"
 #include "Coop/CoopSplit.hpp"
 #include "Coop/CoopInput.hpp"
+#include "Coop/CoopPads.hpp"
 
 namespace Components
 {
@@ -984,7 +985,7 @@ namespace Components
 		Vibration.wRightMotorSpeed = rightVal;
 
 		// Vibrate the controller
-		XInputSetState(0, &Vibration);
+		CoopPads::SetState(0, &Vibration); // co-op fork: SDL pads too
 	}
 
 	const char* Gamepad::GetGamePadCommand(const char* command)
@@ -1283,7 +1284,7 @@ namespace Components
 
 		auto& gamePad = gamePads[localClientNum];
 
-		if (XInputGetCapabilities(portIndex, XINPUT_FLAG_GAMEPAD, &gamePad.caps) == ERROR_SUCCESS)
+		if (CoopPads::Connected(portIndex)) // co-op fork: SDL pads too (PlayStation, Switch...)
 		{
 			gamePad.enabled = true;
 			gamePad.portIndex = portIndex;
@@ -1872,7 +1873,7 @@ namespace Components
 			}
 
 			XINPUT_STATE inputState;
-			if (XInputGetState(gamePad.portIndex, &inputState) != ERROR_SUCCESS)
+			if (CoopPads::GetState(gamePad.portIndex, &inputState) != ERROR_SUCCESS)
 			{
 				continue;
 			}

@@ -99,6 +99,11 @@ jobs:
         shell: bash
         run: sh tools/dxwrapper.sh
 
+      - name: Download SDL 3 (pinned)
+        if: steps.moved.outputs.build == 'true'
+        shell: bash
+        run: sh tools/sdl3.sh
+
       - name: Build the two archives
         if: steps.moved.outputs.build == 'true'
         run: |
