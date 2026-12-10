@@ -99,7 +99,9 @@ Built on [IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod), the single-player cl
   per-player HUD elements, hints, vision sets and saved dvars, entities shown on one PC only, the enemies' threat bias groups
   for both players, player 2 never spawns inside player 1.
 - **Split screen** (in development; main menu row "Split screen"): two players on one PC, the screen cut in a top and a bottom
-  half as in MW2 Enhanced. Player 1 plays on keyboard and mouse or a pad, player 2 on an XInput pad.
+  half as in MW2 Enhanced. Player 1 plays on keyboard and mouse or a pad; player 2 on an XInput pad, on a second keyboard
+  and mouse (raw input tells the devices apart: `CoopInput.cpp`; tested with simulated devices only), or on the keyboard
+  and mouse while player 1 is on a pad. Both use the same key bindings.
   Each half has its own HUD at 1.5x, the subtitles and game messages are drawn once, the menus once over the whole screen;
   player 2's Start opens the pause menu and his pad works the menus; his buttons also answer the scripts' key prompts (the
   AC-130's gun and thermal switches). Full-screen overlays (the gas mask) cover each half. A half gets the console's split

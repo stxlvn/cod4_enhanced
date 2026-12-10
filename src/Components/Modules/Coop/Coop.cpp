@@ -9,6 +9,7 @@
 #include "CoopChat.hpp"
 #include "CoopFirewall.hpp"
 #include "CoopRumble.hpp"
+#include "CoopInput.hpp"
 #include "CoopAim.hpp"
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
@@ -2193,6 +2194,7 @@ namespace Components
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();
 		CoopRumble::Install();
+		CoopInput::Install();
 		CoopAim::Install();
 		Scheduler::Loop([]
 		{

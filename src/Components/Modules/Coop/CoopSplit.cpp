@@ -16,6 +16,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopSplit.hpp"
+#include "CoopInput.hpp"
 #include "CoopNet.hpp"
 #include <d3d9.h>
 #include <string_view>
@@ -549,8 +550,12 @@ namespace Components
 			return (f < 0 ? -1.0f : 1.0f) * (a - dead) / (1.0f - dead);
 		}
 
+		constexpr int KBM = 5; // player 2's device: his own keyboard and mouse (CoopInput)
+
 		int ReadPad2(Pad& pad)
 		{
+			if (CoopInput::Player2Kbm())
+				return KBM;
 			const char* qa = coop_qa_pad2 ? coop_qa_pad2->current.string : "";
 			if (qa && *qa)
 			{
@@ -840,6 +845,266 @@ namespace Components
 			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(pad.lx * 127.0f));
 		}
 
+		// Player 2 on his own keyboard and mouse (CoopInput: the split screen lobby gave him a second keyboard and mouse, or the
+		// only ones while player 1 plays on a pad). His usercmd from the keys he holds, through the game's binds (player 1's,
+		// config.cfg: the PC has one bind table), as CL_KeyMove / the +commands make player 1's (KisakCOD cl_input.cpp: KEY_SPEED
+		// and KEY_THROW for +speed_throw, +toggleads_throw toggles ADS, +breath_sprint both sprint and hold breath, the stance
+		// toggles); his mouse turns him as CL_MouseMove turns player 1: counts x sensitivity x his view's ADS zoom scale
+		// (cgameFOVSensitivityScale of his client state, live while this runs in his context) x m_yaw / m_pitch, then
+		// coop_p2_sensitivity and coop_p2_invert. No aim assist (the PC's mouse has none). A menu, the console or a chat line
+		// with the keys: he stands still.
+		struct
+		{
+			bool ads = false;        // +toggleads_throw's toggle
+			int logs = 0;
+		} kbm;
+
+		template <typename F>
+		void ForEachCommand(const char* binding, F f)
+		{
+			if (!binding)
+				return;
+			std::string_view b(binding);
+			while (!b.empty())
+			{
+				const std::size_t semi = b.find(';');
+				std::string_view c = b.substr(0, semi);
+				while (!c.empty() && (c.front() == ' ' || c.front() == '\t'))
+					c.remove_prefix(1);
+				while (!c.empty() && (c.back() == ' ' || c.back() == '\t'))
+					c.remove_suffix(1);
+				if (!c.empty())
+					f(c);
+				if (semi == std::string_view::npos)
+					break;
+				b.remove_prefix(semi + 1);
+			}
+		}
+
+		bool Is(std::string_view a, const char* b)
+		{
+			return a.size() == std::strlen(b) && !_strnicmp(a.data(), b, a.size());
+		}
+
+		// the previous primary weapon he has before the given one (weapprev), 0 none
+		int PrevPrimary(const Game::playerState_s* ps, int from)
+		{
+			for (int k = 1; k < 128; ++k)
+			{
+				const int w = ((from - k) % 128 + 128) % 128;
+				const auto* def = w ? Game::bg_weaponDefs[w] : nullptr;
+				if (HasWeapon(ps, w) && def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
+					return w;
+			}
+			return 0;
+		}
+
+		void KbmCommand(std::uint8_t* cmd)
+		{
+			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
+			auto& p = padPlayer;
+			const DWORD now = GetTickCount();
+			p.last = now;
+			bool deltaMoved = false;
+			for (int k = 0; k < 3; ++k)
+				deltaMoved |= std::fabs(ps->delta_angles[k] - p.delta[k]) > 0.01f;
+			if (!p.valid || deltaMoved) // a script set his angles (as PadCommand)
+			{
+				p.yaw = ps->viewangles[1];
+				p.pitch = ps->viewangles[0];
+				if (p.pitch > 180.0f)
+					p.pitch -= 360.0f;
+				std::memcpy(p.delta, ps->delta_angles, sizeof(p.delta));
+				p.valid = true;
+			}
+			CoopInput::Player2Input in;
+			CoopInput::TakePlayer2(in);
+			if (Game::clientUIActive->keyCatchers != 0)
+			{
+				std::memset(in.down, 0, sizeof(in.down));
+				in.pressedCount = in.releasedCount = 0;
+				in.dx = in.dy = 0;
+			}
+
+			// the mouse
+			const auto* sensitivity = Dvars::Functions::Dvar_FindVar("sensitivity");
+			const auto* mYaw = Dvars::Functions::Dvar_FindVar("m_yaw");
+			const auto* mPitch = Dvars::Functions::Dvar_FindVar("m_pitch");
+			const float zoom = Game::clients->cgameFOVSensitivityScale > 0.0f ? Game::clients->cgameFOVSensitivityScale : 1.0f;
+			const float sens = (sensitivity ? sensitivity->current.value : 5.0f) * zoom *
+				(coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
+			const float invert = coop_p2_invert && coop_p2_invert->current.enabled ? -1.0f : 1.0f;
+			p.yaw -= static_cast<float>(in.dx) * sens * (mYaw ? mYaw->current.value : 0.022f);
+			p.pitch += static_cast<float>(in.dy) * sens * (mPitch ? mPitch->current.value : 0.022f) * invert;
+			p.pitch = std::max(-85.0f, std::min(85.0f, p.pitch));
+			p.yaw = std::fmod(p.yaw, 360.0f);
+
+			// the keys he holds
+			int buttons = 0;
+			float forward = 0.0f, right = 0.0f;
+			bool aim = false, sprint = false, breath = false, throwing = false;
+			const auto& keys = Game::playerKeys[0].keys;
+			for (int k = 1; k < 256; ++k)
+			{
+				if (!in.down[k])
+					continue;
+				ForEachCommand(keys[k].binding, [&](std::string_view c)
+				{
+					if (Is(c, "+forward")) forward += 1.0f;
+					else if (Is(c, "+back")) forward -= 1.0f;
+					else if (Is(c, "+moveleft")) right -= 1.0f;
+					else if (Is(c, "+moveright")) right += 1.0f;
+					else if (Is(c, "+attack")) buttons |= 0x1;
+					else if (Is(c, "+speed_throw")) aim = throwing = true;
+					else if (Is(c, "+speed")) aim = true;
+					else if (Is(c, "+toggleads_throw") || Is(c, "+throw")) throwing = true;
+					else if (Is(c, "+gostand") || Is(c, "+moveup")) buttons |= 0x400;
+					else if (Is(c, "+movedown")) buttons |= 0x200 | 0x1000;
+					else if (Is(c, "+prone")) buttons |= 0x100 | 0x1000;
+					else if (Is(c, "+activate")) buttons |= 0x8;
+					else if (Is(c, "+reload")) buttons |= 0x10;
+					else if (Is(c, "+usereload")) buttons |= 0x20;
+					else if (Is(c, "+melee")) buttons |= 0x4;
+					else if (Is(c, "+melee_breath")) { buttons |= 0x4; breath = true; }
+					else if (Is(c, "+breath_sprint")) sprint = breath = true;
+					else if (Is(c, "+sprint")) sprint = true;
+					else if (Is(c, "+holdbreath")) breath = true;
+					else if (Is(c, "+frag")) buttons |= 0x4000;
+					else if (Is(c, "+smoke")) buttons |= 0x8000;
+					else if (Is(c, "+leanleft")) buttons |= 0x40;
+					else if (Is(c, "+leanright")) buttons |= 0x80;
+					else if (Is(c, "+nightvision")) buttons |= 0x40000;
+				});
+			}
+
+			// the weapon: a new server select (switchToWeapon) wins (as PadCommand)
+			const int select = Coop::BotWeaponSelect();
+			if (select > 0 && select != p.serverSelect)
+				p.weapon = select;
+			p.serverSelect = select;
+			if (!HasWeapon(ps, p.weapon))
+				p.weapon = static_cast<int>(ps->weapon);
+
+			// the keys he pressed: the one-shot commands, and the scripts' key notifications (Player2KeyCommand)
+			for (int i = 0; i < in.pressedCount; ++i)
+			{
+				const int k = in.pressed[i];
+				ForEachCommand(keys[k].binding, [&](std::string_view c)
+				{
+					char name[64] = {};
+					std::memcpy(name, c.data(), std::min<std::size_t>(c.size(), sizeof(name) - 1));
+					static constexpr const char* known[] = { "+attack", "+speed_throw", "+toggleads_throw", "+gostand", "+stance",
+						"+usereload", "+activate", "+reload", "weapnext", "weapprev", "+melee", "+breath_sprint", "+frag", "+smoke",
+						"+actionslot 1", "+actionslot 2", "+actionslot 3", "+actionslot 4", "+nightvision" };
+					for (const char* n : known)
+						if (!_stricmp(name, n))
+							Player2KeyCommand(n);
+					if (kbm.logs < 24)
+					{
+						++kbm.logs;
+						Coop::Log("split: player 2's keyboard: %s (key %d)", name, k);
+					}
+					if (Is(c, "+toggleads_throw") || Is(c, "toggleads"))
+						kbm.ads = !kbm.ads;
+					else if (Is(c, "leaveads"))
+						kbm.ads = false;
+					else if (Is(c, "togglecrouch") || Is(c, "+stance"))
+					{
+						p.crouch = !p.crouch;
+						p.prone = false;
+					}
+					else if (Is(c, "toggleprone"))
+					{
+						p.prone = !p.prone;
+						p.crouch = false;
+					}
+					else if (Is(c, "gocrouch"))
+					{
+						p.crouch = true;
+						p.prone = false;
+					}
+					else if (Is(c, "goprone"))
+					{
+						p.prone = true;
+						p.crouch = false;
+					}
+					else if (Is(c, "lowerstance"))
+					{
+						if (p.crouch)
+						{
+							p.crouch = false;
+							p.prone = true;
+						}
+						else if (!p.prone)
+							p.crouch = true;
+					}
+					else if (Is(c, "raisestance"))
+					{
+						if (p.prone)
+						{
+							p.prone = false;
+							p.crouch = true;
+						}
+						else
+							p.crouch = false;
+					}
+					else if (Is(c, "+gostand") || Is(c, "+moveup"))
+						p.crouch = p.prone = false;
+					else if (Is(c, "weapnext"))
+					{
+						if (const int w = NextPrimary(ps, p.weapon, false))
+							p.weapon = w;
+					}
+					else if (Is(c, "weapprev"))
+					{
+						if (const int w = PrevPrimary(ps, p.weapon))
+							p.weapon = w;
+					}
+					else if (c.size() == 13 && !_strnicmp(c.data(), "+actionslot ", 12) && c[12] >= '1' && c[12] <= '4')
+					{
+						if (now - p.lastSlot >= 250 && PadActionSlot(ps, p, c[12] - '1', buttons))
+							p.lastSlot = now;
+					}
+				});
+			}
+			for (int i = 0; i < in.releasedCount; ++i)
+				ForEachCommand(keys[in.released[i]].binding, [&](std::string_view c)
+				{
+					if (Is(c, "+smoke"))
+						Player2KeyCommand("-smoke");
+				});
+			{
+				const auto* def = p.weapon > 0 && p.weapon < 128 ? Game::bg_weaponDefs[p.weapon] : nullptr;
+				if (def && def->inventoryType == Game::WEAPINVENTORY_PRIMARY)
+					p.lastPrimary = p.weapon;
+			}
+
+			if (aim != kbm.ads) // (as CL_KeyMove: KEY_SPEED held flips the toggle's state)
+				buttons |= 0x800;
+			if (throwing)
+				buttons |= 0x80000;
+			if (sprint && forward > 0.0f)
+				buttons |= 0x2;
+			if (breath)
+				buttons |= 0x2000;
+			if (p.crouch)
+				buttons |= 0x200;
+			if (p.prone)
+				buttons |= 0x100;
+			if (buttons & 0x400)
+				p.crouch = p.prone = false;
+
+			const float f = std::max(-1.0f, std::min(1.0f, forward)), r = std::max(-1.0f, std::min(1.0f, right));
+			*reinterpret_cast<int*>(cmd + 0x4) = buttons;
+			reinterpret_cast<int*>(cmd + 0x8)[0] = AngleToShort(p.pitch - ps->delta_angles[0]);
+			reinterpret_cast<int*>(cmd + 0x8)[1] = AngleToShort(p.yaw - ps->delta_angles[1]);
+			reinterpret_cast<int*>(cmd + 0x8)[2] = AngleToShort(0.0f - ps->delta_angles[2]);
+			cmd[0x14] = static_cast<std::uint8_t>(p.weapon);
+			cmd[0x15] = static_cast<std::uint8_t>(ps->offHandIndex);
+			cmd[0x16] = static_cast<std::uint8_t>(static_cast<std::int8_t>(f * 127.0f));
+			cmd[0x17] = static_cast<std::uint8_t>(static_cast<std::int8_t>(r * 127.0f));
+		}
+
 		// Player 2's pad works the game's menus (MW2 Enhanced: "Start pauses; player 2's pad works the menus"): his Start is the
 		// game's Escape (the pause menu in a level, and out of it again), and while a menu has the keys (KEYCATCH_UI) his d-pad
 		// and left stick are the arrow keys, A Enter, B Escape. They go through CL_KeyEvent (0x443D60) as the keyboard's keys, so
@@ -867,7 +1132,8 @@ namespace Components
 				return;
 			}
 			Pad pad;
-			if (ReadPad2(pad) < 0)
+			const int device = ReadPad2(pad);
+			if (device < 0 || device == KBM) // (his keyboard's Escape: CoopInput; in a menu his keys are the game's)
 			{
 				padMenu.buttons = 0;
 				padMenu.stick = 0;
@@ -918,6 +1184,8 @@ namespace Components
 		// player 2 plays with a pad: his own (the lobby's split screen gives him one) or the QA pad
 		bool Player2OnPad()
 		{
+			if (CoopInput::Player2Kbm())
+				return false;
 			return padPlayer.device >= 0 || (coop_split && coop_split->current.enabled);
 		}
 
@@ -930,12 +1198,15 @@ namespace Components
 			const bool real = coop_split && coop_split->current.enabled; // the lobby's split screen: no test bot
 			if (device != padPlayer.device)
 			{
-				Coop::Log("split: player 2's input: %s", device >= 0 ? (device == 4 ? "the QA pad (coop_qa_pad2)" :
-					Utils::String::VA("XInput pad %d", device)) : real ? "none (his pad is not connected)" : "the test bot (no pad)");
+				Coop::Log("split: player 2's input: %s", device == KBM ? "his keyboard and mouse" : device >= 0 ? (device == 4 ?
+					"the QA pad (coop_qa_pad2)" : Utils::String::VA("XInput pad %d", device)) : real ? "none (his pad is not connected)" :
+					"the test bot (no pad)");
 				padPlayer.device = device;
 				padPlayer.valid = false;
 			}
-			if (device >= 0)
+			if (device == KBM)
+				KbmCommand(cmd);
+			else if (device >= 0)
 				PadCommand(cmd, pad);
 			else if (real)
 				PadCommand(cmd, Pad{}); // he stands where he is, looking where he looked
@@ -1898,6 +2169,8 @@ namespace Components
 					const bool gpadWas = Dvars::gpad_in_use && Dvars::gpad_in_use->current.enabled;
 					if (Dvars::gpad_in_use && Player2OnPad())
 						Dvars::gpad_in_use->current.enabled = true;
+					else if (Dvars::gpad_in_use && CoopInput::Player2Kbm()) // (his keyboard: the keyboard's slots, whatever player 1 holds)
+						Dvars::gpad_in_use->current.enabled = false;
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 					if (Dvars::gpad_in_use)
 						Dvars::gpad_in_use->current.enabled = gpadWas;
@@ -2028,7 +2301,7 @@ namespace Components
 
 	int CoopSplit::Player2Device()
 	{
-		return twoViewsDrawn ? padPlayer.device : -1;
+		return twoViewsDrawn && padPlayer.device != KBM ? padPlayer.device : -1; // (his keyboard and mouse: no pad)
 	}
 
 	void CoopSplit::ServerCommand(int player, const char* text)
@@ -2063,7 +2336,7 @@ namespace Components
 
 	int CoopSplit::Player2PadKey(const char* command)
 	{
-		if (Context() != 1 || !command)
+		if (Context() != 1 || !command || CoopInput::Player2Kbm()) // (on his keyboard: the keys, as player 1's)
 			return 0;
 		// PadCommand's layout (both sticks move and look; B taps crouch, holds prone; LB the special grenade)
 		static constexpr struct { const char* command; Game::keyNum_t key; } layout[] = {
@@ -2146,6 +2419,7 @@ namespace Components
 
 	void CoopSplit::End()
 	{
+		CoopInput::SetPlayer2(nullptr, nullptr); // (his keyboard and mouse are player 1's again)
 		if (!Active() && !saved.active)
 			return;
 		Command::Execute("set coop_split 0", true);

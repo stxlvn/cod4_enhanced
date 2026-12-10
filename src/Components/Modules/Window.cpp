@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Coop/CoopChat.hpp"
+#include "Coop/CoopInput.hpp"
 
 IMGUI_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -161,6 +162,11 @@ namespace Components
 
 		// the co-op chat's open line takes the keys first (CoopChat.cpp)
 		if (CoopChat::WindowMessage(hWnd, Msg, wParam, lParam))
+			return 0;
+
+		// the split screen's player 2 on his own keyboard and mouse: in a level the game takes the keys and buttons from each
+		// device's raw input (CoopInput.cpp)
+		if (CoopInput::WindowMessage(hWnd, Msg, wParam, lParam))
 			return 0;
 
 		// Apply dark titlebar to the game window

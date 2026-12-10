@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Gamepad.hpp"
 #include "Coop/CoopSplit.hpp"
+#include "Coop/CoopInput.hpp"
 
 namespace Components
 {
@@ -1084,6 +1085,10 @@ namespace Components
 
 	int Gamepad::CL_MouseEvent_Hk(const int x, const int y, const int dx, const int dy)
 	{
+		// co-op fork: player 1 on his pad and the mouse player 2's (split screen): the mouse does not take player 1's pad
+		// away in a level (a menu still takes the cursor)
+		if (CoopInput::Player2HasAllMice() && !Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+			return RawMouse::CL_MouseEvent(x, y, 0, 0);
 		OnMouseMove(x, y, dx, dy);
 		return RawMouse::CL_MouseEvent(x, y, dx, dy);
 	}

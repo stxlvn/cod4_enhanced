@@ -10,6 +10,8 @@ namespace Components
 
 		static void IN_MouseMove();
 		static int CL_MouseEvent(int x, int y, int dx, int dy); //for Gamepad.cpp
+		// co-op fork: a made-up mouse's movement for player 1's view (QA: CoopInput's coop_qa_raw)
+		static void AddMove(int dx, int dy);
 	private:
 		static int MouseRawX, MouseRawY;
 		static void IN_ShowSystemCursor(bool show);

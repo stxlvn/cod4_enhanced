@@ -16,8 +16,9 @@ Start iw3sp_mod.exe on both PCs.
 - Console (~) does the same: coop_host <map>, coop_connect <host's IP>, coop_resume (host the last co-op checkpoint),
   coop_stop, coop_name <nickname>.
 - Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
-  top half (keyboard or a gamepad), the next gamepad the bottom half (an XInput gamepad). Player 2's gamepad options:
-  Options, IW3SP-MOD, "Split screen: player 2's gamepad".
+  top half (a keyboard or a gamepad), the next one the bottom half: an XInput gamepad, a second keyboard (then a right click
+  on his mouse), or the keyboard and mouse when player 1 is on a gamepad. Player 2's options: Options, IW3SP-MOD,
+  "Split screen: player 2's gamepad".
 
 === Saves ===
 Co-op checkpoints are the game's own, taken on both PCs at the same moment, only when it is safe for both players (enough
@@ -42,7 +43,8 @@ anisotropic filtering, frame limit and counter.
 - Not yet played between two real PCs.
 - Arcade mode is off in co-op (One Shot, One Kill needs the room).
 - Ambient sounds follow player 1 on both PCs.
-- Split screen: player 2 plays on an XInput gamepad only; player 1 does not see player 2's muzzle flash.
+- Split screen: player 1 does not see player 2's muzzle flash. Two keyboards and mice were tested with simulated devices
+  only; both players use the same key bindings.
 
 === Licence ===
 GPL-3.0 (LICENSE), as IW3SP-MOD. Fonts: h1-mod's, SIL Open Font License (cod4coop\fonts\H1MOD-FONTS.txt).
@@ -68,8 +70,9 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 - В консоли (~) то же самое: coop_host <карта>, coop_connect <IP хоста>, coop_resume (хост с последней кооперативной точки),
   coop_stop, coop_name <ник>.
 - Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
-  верхнюю половину (клавиатура или геймпад), следующий геймпад — нижнюю (геймпад XInput). Настройки геймпада второго игрока:
-  «Настройки», «IW3SP-MOD», «Разделённый экран: геймпад игрока 2».
+  верхнюю половину (клавиатура или геймпад), следующее — нижнюю: геймпад XInput, вторая клавиатура (потом правая кнопка его
+  мыши) или клавиатура и мышь, если первый игрок на геймпаде. Настройки второго игрока: «Настройки», «IW3SP-MOD»,
+  «Разделённый экран: геймпад игрока 2».
 
 === Сохранения ===
 Кооперативные контрольные точки — родные точки игры: они делаются на обоих ПК в один момент и только когда это безопасно для
@@ -94,7 +97,8 @@ Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), De
 - Между двумя настоящими ПК ещё не играли.
 - Аркадный режим в кооперативе выключен (One Shot, One Kill не хватает места).
 - Звуки окружения на обоих ПК следуют за первым игроком.
-- Разделённый экран: второй игрок играет только на геймпаде XInput; первый игрок не видит вспышку выстрела второго.
+- Разделённый экран: первый игрок не видит вспышку выстрела второго. Две клавиатуры и мыши проверены только на
+  имитации устройств; раскладка клавиш у обоих игроков одна.
 
 === Лицензия ===
 GPL-3.0 (LICENSE), как у IW3SP-MOD. Шрифты из h1-mod, SIL Open Font License. dxwrapper — Elisha Riedlinger

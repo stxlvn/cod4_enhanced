@@ -4,6 +4,7 @@
 #include "CoopLobby.hpp"
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
+#include "CoopInput.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
@@ -1459,8 +1460,12 @@ namespace Components
 		namespace Split
 		{
 			constexpr int KEYBOARD = -1, NONE = -2;
+			constexpr int KBM2 = 5;        // player 2's keyboard and mouse (CoopInput: his own, or every one while player 1 is on a pad)
 			bool open = false;
-			int device[2] = { NONE, NONE }; // player 1: KEYBOARD or a gamepad's port; player 2: a gamepad's port
+			int device[2] = { NONE, NONE }; // player 1: KEYBOARD or a gamepad's port; player 2: a gamepad's port or KBM2
+			// with raw input (CoopInput): which keyboard pressed for player 1, and player 2's keyboard and mouse (nullptr: not
+			// yet; CoopInput::All(): every one)
+			HANDLE p1Keyboard = nullptr, p2Keyboard = nullptr, p2Mouse = nullptr;
 			int map = 0;
 			int skill = 1;
 			std::string eventKey;
@@ -1507,7 +1512,68 @@ namespace Components
 
 			std::string DeviceName(int d)
 			{
+				if (d == KBM2)
+					return T(device[0] == KEYBOARD ? "T_SPLIT_KEYBOARD2" : "T_SPLIT_KEYBOARD");
 				return d == KEYBOARD ? T("T_SPLIT_KEYBOARD") : FormatInt("T_SPLIT_PAD", d + 1);
+			}
+
+			// a key of a keyboard (raw input names it): the first device of all is player 1's; another keyboard than player 1's,
+			// or any keyboard while player 1 is on a pad, is player 2's (MW2 Enhanced: "the next other device plays player 2")
+			void KeyboardPress(HANDLE h)
+			{
+				if (starting)
+					return;
+				if (device[0] == NONE)
+				{
+					device[0] = KEYBOARD;
+					p1Keyboard = h;
+					Event("T_SPLIT_EV_KB");
+					return;
+				}
+				if (device[0] == KEYBOARD && (h == p1Keyboard || !p1Keyboard))
+					return;
+				if (device[1] != NONE)
+					return;
+				device[1] = KBM2;
+				if (device[0] == KEYBOARD)
+				{
+					p2Keyboard = h;
+					p2Mouse = nullptr; // (his mouse: the next right click)
+					Event("T_SPLIT_EV_KB2");
+				}
+				else
+				{
+					p2Keyboard = p2Mouse = CoopInput::All();
+					Event("T_SPLIT_EV_KB2ALL");
+				}
+			}
+
+			// a mouse's right button: player 2's mouse, once he took a keyboard of his own
+			void MousePress(HANDLE m)
+			{
+				if (starting || device[1] != KBM2 || p2Mouse)
+					return;
+				p2Mouse = m;
+				Event("T_SPLIT_EV_MOUSE2");
+			}
+
+			// Backspace on a keyboard: its player gives it back
+			void KeyboardRelease(HANDLE h)
+			{
+				if (starting)
+					return;
+				if (device[1] == KBM2 && (p2Keyboard == CoopInput::All() || h == p2Keyboard))
+				{
+					device[1] = NONE;
+					p2Keyboard = p2Mouse = nullptr;
+					Event("T_SPLIT_EV_BACK2");
+				}
+				else if (device[0] == KEYBOARD && (h == p1Keyboard || !p1Keyboard))
+				{
+					device[0] = NONE;
+					p1Keyboard = nullptr;
+					Event("T_SPLIT_EV_BACK1");
+				}
 			}
 
 			// a press of a device (KEYBOARD or a gamepad's port) that is not its Back / Backspace
@@ -1598,6 +1664,21 @@ namespace Components
 					else if (pressed)
 						Press(i);
 				}
+				if (CoopInput::Registered())
+				{
+					// each keyboard and mouse by itself (raw input: transitions only, no repeats)
+					CoopInput::Press press;
+					while (CoopInput::TakePress(press))
+					{
+						if (!press.down)
+							continue;
+						if (press.keyboard)
+							press.code == VK_BACK ? KeyboardRelease(press.device) : KeyboardPress(press.device);
+						else if (press.code == 2)
+							MousePress(press.device);
+					}
+					return;
+				}
 				const bool front = GameInFront();
 				for (int vk = 8; vk < 256; vk++) // (1..6: the mouse buttons and VK_CANCEL)
 				{
@@ -1619,7 +1700,7 @@ namespace Components
 
 			bool Ready()
 			{
-				return device[0] != NONE && device[1] >= 0;
+				return device[0] != NONE && device[1] >= 0 && (device[1] != KBM2 || p2Mouse);
 			}
 
 			void UpdateUi()
@@ -1639,7 +1720,8 @@ namespace Components
 					const std::string n = std::to_string(p + 1);
 					SetDvar(("ui_coop_split_p" + n + "_set").c_str(), d != NONE ? "1" : "0");
 					SetDvar(("ui_coop_split_p" + n + "_dev").c_str(), d != NONE ? DeviceName(d) : T(p ? "T_SPLIT_PRESS_PAD" : "T_SPLIT_PRESS"));
-					SetDvar(("ui_coop_split_p" + n + "_hint").c_str(), d == NONE ? "" : T(d == KEYBOARD ? "T_SPLIT_CANCEL_KB" : "T_SPLIT_CANCEL_PAD"));
+					SetDvar(("ui_coop_split_p" + n + "_hint").c_str(), d == NONE ? "" : T(d == KBM2 && !p2Mouse ? "T_SPLIT_CLICK_MOUSE" :
+						d == KEYBOARD || d == KBM2 ? "T_SPLIT_CANCEL_KB" : "T_SPLIT_CANCEL_PAD"));
 				}
 				SetDvar("ui_coop_split_status", eventKey.empty() ? "" : eventArg ? FormatInt(eventKey.c_str(), eventArg) : T(eventKey.c_str()));
 			}
@@ -1652,6 +1734,9 @@ namespace Components
 				open = true;
 				starting = false;
 				device[0] = device[1] = NONE;
+				p1Keyboard = p2Keyboard = p2Mouse = nullptr;
+				CoopInput::Register(); // (each keyboard and mouse by itself from now on)
+				CoopInput::ClearPresses();
 				eventKey.clear();
 				const int cont = ContinueIndex();
 				map = cont >= 0 ? cont : 0;
@@ -1693,10 +1778,11 @@ namespace Components
 				starting = true;
 				UpdateUi();
 				const bool ff = !coop_friendlyfire || coop_friendlyfire->current.enabled;
-				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on pad %d, friendly fire %s", MISSIONS[map], skill,
-					device[0], device[1], ff ? "on" : "off");
+				Coop::Log("split lobby: start: %s at difficulty %d, player 1 on %d, player 2 on %s %d, friendly fire %s", MISSIONS[map], skill,
+					device[0], device[1] == KBM2 ? "his keyboard and mouse" : "pad", device[1], ff ? "on" : "off");
 				Coop::SetFriendlyFire(ff);
-				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1]);
+				CoopInput::SetPlayer2(device[1] == KBM2 ? p2Keyboard : nullptr, device[1] == KBM2 ? p2Mouse : nullptr);
+				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1] == KBM2 ? -1 : device[1]);
 				Command::Execute(SKILL_COMMANDS[skill & 3], true);
 				open = false;
 				menuSince = 0;

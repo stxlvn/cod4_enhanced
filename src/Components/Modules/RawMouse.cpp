@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Coop/CoopPing.hpp"
+#include "Coop/CoopInput.hpp"
 
 namespace Components
 {
@@ -106,7 +107,8 @@ namespace Components
 		GetRawInputData((HRAWINPUT)lParam, RID_INPUT, lpb, &dwSize, sizeof(RAWINPUTHEADER));
 
 		auto* raw = reinterpret_cast<RAWINPUT*>(lpb);
-		if (raw->header.dwType == RIM_TYPEMOUSE)
+		// co-op fork: the split screen's player 2 has his own mouse: its movement turns him, not player 1 (CoopInput)
+		if (raw->header.dwType == RIM_TYPEMOUSE && !CoopInput::Player2Mouse(raw->header.hDevice))
 		{
 			// Is there's really absolute mouse on earth?
 			if (raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)
@@ -174,9 +176,17 @@ namespace Components
 		IN_RawMouse_Init();
 	}
 
+	void RawMouse::AddMove(int dx, int dy)
+	{
+		MouseRawX += dx;
+		MouseRawY += dy;
+	}
+
 	void RawMouse::IN_MouseMove()
 	{
-		if (Dvars::M_RawInput->current.enabled && !Gamepad::IsGamePadInUse())
+		// co-op fork: with the split screen's player 2 on a mouse of his own, player 1's view takes only his own mice's raw
+		// movement (the cursor moves by every mouse)
+		if ((Dvars::M_RawInput->current.enabled || CoopInput::Player2Kbm()) && !Gamepad::IsGamePadInUse())
 		{
 			IN_RawMouseMove();
 		}
