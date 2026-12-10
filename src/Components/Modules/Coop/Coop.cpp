@@ -1150,6 +1150,63 @@ namespace Components
 		return GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES;
 	}
 
+	std::string Coop::CheckpointFile(const Progress& p)
+	{
+		std::string file = PlaythroughDir(p.key);
+		if (file.empty())
+			return "";
+		file += "\\" + p.save + ".svg";
+		std::replace(file.begin(), file.end(), '/', '\\');
+		return file;
+	}
+
+	bool Coop::StoreCheckpoint(const Progress& p, const std::string& save)
+	{
+		const std::string root = CoopSaveDir(), dir = PlaythroughDir(p.key), file = CheckpointFile(p);
+		if (dir.empty() || p.key.empty() || !ValidPlaythroughKey(p.key) || p.save.find("..") != std::string::npos)
+			return false;
+		CreateDirectoryA(root.c_str(), nullptr);
+		CreateDirectoryA(dir.c_str(), nullptr);
+		CreateDirectoryA((dir + "\\autosave").c_str(), nullptr);
+		// this PC's own checkpoint of that playthrough, another one, is kept aside
+		Progress before;
+		std::vector<std::string> members = p.members;
+		if (ReadProgress(p.key, before))
+		{
+			for (const std::string& m : before.members)
+			{
+				if (members.size() < 8 && std::find(members.begin(), members.end(), m) == members.end())
+					members.push_back(m);
+			}
+			CopyFileA((dir + "\\progress.txt").c_str(), (dir + "\\progress.old.txt").c_str(), FALSE);
+		}
+		if (GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES)
+			MoveFileExA(file.c_str(), (file + ".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+		{
+			std::ofstream f(file, std::ios::binary | std::ios::trunc);
+			f.write(save.data(), static_cast<std::streamsize>(save.size()));
+			f.flush();
+			if (!f)
+			{
+				Log("saves: %s cannot be written", file.c_str());
+				return false;
+			}
+		}
+		const std::string tmp = dir + "\\progress.tmp";
+		{
+			std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+			f << "map " << p.map << "\nsave " << p.save << "\ntag " << p.tag << "\nskill " << p.skill << "\nrole partner\nscripts " << p.scripts << "\n";
+			for (const std::string& m : members)
+			{
+				if (!m.empty())
+					f << "member " << m << "\n";
+			}
+		}
+		MoveFileExA(tmp.c_str(), (dir + "\\progress.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+		Progress now;
+		return ReadProgress(p.key, now) && now.tag == p.tag;
+	}
+
 	std::vector<Coop::Progress> Coop::ListProgress(size_t max, bool split)
 	{
 		std::vector<Progress> all;
@@ -2047,7 +2104,8 @@ namespace Components
 		// on both PCs at the same tick): this PC's progress.txt of the session's playthrough (save\coop\<key>) names it (the save from
 		// sv_lastSaveGame, which the commit set), with the tag <map>_<level time> that is the same on both PCs, and the partners who
 		// played the playthrough (member lines). The lobby's "continue from the checkpoint" reads it: both PCs load their own copy
-		// when the playthrough and the tag match (MW2 Enhanced's snapshot tags; no file crosses the network).
+		// when the playthrough and the tag match (MW2 Enhanced's snapshot tags); a partner who has not that checkpoint can get the
+		// host's copy in the lobby (CoopSaveShare.cpp).
 		// coopstartsave(): this PC's last save when it is one of this level's start saves, the engine's (sv_saveOnStartMap, "Start
 		// Level Save": <playthrough>\<map>.svg) or the "levelstart" autosave (<playthrough>\autosave\<map>.svg), as "<map>" or
 		// "autosave/<map>"; "" otherwise. maps/_coop_saves.gsc start_checkpoint records them (sv_lastSaveGame is archived, so the

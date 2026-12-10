@@ -1,0 +1,31 @@
+# The host's checkpoint to a partner over a bad link (CoopSaveShare.cpp), pair, host side (partner: savebad_partner.txt); needs
+# what savegive needs. Frames: the start line while the save goes out, the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby save 0
+wait 500
+coop_lobby ready
+# (the partner's third try, about 29 s after the start of this copy)
+waitdvar ui_coop_p2_here 1 60000
+wait 13500
+logdvar ui_coop_start_line
+screenshotJPEG
+wait 2000
+logdvar ui_coop_start_line
+waitdvar ui_coop_canstart 1 150000
+wait 1500
+coop_lobby start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 12000
+coop_status
+wait 3000
+quit

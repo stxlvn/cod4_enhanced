@@ -183,6 +183,19 @@
 		CHOICE_BUTTON( 6, "@COOP_MENU_NO", uiScript coop_lobby_rejoinno; )
 	}
 
+	// the host's lobby is on a checkpoint this PC has not (CoopSaveShare.cpp): Yes gets the host's copy
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_getsave, 6, close self;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_GETSAVE_TITLE" )
+		COOP_NOTE_ROW( 2, dvarString( ui_coop_getsave_1 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_getsave_2 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 4, locString( "@COOP_GETSAVE_3" ), CHOICE_TEXTCOLOR_CAPT )
+		CHOICE_BUTTON( 5, "@COOP_MENU_YES", uiScript coop_lobby_getsave; )
+		CHOICE_BUTTON( 6, "@COOP_MENU_NO", close self; )
+	}
+
 	// the in-game updater (MW2's mw2coop_update popups; CoopUpdate.cpp): ui_coop_upd_state 1 asks, 2 downloads, 3 installed, 4 a note
 	menuDef
 	{

@@ -1,0 +1,35 @@
+# The host's checkpoint to a partner who does not have it (CoopSaveShare.cpp), pair, host side (partner: savegive_partner.txt).
+# Needs a playthrough with a checkpoint on the host's copy only, its newest one: run pt_new_*, then move that save\coop\<key>
+# out of the partner's copy. The lobby is on that save ("Start: your partner does not have this save"), the partner's player
+# says yes, the save goes over, Start comes free and both PCs load the checkpoint (hash bad 0).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_name Alpha
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby save 0
+wait 500
+coop_lobby ready
+waitdvar ui_coop_p2_here 1 60000
+wait 2500
+logdvar ui_coop_start_line
+screenshotJPEG
+waitdvar ui_coop_canstart 1 90000
+wait 1500
+logdvar ui_coop_start_line
+screenshotJPEG
+coop_lobby start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 15000
+coop_status
+screenshotJPEG
+wait 4000
+coop_status
+wait 2000
+quit

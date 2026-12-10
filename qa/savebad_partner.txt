@@ -1,0 +1,44 @@
+# The host's checkpoint to a partner over a bad link, pair, partner side (see savebad_host.txt). Joins through a UDP box on
+# 127.0.0.1:29555 (python -I tools/qa/savebox.py 29555 28960 110, started with the pair) that spoils the first try (the save is said to be from other script files) and
+# the second (one damaged piece): both must be refused with nothing stored; the third goes through a slow link with losses and
+# must arrive whole, the start line counting up.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby address 127.0.0.1:29555
+waitdvar ui_coop_cangetsave 1 30000
+wait 4500
+logdvar ui_coop_getsave_2
+coop_qa_menuitem coop_getsave coop_lobby_getsave
+wait 3000
+logdvar ui_coop_status
+logdvar ui_coop_cangetsave
+coop_lobby getsave
+wait 4000
+logdvar ui_coop_status
+logdvar ui_coop_cangetsave
+screenshotJPEG
+coop_lobby getsave
+wait 1500
+logdvar ui_coop_start_line
+screenshotJPEG
+wait 1500
+logdvar ui_coop_start_line
+wait 1500
+logdvar ui_coop_start_line
+waitdvar ui_coop_cangetsave 0 60000
+wait 15000
+logdvar ui_coop_start_line
+logdvar ui_coop_status
+coop_lobby ready
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 12000
+coop_status
+wait 6000
+quit

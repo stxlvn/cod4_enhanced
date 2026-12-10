@@ -17,6 +17,10 @@ Start iw3sp_mod.exe on both PCs.
   coop_stop, coop_name <nickname>.
 - In the game: tap Z marks what you look at for your partner (hold: a wheel of signals), T is the chat, CapsLock held talks.
   Pause menu, "Report a bug": a zip with both PCs' logs in cod4coop\reports (the logs hold the IP addresses you connected by).
+- The wheel's "On me" brings a partner who is far away or stuck to your side. The lobby's "If not revived" row: the mission fails,
+  or the player comes back beside the partner after 45 seconds.
+- At its start the mod asks GitHub whether a newer release is out (Options, IW3SP-MOD, "Enable autoupdate" turns it off);
+  nothing is installed without your yes.
 - While you host, the router is asked over UPnP to forward UDP port 28960 to your PC; coop_upnp 0 in the console turns it off.
 - Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
   top half (a keyboard or a gamepad), the next one the bottom half: a gamepad, a second keyboard (then a right click
@@ -28,8 +32,8 @@ Co-op checkpoints are the game's own, taken on both PCs at the same moment, only
 health and ammo, nobody under fire, nobody down). They are kept apart from your own saves, in
 players\profiles\<your profile>\save\coop: a co-op session never overwrites a single-player save, and the main menu's
 "Resume game" keeps loading your own game. "From the checkpoint" continues the last co-op checkpoint; both PCs load their own
-copy, so both players need the same last checkpoint (the lobby says so otherwise). A death or a failed mission reloads the
-checkpoint on both PCs; if the two games ever drift apart, both reload the last common checkpoint by themselves.
+copy. A partner who does not have the checkpoint is asked in the lobby whether to get the host's (a save runs inside the game:
+only take one from somebody you know). A death or a failed mission reloads the checkpoint on both PCs; if the two games ever drift apart, both reload the last common checkpoint by themselves.
 Alone (no co-op session) the game runs its own scripts, as without this mod.
 
 === What works ===
@@ -78,6 +82,10 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 - В игре: короткое нажатие Z отмечает для напарника то, на что вы смотрите (удержание — колесо сигналов), T — чат, пока зажат
   CapsLock, напарник вас слышит. Меню паузы, «Сообщить об ошибке»: архив с логами обоих ПК в cod4coop\reports (в логах есть
   IP-адреса, по которым вы соединялись).
+- «Ко мне» в колесе переносит к вам напарника, который далеко или застрял. Строка лобби «Не подняли»: провал миссии, или игрок
+  через 45 секунд возвращается в строй рядом с напарником.
+- При запуске мод спрашивает у GitHub, не вышла ли новая версия («Настройки», «IW3SP-MOD», «Автоматическое обновление» это
+  выключает); без вашего согласия ничего не ставится.
 - Пока вы хост, игра просит роутер по UPnP пробросить порт UDP 28960 на ваш ПК; coop_upnp 0 в консоли выключает это.
 - Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
   верхнюю половину (клавиатура или геймпад), следующее — нижнюю: второй геймпад, вторая клавиатура (потом правая кнопка его
@@ -89,8 +97,8 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 обоих (хватает здоровья и патронов, никто не под огнём, никто не лежит раненым). Они хранятся отдельно от ваших сохранений, в
 players\profiles\<ваш профиль>\save\coop: кооперативная сессия никогда не затирает одиночное сохранение, и «Продолжить игру»
 в главном меню загружает вашу одиночную игру. «С контрольной точки» продолжает последнюю кооперативную точку; каждый ПК
-загружает свою копию, поэтому последняя точка должна быть одна у обоих (иначе лобби об этом скажет). После смерти или
-проваленной миссии оба ПК загружают точку; если игры когда-нибудь разойдутся, оба сами загрузят последнюю общую точку.
+загружает свою копию. Если у напарника этой точки нет, лобби предложит ему получить её от хоста (сохранение выполняется внутри
+игры, поэтому принимайте его только от знакомых). После смерти или проваленной миссии оба ПК загружают точку; если игры когда-нибудь разойдутся, оба сами загрузят последнюю общую точку.
 Одному (без кооперативной сессии) игра идёт на своих родных скриптах, как без мода.
 
 === Что работает ===

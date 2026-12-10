@@ -71,6 +71,8 @@
 		CHOICE_BUTTON_VIS( 9, dvarString( ui_coop_pw_line ), open coop_setpass;, when( LOBBY_HOST && dvarInt( ui_coop_pwmode ) == 1 ) )
 
 		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_PARTNER ) )
+		// (the host's lobby is on a checkpoint this PC has not: CoopSaveShare.cpp)
+		CHOICE_BUTTON_VIS( 4, "@COOP_GETSAVE_ROW", uiScript coop_lobby_getsave;, when( LOBBY_PARTNER && dvarInt( ui_coop_cangetsave ) == 1 ) )
 
 		// ---- the mission: name, picture, difficulty, description ----
 		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )

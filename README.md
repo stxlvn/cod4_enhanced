@@ -29,18 +29,23 @@
 
 ### 🤝 Co-op campaign
 
+🌙 = newer than 0.1.0-beta: in the [nightly build](#nightly) for now.
+
 - 🤝 **The real campaign, for two.** Both PCs run the same level in lockstep, so the world, the enemies and every scripted scene are shared, not faked.
 - 🎬 **Missions reworked for two players**: vehicles, turrets, ropes, stealth and scripted scenes. The [list](#missions) is below.
 - 🎯 **Enemies fight both of you**, and the stealth missions watch each player's own stance, movement and distance.
 - 🧍 **You see each other**: your partner's body with its stances, reloads, ladders, jumps and muzzle flash, and the nickname over it.
 - 🩹 **Downs and revives** in the style of Modern Warfare 2's Spec Ops: a pistol on the ground, a bleed-out timer, and your partner holds Use next to you.
+- 🔄 **If not revived** 🌙: a row of the lobby. The mission fails, as before, or the player comes back beside their partner after 45 seconds. With both down the mission fails either way.
 - 🚩 **The game's own checkpoints**, taken on both PCs in the same frame and only when it is safe for both. A death or a failed mission takes both back to the last one.
 - 💾 **A save for each playthrough**, kept apart from your single-player saves. It remembers who played it: "From the checkpoint" goes on with that partner, "Pick a save..." lists the rest.
+- 📦 **Go on with a new partner** 🌙: when the one who joins does not have your checkpoint, the lobby offers to send it over. A save runs inside the game, so only take one from somebody you know.
 - 🔁 **Back after a broken connection**: when the link breaks or a game error stops the mission, both land back in the lobby and go on from the last checkpoint after 5 seconds. A game that crashed asks at its next start, within 30 minutes, whether to go on.
 - 🧭 **Hosting and joining in the game's menus**: a lobby with Ready and Start, every mission open from the start, an optional password, a list of games on the network, joining by address.
 - 🎚 **Difficulty**: online, the host picks one for both; in split screen each player picks their own.
 - 🔫 **Friendly fire switch** in the lobby (on by default).
-- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of eight signals.
+- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" 🌙 also brings a partner who is far away or stuck to your side.
+- 🧭 **Partner marker** 🌙: where your partner is and how far, whenever you do not see each other, and where they lie when they are down (Options → IW3SP-MOD → Partner marker).
 - 💬 **Text chat**: T opens a line, Enter sends it.
 - 🎙 **Push-to-talk voice**: hold CapsLock to talk. The microphone opens at the first press only.
 - 🌐 **Made for real connections**: a Windows Firewall prompt and UPnP port forwarding for the host; on a bad link the picture catches up smoothly instead of freezing and jumping, and your shots still count.
@@ -53,6 +58,7 @@
 - 🖼 **Borderless full screen by default**: at your monitor's own resolution full screen is a borderless window, so Alt+Tab does not lose the graphics device. In windowed mode the window fits on the screen.
 - 🔫 **cg_weaponFov**: the weapon keeps its normal size however wide you set the view.
 - ☀️ **Picture options** (Options → IW3SP-MOD): brightness that works in a window, anisotropic filtering, a frame limit and a frame counter, through dxwrapper.
+- ⬆️ **Updates from the game** 🌙: at its start the mod asks GitHub whether a newer release is out, and installs it only if you say yes. Options → IW3SP-MOD has the switch; the About page checks by hand.
 - 🧾 **The HUD stays on the screen** while a subtitle shows.
 - 🔤 **Fonts closer to the English original** in the Russian game.
 - 🧯 **Fewer crashes, better reports**: Discord's overlay hook, which froze or crashed the game, is kept out; a freeze or a crash leaves its trace in `cod4coop\coop.log`.
@@ -105,6 +111,8 @@ The mod follows [Modern Warfare 2 Enhanced](https://github.com/stxlvn/mw2_enhanc
 
 **Split screen on one PC:** main menu → Split screen. The first device pressed plays the top half (a keyboard or a gamepad), the next one the bottom half: a gamepad, a second keyboard and mouse, or the keyboard and mouse when player 1 is on a gamepad. Player 2's gamepad options: Options → IW3SP-MOD.
 
+<a id="nightly"></a>
+
 > **Nightly builds:** every change of the code is published as the pre-release [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly). It is only compiled, not played: expect bugs. A checkpoint made with other co-op scripts starts its mission from the beginning.
 
 **To uninstall:** delete `game.dll` and the `cod4coop` folder. To keep playing IW3SP-MOD, put its own `game.dll` back (the full archive keeps it as `game.dll.iw3sp_mod-4.1.5`). The plain game starts with `iw3sp.exe` as before.
@@ -121,7 +129,7 @@ Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report`
 ## ⚠️ Known issues
 
 - **This is a beta.** Bots test it with two copies of the game on one PC. Between two real PCs only older builds and a few missions have been played, and nobody is known to have finished the campaign with it. Tell us how far you got.
-- Not tried for real yet: a PlayStation pad, two keyboards and mice in split screen, voice, the Windows Firewall fix, UPnP port forwarding.
+- Not tried for real yet: a PlayStation pad, two keyboards and mice in split screen, voice, the Windows Firewall fix, UPnP port forwarding, an update from the game.
 - Split screen: both players use the same key bindings.
 - Arcade mode is off in co-op.
 - Ambient sounds follow player 1 on both PCs.
@@ -139,7 +147,7 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 - The mod is a fork of [IW3SP-MOD](docs/IW3SP-MOD.md): `iw3sp_mod.exe` loads `game.dll`, which patches the running game in memory.
 - **Lockstep**, the way Modern Warfare 2's Spec Ops does it: both PCs run the whole level from the same inputs and only the inputs cross the network. The host and the partner exchange a hash of the game's state; when the two differ, both load the last common checkpoint.
 - **Split screen** runs two client contexts in one process and draws each player into their own half.
-- `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), the lobby (`CoopLobby`), players, bodies and engine hooks (`Coop`), split screen (`CoopSplit`), the text patches of the game's scripts (`CoopScripts`), the test runner (`CoopQA`).
+- `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), the lobby (`CoopLobby`), the save sent to a partner (`CoopSaveShare`), updates (`CoopUpdate`), players, bodies and engine hooks (`Coop`), split screen (`CoopSplit`), the text patches of the game's scripts (`CoopScripts`), the test runner (`CoopQA`).
 - `cod4coop/scripts/maps/_coop*.gsc`: the co-op scripts, one module per reworked mission or system.
 - `cod4coop/patches/<script>.patch`: what a session changes in the game's own scripts: anchors with one-line hooks into the co-op scripts, and `@replace` lines for functions that run a co-op version ([format](cod4coop/patches/README.md)). They apply in memory as the scripts load, in a co-op session only. No script of the game is in this repository.
 - `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/subset_win1251.py` cuts a font for `cod4coop/fonts`).

@@ -62,6 +62,11 @@ namespace Components
 		// the session's playthrough (Playthrough()), or the one named
 		static bool ReadProgress(Progress& out);
 		static bool ReadProgress(const std::string& key, Progress& out);
+		// the checkpoint's save file ("" without a profile)
+		static std::string CheckpointFile(const Progress& p);
+		// a checkpoint from the other PC (CoopSaveShare) into save\coop\<p.key>, as if it was played here: the save's bytes and a
+		// progress.txt (p: key, map, save, tag, skill, scripts, members)
+		static bool StoreCheckpoint(const Progress& p, const std::string& save);
 		// every playthrough of two PCs, or of a split screen, with a checkpoint that is still there, the newest first, at most max
 		static std::vector<Progress> ListProgress(size_t max, bool split = false);
 		// Entity / client pointers (raw: the mod's structs are not checked against the exe for every field).

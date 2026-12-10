@@ -4,6 +4,7 @@
 #include "CoopPads.hpp"
 #include "CoopLobby.hpp"
 #include "CoopRejoin.hpp"
+#include "CoopSaveShare.hpp"
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
 #include "CoopInput.hpp"
@@ -29,8 +30,9 @@
 //   lobby is on a playthrough (From the checkpoint, a picked save, or the last session's after it ended) or on a new one (New
 //   campaign, Continue, Mission select: Start makes its key). The partner's coopPing lists the playthroughs it holds (key and
 //   checkpoint tag); From the checkpoint moves the lobby to the newest one the partner holds on joining (not after a pick from the list).
-//   Start from a checkpoint needs the same key and tag on both PCs ("Start: your partner did not play this save" / "... has
-//   another checkpoint" otherwise), then coop_host <map> <key>/<save> <tag> <key> and both PCs load their own copy.
+//   Start from a checkpoint needs the same key and tag on both PCs ("Start: your partner does not have this save" / "... has
+//   another checkpoint" otherwise: the partner's PC then offers to get the host's copy, popup coop_getsave, CoopSaveShare.cpp),
+//   then coop_host <map> <key>/<save> <tag> <key> and both PCs load their own copy.
 // - Join a game: the button's text turns into "Searching the network...", then the list popup coop_lobbies opens (the games
 //   found, "(password)" on a locked one, and always the last rows "Enter an address..." and "Search again"). No auto-join.
 // - The lobby coop_lobby (both PCs): left column Start: <state> / Ready / Mission select / Difficulty / Nickname / Access /
@@ -54,6 +56,7 @@
 //                                                   newest 8, and the one the host's lobby is on when it holds that, however old;
 //                                                   last, the host's checkpoint that list was made for: the move to the partner's newest
 //                                                   playthrough waits for a list made for the lobby's current one)
+//   coopSave...                                     the host's checkpoint to the partner, see CoopSaveShare.cpp
 //   coopLeave                                       either way
 //   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
@@ -435,6 +438,9 @@ namespace Components
 			BOOL reset = FALSE;
 			DWORD bytes = 0;
 			WSAIoctl(sock, SIO_UDP_CONNRESET, &reset, sizeof(reset), nullptr, 0, &bytes, nullptr, nullptr);
+			// (a checkpoint's pieces arrive many at a time: CoopSaveShare)
+			const int room = 256 * 1024;
+			setsockopt(sock, SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&room), sizeof(room));
 			sockaddr_in a{};
 			a.sin_family = AF_INET;
 			a.sin_addr.s_addr = htonl(INADDR_ANY);
@@ -693,7 +699,10 @@ namespace Components
 			if (fromCheckpoint && isHost && progress.current && !ResumeMatches())
 				differs = PartnerHoldsKey(progress.key) ? "T_START_NO_CHECKPOINT" : "T_START_NOT_HELD";
 			else if (fromCheckpoint && !isHost && !Holds(OwnHolds(), hostResumeToken))
-				differs = OwnHoldsKey(hostResumeToken.substr(0, hostResumeToken.find(':'))) ? "T_START_NO_CHECKPOINT" : "T_START_NOT_HELD";
+				differs = "T_START_YOU_LACK";
+			// (the host's checkpoint is on its way to the partner: CoopSaveShare)
+			const int share = isHost ? (differs ? CoopSaveShare::Sent() : -1) : CoopSaveShare::Got();
+			SetDvar("ui_coop_cangetsave", !isHost && inLobby && CoopSaveShare::CanGet() ? "1" : "0");
 			const char* start;
 			if (!otherHere)
 				start = "T_START_NEED_PARTNER";
@@ -707,7 +716,7 @@ namespace Components
 				start = "T_START_WAIT_YOU";
 			else
 				start = "T_START_WAIT_BOTH";
-			SetDvar("ui_coop_start_line", going ? T("T_STARTING") : T(start));
+			SetDvar("ui_coop_start_line", going ? T("T_STARTING") : share >= 0 ? FormatInt(isHost ? "T_START_SENDING" : "T_START_GETTING", share) : T(start));
 			SetDvar("ui_coop_canstart", isHost && !going && !std::strcmp(start, "T_START_GO") ? "1" : "0");
 			SetDvar("ui_coop_ready_line", T(myR ? "T_READY_UNSET" : "T_READY_SET"));
 			const std::string me = ToGame(CoopNet::OwnNickUtf8());
@@ -763,6 +772,7 @@ namespace Components
 			joined = false;
 			going = false;
 			hostReady = myReady = remoteHostReady = false;
+			CoopSaveShare::Reset();
 			rejoinIp = 0;
 			rejoining = false;
 		}
@@ -1148,6 +1158,46 @@ namespace Components
 			}
 		}
 
+		// the host's checkpoint to a partner who has not it (CoopSaveShare)
+		void ShareMessage(const sockaddr_in& from, const std::string& packet)
+		{
+			if (mode == Mode::Host && partner.joined && SameAddr(partner.addr, from))
+			{
+				partner.lastSeen = GetTickCount64();
+				const bool on = resume && haveProgress && progress.current;
+				CoopSaveShare::OnPartnerPacket(packet, on ? Token(progress) : "", progress, [](const std::string& s) { SendTo(partner.addr, s); });
+			}
+			else if (mode == Mode::Client && joined && SameAddr(hostAddr, from))
+			{
+				lastLobbyRecv = GetTickCount64();
+				CoopSaveShare::OnHostPacket(packet);
+			}
+		}
+
+		void ShareTick()
+		{
+			// (a checkpoint of save\coop itself, from before playthroughs, has no folder of its own to land in)
+			const bool lacks = !going && !hostResumeToken.empty() && checkedToken == hostResumeToken && !hostTokenHeld &&
+				!Holds(OwnHolds(), hostResumeToken) && Coop::ValidPlaythroughKey(hostResumeToken.substr(0, hostResumeToken.find(':')));
+			CoopSaveShare::Tick(hostResumeToken, lacks, hostNick, [](const std::string& s) { SendTo(hostAddr, s); });
+			if (CoopSaveShare::TakeOffer())
+			{
+				const std::string key = hostResumeToken.substr(0, hostResumeToken.find(':'));
+				SetDvar("ui_coop_getsave_1", Format("T_GETSAVE1", ToGame(hostNick)));
+				SetDvar("ui_coop_getsave_2", T(OwnHoldsKey(key) ? "T_GETSAVE2_OTHER" : "T_GETSAVE2"));
+				Coop::Log("lobby: the host's checkpoint %s is offered", hostResumeToken.c_str());
+				OpenMenu("coop_getsave");
+			}
+			if (CoopSaveShare::TakeDone())
+			{
+				lastProgressRead = 0; // (the next tick reads it and tells the host)
+				lastPingSend = 0;
+				SetStatus(T("T_GETSAVE_DONE"));
+			}
+			if (CoopSaveShare::TakeFailed())
+				SetStatus(T("T_GETSAVE_FAILED"));
+		}
+
 		void HandleFind(const sockaddr_in& from, const std::string& cmd, std::istringstream& in)
 		{
 			if (cmd != "coopInfo")
@@ -1211,6 +1261,11 @@ namespace Components
 					std::istringstream in(std::string(buf + 4, len - 4));
 					std::string cmd;
 					in >> cmd;
+					if (cmd.rfind("coopSave", 0) == 0)
+					{
+						ShareMessage(from, std::string(buf + 4, len - 4));
+						continue;
+					}
 					if (mode == Mode::Host)
 						HandleHost(from, cmd, in);
 					else if (mode == Mode::Client)
@@ -1297,6 +1352,7 @@ namespace Components
 						lastPingSend = now;
 						SendPing();
 					}
+					ShareTick();
 					if (now > lastLobbyRecv + 6000 && CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN)
 					{
 						// (after a break, before the session goes on: the link broke again, or the host's game stopped; joined again)
@@ -2350,6 +2406,16 @@ namespace Components
 				notice.clear();
 				CloseMenu("coop_notice");
 			}
+			else if (name == "getsave")
+			{
+				// the host's checkpoint to this PC (the popup's Yes, the lobby's row)
+				CloseMenu("coop_getsave");
+				if (mode == Mode::Client && joined)
+				{
+					SetStatus("");
+					CoopSaveShare::Start();
+				}
+			}
 			else if (name == "rejoinyes")
 			{
 				GoOnAfterRestart();
@@ -2472,7 +2538,7 @@ namespace Components
 
 		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "down", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose",
-			"rejoinyes", "rejoinno" };
+			"getsave", "rejoinyes", "rejoinno" };
 		for (const char* a : actions)
 		{
 			const std::string name = a;
