@@ -1,0 +1,14 @@
+# Co-op patches of the game's animscripts/utility.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# enemies suppress and throw grenades at player 2 as at player 1, as IW4 (isplayer( self.enemy ); before, player 2 was an AI to them)
+@find all
+if( self.enemy != level.player )
+@with
+if( !isplayer( self.enemy ) )
+@end
+
+@find
+return( self.enemy == level.player );
+@with
+return( isplayer( self.enemy ) );
+@end

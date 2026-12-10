@@ -6,3 +6,95 @@ self setgoalentity( level.player );
 @with
 self setgoalentity( maps\_coop_common::nearest_player( self.origin ) );
 @end
+
+# a friendly MG's trigger: player 2 is not a soldier who could man it
+@find
+if ( other == level.player )
+			continue;
+@with
+if ( isplayer( other ) )
+			continue;
+@end
+
+# spawners that run while the player is in their zone, stop once he is past it, or ask whether he did it, was near or saw it:
+# either player
+@find
+if ( self isTouching( level.player ) )
+@with
+if ( maps\_coop_common::any_touching( self ) )
+@end
+
+@find
+if ( other == level.player )
+				playerTriggered = true;
+@with
+if ( isplayer( other ) )
+				playerTriggered = true;
+@end
+
+@find
+playerKill = isalive( other ) && other == level.player;
+@with
+playerKill = isalive( other ) && isplayer( other );
+@end
+
+@find
+if ( distance( level.player.origin, org ) < 700 )
+@with
+if ( distance( maps\_coop_common::nearest_player( org ).origin, org ) < 700 )
+@end
+
+@find
+return bulletTracePassed( level.player geteye(), ai geteye(), false, undefined );
+@with
+return isdefined( ai ) && maps\_coop_common::any_player_sees( ai geteye() );
+@end
+
+@find
+while ( distance( level.player.origin, self.origin ) > dist )
+@with
+while ( distance( maps\_coop_common::nearest_player( self.origin ).origin, self.origin ) > dist )
+@end
+
+@find
+while ( level.player istouching( self ) )
+@with
+while ( maps\_coop_common::any_touching( self ) )
+@end
+
+@find
+while ( requires_player && !level.player isTouching( trigger ) )
+@with
+while ( requires_player && !maps\_coop_common::any_touching( trigger ) )
+@end
+
+@find
+while ( !level.player isTouching( trigger ) )
+@with
+while ( !maps\_coop_common::any_touching( trigger ) )
+@end
+
+@find all
+if ( distance( attacker.origin, level.player.origin ) < 200 )
+@with
+if ( distance( attacker.origin, maps\_coop_common::nearest_player( attacker.origin ).origin ) < 200 )
+@end
+
+@find
+if ( distance( guy.origin, level.player.origin ) < 200 )
+@with
+if ( distance( guy.origin, maps\_coop_common::nearest_player( guy.origin ).origin ) < 200 )
+@end
+
+@find
+return bulletTracePassed( level.player geteye(), guy geteye(), false, undefined );
+@with
+return maps\_coop_common::any_player_sees( guy geteye() );
+@end
+
+# a friendly does not man an MG a player stands at
+@find
+if ( distance( level.player.origin, node.origin ) < 100 )
+@with
+if ( distance( maps\_coop_common::nearest_player( node.origin ).origin, node.origin ) < 100 )
+@end

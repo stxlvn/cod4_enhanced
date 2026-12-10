@@ -1886,6 +1886,53 @@ qa_commands()
 				setdvar( "coop_qa_inv", line );
 			}
 		}
+		else if ( w[ 0 ] == "ammobox" && w.size >= 3 )
+		{
+			// ammobox <n> <type>: one of the level's boxes of that ammunition, 60 units in front of player n, who has none left
+			weapon = p maps\_coop_common::ammo_weapon( w[ 2 ] );
+			list = p getweaponslist();
+			for ( k = 0; k < list.size; k++ )
+				p setweaponammostock( list[ k ], 0 );
+			if ( !isdefined( weapon ) )
+				weapon = p maps\_coop_common::ammo_weapon( w[ 2 ] );
+			setdvar( "coop_qa_ammo", "player " + ( int( w[ 1 ] ) + 1 ) + " can take " + isdefined( weapon ) );
+			box = spawn( "script_model", p.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, p getplayerangles()[ 1 ], 0 ) ), 60 ) );
+			box setmodel( "tag_origin" );
+			box thread maps\_load::ammo_pickup( w[ 2 ] );
+		}
+		else if ( w[ 0 ] == "manners" && int( w[ 1 ] ) < level.players.size )
+			level.players[ int( w[ 1 ] ) ] thread qa_manners();
+		else if ( w[ 0 ] == "turret" && int( w[ 1 ] ) < level.players.size )
+			level.players[ int( w[ 1 ] ) ] thread qa_turret();
+		else if ( w[ 0 ] == "spawnsight" && int( w[ 1 ] ) < level.players.size )
+			level.players[ int( w[ 1 ] ) ] thread qa_spawnsight();
+		else if ( w[ 0 ] == "nv" )
+		{
+			line = "lit " + maps\_coop_common::any_nightvision();
+			if ( isdefined( level.flag[ "nightvision_on" ] ) )
+				line = line + " flag " + common_scripts\utility::flag( "nightvision_on" );
+			for ( k = 0; k < level.players.size; k++ )
+				line = line + " player " + ( k + 1 ) + " started " + isdefined( level.players[ k ].nightVision_Started ) + " on " + isdefined( level.players[ k ].nightVision_Enabled );
+			lasers = 0;
+			ai = getaiarray( "allies" );
+			for ( k = 0; k < ai.size; k++ )
+			{
+				if ( isdefined( ai[ k ].a.laserOn ) && ai[ k ].a.laserOn && ai[ k ].a.weaponPos[ "right" ] != "none" && ai[ k ] animscripts\shared::canUseLaser() )
+					lasers++;
+			}
+			setdvar( "coop_qa_nv", line + " lasers " + lasers + " of " + ai.size );
+		}
+		else if ( w[ 0 ] == "dof" )
+		{
+			for ( k = 0; k < level.players.size; k++ )
+			{
+				d = level.players[ k ].dof;
+				if ( isdefined( d ) )
+					setdvar( "coop_qa_dof", "player " + ( k + 1 ) + " ads " + level.players[ k ] playerads() + " near " + d[ "nearEnd" ] + " far " + d[ "farStart" ] + " blur " + d[ "nearBlur" ] );
+				else
+					setdvar( "coop_qa_dof", "player " + ( k + 1 ) + " none" );
+			}
+		}
 		else if ( w[ 0 ] == "killaxis" )
 		{
 			// every enemy AI dies (moves a level past a fight the test does not play)
@@ -2112,6 +2159,112 @@ qa_commands()
 			p notify( msg );
 		}
 	}
+}
+
+// QA: the enemies after this player, ten times in 5 s: their accuracy, how long their shots still miss, the pause they make when
+// he is protected (a wound just healed) and the player each of them would run to
+qa_manners()
+{
+	for ( t = 0; t < 10; t++ )
+	{
+		ai = getaiarray( "axis" );
+		for ( k = 0; k < ai.size; k++ )
+		{
+			a = ai[ k ];
+			if ( !isalive( a ) || !isdefined( a.enemy ) || a.enemy != self )
+				continue;
+			line = "ai " + a getentitynumber() + " at player " + ( self.coop_index + 1 ) + " accuracy " + a.accuracy + " of " + a.baseaccuracy;
+			if ( isdefined( a.a.misstime ) )
+				line = line + " misses for " + ( a.a.misstime - gettime() );
+			if ( a maps\_gameskill::pain_protection_check() )
+				line = line + " pain protection";
+			line = line + " runs to " + ( maps\_coop_common::nearest_player( a.origin ).coop_index + 1 );
+			setdvar( "coop_qa_manners", line );
+			if ( t == 5 )
+			{
+				was = self.coop_invul;
+				self.coop_invul = true;
+				a thread qa_pause();
+				wait 0.05;
+				self.coop_invul = was;
+			}
+		}
+		wait 0.5;
+	}
+}
+
+qa_pause()
+{
+	setdvar( "coop_qa_manners", "ai " + self getentitynumber() + " holds its fire " + self maps\_gameskill::waittimeifplayerishit() + " s" );
+}
+
+// turret <n>: a friendly MG (the level's own kind) 100 units behind player n, who faces an enemy ("nearenemy" before): how often it
+// fires with him in front of it, then with him 200 units to the side
+qa_turret()
+{
+	mgs = getentarray( "misc_turret", "classname" );
+	if ( !mgs.size )
+	{
+		setdvar( "coop_qa_turret", "no MG in this level" );
+		return;
+	}
+	yaw = ( 0, self getplayerangles()[ 1 ], 0 );
+	ahead = anglestoforward( yaw );
+	mg = spawnturret( "misc_turret", self.origin - maps\_utility::vector_multiply( ahead, 100 ) + ( 0, 0, 45 ), mgs[ 0 ].weaponinfo );
+	mg setmodel( mgs[ 0 ].model );
+	mg.angles = yaw;
+	mg setturretteam( "allies" );
+	mg setmode( "auto_nonai" );
+	place = self.origin;
+	for ( k = 0; k < 2; k++ )
+	{
+		if ( k == 1 )
+			place = place + maps\_utility::vector_multiply( anglestoright( yaw ), 200 );
+		fired = 0;
+		for ( t = 0; t < 60; t++ )
+		{
+			self setorigin( place );
+			if ( mg isfiringturret() )
+				fired++;
+			wait 0.05;
+		}
+		setdvar( "coop_qa_turret", "player in front " + ( k == 0 ) + ": fires " + fired + " of 60, has a target " + isdefined( mg getturrettarget() ) );
+	}
+	mg delete();
+}
+
+// spawnsight <n>: enemy spawners far from the other players, player n in front of each, then away: may the enemy appear?
+qa_spawnsight()
+{
+	home = self.origin;
+	list = getspawnerteamarray( "axis" );
+	done = 0;
+	for ( i = 0; i < list.size && done < 5; i++ )
+	{
+		s = list[ i ];
+		if ( !isdefined( s.count ) || s.count < 2 || distance( s.origin, level.players[ 0 ].origin ) < 1200 )
+			continue;
+		spot = s.origin + maps\_utility::vector_multiply( anglestoforward( s.angles ), 120 );
+		if ( !sighttracepassed( spot + ( 0, 0, 50 ), s.origin + ( 0, 0, 50 ), false, undefined ) )
+			continue;
+		done++;
+		self setorigin( spot );
+		self setplayerangles( ( 0, vectortoangles( s.origin - spot )[ 1 ], 0 ) );
+		wait 0.4;
+		seen = s dospawn();
+		line = "in his sight: " + isdefined( seen );
+		if ( isdefined( seen ) )
+			seen delete();
+		self setorigin( home );
+		wait 0.4;
+		away = s dospawn();
+		line = line + ", out of it: " + isdefined( away );
+		if ( isdefined( away ) )
+			away delete();
+		setdvar( "coop_qa_spawnsight", "spawner " + i + " at " + s.origin + ": appears " + line );
+		wait 0.2;
+	}
+	setdvar( "coop_qa_spawnsight", done + " spawners tried" );
 }
 
 qa_ai_watch( limit )

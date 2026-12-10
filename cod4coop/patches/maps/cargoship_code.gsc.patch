@@ -62,3 +62,10 @@ level.player ForceViewmodelAnimation( "facemask", "nvg_down" );
 @with
 maps\_coop_cargoship::coop_mask_all();
 @end
+
+# a friendly does not shoot while player 2 stands in his line of fire
+@find
+if( !isdefined( trace[ "entity" ] ) || trace[ "entity" ] != level.player )
+@with
+if( !isdefined( trace[ "entity" ] ) || !isplayer( trace[ "entity" ] ) )
+@end

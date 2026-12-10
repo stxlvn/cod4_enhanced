@@ -320,6 +320,175 @@ players_actionslot( slot, kind, weapon )
 	}
 }
 
+// every player (a level's main can run before _load's players_init: the players by class then)
+all_players()
+{
+	if ( isdefined( level.players ) )
+		return level.players;
+	return getentarray( "player", "classname" );
+}
+
+// ---- zones that set and clear a level's flag (_load.gsc) ----
+// other walks into a zone that clears the flag: is another player in one that sets it?
+flag_held( flag, other )
+{
+	if ( !isdefined( other ) || !isplayer( other ) || !isdefined( level.players ) )
+		return false;
+	if ( !isdefined( level.coop_flag_zones ) )
+		level.coop_flag_zones = [];
+	if ( !isdefined( level.coop_flag_zones[ flag ] ) )
+	{
+		zones = [];
+		list = getentarray( "flag_set", "targetname" );
+		for ( i = 0; i < list.size; i++ )
+		{
+			if ( list[ i ] maps\_utility::get_trigger_flag() == flag )
+				zones[ zones.size ] = list[ i ];
+		}
+		level.coop_flag_zones[ flag ] = zones;
+	}
+	zones = level.coop_flag_zones[ flag ];
+	for ( i = 0; i < zones.size; i++ )
+	{
+		for ( k = 0; isdefined( zones[ i ] ) && k < level.players.size; k++ )
+		{
+			p = level.players[ k ];
+			if ( p != other && isalive( p ) && p istouching( zones[ i ] ) )
+				return true;
+		}
+	}
+	return false;
+}
+
+// a player came into this zone, and one of them is still in it
+zone_held( zone, other )
+{
+	return isdefined( other ) && isplayer( other ) && any_touching( zone );
+}
+
+// a living player in this zone (undefined: none)
+player_touching( zone )
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isalive( players[ i ] ) && players[ i ] istouching( zone ) )
+			return players[ i ];
+	}
+	return undefined;
+}
+
+any_touching( zone )
+{
+	return isdefined( player_touching( zone ) );
+}
+
+// nothing solid between a living player's eyes and this point
+any_player_sees( point )
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isalive( players[ i ] ) && bullettracepassed( players[ i ] geteye(), point, false, undefined ) )
+			return true;
+	}
+	return false;
+}
+
+// self (an AI) sees a living player
+sees_any_player()
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isalive( players[ i ] ) && self cansee( players[ i ] ) )
+			return true;
+	}
+	return false;
+}
+
+// ---- night vision (_nightvision.gsc, animscripts\shared.gsc) ----
+// Each player has his own goggles. The friendlies' lasers and reflectors are in the world, so they are lit from the first
+// player's goggles on to the last player's off ("nightvision_on" the same: The Bog's tutorial waits for it). beacon and effects_off
+// are _nightvision's own functions (few levels have that script, so this one cannot name it).
+players_nightvision( beacon, effects_off )
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+		players[ i ] thread nightvision_goggles( beacon, effects_off );
+}
+
+nightvision_goggles( beacon, effects_off )
+{
+	self endon( "death" );
+	while ( true )
+	{
+		self waittill( "night_vision_on" );
+		self.nightVision_Started = true;
+		wait 1; // down over the eyes
+		lit = any_nightvision();
+		self.nightVision_Enabled = true;
+		if ( !lit )
+		{
+			common_scripts\utility::flag_set( "nightvision_on" );
+			common_scripts\utility::array_thread( getaiarray( "allies" ), beacon );
+			maps\_utility::add_global_spawn_function( "allies", beacon );
+		}
+		self waittill( "night_vision_off" );
+		wait 0.5; // off the eyes
+		self.nightVision_Started = undefined;
+		self.nightVision_Enabled = undefined;
+		self notify( "nightvision_shellshock_off" );
+		if ( !any_nightvision() )
+		{
+			maps\_utility::remove_global_spawn_function( "allies", beacon );
+			level notify( "night_vision_off" );
+			common_scripts\utility::flag_clear( "nightvision_on" );
+			level thread [[ effects_off ]]();
+		}
+		wait 0.05;
+	}
+}
+
+any_nightvision()
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isdefined( players[ i ].nightVision_Enabled ) )
+			return true;
+	}
+	return false;
+}
+
+any_nightvision_started()
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		if ( isdefined( players[ i ].nightVision_Started ) )
+			return true;
+	}
+	return false;
+}
+
+// ---- depth of field (_art.gsc) ----
+players_ads_dof()
+{
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+		players[ i ] thread maps\_art::adsDoF();
+}
+
+// _art::setdefaultdepthoffield on a player: the level's, with the near blur of a player who lies prone in All Ghillied Up
+default_dof()
+{
+	near = level.dofDefault;
+	if ( isdefined( self.coop_dof_near ) )
+		near = self.coop_dof_near;
+	self setDepthOfField( near[ "nearStart" ], near[ "nearEnd" ], level.dofDefault[ "farStart" ], level.dofDefault[ "farEnd" ], near[ "nearBlur" ], level.dofDefault[ "farBlur" ] );
+}
+
 // a line of text on this player's screen for a while (one at a time per player)
 hint_for( text, seconds )
 {

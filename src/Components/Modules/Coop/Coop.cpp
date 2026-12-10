@@ -11,6 +11,8 @@
 #include "CoopRumble.hpp"
 #include "CoopInput.hpp"
 #include "CoopAim.hpp"
+#include "CoopWorld.hpp"
+#include "CoopModelLight.hpp"
 #include "CoopReport.hpp"
 #include "CoopVoice.hpp"
 #include "CoopDisplay.hpp"
@@ -1828,6 +1830,16 @@ namespace Components
 		FillBotCmd(1, 0, cmd, mode, coop_botfire && coop_botfire->current.enabled);
 	}
 
+	// the level's entities in use (at 2174 the next G_Spawn is a script error)
+	static int EntitiesInUse()
+	{
+		int count = 0;
+		const int total = *reinterpret_cast<const int*>(0xE18E24); // level.num_entities
+		for (int i = 0; i < total; ++i)
+			count += *(Coop::Entity(i) + ENT_INUSE) != 0;
+		return count;
+	}
+
 	void Coop::LogBot()
 	{
 		std::uint8_t* cl = GameClient(1);
@@ -1850,9 +1862,10 @@ namespace Components
 				for (int k = 0; k < 128; k++)
 					clip += ps2->ammoclip[k];
 			}
-			Log("t %d p2 (%.0f %.0f %.0f) hp %d pm %d weapon %d clips %d | p1 (%.0f %.0f %.0f) hp %d weapon %d | dist %.0f mode %s",
+			Log("t %d p2 (%.0f %.0f %.0f) hp %d pm %d weapon %d clips %d | p1 (%.0f %.0f %.0f) hp %d weapon %d | dist %.0f mode %s | yaw %.1f ads %.2f breath %.2f lunge %d | entities %d",
 				t, o[0], o[1], o[2], e1->health, *reinterpret_cast<int*>(cl + GC_PMTYPE), *reinterpret_cast<int*>(cl + GC_WEAPON), clip,
-				p1[0], p1[1], p1[2], e0->health, *reinterpret_cast<int*>(GameClient(0) + GC_WEAPON), std::sqrt(dx * dx + dy * dy), mode);
+				p1[0], p1[1], p1[2], e0->health, *reinterpret_cast<int*>(GameClient(0) + GC_WEAPON), std::sqrt(dx * dx + dy * dy), mode,
+				reinterpret_cast<float*>(cl + GC_VIEWANGLES)[1], ps2->fWeaponPosFrac, ps2->holdBreathScale, ps2->meleeChargeDist, EntitiesInUse());
 		}
 	}
 
@@ -2196,6 +2209,8 @@ namespace Components
 		CoopRumble::Install();
 		CoopInput::Install();
 		CoopAim::Install();
+		CoopWorld::Install();
+		CoopModelLight::Install();
 		Scheduler::Loop([]
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)

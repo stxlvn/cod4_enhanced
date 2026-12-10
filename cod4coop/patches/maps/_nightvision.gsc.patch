@@ -6,3 +6,29 @@ level.player SetActionSlot( 1, "nightvision" );
 @with
 maps\_coop_common::players_actionslot( 1, "nightvision" );
 @end
+
+# goggles per player, as IW4's _nightvision (maps/_coop_common.gsc): player 2's neither lit the friendlies' lasers and reflectors
+# nor broke the hints, and taking off player 1's turned them off for player 2
+@find
+thread nightVision_Toggle();
+@with
+thread maps\_coop_common::players_nightvision( ::enable_ir_beacon, ::nightVision_EffectsOff );
+@end
+
+@find
+return isdefined( level.player.nightVision_Enabled );
+@with
+return maps\_coop_common::any_nightvision();
+@end
+
+@find
+return isDefined( level.player.nightVision_Started );
+@with
+return maps\_coop_common::any_nightvision_started();
+@end
+
+@find
+return !isDefined( level.player.nightVision_Started );
+@with
+return !maps\_coop_common::any_nightvision_started();
+@end

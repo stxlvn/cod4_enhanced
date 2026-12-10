@@ -1,0 +1,8 @@
+# Co-op patches of the game's animscripts/shared.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the friendlies' night vision lasers: on while any player wears his goggles (maps/_coop_common.gsc)
+@find
+if( !isDefined( level.player.nightVision_Enabled ) )
+@with
+if( !maps\_coop_common::any_nightvision() )
+@end

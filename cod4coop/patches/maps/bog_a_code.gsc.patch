@@ -10,3 +10,83 @@ assertex( weapons.size < 2, "Somehow level had 2 javelins" );
 @with
 if ( maps\_coop_bog::coop_on() ) { maps\_coop_bog::dropped_javelin_objective( org ); return; }
 @end
+
+# either player: the bridge's alarm, the pacifists' trigger, "an AI walks in", the kills and shots that count as the player's, the
+# apartment's MG, the shanty run
+@find
+trigger waittill( "trigger", other );
+		if ( other == level.player )
+			break;
+@with
+trigger waittill( "trigger", other );
+		if ( isplayer( other ) )
+			break;
+@end
+
+@find
+if ( other == level.player )
+		{
+//			level.player.threatbias = -250;
+@with
+if ( isplayer( other ) )
+		{
+@end
+
+@find
+if ( other == level.player )
+			continue;
+		if ( !isdefined( team ) )
+@with
+if ( isplayer( other ) )
+			continue;
+		if ( !isdefined( team ) )
+@end
+
+@find
+if ( enemy == level.player )
+@with
+if ( isplayer( enemy ) )
+@end
+
+@find
+if ( isalive( other ) && other == level.player )
+@with
+if ( isalive( other ) && isplayer( other ) )
+@end
+
+@find
+return owner == level.player;
+@with
+return isplayer( owner );
+@end
+
+@find
+if ( other != level.player )
+			continue;
+@with
+if ( !isplayer( other ) )
+			continue;
+@end
+
+@find
+if ( other == level.player )
+		{
+			level notify( "new_player_trigger_num" );
+@with
+if ( isplayer( other ) )
+		{
+			level notify( "new_player_trigger_num" );
+@end
+
+# nobody appears or goes in either player's sight
+@find
+while ( self canSee( level.player ) )
+@with
+while ( self maps\_coop_common::sees_any_player() )
+@end
+
+@find
+while ( level.player istouching( trigger ) )
+@with
+while ( maps\_coop_common::any_touching( trigger ) )
+@end

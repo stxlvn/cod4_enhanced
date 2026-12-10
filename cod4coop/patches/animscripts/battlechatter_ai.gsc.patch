@@ -1,0 +1,8 @@
+# Co-op patches of the game's animscripts/battlechatter_ai.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# a friendly answers player 2 as he answers player 1 (player 2 has no squad number to compare)
+@find
+if (respondTo != level.player)
+@with
+if ( !isplayer( respondTo ) )
+@end

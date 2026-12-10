@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_mg_penetration.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# an enemy MG shoots into the wall behind which player 2 took cover too
+@find
+if ( enemy == level.player )
+@with
+if ( isplayer( enemy ) )
+@end

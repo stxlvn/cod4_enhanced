@@ -179,3 +179,6 @@ level.player setplayerangles( nodes[i].angles );
 level.player setplayerangles( nodes[i].angles );
 			maps\_coop_common::partners_beside_player1();
 @end
+
+# the near blur of lying prone: each player's own (maps/_coop_scoutsniper.gsc)
+@replace player_prone_DOF maps\_coop_scoutsniper::players_prone_dof

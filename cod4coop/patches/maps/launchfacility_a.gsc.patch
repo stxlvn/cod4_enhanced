@@ -149,3 +149,48 @@ bDestInFOV = within_fov( playerEye, level.player getPlayerAngles(), eStartNode.o
 @with
 bDestInFOV = maps\_coop_allin::tp_dest_seen( self, eStartNode.origin, level.cosine[ "45" ] );
 @end
+
+# a BMP keeps aiming at player 2 while it sees him, as at player 1
+@find
+else if ( ( isdefined(eTarget) ) && ( eTarget != level.player ) )
+@with
+else if ( ( isdefined(eTarget) ) && !isplayer( eTarget ) )
+@end
+
+@find
+if ( (isdefined(eTarget)) && (eTarget == level.player) )
+		{
+			sightTracePassed = false;
+			sightTracePassed = sighttracepassed( self.origin, level.player.origin + ( 0, 0, 150 ), false, self );
+@with
+if ( (isdefined(eTarget)) && isplayer( eTarget ) )
+		{
+			sightTracePassed = sighttracepassed( self.origin, eTarget.origin + ( 0, 0, 150 ), false, self );
+@end
+
+# a missile tube's lid crushes the player under it, whoever he is
+@find
+if ( level.player istouching( self.trigger ) )
+		{
+@with
+under = maps\_coop_common::player_touching( self.trigger );
+		if ( isdefined( under ) )
+		{
+@end
+
+@find
+level.player dodamage(level.player.health + 1000, level.player.origin );
+		}
+			
+	}
+@with
+under dodamage( under.health + 1000, under.origin );
+		}
+	}
+@end
+
+@find
+while ( !level.player istouching( retreat_gate ) )
+@with
+while ( !maps\_coop_common::any_touching( retreat_gate ) )
+@end

@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_mgturret.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# an MG player 2 mans is a player's, not a friendly's
+@find
+if(!isalive(turretowner) || turretowner == level.player)
+@with
+if ( !isalive( turretowner ) || isplayer( turretowner ) )
+@end

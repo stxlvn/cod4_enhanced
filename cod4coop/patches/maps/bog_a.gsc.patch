@@ -40,3 +40,12 @@ flag_wait( "ambush_player" );
 flag_wait( "ambush_player" );
 	if ( maps\_coop_bog::coop_on() ) { maps\_coop_bog::player_gets_ambushed(); return; }
 @end
+
+# the Javelins left behind at the run through the shanty town: whichever player gets there first
+@find
+other thread ignore_triggers( 1.0 );
+		if ( other == level.player )
+@with
+other thread ignore_triggers( 1.0 );
+		if ( isplayer( other ) )
+@end

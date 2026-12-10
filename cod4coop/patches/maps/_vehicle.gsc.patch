@@ -7,3 +7,17 @@ player_distance = distance( self.origin, level.player.origin );
 self maps\_coop_common::tank_shock_partners( shock_distance );
 		player_distance = distance( self.origin, level.player.origin );
 @end
+
+# a tank shakes the ground while either player is near it
+@find
+while ( level.player istouching( areatrigger ) && self.rumbleon
+@with
+while ( maps\_coop_common::any_touching( areatrigger ) && self.rumbleon
+@end
+
+# a helicopter that comes down on player 2 kills him, as it kills player 1
+@find
+if ( other.team == "allies" && other != level.player )
+@with
+if ( other.team == "allies" && !isplayer( other ) )
+@end

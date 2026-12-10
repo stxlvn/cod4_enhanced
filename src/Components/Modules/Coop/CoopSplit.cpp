@@ -174,6 +174,66 @@ namespace Components
 			}
 		}
 
+		// The sun's flare, blind and glare state (sunFlareArray 0x1D9E258, four of 0x28 bytes by the view's local client) and its
+		// two occlusion queries, taken in turn by the parity of the back end's frame count, which one split frame raises once: with
+		// local client 0 in both hand-offs each half read the other's query and faded its sun by the other's view. The bottom view
+		// uses the array's second entry (IW4 keeps its state per player too, and its queries fall to the players by themselves: it
+		// raises its count per view; MW2 Enhanced, sunrt). The engine makes queries for entry 0 only (gfxCfg.maxClientViews); the
+		// ones made here it releases with its own (RB_FreeSunSpriteQueries 0x61B920 goes through all four entries).
+		std::uint8_t* const SUN_SECOND = reinterpret_cast<std::uint8_t*>(0x1D9E258 + 0x28);
+		void __cdecl SecondSunQueries()
+		{
+			auto* const device = *reinterpret_cast<IDirect3DDevice9**>(0x1623F88);
+			auto** const first = reinterpret_cast<IDirect3DQuery9**>(SUN_SECOND - 0x28 + 0x1C);
+			auto** const query = reinterpret_cast<IDirect3DQuery9**>(SUN_SECOND + 0x1C);
+			for (int i = 0; device && i < 2; ++i)
+			{
+				if (query[i] || !first[i])
+					continue;
+				if (FAILED(device->CreateQuery(D3DQUERYTYPE_OCCLUSION, &query[i])))
+					query[i] = nullptr; // (the engine draws the sun without a query then)
+				SUN_SECOND[0x19 + i] = 0; // not issued yet
+			}
+		}
+
+		void __declspec(naked) DrawSun_Stub()
+		{
+			// replaces CALL 0x61B7F0 (RB_DrawSun, eax = the local client)
+			__asm
+			{
+				cmp clipType, 2
+				jne go
+				pushad
+				call SecondSunQueries
+				popad
+				mov eax, 1
+			go:
+				mov edx, 0x61B7F0
+				jmp edx
+			}
+		}
+
+		void __declspec(naked) SunPostEffects_Stub()
+		{
+			// replaces CALL 0x61B840 (RB_DrawSunPostEffects, eax = the local client, esi = the view) in the pass after the 3D
+			// (0x62A5D0), which runs once a frame, in the bottom view's hand-off, over both views (their array +0x11E6C8)
+			__asm
+			{
+				mov edx, dword ptr ds:[0x18CB534]
+				cmp dword ptr [edx + 0x11E770], 2
+				jne go
+				cmp dword ptr [edx + 0x11E6C4], 2
+				jb second
+				cmp esi, dword ptr [edx + 0x11E6C8]
+				je go
+			second:
+				mov eax, 1
+			go:
+				mov edx, 0x61B840
+				jmp edx
+			}
+		}
+
 		// Phase B: player 2's client context. The PC exe runs the server frame and the snapshot hand-over on the main thread
 		// (CG_ProcessSnapshots 0x42BF60 calls the server's post-frame 0x5C8270: SV_BuildAndSendClientSnapshot of svs.clients[0],
 		// then CG_CreateNextSnap), so his client state can be swapped in and out around his cgame draw without a lock.
@@ -1145,6 +1205,9 @@ namespace Components
 				p.yaw += assist.yaw - in.yaw;
 				reinterpret_cast<Game::usercmd_s*>(cmd)->meleeChargeYaw = assist.meleeChargeYaw; // the knife's lunge
 				reinterpret_cast<Game::usercmd_s*>(cmd)->meleeChargeDist = static_cast<char>(assist.meleeChargeDist);
+				static int lunges = 0;
+				if (assist.meleeChargeDist && lunges++ < 10)
+					Coop::Log("split: player 2's knife lunges: yaw %.0f, %d units", assist.meleeChargeYaw, static_cast<int>(assist.meleeChargeDist));
 				const auto& aa = Game::aaGlobArray[0];
 				static int rangesWeapon = -1;
 				if (ps->weapon != rangesWeapon && ps->weapon > 0 && aimLogs < 60)
@@ -3076,6 +3139,29 @@ namespace Components
 		Utils::Hook::Nop(0x42BAE1, 4);
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
+		// QA: where the sun of this level is in the sky, and each view's state of it
+		Command::Add("coop_qa_sun", []
+		{
+			const auto* world = *reinterpret_cast<std::uint8_t* const*>(0x1623EA0);
+			if (!world || !world[0x17C])
+			{
+				Coop::Log("sun: none in this level");
+				return;
+			}
+			const auto* sun = reinterpret_cast<const float*>(world + 0x17C);
+			const float* at = sun + 21;
+			Coop::Log("sun: yaw %.0f pitch %.0f (%.2f %.2f %.2f); flare from %.3f, blind from %.3f, darkens %.2f", std::atan2(at[1], at[0]) * 57.2958f,
+				-std::asin(std::clamp(at[2], -1.0f, 1.0f)) * 57.2958f, at[0], at[1], at[2], sun[5], sun[11], sun[13]);
+			for (int i = 0; i < 2; ++i)
+			{
+				const auto* state = reinterpret_cast<const float*>(0x1D9E258 + 0x28 * i);
+				Coop::Log("sun: view %d flare %.2f blind %.2f glare %.2f visible %.2f dot %.2f queries %d", i + 1, state[0], state[1], state[2],
+					state[4], state[5], (reinterpret_cast<void* const*>(state)[7] != nullptr) + (reinterpret_cast<void* const*>(state)[8] != nullptr));
+			}
+		});
+		Utils::Hook(0x628D98, DrawSun_Stub, HOOK_CALL).install()->quick();       // RB_DrawSun in the lit scene
+		Utils::Hook(0x62A515, DrawSun_Stub, HOOK_CALL).install()->quick();       // and in the fullbright one
+		Utils::Hook(0x62A78E, SunPostEffects_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x447852, CGameRendering, HOOK_CALL).install()->quick();  // SCR_UpdateFrame
 		Utils::Hook(0x4478A2, FrameIssue, HOOK_CALL).install()->quick();       // SCR_UpdateFrame's R_IssueRenderCommands
 		// each player's own first-person weapons

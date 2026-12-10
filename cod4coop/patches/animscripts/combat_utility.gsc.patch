@@ -1,0 +1,61 @@
+# Co-op patches of the game's animscripts/combat_utility.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# snipers and rocket men: the friendlies call out the one who aims at an AI, not the one who aims at either player
+@find
+self.enemy != level.player && isSentient( self.enemy )
+@with
+!isplayer( self.enemy ) && isSentient( self.enemy )
+@end
+
+# an enemy's grenade that comes to rest near player 2 counts as one thrown at a player too
+@find
+if ( distanceSquared( grenade.origin, level.player.origin ) < goodRadiusSqrd || distanceSquared( grenade.origin, level.player.origin ) > giveUpRadiusSqrd )
+@with
+near = maps\_coop_common::nearest_player( grenade.origin );
+			if ( distanceSquared( grenade.origin, near.origin ) < goodRadiusSqrd || distanceSquared( grenade.origin, near.origin ) > giveUpRadiusSqrd )
+@end
+
+@find
+if ( distanceSquared( grenadeorigin, level.player.origin ) < goodRadiusSqrd )
+@with
+near = maps\_coop_common::nearest_player( grenadeorigin );
+	if ( distanceSquared( grenadeorigin, near.origin ) < goodRadiusSqrd )
+@end
+
+# an enemy who cannot throw at a friendly yet throws at the nearest player he sees
+@find
+if ( level.player.ignoreme )
+@with
+target = maps\_coop_common::nearest_player( self.origin );
+			if ( target.ignoreme )
+@end
+
+@find
+playerGroup = level.player getthreatbiasgroup();
+@with
+playerGroup = target getthreatbiasgroup();
+@end
+
+@find
+if ( self canSee( level.player ) || (isAI( throwingAt ) && throwingAt canSee( level.player )) )
+@with
+if ( self canSee( target ) || ( isAI( throwingAt ) && throwingAt canSee( target ) ) )
+@end
+
+@find
+angles = VectorToAngles( level.player.origin - self.origin );
+@with
+angles = VectorToAngles( target.origin - self.origin );
+@end
+
+@find
+yawDiff = self GetYawToSpot( level.player.origin );
+@with
+yawDiff = self GetYawToSpot( target.origin );
+@end
+
+@find
+throwingAt = level.player;
+@with
+throwingAt = target;
+@end

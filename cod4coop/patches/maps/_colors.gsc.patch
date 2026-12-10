@@ -1,0 +1,8 @@
+# Co-op patches of the game's maps/_colors.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# a friendly whose cover player 2 takes waits as long as for player 1
+@find
+if ( taker == level.player )
+@with
+if ( isplayer( taker ) )
+@end

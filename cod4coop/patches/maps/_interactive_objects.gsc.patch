@@ -1,0 +1,14 @@
+# Co-op patches of the game's maps/_interactive_objects.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# player 2's shots break what player 1's break
+@find
+if ( other != level.player )
+@with
+if ( !isplayer( other ) )
+@end
+
+@find
+if ( !isdefined( self.dontremove ) && ent == level.player )
+@with
+if ( !isdefined( self.dontremove ) && isplayer( ent ) )
+@end

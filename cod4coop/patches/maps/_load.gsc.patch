@@ -54,3 +54,59 @@ thread [[ level.start_functions[ level.start_point ] ]]();
 @replace ammo_pickup maps\_coop_common::ammo_pickup
 @replace no_prone_think maps\_coop_common::no_prone_think
 @replace no_crouch_or_prone_think maps\_coop_common::no_crouch_or_prone_think
+
+# a zone that sets a flag and another that clears it (targetname flag_set / flag_unset), a player in each: the flag changed twice
+# a frame and everything that waits for it ran again each time (The Bog's street lasers: 260 new entities a second, "G_Spawn: no
+# free entities"). The flag stays set while another player is in a zone that sets it (maps/_coop_common.gsc).
+@find
+trigger waittill( "trigger" );
+		self script_delay();
+		flag_clear( flag );
+@with
+trigger waittill( "trigger", other );
+		if ( maps\_coop_common::flag_held( flag, other ) )
+			continue;
+		self script_delay();
+		flag_clear( flag );
+@end
+
+# the flag of a zone (flag_set_touching) holds until the last player leaves it, not the one who came first
+@find
+while ( isalive( other ) && other istouching( trigger ) && isdefined( trigger ) )
+@with
+while ( isdefined( trigger ) && ( ( isalive( other ) && other istouching( trigger ) ) || maps\_coop_common::zone_held( trigger, other ) ) )
+@end
+
+# triggers for "the player": either one (IW4 asks isplayer)
+@find
+if ( other != level.player )
+			continue;
+@with
+if ( !isplayer( other ) )
+			continue;
+@end
+
+# a battle chatter trigger player 2 walks into: the friendly nearest to him speaks (he was asked to speak himself)
+@find
+else if ( other == level.player )
+	{
+		soldier = get_closest_ai( level.player getOrigin(), "allies" );
+		if ( distance( soldier.origin, level.player getOrigin() ) > 512 )
+			return;
+	}
+@with
+else if ( isplayer( other ) )
+	{
+		soldier = get_closest_ai( other.origin, "allies" );
+		if ( !isdefined( soldier ) || distance( soldier.origin, other.origin ) > 512 )
+			return;
+	}
+@end
+
+@find
+while ( level.player istouching( trigger ) )
+			wait( 0.05 );
+@with
+while ( maps\_coop_common::any_touching( trigger ) )
+			wait( 0.05 );
+@end

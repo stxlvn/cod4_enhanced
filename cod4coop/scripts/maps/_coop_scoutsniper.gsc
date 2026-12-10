@@ -556,3 +556,35 @@ qa_target( ent )
 	setdvar( "coop_qa_bmptarget", ent getentitynumber() );
 	return true;
 }
+
+// player_prone_DOF: what is near blurs for a player lying in the grass. The game changes the level's default for it, which is
+// every player's now (_art.gsc): each player's own here.
+players_prone_dof()
+{
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread prone_dof();
+}
+
+prone_dof()
+{
+	prone = false;
+	while ( true )
+	{
+		if ( ( self getstance() == "prone" ) != prone )
+		{
+			prone = !prone;
+			if ( prone )
+			{
+				self.coop_dof_near = level.dofProne;
+				self setviewmodeldepthoffield( 10, 50 );
+			}
+			else
+			{
+				self.coop_dof_near = undefined;
+				self setviewmodeldepthoffield( 0, 0 );
+			}
+			self maps\_art::setdefaultdepthoffield();
+		}
+		wait 0.05;
+	}
+}

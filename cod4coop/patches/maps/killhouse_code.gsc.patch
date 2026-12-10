@@ -7,3 +7,10 @@ if ( ! ( level.player istouching ( stall ) ) )
 if ( self maps\_coop_killhouse::not_station_one_hit( attacker ) ) continue;
 			if ( ! ( level.player istouching ( stall ) ) )
 @end
+
+# either player at a stall
+@find
+if ( entity != level.player )
+@with
+if ( !isplayer( entity ) )
+@end

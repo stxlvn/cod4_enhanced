@@ -39,3 +39,18 @@ maps\_coop_sniperescape::nearest_dist( level.price.origin )
 @replace fairground_player_visibility maps\_coop_sniperescape::fairground_player_visibility
 @replace fairground_guy_modify_attack_based_on_player maps\_coop_sniperescape::fairground_guy_modify_attack_based_on_player
 @replace enemy_accuracy_assignment maps\_coop_sniperescape::enemy_accuracy_assignment
+
+# MacMillan warns of the enemy close to either player
+@find
+if ( ai[ i ].enemy != level.player )
+@with
+if ( !isplayer( ai[ i ].enemy ) )
+@end
+
+@find
+if ( distance( ai[ i ].origin, level.player.origin ) > 500 )
+				break;
+@with
+if ( distance( ai[ i ].origin, ai[ i ].enemy.origin ) > 500 )
+				break;
+@end

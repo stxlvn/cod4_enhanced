@@ -1,0 +1,29 @@
+# Co-op patches of the game's maps/_art.gsc (applied in a session only; format: cod4coop/patches/README.md)
+
+# the depth of field of aiming down the sights, per player as in IW4's _art (maps/_coop_common.gsc): player 2 had none on his
+# PC. Each player runs the game's loop with his own state. (The split screen's halves draw no depth of field.)
+@find
+thread adsDoF();
+@with
+thread maps\_coop_common::players_ads_dof();
+@end
+
+@find
+level.dof = level.dofDefault;
+@with
+self.dof = level.dofDefault;
+@end
+
+@find all
+level.dof[
+@with
+self.dof[
+@end
+
+@find all
+level.player
+@with
+self
+@end
+
+@replace setdefaultdepthoffield maps\_coop_common::default_dof
