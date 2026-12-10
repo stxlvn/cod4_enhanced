@@ -1,0 +1,45 @@
+# The marker wheel's "On me" (maps\_coop_ping.gsc come_to), pair, host side (partner: come_partner.txt), bog_a. The partner is
+# put 1200 units away; the host holds the key, the cursor on sector 8, lets go: the partner stands beside the host (coop_ping_come
+# 1_moved, the status lines' distance) on both PCs. Again while he is near: nothing (1_near). The partner's own call brings the
+# host (2_moved). While the partner is down: 1_no. hash bad 0.
+set sv_allowCheats 1
+coop_host bog_a
+waitlevel 5000
+god
+notarget
+coopqaset coop_qa_cmd tpnear 1 0 1200 180
+wait 1500
+coop_status
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 300
+screenshotJPEG
+-coop_ping
+wait 1500
+logdvar coop_ping_come
+coop_status
+screenshotJPEG
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 100
+-coop_ping
+wait 1500
+logdvar coop_ping_come
+waitlevel 17000
+logdvar coop_ping_come
+coop_status
+waitlevel 20000
+coopqaset coop_qa_cmd tpnear 1 0 1200 180
+waitlevel 23000
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 100
+-coop_ping
+wait 1500
+logdvar coop_ping_come
+screenshotJPEG
+wait 2000
+quit

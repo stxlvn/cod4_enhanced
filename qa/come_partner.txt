@@ -1,0 +1,24 @@
+# The marker wheel's "On me", pair, partner side (see come_host.txt): calls the host over at 13 s; goes down at 21.5 s.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 5000
+notarget
+waitlevel 11500
+coopqaset coop_qa_cmd tpnear 1 0 1200 180
+waitlevel 13000
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 100
+-coop_ping
+wait 1500
+logdvar coop_ping_come
+coop_status
+waitlevel 21500
+coophurt 100000
+wait 8000
+quit

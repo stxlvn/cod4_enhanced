@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Components/Modules/Coop/CoopUpdate.hpp"
 
 namespace Main
 {
@@ -7,6 +8,7 @@ namespace Main
     void Initialize()
     {
         //Main::EntryPointHook_.uninstall();
+        Components::CoopUpdate::WaitForPrevious();
         Components::Loader::Initialize();
     }
 

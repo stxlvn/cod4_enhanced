@@ -8,7 +8,7 @@ Writes, each with a <name>.sha256 file next to it:
 - <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw}, cod4coop/cod4coop-firewall.ps1 (the
   host's Windows Firewall check runs it), cod4coop/dxwrapper/{dxwrapper.dll,
   License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), cod4coop/{SDL3.dll,SDL3-LICENSE.txt} (sh
-  tools/sdl3.sh), README.txt, LICENSE;
+  tools/sdl3.sh), cod4coop/release.txt (the manifest the in-game updater reads), README.txt, LICENSE;
 - <out>/cod4_enhanced-<version>-full.zip: the IW3SP-MOD zip's files byte for byte, its game.dll as
   game.dll.iw3sp_mod-4.1.5, then this mod's files, README_cod4_enhanced.txt and LICENSE_cod4_enhanced.txt.
 README text: tools/release/README.txt with {VERSION}, {COMMIT}, {NOTE}, {INSTALL_EN}, {INSTALL_RU}. A version that starts
@@ -109,6 +109,9 @@ def main():
         with open(path, "rb") as f:
             mods.append((name, f.read()))
     os.makedirs(a.out, exist_ok=True)
+    # the manifest of the mod's files: the in-game updater (CoopUpdate.cpp) moves out what a newer release no longer has
+    lines = ["cod4_enhanced %s %s" % (a.version, a.commit)] + ["%s %s" % (sha256(d), n) for n, d in mods]
+    mods.append(("cod4coop/release.txt", ("\n".join(lines) + "\n").encode("ascii")))
 
     def write(name, entries):
         path = os.path.join(a.out, name)

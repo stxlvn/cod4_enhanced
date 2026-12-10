@@ -1,0 +1,17 @@
+# The in-game updater (CoopUpdate.cpp), one copy. Start the test server first (python -I tools/qa/update_server.py --iw3sp <the
+# IW3SP-MOD zip>: a release 9.9.9 made of this build), and run with the environment COD4COOP_UPDATE_URL=
+# http://127.0.0.1:28765/good.json, COD4COOP_UPDATE_AS=v0.1.0-beta, COD4COOP_QA_NEXT=<qa\update_next.txt>. Checks: the popup
+# ("Version 9.9.9 is out"), the download and the installation (coop.log: "v9.9.9 installed"), the game starting again ("the first
+# start after v9.9.9 was installed"). With badhash.json / evil.json: "the archive's SHA-256 is not the release's" / "is not a file
+# the mod's archive may write", nothing changed; with old.json / pre.json: nothing offered. Deploy again afterwards.
+set coop_qa_skipmenu 1
+wait 9000
+screenshotJPEG
+coop_qa_menuitem coop_update coop_update_go
+wait 100
+screenshotJPEG
+wait 5000
+screenshotJPEG
+coop_qa_menuitem coop_update coop_update_restart
+wait 3000
+quit

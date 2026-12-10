@@ -183,6 +183,23 @@
 		CHOICE_BUTTON( 6, "@COOP_MENU_NO", uiScript coop_lobby_rejoinno; )
 	}
 
+	// the in-game updater (MW2's mw2coop_update popups; CoopUpdate.cpp): ui_coop_upd_state 1 asks, 2 downloads, 3 installed, 4 a note
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_update, 6, close self;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_UPD_TITLE" )
+		COOP_NOTE_ROW( 2, dvarString( ui_coop_upd_1 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_upd_2 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 4, dvarString( ui_coop_upd_3 ), 1 1 1 1 )
+		CHOICE_BUTTON_VIS( 5, "@COOP_UPD_YES", exec "coop_update_go";, when( dvarInt( ui_coop_upd_state ) == 1 ) )
+		CHOICE_BUTTON_VIS( 6, "@COOP_UPD_LATER", close self;, when( dvarInt( ui_coop_upd_state ) == 1 ) )
+		CHOICE_BUTTON_VIS( 6, "@COOP_UPD_HIDE", close self;, when( dvarInt( ui_coop_upd_state ) == 2 ) )
+		CHOICE_BUTTON_VIS( 5, "@COOP_UPD_RESTART", exec "coop_update_restart";, when( dvarInt( ui_coop_upd_state ) == 3 ) )
+		CHOICE_BUTTON_VIS( 6, "@COOP_UPD_LATER", close self;, when( dvarInt( ui_coop_upd_state ) == 3 ) )
+		CHOICE_BUTTON_VIS( 6, "@COOP_UPD_CLOSE", close self;, when( dvarInt( ui_coop_upd_state ) == 4 ) )
+	}
+
 	// Windows Firewall keeps the other player out (MW2's mw2coop_firewall; CoopFirewall.cpp opens it over the host's lobby): Yes runs
 	// the fix with administrator rights (one Windows prompt), No leaves it
 	menuDef

@@ -687,16 +687,25 @@ back_beside( partner )
 		coopmarkline( self.coop_index, "back" );
 		return true;
 	}
-	if ( partner cooplinked() || isdefined( partner.coop_scene_hide ) || !( partner isonground() ) )
+	if ( !( self put_beside( partner ) ) )
 		return false;
-	yaw = partner getplayerangles()[ 1 ];
-	spot = coopspotnear( partner.origin, yaw, 1 );
+	println( "coop: player " + ( self.coop_index + 1 ) + " back in action beside the other player" );
+	coopmarkline( self.coop_index, "back" );
+	return true;
+}
+
+// self is moved to a free spot beside the other player, on his floor and with a clear line to him, looking where he looks; false
+// (nothing done) while there is none: the other rides, is in a scene or in the air
+put_beside( other )
+{
+	if ( self cooplinked() || other cooplinked() || isdefined( other.coop_scene_hide ) || !( other isonground() ) )
+		return false;
+	yaw = other getplayerangles()[ 1 ];
+	spot = coopspotnear( other.origin, yaw, 1 );
 	if ( !isdefined( spot ) )
 		return false;
 	self setorigin( spot );
 	self setplayerangles( ( 0, yaw, 0 ) );
-	println( "coop: player " + ( self.coop_index + 1 ) + " back in action beside the other player" );
-	coopmarkline( self.coop_index, "back" );
 	return true;
 }
 

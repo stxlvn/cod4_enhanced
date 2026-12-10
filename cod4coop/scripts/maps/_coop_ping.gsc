@@ -13,8 +13,9 @@
 // Tapped again within 0.4 s: his place marker becomes "danger" (red, 10 s). Tapped while looking at his own place or danger marker:
 // it goes away ("never mind"). Each player keeps one place marker, up to 3 enemy markers, 2 item markers and 2 danger markers (the
 // oldest goes); 5 presses in 3 s at most.
-// The wheel (the key held): enemy, attacking, going here, wait here, danger, fall back, watching, covering; "enemy", "attacking" and
-// "danger" take what is under the cross hair as a tap does, else the spot.
+// The wheel (the key held): enemy, attacking, going here, wait here, danger, fall back, watching, covering, on me; "enemy",
+// "attacking" and "danger" take what is under the cross hair as a tap does, else the spot. "On me" also brings the partner beside
+// the caller (come_to).
 //
 // The native side gets coopmarkset( slot, kind, owner, entnum, offset_or_pos [, title] ) / coopmarkclear( slot ) /
 // coopmarkline( owner, kind [, title] ). Player n's markers use slots n * 8 .. n * 8 + 7.
@@ -568,6 +569,13 @@ wheel_ping( kind )
 {
 	if ( !self spam_ok() || !isalive( self ) )
 		return;
+	// "on me": a marker where he stands, and the partner is brought beside him where the game lets
+	if ( kind == "come" )
+	{
+		self make( "come", undefined, self.origin + ( 0, 0, 8 ), undefined );
+		self thread come_to();
+		return;
+	}
 	if ( kind != "enemy" && kind != "attack" && kind != "go" && kind != "wait" && kind != "danger" && kind != "fallback" && kind != "watch" && kind != "cover" )
 		return;
 	eye = self geteye();
@@ -593,6 +601,41 @@ wheel_ping( kind )
 		}
 	}
 	self make_spot( kind, trace[ "position" ] );
+}
+
+// "On me" (MW2 Enhanced's maps\_mw2coop_partner come_to: a player stuck where the game cannot follow stays stuck otherwise): the
+// partner, farther than 8 m, is put beside the caller; tried for 4 s (the caller jumps, no free spot). Not while either is down,
+// rides or is held by a scene (linked); then the line "<partner>: cannot come over now". QA: coop_ping_come "<n>_<moved|no|near>".
+come_to()
+{
+	if ( isdefined( self.coop_coming ) )
+		return;
+	n = player_n( self );
+	other = level.players[ 1 - n ];
+	if ( distance( self.origin, other.origin ) <= 320 )
+	{
+		setdvar( "coop_ping_come", ( n + 1 ) + "_near" );
+		return;
+	}
+	self.coop_coming = true;
+	wait 0.5; // (the line and the voice first)
+	moved = false;
+	for ( t = 0; t < 80 && !moved; t++ )
+	{
+		if ( isdefined( self.coop_isdown ) || isdefined( other.coop_isdown ) || !isalive( self ) || !isalive( other ) || self cooplinked() || other cooplinked() || isdefined( other.coop_scene_hide ) )
+			break;
+		moved = other maps\_coop::put_beside( self );
+		if ( !moved )
+			wait 0.05;
+	}
+	self.coop_coming = undefined;
+	if ( moved )
+	{
+		setdvar( "coop_ping_come", ( n + 1 ) + "_moved" );
+		return;
+	}
+	setdvar( "coop_ping_come", ( n + 1 ) + "_no" );
+	coopmarkline( 1 - n, "come_no" );
 }
 
 // ---- the voice: the squad's own battle chatter (animscripts\battlechatter), in the voice of the players' side, player 1 with one
@@ -625,6 +668,10 @@ voice( kind, pos )
 			lines[ lines.size ] = v + "order_attack_infantry";
 			break;
 		case "go":
+			lines[ lines.size ] = v + "order_move_forward";
+			break;
+		case "come":
+			lines[ lines.size ] = v + "order_move_follow";
 			lines[ lines.size ] = v + "order_move_forward";
 			break;
 		case "cover":

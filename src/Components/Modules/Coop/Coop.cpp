@@ -16,6 +16,7 @@
 #include "CoopWorld.hpp"
 #include "CoopModelLight.hpp"
 #include "CoopReport.hpp"
+#include "CoopUpdate.hpp"
 #include "CoopVoice.hpp"
 #include "CoopDisplay.hpp"
 #include "CoopDxWrapper.hpp"
@@ -2233,6 +2234,7 @@ namespace Components
 		CoopChat::Install();
 		CoopFirewall::Install();
 		CoopReport::Install();
+		CoopUpdate::Install();
 		CoopVoice::Install();
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();

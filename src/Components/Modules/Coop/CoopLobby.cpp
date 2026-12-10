@@ -1543,8 +1543,7 @@ namespace Components
 			static ULONGLONG since = 0;
 			if (asked)
 				return;
-			if (LevelRunning() || mode != Mode::Off || Split::open || launching || CoopNet::Role() != CoopNet::ROLE_OFF ||
-				*reinterpret_cast<int*>(UI_MENU_TYPE) != 1 || *reinterpret_cast<int*>(CLIENT_STATE) != 0 || Coop::SaveDir().empty())
+			if (!CoopLobby::AtMainMenu() || Coop::SaveDir().empty())
 			{
 				since = 0;
 				return;
@@ -2433,6 +2432,12 @@ namespace Components
 	std::string CoopLobby::Tr(const char* key)
 	{
 		return T(key);
+	}
+
+	bool CoopLobby::AtMainMenu()
+	{
+		return !LevelRunning() && mode == Mode::Off && !Split::open && !launching && CoopNet::Role() == CoopNet::ROLE_OFF &&
+			*reinterpret_cast<int*>(UI_MENU_TYPE) == 1 && *reinterpret_cast<int*>(CLIENT_STATE) == 0;
 	}
 
 	bool CoopLobby::Hosting()

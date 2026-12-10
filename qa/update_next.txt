@@ -1,0 +1,4 @@
+# The game that the in-game updater started again (see update_one.txt).
+wait 6000
+screenshotJPEG
+quit
