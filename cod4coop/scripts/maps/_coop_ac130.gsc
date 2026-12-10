@@ -78,6 +78,12 @@ coop_change_weapons()
 	level.players[ 0 ] notifyOnCommand( "switch weapons", "weapnext" );
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ] thread coop_switch_loop();
+	// split screen: the game shows no view model on the AC-130's guns (single player, run dlp: none on the 105, 40 or 25), but
+	// player 2's half showed a pair of hands at its bottom corners on every gun he held (runs dlo..dlo4; player 1 on the same
+	// gun: none). Cause not found; hidden for both gunners, as the game looks.
+	if ( getdvar( "coop_split" ) == "1" )
+		for ( i = 0; i < level.players.size; i++ )
+			level.players[ i ] hideViewModel();
 }
 
 // player 2's first gun one frame in: a weapon given at load time, before the first frame copied player 1's view hands to him

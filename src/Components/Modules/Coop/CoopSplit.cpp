@@ -469,7 +469,46 @@ namespace Components
 			int weapon = 0;               // his selection (Y), else the server's
 			int serverSelect = 0;         // the last server weapon select seen
 			int device = -2;              // logged on change: -1 bot, 0..3 pad port, 4 QA pad
+			unsigned prevTriggers = 0;    // bit 0 right trigger, bit 1 left trigger down (edges)
 		} padPlayer;
+
+		// Key command notifications for player 2 (script notifyOnCommand: the helicopter jumps at the end of cargoship and
+		// blackout, the AC-130's gun and thermal switches, the training hints). The engine raises them only for a command this PC
+		// executes, and only on entity 0 (Cmd_CheckNotify 0x531300: the table at 0xF82408, { command, notify } string ids, count at
+		// 0xF7FBCC -> G_AddCommandNotify). His pad runs no commands, so his button presses become the commands the console's
+		// layout binds to them, and every notify registered for such a command goes to his entity in his think (RunPlayer2, as
+		// CoopNet's ExecuteInputs does for the partner's keys).
+		std::vector<const char*> p2Commands2;
+		int p2Notified = 0; // QA
+
+		void Player2KeyCommand(const char* command)
+		{
+			if (p2Commands2.size() < 16 && !Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+				p2Commands2.push_back(command);
+		}
+
+		void DeliverPlayer2KeyCommands()
+		{
+			if (p2Commands2.empty())
+				return;
+			std::vector<const char*> list;
+			list.swap(p2Commands2);
+			const int count = *reinterpret_cast<int*>(0xF7FBCC);
+			for (const char* command : list)
+			{
+				for (int i = 0; i < count && i < 64; i++)
+				{
+					const auto* entry = reinterpret_cast<const std::uint16_t*>(0xF82408 + i * 4);
+					const char* c = entry[0] ? Game::SL_ConvertToString(entry[0]) : nullptr;
+					const char* n = entry[1] ? Game::SL_ConvertToString(entry[1]) : nullptr;
+					if (!c || !n || _stricmp(c, command))
+						continue;
+					Coop::CommandNotify(1, n);
+					if (++p2Notified <= 20)
+						Coop::Log("split: player 2's %s -> notify \"%s\"", command, n);
+				}
+			}
+		}
 
 		int padPort = -2;
 		DWORD padChecked = 0;
@@ -564,8 +603,21 @@ namespace Components
 			p.pitch = std::max(-85.0f, std::min(85.0f, p.pitch));
 			p.yaw = std::fmod(p.yaw, 360.0f);
 
-			const unsigned b = pad.buttons, pressed = b & ~p.prev;
+			const unsigned b = pad.buttons, pressed = b & ~p.prev, released = p.prev & ~b;
 			p.prev = b;
+			const unsigned triggers = (pad.rt > 0.3f ? 1u : 0u) | (pad.lt > 0.3f ? 2u : 0u), triggered = triggers & ~p.prevTriggers;
+			p.prevTriggers = triggers;
+			if (triggered & 1) Player2KeyCommand("+attack");
+			if (triggered & 2) Player2KeyCommand("+speed_throw");
+			if (pressed & XINPUT_GAMEPAD_A) Player2KeyCommand("+gostand");
+			if (pressed & XINPUT_GAMEPAD_B) Player2KeyCommand("+stance");
+			if (pressed & XINPUT_GAMEPAD_X) Player2KeyCommand("+usereload");
+			if (pressed & XINPUT_GAMEPAD_Y) Player2KeyCommand("weapnext");
+			if (pressed & XINPUT_GAMEPAD_RIGHT_THUMB) Player2KeyCommand("+melee");
+			if (pressed & XINPUT_GAMEPAD_LEFT_THUMB) Player2KeyCommand("+breath_sprint");
+			if (pressed & XINPUT_GAMEPAD_RIGHT_SHOULDER) Player2KeyCommand("+frag");
+			if (pressed & XINPUT_GAMEPAD_LEFT_SHOULDER) Player2KeyCommand("+smoke");
+			if (released & XINPUT_GAMEPAD_LEFT_SHOULDER) Player2KeyCommand("-smoke");
 			int buttons = 0;
 			if (pad.rt > 0.3f) buttons |= 0x1;        // attack
 			if (pad.lt > 0.3f) buttons |= 0x800;      // ADS
@@ -1645,9 +1697,12 @@ namespace Components
 					if (padPlayer.device >= 0 && p2Frames % 120 == 0)
 					{
 						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
-						Coop::Log("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x",
+						const auto* ps1 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(0));
+						Coop::Log("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x; "
+							"weapon / state / ADS / eFlags / weapAnim: player 1 %u %d %.2f 0x%x 0x%x, player 2 %u %d %.2f 0x%x 0x%x",
 							p2Frames, ps2->origin[0], ps2->origin[1], ps2->origin[2], ps2->viewangles[0], ps2->viewangles[1], ps2->weapon,
-							ps2->pm_flags, padPlayer.prev);
+							ps2->pm_flags, padPlayer.prev, ps1->weapon, ps1->weaponstate, ps1->fWeaponPosFrac, ps1->eFlags, ps1->weapAnim,
+							ps2->weapon, ps2->weaponstate, ps2->fWeaponPosFrac, ps2->eFlags, ps2->weapAnim);
 					}
 					if (p2Frames++ % 600 == 0)
 					{
@@ -1737,6 +1792,7 @@ namespace Components
 			p2CmdsRun++;
 		}
 		p2Thinking = false;
+		DeliverPlayer2KeyCommands();
 		Coop::LogBot();
 		return true;
 	}
