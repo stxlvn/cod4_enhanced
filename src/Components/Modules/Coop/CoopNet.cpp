@@ -180,10 +180,15 @@ namespace Components
 		}
 
 		// Tick the next server step executes: the stepper first runs SV_PreFrame (level.time += 50) when no frame is prepared
-		// (0x14C30AC == 0, e.g. right after a load, where the last run frame was G_LoadLevel's).
+		// (0x14C30AC == 0, e.g. right after a load, where the last run frame was G_LoadLevel's). A prepared frame may also have
+		// run already (0x14B110C), with only its snapshot left to hand over: the command buffer runs it before a server command
+		// (SV_WaitServer, inlined at 0x5314C0 and 0x5305DC), and the stepper then marks it prepared again (14C30AC = 1) without
+		// level.time += 50. Taken for a frame still to run, the partner waited for good for one it had already used up (any
+		// server command on his PC: the pause menu's difficulty or restart rows).
 		int NextTick()
 		{
-			return LevelTime() + (*reinterpret_cast<int*>(0x14C30AC) ? 0 : TICK);
+			const bool prepared = *reinterpret_cast<int*>(0x14C30AC) != 0, ran = *reinterpret_cast<int*>(0x14B110C) != 0;
+			return LevelTime() + (prepared && !ran ? 0 : TICK);
 		}
 
 		bool LevelRunning()
@@ -1315,6 +1320,29 @@ namespace Components
 				return -1;
 			}
 			return msec;
+		}
+
+		// SV_WaitServer before a server command: the prepared frame runs at once, outside StepCap's count. Not in a session where
+		// StepCap would not let it run: the partner without the host's frame for it (it ran without input: a desync), the host
+		// before the partner's level is loaded (a frame the partner never gets). It stays prepared; the command runs without it.
+		// The session's own reloads (QueueReload) end this level life: as always.
+		void __declspec(naked) ServerCommandWait_Stub()
+		{
+			__asm
+			{
+				pushad
+				call CoopNet::HoldPendingFrame
+				test al, al
+				popad
+				jnz without
+				cmp dword ptr ds:[0x14C30AC], 0
+				je without
+				push 0x5305E9
+				retn
+			without:
+				push 0x530696
+				retn
+			}
 		}
 
 		void __declspec(naked) Stepper_Stub()
@@ -3395,6 +3423,13 @@ namespace Components
 		return role != ROLE_OFF && launched;
 	}
 
+	bool CoopNet::HoldPendingFrame()
+	{
+		if (!CoopNet::Active() || ownReload || reloadPending || !*reinterpret_cast<int*>(0x14C30AC) || *reinterpret_cast<int*>(0x14B110C))
+			return false;
+		return role == ROLE_HOST ? !partnerLoaded || hostHolding : !frames.count(LevelTime());
+	}
+
 	bool CoopNet::LinkCut()
 	{
 		return cutUntil && GetTickCount64() < cutUntil;
@@ -3600,6 +3635,7 @@ namespace Components
 		Utils::Hook(0x4A3F6A, HandOver1, HOOK_CALL).install()->quick();     // G_RunFrame state 1 input hand-over
 		Utils::Hook(0x4BB11D, HandOver7, HOOK_CALL).install()->quick();     // G_RunFrame state 7 input hand-over
 		Utils::Hook(0x5C85BD, Stepper_Stub, HOOK_CALL).install()->quick();  // SV_Frame -> 50 ms stepper
+		Utils::Hook(0x5305DC, ServerCommandWait_Stub, HOOK_JUMP).install()->quick(); // Cbuf_SV_Execute's SV_WaitServer
 		Utils::Hook(0x5C74EA, Snapshot_Stub, HOOK_CALL).install()->quick(); // SV_SpawnServer
 		Utils::Hook(0x5C82E7, Snapshot_Stub, HOOK_CALL).install()->quick(); // per server frame
 		Utils::Hook(0x5C6773, Snapshot_Stub, HOOK_CALL).install()->quick(); // SV_CheckLoadLevel

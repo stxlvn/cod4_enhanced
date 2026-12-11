@@ -33,4 +33,5 @@ coop_skipbriefing
 waitlevel 10000
 coop_status
 screenshotJPEG
+wait 8000
 quit

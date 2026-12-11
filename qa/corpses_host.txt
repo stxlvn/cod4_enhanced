@@ -1,24 +1,32 @@
 # Bodies (CoopNet HoldCorpseCount): the two PCs have different "number of corpses" settings (ai_corpseCount: 3 here, 16 on the
-# partner's), pair, host side (partner: corpses_partner.txt), bog_a. Enemies die in waves; both PCs must log "bodies: 10 on both
-# PCs (this PC's setting: 3 / 16)" and the hash must stay bad 0. With the engine's own reading, more than 3 dead was a desync.
-# (ai_corpseCount is saved in the test copies' configs: each side resets it at the end.)
+# partner's), pair, host side (partner: corpses_partner.txt), village_defend's hill. Enemies die in waves; both PCs must log
+# "bodies: 10 on both PCs (this PC's setting: 3 / 16)" and the hash must stay bad 0. With the engine's own reading, more than 3
+# dead was a desync. (ai_corpseCount is saved in the test copies' configs: each side resets it at the end. Not bog_a: killaxis
+# there hits the ZPU gunner inside his own death animation, a script error of the test's own.)
 set sv_allowCheats 1
+set coop_testgod 1
 set coop_qa_keephealth 1
 set ai_corpseCount 3
-set start end
-coop_host bog_a
-waitlevel 4000
+set start southern_hill
+coop_host village_defend
+waitlevel 12000
 coopqaset coop_qa_cmd killaxis 0
-wait 8000
+wait 1000
+logdvar coop_qa_killaxis
+wait 9000
 coop_status
 coopqaset coop_qa_cmd killaxis 1
-wait 8000
-coop_status
+wait 1000
+logdvar coop_qa_killaxis
+wait 9000
 coopqaset coop_qa_cmd killaxis 2
-wait 8000
-coop_status
+wait 1000
+logdvar coop_qa_killaxis
+wait 9000
 coopqaset coop_qa_cmd killaxis 3
-wait 8000
+wait 1000
+logdvar coop_qa_killaxis
+wait 5000
 coop_status
 screenshotJPEG
 reset ai_corpseCount

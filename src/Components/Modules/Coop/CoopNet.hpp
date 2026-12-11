@@ -41,6 +41,8 @@ namespace Components
 		static std::string CleanNick(const std::string& utf8);
 		// a lockstep session drives the running level
 		static bool Active();
+		// a session where the level's prepared server frame may not run now (the partner does not hold the host's frame for it)
+		static bool HoldPendingFrame();
 		// QA (console coop_qa_cut <ms>): this PC's co-op traffic, session and lobby, is lost both ways for now (a pulled cable)
 		static bool LinkCut();
 		// session seed for G_InitGame's holdrand (valid when Active)

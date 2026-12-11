@@ -883,8 +883,22 @@ namespace Components
 		// next chance: the post-frame's start (0x5C82B1), Com_Frame's check (0x5C8230 -> 0x5C825B) or the command buffer
 		// when it meets a command with the empty handler 0x445640 (0x5314EA), which can be inside player 2's cgame frame. With
 		// his context live the server would run player 1's usercmd ring as his (CL_WritePacket 0x4403F0 reads clients[0]):
-		// there it stays pending (flags put back) for the next chance with player 1's context.
+		// there it stays pending (flags put back) for the next chance with player 1's context. Nor in a network session where
+		// this PC may not run it yet (CoopNet::HoldPendingFrame: the caller has set the two flags, asked as they were).
 		int deferredFrames = 0;
+
+		bool __cdecl SessionHoldsFrame()
+		{
+			auto& prepared = *reinterpret_cast<int*>(0x14C30AC);
+			auto& ran = *reinterpret_cast<int*>(0x14B110C);
+			const int p = prepared, r = ran;
+			prepared = 1;
+			ran = 0;
+			const bool hold = CoopNet::HoldPendingFrame();
+			prepared = p;
+			ran = r;
+			return hold;
+		}
 
 		void __declspec(naked) PendingServerFrame_Stub()
 		{
@@ -892,6 +906,11 @@ namespace Components
 			{
 				cmp dword ptr [context], 1
 				je defer
+				pushad
+				call SessionHoldsFrame
+				test al, al
+				popad
+				jnz defer
 				push 0x5C8170
 				retn
 			defer:
