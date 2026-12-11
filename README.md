@@ -29,23 +29,21 @@
 
 ### 🤝 Co-op campaign
 
-🌙 = newer than 0.1.0-beta: in the [nightly build](#nightly) for now.
-
 - 🤝 **The real campaign, for two.** Both PCs run the same level in lockstep, so the world, the enemies and every scripted scene are shared, not faked.
 - 🎬 **Missions reworked for two players**: vehicles, turrets, ropes, stealth and scripted scenes. The [list](#missions) is below.
 - 🎯 **Enemies fight both of you**, and the stealth missions watch each player's own stance, movement and distance.
 - 🧍 **You see each other**: your partner's body with its stances, reloads, ladders, jumps and muzzle flash, and the nickname over it.
 - 🩹 **Downs and revives** in the style of Modern Warfare 2's Spec Ops: a pistol on the ground, a bleed-out timer, and your partner holds Use next to you.
-- 🔄 **If not revived** 🌙: a row of the lobby. The mission fails, as before, or the player comes back beside their partner after 45 seconds. With both down the mission fails either way.
+- 🔄 **If not revived**: a row of the lobby. The mission fails, as before, or the player comes back beside their partner after 45 seconds. With both down the mission fails either way.
 - 🚩 **The game's own checkpoints**, taken on both PCs in the same frame and only when it is safe for both. A death or a failed mission takes both back to the last one.
 - 💾 **A save for each playthrough**, kept apart from your single-player saves. It remembers who played it: "From the checkpoint" goes on with that partner, "Pick a save..." lists the rest.
-- 📦 **Go on with a new partner** 🌙: when the one who joins does not have your checkpoint, the lobby offers to send it over. A save runs inside the game, so only take one from somebody you know.
+- 📦 **Go on with a new partner**: when the one who joins does not have your checkpoint, the lobby offers to send it over. A save runs inside the game, so only take one from somebody you know.
 - 🔁 **Back after a broken connection**: when the link breaks or a game error stops the mission, both land back in the lobby and go on from the last checkpoint after 5 seconds. A game that crashed asks at its next start, within 30 minutes, whether to go on.
 - 🧭 **Hosting and joining in the game's menus**: a lobby with Ready and Start, every mission open from the start, an optional password, a list of games on the network, joining by address.
 - 🎚 **Difficulty**: online, the host picks one for both; in split screen each player picks their own.
 - 🔫 **Friendly fire switch** in the lobby (on by default).
-- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" 🌙 also brings a partner who is far away or stuck to your side.
-- 🧭 **Partner marker** 🌙: where your partner is and how far, whenever you do not see each other, and where they lie when they are down (Options → IW3SP-MOD → Partner marker).
+- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" also brings a partner who is far away or stuck to your side.
+- 🧭 **Partner marker**: where your partner is and how far, whenever you do not see each other, and where they lie when they are down (Options → IW3SP-MOD → Partner marker).
 - 💬 **Text chat**: T opens a line, Enter sends it.
 - 🎙 **Push-to-talk voice**: hold CapsLock to talk. The microphone opens at the first press only.
 - 🌐 **Made for real connections**: a Windows Firewall prompt and UPnP port forwarding for the host; on a bad link the picture catches up smoothly instead of freezing and jumping, and your shots still count.
@@ -58,7 +56,7 @@
 - 🖼 **Borderless full screen by default**: at your monitor's own resolution full screen is a borderless window, so Alt+Tab does not lose the graphics device. In windowed mode the window fits on the screen.
 - 🔫 **cg_weaponFov**: the weapon keeps its normal size however wide you set the view.
 - ☀️ **Picture options** (Options → IW3SP-MOD): brightness that works in a window, anisotropic filtering, a frame limit and a frame counter, through dxwrapper.
-- ⬆️ **Updates from the game** 🌙: at its start the mod asks GitHub whether a newer release is out, and installs it only if you say yes. Options → IW3SP-MOD has the switch; the About page checks by hand.
+- ⬆️ **Updates from the game**: at its start the mod asks GitHub whether a newer release is out, and installs it only if you say yes. Options → IW3SP-MOD has the switch; the About page checks by hand.
 - 🧾 **The HUD stays on the screen** while a subtitle shows.
 - 🔤 **Fonts closer to the English original** in the Russian game.
 - 🧯 **Fewer crashes, better reports**: Discord's overlay hook, which froze or crashed the game, is kept out; a freeze or a crash leaves its trace in `cod4coop\coop.log`.
