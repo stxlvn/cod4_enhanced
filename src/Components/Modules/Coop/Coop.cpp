@@ -15,6 +15,7 @@
 #include "CoopAim.hpp"
 #include "CoopWorld.hpp"
 #include "CoopModelLight.hpp"
+#include "CoopFxMesh.hpp"
 #include "CoopReport.hpp"
 #include "CoopUpdate.hpp"
 #include "CoopVoice.hpp"
@@ -2303,6 +2304,7 @@ namespace Components
 		CoopAim::Install();
 		CoopWorld::Install();
 		CoopModelLight::Install();
+		CoopFxMesh::Install();
 		Scheduler::Loop([]
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)

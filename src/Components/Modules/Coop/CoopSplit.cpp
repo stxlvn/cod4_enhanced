@@ -1982,9 +1982,41 @@ namespace Components
 
 		int geotrails = 0; // QA: smoke trails started (rockets)
 
+		// QA (coop_qa_fxlog): the effects started in 5 s, the most frequent ones by name, and how full the pools are
+		Game::dvar_s* coop_qa_fxlog = nullptr;
+
+		void FxLog(const char* name)
+		{
+			static struct { const char* name; int count; } seen[256] = {};
+			static int kinds = 0, total = 0;
+			static DWORD from = 0;
+			const DWORD now = GetTickCount();
+			++total;
+			int k = 0;
+			while (k < kinds && seen[k].name != name)
+				++k;
+			if (k < kinds)
+				++seen[k].count;
+			else if (kinds < static_cast<int>(std::size(seen)))
+				seen[kinds++] = { name, 1 };
+			if (now - from < 5000)
+				return;
+			std::sort(seen, seen + kinds, [](const auto& a, const auto& b) { return a.count > b.count; });
+			std::string names;
+			for (int i = 0; i < kinds && i < 12; ++i)
+				names += std::format(" {} {}", seen[i].count, seen[i].name);
+			const auto* system = reinterpret_cast<const volatile long*>(0xC21580);
+			Coop::Log("effects: QA: %d started in %lu ms, %ld pieces, %ld of trails, %ld trails, %ld effects;%s", total, now - from,
+				system[0x194 / 4], system[0x198 / 4], system[0x19C / 4], system[0x1B4 / 4] - system[0x1B0 / 4], names.c_str());
+			kinds = total = 0;
+			from = now;
+		}
+
 		bool __cdecl SpawnFx(const char* const* def, unsigned int dobjHandle)
 		{
 			fxStarts[context & 1]++;
+			if (coop_qa_fxlog && coop_qa_fxlog->current.enabled && def && *def && !(context == 1 && eventSource != 2))
+				FxLog(*def);
 			if (context == 0 && def && *def && std::strstr(*def, "geotrail"))
 				geotrails++;
 			const bool viewWeapon = dobjHandle >= 0x880 && dobjHandle < 0xFFF;
@@ -3539,6 +3571,8 @@ namespace Components
 				"animation taken over from the server once per server frame (0: also in player 2's snapshot, as before)", true, Game::none);
 			coop_split_snaphold = Dvars::Register::Dvar_RegisterBool("coop_split_snaphold", "Split screen: the server's next "
 				"frame waits until both players have their snapshot (0: as before)", true, Game::none);
+			coop_qa_fxlog = Dvars::Register::Dvar_RegisterBool("coop_qa_fxlog", "QA: the effects started, to the log every 5 s", false,
+				Game::none);
 			coop_qa_jitlog = Dvars::Register::Dvar_RegisterBool("coop_qa_jitlog", "QA: each view's camera and characters per frame "
 				"into cod4coop\\jitlog.csv", false, Game::none);
 			coop_split_skelfresh = Dvars::Register::Dvar_RegisterBool("coop_split_skelfresh", "Split screen: bones worked out "
