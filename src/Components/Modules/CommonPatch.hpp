@@ -9,7 +9,7 @@ namespace Components
 		inline static bool iw3sp_mod_ff_exists;
 		CommonPatch();
 	private:
-		static void SV_CheatsStub();
+		static Game::dvar_s* SV_CheatsStub();
 		static void DB_LoadCommonFastFiles();
 		static void R_Cinematic_BinkOpenStub1(char* buffer, size_t size, const char* /*format*/, const char* directory, const char* fileName, const char* videoFormat);
 		static void Com_Quit_f_Stub();

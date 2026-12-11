@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "../Window.hpp"
+#include "../Coop/CoopConsole.hpp"
 
 typedef HRESULT(APIENTRY* EndScene)(LPDIRECT3DDEVICE9);
 EndScene originalEndScene = nullptr;
@@ -278,7 +279,8 @@ namespace Components
 
 	HRESULT APIENTRY hookedEndScene(LPDIRECT3DDEVICE9 pDevice)
 	{
-		GUI::OnFrame();
+		if (!CoopConsole::Drawing()) // (the developer console's own scene, before the frame is presented)
+			GUI::OnFrame();
 		return originalEndScene(pDevice);
 	}
 
@@ -286,6 +288,7 @@ namespace Components
 	{
 		D3DDEVICE_CREATION_PARAMETERS d3dcp{ 0 };
 		ImGui_ImplDX9_InvalidateDeviceObjects();
+		CoopConsole::DeviceGone();
 		auto hr = originalReset(pDevice, pPresentationParameters);
 		ImGui_ImplDX9_CreateDeviceObjects();
 		return hr;

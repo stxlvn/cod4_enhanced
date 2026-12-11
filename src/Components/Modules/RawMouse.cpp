@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Coop/CoopPing.hpp"
+#include "Coop/CoopConsole.hpp"
 #include "Coop/CoopInput.hpp"
 
 namespace Components
@@ -19,6 +20,13 @@ namespace Components
 
 	int RawMouse::CL_MouseEvent(int x, int y, int dx, int dy)
 	{
+		// co-op fork: the open developer console has the mouse
+		if (CoopConsole::Open())
+		{
+			CoopConsole::FreeMouse();
+			return 0;
+		}
+
 		// devgui works with pc keyboard only in current moment
 		if (!Gamepad::IsGamePadInUse() && Devgui::DevGui_IsActive())
 		{
@@ -189,6 +197,12 @@ namespace Components
 		if ((Dvars::M_RawInput->current.enabled || CoopInput::Player2Kbm()) && !Gamepad::IsGamePadInUse())
 		{
 			IN_RawMouseMove();
+		}
+		else if (CoopConsole::Open())
+		{
+			// co-op fork: the same for the game's own mouse code; the movement counts from here when the console closes
+			CoopConsole::FreeMouse();
+			GetCursorPos(&Game::s_wmv->oldPos);
 		}
 		else
 		{

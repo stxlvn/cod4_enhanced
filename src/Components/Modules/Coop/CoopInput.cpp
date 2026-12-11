@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "CoopInput.hpp"
 #include "CoopSplit.hpp"
+#include "CoopConsole.hpp"
 #include <bitset>
 #include <deque>
 
@@ -69,7 +70,7 @@ namespace Components
 		// no menu, console or chat line has the keys (the co-op chat line takes its keys before this module: Window.cpp)
 		bool Free()
 		{
-			return Game::clientUIActive->keyCatchers == 0;
+			return Game::clientUIActive->keyCatchers == 0 && !CoopConsole::Open();
 		}
 
 		bool RouteKeys()

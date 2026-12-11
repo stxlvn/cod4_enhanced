@@ -460,7 +460,7 @@ namespace Components
 				{
 					lastState = state;
 					const char* const names[] = { "off", "at the edge", "on him, out of sight", "", "", "down, at the edge", "down, on him" };
-					Coop::Log("partner marker: %s, %d m", names[state], s.metres);
+					Coop::LogQuiet("partner marker: %s, %d m", names[state], s.metres);
 				}
 			}
 			if (partnerAlpha <= 0.0f)

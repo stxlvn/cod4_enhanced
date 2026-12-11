@@ -1,12 +1,15 @@
 #include "STDInc.hpp"
+#include "Coop/CoopConsole.hpp"
 
 namespace Components
 {
-	void CommonPatch::SV_CheatsStub()
+	// (the caller keeps what this returns as its sv_cheats dvar, 0xDD06C0: the god and noclip commands read it)
+	Game::dvar_s* CommonPatch::SV_CheatsStub()
 	{
-		Dvars::Override::DvarBoolOverride("sv_cheats",
-			Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled ? true : false,
-			Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled ? Game::none : Game::cheat_protected);
+		// co-op fork: or the developer console's sv_cheats 1
+		const bool allowed = Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled || CoopConsole::CheatsWanted();
+		Dvars::Override::DvarBoolOverride("sv_cheats", allowed, allowed ? Game::none : Game::cheat_protected);
+		return Dvars::Functions::Dvar_FindVar("sv_cheats");
 	}
 
 	void CommonPatch::DB_LoadCommonFastFiles()
@@ -126,9 +129,8 @@ namespace Components
 				Utils::Hook::Set<BYTE>(0x5878AD, 0x75); // Cheat protected.
 			}
 
-			Dvars::Override::DvarBoolOverride("sv_cheats",
-				Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled ? true : false,
-				Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled ? Game::none : Game::cheat_protected);
+			const bool allowed = Dvars::Functions::Dvar_FindVar("sv_allowCheats")->current.enabled || CoopConsole::CheatsWanted();
+			Dvars::Override::DvarBoolOverride("sv_cheats", allowed, allowed ? Game::none : Game::cheat_protected);
 		});
 
 		Dvars::Override::DvarBoolOverride("developer_script", Game::none);

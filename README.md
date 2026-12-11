@@ -57,6 +57,7 @@
 - 🔫 **cg_weaponFov**: the weapon keeps its normal size however wide you set the view.
 - ☀️ **Picture options** (Options → IW3SP-MOD): brightness that works in a window, anisotropic filtering, a frame limit and a frame counter, through dxwrapper.
 - ⬆️ **Updates from the game**: at its start the mod asks GitHub whether a newer release is out, and installs it only if you say yes. Options → IW3SP-MOD has the switch; the About page checks by hand.
+- ⌨ **A new console** (`~`), the one of Modern Warfare 2 Enhanced: a window you move, resize and make see-through, with autocomplete, search, pinned variables and sliders for their values, in English or Russian. `sv_cheats 1` turns cheats on; in a network game the host does it for both.
 - 🧾 **The HUD stays on the screen** while a subtitle shows.
 - 🔤 **Fonts closer to the English original** in the Russian game.
 - 🧯 **Fewer crashes, better reports**: Discord's overlay hook, which froze or crashed the game, is kept out; a freeze or a crash leaves its trace in `cod4coop\coop.log`.
@@ -155,7 +156,7 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 <details>
 <summary>⌨ <b>Hosting and joining by hand (console)</b></summary>
 
-Open the console with `~`.
+Open the console with `~`. A right click in it hides the mod's own messages, changes its size and how see-through it is; `help` lists the rest. Options → Enable console turns it off.
 
 | Command | What it does |
 |---|---|

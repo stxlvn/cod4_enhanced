@@ -8,6 +8,7 @@
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
 #include "CoopFirewall.hpp"
+#include "CoopConsole.hpp"
 #include "CoopFlash.hpp"
 #include "CoopPads.hpp"
 #include "CoopRumble.hpp"
@@ -535,10 +536,8 @@ namespace Components
 
 		// The screenshot command runs on the main thread while the render thread may still be drawing the frame (a shot read at that
 		// moment lacked the last 2D draws: the version text, the name tags). So the read is done by the render thread right before
-		// it presents the finished frame: IDirect3DSwapChain9::Present (vtable slot 3) is wrapped once, the main thread waits up to
+		// it presents the finished frame (RB_SwapBuffers' call of IDirect3DSwapChain9::Present), the main thread waits up to
 		// 500 ms for it, else reads at once (a single-threaded renderer presents on the main thread itself).
-		using SwapPresent_t = HRESULT(__stdcall*)(IDirect3DSwapChain9*, const RECT*, const RECT*, HWND, const RGNDATA*, DWORD);
-		SwapPresent_t swapPresentOriginal = nullptr;
 		struct ShotRequest
 		{
 			int width = 0;
@@ -555,8 +554,12 @@ namespace Components
 		// chain, dx.targetWindowIndex 0x1626BF0 = 0) goes through the device's Present, the same frame.
 		bool presentThroughDevice = false;
 
+		// in RB_SwapBuffers 0x5FF464, where the engine takes Present's address from the swap chain's vtable: the call is patched,
+		// not the vtable (the Steam overlay patches the code of whatever the vtable's slot points to about a second after a device
+		// Reset: with our function there the two called each other until the stack was gone, MW2 Enhanced's commit a7281c9)
 		HRESULT __stdcall SwapPresent_Hook(IDirect3DSwapChain9* sc, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty, DWORD flags)
 		{
+			CoopConsole::Present(sc);
 			ShotRequest* req = static_cast<ShotRequest*>(InterlockedExchangePointer(reinterpret_cast<void* volatile*>(&shotPending), nullptr));
 			if (req)
 			{
@@ -566,22 +569,21 @@ namespace Components
 			if (presentThroughDevice && *reinterpret_cast<const int*>(0x1626BF0) == 0)
 				if (IDirect3DDevice9* dev = Game::dx ? Game::dx->device : nullptr)
 					return dev->Present(src, dst, wnd, dirty);
-			return swapPresentOriginal(sc, src, dst, wnd, dirty, flags);
+			return sc->Present(src, dst, wnd, dirty, flags);
 		}
 
 		void HookSwapPresent()
 		{
-			if (swapPresentOriginal)
+			// mov ecx, [eax]; mov edx, [ecx + 0xC] -> mov edx, SwapPresent_Hook (call edx follows; ECX is not read after)
+			static const BYTE stock[5] = { 0x8B, 0x08, 0x8B, 0x51, 0x0C };
+			if (std::memcmp(reinterpret_cast<const void*>(0x5FF464), stock, sizeof(stock)) != 0)
+			{
+				Coop::Log("present: RB_SwapBuffers is not the game's own code; no console panel and no back buffer screenshots");
 				return;
-			IDirect3DDevice9* dev = Game::dx ? Game::dx->device : nullptr;
-			IDirect3DSwapChain9* sc = nullptr;
-			if (!dev || FAILED(dev->GetSwapChain(0, &sc)) || !sc)
-				return;
-			void** vtable = *reinterpret_cast<void***>(sc);
-			swapPresentOriginal = reinterpret_cast<SwapPresent_t>(vtable[3]);
-			Utils::Hook::Set<void*>(&vtable[3], reinterpret_cast<void*>(SwapPresent_Hook));
-			sc->Release();
+			}
 			shotDone = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+			Utils::Hook::Set<BYTE>(0x5FF464, 0xBA);
+			Utils::Hook::Set<void*>(0x5FF465, reinterpret_cast<void*>(SwapPresent_Hook));
 		}
 
 		// the three screenshot callers' call (0x5F9AC7, 0x5F9B7C, 0x5F9BE7); the screen read stays there for r_screenshotBackBuffer 0
@@ -589,8 +591,7 @@ namespace Components
 		{
 			if (r_screenshotBackBuffer && r_screenshotBackBuffer->current.enabled)
 			{
-				HookSwapPresent();
-				if (swapPresentOriginal && shotDone)
+				if (shotDone)
 				{
 					ShotRequest req;
 					req.width = width;
@@ -922,6 +923,18 @@ namespace Components
 		GetLocalTime(&st);
 		fprintf(logFile, "%02d:%02d:%02d.%03d %s\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, text);
 		fflush(logFile);
+	}
+
+	// the same for the lines a game writes all the time (the network's, the split frame's): they would push everything else out
+	// of the console
+	void Coop::LogQuiet(const char* fmt, ...)
+	{
+		char buf[2048];
+		va_list ap;
+		va_start(ap, fmt);
+		vsnprintf(buf, sizeof(buf), fmt, ap);
+		va_end(ap);
+		LogFileOnly(buf);
 	}
 
 	int Coop::Players()
@@ -1939,7 +1952,7 @@ namespace Components
 				for (int k = 0; k < 128; k++)
 					clip += ps2->ammoclip[k];
 			}
-			Log("t %d p2 (%.0f %.0f %.0f) hp %d pm %d weapon %d clips %d | p1 (%.0f %.0f %.0f) hp %d weapon %d | dist %.0f mode %s | yaw %.1f ads %.2f breath %.2f lunge %d | entities %d",
+			LogQuiet("t %d p2 (%.0f %.0f %.0f) hp %d pm %d weapon %d clips %d | p1 (%.0f %.0f %.0f) hp %d weapon %d | dist %.0f mode %s | yaw %.1f ads %.2f breath %.2f lunge %d | entities %d",
 				t, o[0], o[1], o[2], e1->health, *reinterpret_cast<int*>(cl + GC_PMTYPE), *reinterpret_cast<int*>(cl + GC_WEAPON), clip,
 				p1[0], p1[1], p1[2], e0->health, *reinterpret_cast<int*>(GameClient(0) + GC_WEAPON), std::sqrt(dx * dx + dy * dy), mode,
 				reinterpret_cast<float*>(cl + GC_VIEWANGLES)[1], ps2->fWeaponPosFrac, ps2->holdBreathScale, ps2->meleeChargeDist, EntitiesInUse());
@@ -2287,6 +2300,8 @@ namespace Components
 			}
 		});
 
+		HookSwapPresent(); // (the developer console is drawn there too)
+		CoopConsole::Install();
 		CoopScripts::Install();
 		CoopQA::Install();
 		CoopNet::Install();
@@ -2314,8 +2329,7 @@ namespace Components
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)
 				return;
-			HookSwapPresent();
-			presentThroughDevice = swapPresentOriginal != nullptr;
+			presentThroughDevice = shotDone != nullptr;
 			if (presentThroughDevice)
 				Log("dxwrapper: the game's present goes through the device's Present (brightness, frame limit, frame counter)");
 		}, Scheduler::Pipeline::MAIN);

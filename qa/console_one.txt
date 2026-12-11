@@ -1,0 +1,50 @@
+# The developer console (CoopConsole.cpp), one copy. Main menu: opened with its key (frame), "help" typed, closed. F.N.G.: with
+# cheats off "god" is refused; "sv_cheats 1" and "god" typed, the autocomplete of "cg_fov" (frame), the Pause button twice (cl_paused
+# changes and back; console.ini keeps the last), sv_cheats still 1 after the next level's load. The real keys and clicks, posted to the window (coop_qa_console).
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 1000
+coop_qa_console key
+wait 500
+coop_qa_console type help
+wait 1200
+coop_qa_console state 6
+screenshotJPEG
+coop_qa_console key
+wait 500
+coop_qa_console state 1
+set sv_allowCheats 0
+devmap killhouse
+waitlevel 3000
+coop_qa_console key
+wait 500
+coop_qa_console type god
+wait 800
+coop_qa_console type sv_cheats 1
+wait 1200
+coop_qa_console type god
+wait 800
+coop_qa_console state 6
+coop_qa_console text cg_fov
+wait 1500
+screenshotJPEG
+coop_qa_console key 0x1B
+wait 300
+# the device reset with the panel open
+coop_qa_lostdevice 2
+wait 2000
+screenshotJPEG
+coop_qa_console click 716 492
+wait 800
+coop_qa_console state 1
+coop_qa_console click 716 492
+wait 800
+coop_qa_console state 1
+coop_qa_console key
+wait 500
+coop_qa_console state 1
+devmap bog_a
+waitlevel 2500
+coop_qa_console state 1
+quit

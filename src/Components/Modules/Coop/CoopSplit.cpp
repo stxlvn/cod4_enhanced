@@ -1884,7 +1884,7 @@ namespace Components
 				if (!seen)
 				{
 					soundNames[soundNameCount++] = alias->aliasName;
-					Coop::Log("split: QA: player 2's cgame starts sound %s (loop %d, events %d)", alias->aliasName, loop ? 1 : 0, eventSource);
+					Coop::LogQuiet("split: QA: player 2's cgame starts sound %s (loop %d, events %d)", alias->aliasName, loop ? 1 : 0, eventSource);
 				}
 			}
 			if (eventSource == 1)
@@ -2031,7 +2031,7 @@ namespace Components
 				if (!seen)
 				{
 					fxNames[fxNameCount++] = *def;
-					Coop::Log("split: QA: player 2's cgame %s effect %s", mute ? "leaves player 1's cgame the" : "starts his", *def);
+					Coop::LogQuiet("split: QA: player 2's cgame %s effect %s", mute ? "leaves player 1's cgame the" : "starts his", *def);
 				}
 			}
 			return mute;
@@ -3247,7 +3247,7 @@ namespace Components
 					{
 						const auto* ps2 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(1));
 						const auto* ps1 = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(0));
-						Coop::Log("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x; "
+						Coop::LogQuiet("split: QA frame %d: player 2 at %.0f %.0f %.0f looks %.0f %.0f, weapon %u, pm_flags 0x%x, pad buttons 0x%x; "
 							"weapon / state / ADS / eFlags / weapAnim: player 1 %u %d %.2f 0x%x 0x%x, player 2 %u %d %.2f 0x%x 0x%x; player 2's gun points %.0f %.0f, his cgame's weapon %d",
 							p2Frames, ps2->origin[0], ps2->origin[1], ps2->origin[2], ps2->viewangles[0], ps2->viewangles[1], ps2->weapon,
 							ps2->pm_flags, padPlayer.prev, ps1->weapon, ps1->weaponstate, ps1->fWeaponPosFrac, ps1->eFlags, ps1->weapAnim,
@@ -3258,7 +3258,7 @@ namespace Components
 					if (p2Frames++ % 600 == 0)
 					{
 						const float* server = reinterpret_cast<const float*>(Coop::GameClient(1) + 0x1C); // his ps.origin on the server
-						Coop::Log("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
+						Coop::LogQuiet("split: QA frame %d: player 2's view from %.0f %.0f %.0f (he is at %.0f %.0f %.0f), his snapshots %d of "
 							"%d server frames, his usercmds made %d, run %d (think calls skipped %d, server frames deferred %d, slices %d); "
 							"animations taken over again in his snapshots: %d skipped, %d done (%d set back, by %.3f cycles in all), of his own models stepped %d; his own weapon models made %d, weapon effects placed %d; ragdolls %d, torn apart %d",
 							p2Frames, view[0], view[1], view[2], server[0], server[1], server[2], p2Snapshots, serverFrames, p2Cmds,
@@ -3278,9 +3278,9 @@ namespace Components
 				if (splitFrames++ % 600 == 0)
 				{
 					const auto* l = reinterpret_cast<const float*>(0x14C8140);
-					Coop::Log("split: QA frame %d: clears that needed the half's viewport %d, cgame menus left out under a menu %d", splitFrames,
+					Coop::LogQuiet("split: QA frame %d: clears that needed the half's viewport %d, cgame menus left out under a menu %d", splitFrames,
 						clearViewportFixed, cgMenusLeftOut);
-					Coop::Log("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d, FOV x%.2f, "
+					Coop::LogQuiet("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d, FOV x%.2f, "
 						"listeners %d (%.0f %.0f %.0f) %d (%.0f %.0f %.0f), sounds started: player 1's cgame %d (player 2's entity events %d), "
 						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
 						"cgame %d; effects started %d and %d (left to player 1's %d), clock kept %d; code mesh most %u/%u indices %u/%u bytes; effects most %d "
@@ -3427,7 +3427,7 @@ namespace Components
 		}
 		p2Commands.emplace_back(text);
 		if (p2CommandsTaken++ < 12)
-			Coop::Log("split: server command for player 2's cgame: %.80s", text);
+			Coop::LogQuiet("split: server command for player 2's cgame: %.80s", text);
 	}
 
 	int CoopSplit::Player2PadKey(const char* command)

@@ -1,0 +1,29 @@
+# The developer console (CoopConsole.cpp) in a network game, pair, host side (partner: console_partner.txt), bog_a from its start,
+# cheats off. The host opens it with its key, types "sv_cheats 1" and "god" (coop_qa_console posts the keys), closes it.
+# Checks: sv_cheats 1 on both PCs, player 1's god mode on both, the partner's own "sv_cheats 0" refused, sv_cheats 1 again after
+# the level starts again; hash bad 0.
+set sv_allowCheats 0
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host bog_a
+waitlevel 4000
+coop_qa_console state 1
+coop_qa_console key
+wait 500
+coop_qa_console type sv_cheats 1
+wait 2000
+coop_qa_console type god
+wait 1500
+coop_qa_console state 10
+screenshotJPEG
+coop_qa_console key
+wait 6000
+coop_qa_console state 2
+coop_qa_console line map_restart
+wait 2000
+waitlevel 3000
+wait 3000
+coop_qa_console state 2
+coop_status
+wait 6000
+quit

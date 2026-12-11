@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Coop/CoopChat.hpp"
+#include "Coop/CoopConsole.hpp"
 #include "Coop/CoopInput.hpp"
 
 IMGUI_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -159,6 +160,10 @@ namespace Components
 		auto menu_open = false;
 
 		static const bool IsWineEnvironment = Utils::IsWineEnvironment();
+
+		// the developer console: its key, and everything while it is open (CoopConsole.cpp)
+		if (LRESULT result = 0; CoopConsole::WindowMessage(hWnd, Msg, wParam, lParam, result))
+			return static_cast<BOOL>(result);
 
 		// the co-op chat's open line takes the keys first (CoopChat.cpp)
 		if (CoopChat::WindowMessage(hWnd, Msg, wParam, lParam))

@@ -299,6 +299,7 @@ workspace "iw3sp_dev"
 			"./src/**.rc",
 			"./src/**.hpp",
 			"./src/**.cpp",
+			"./src/**.c",
 		}
 
 		includedirs {
@@ -317,6 +318,12 @@ workspace "iw3sp_dev"
 		-- Specific configurations
 		flags { "UndefinedIdentifiers" }
 		warnings "Extra"
+
+		-- C code (the developer console, DevConsole.c)
+		filter "files:**.c"
+			flags { "NoPCH" }
+			warnings "Default"
+		filter {}
 
 		-- Pre-build		
 		prebuildcommands {

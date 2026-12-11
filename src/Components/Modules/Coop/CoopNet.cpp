@@ -6,6 +6,7 @@
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
 #include "CoopReport.hpp"
+#include "CoopConsole.hpp"
 #include "CoopVoice.hpp"
 #include "CoopSplit.hpp"
 #include "CoopWatchdog.hpp"
@@ -36,7 +37,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x27; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x28; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -45,7 +46,8 @@ namespace Components
 		                               // 0x25: coopLaunch's 11th field, the host's friendly fire (Coop::SetFriendlyFire), 12th..14th:
 		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions);
 		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn); 0x27: the host's restart goes through
-		                               // the frames (cooprestart), the seed grows with each level life, 10 bodies on both PCs
+		                               // the frames (cooprestart), the seed grows with each level life, 10 bodies on both PCs;
+		                               // 0x28: the host's sv_cheats goes through the frames (coopcheats)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -1049,7 +1051,7 @@ namespace Components
 					if (seq <= execRelSeq[p])
 						continue;
 					execRelSeq[p] = seq;
-					Coop::Log("net: command of player %d (seq %d) at tick %d: %s", p + 1, seq, f.time, text.c_str());
+					Coop::LogQuiet("net: command of player %d (seq %d) at tick %d: %s", p + 1, seq, f.time, text.c_str());
 					// QA (cheats only): "coopexit <map>" = what the script changelevel(map) does (GScr_ChangeLevel 0x4D2ED0), on both PCs
 					// at this tick: map name 0xE0D988, flag 0xE198FC for G_RunFrame's level exit 0x4B9C60 -> 0x4B9E40 -> 0x4B9DC0
 					const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
@@ -1067,6 +1069,12 @@ namespace Components
 					// the host's resync (HandleOOB coopDesync): both PCs load the checkpoint <tag> 1 s from this tick, as the death reload
 					else if (text.rfind("coopresync ", 0) == 0 && p == 0)
 						ArmResync(text.substr(11), f.time);
+					// the host's sv_cheats in the developer console (CoopConsole.cpp): both PCs at this tick
+					else if (text.rfind("coopcheats ", 0) == 0)
+					{
+						if (p == 0)
+							CoopConsole::SetCheats(std::atoi(text.c_str() + 11) != 0);
+					}
 					// the host's difficulty chosen in a menu (SkillCommand_Hook): both PCs at this tick
 					else if (text.rfind("coopskill ", 0) == 0)
 					{
@@ -2481,7 +2489,7 @@ namespace Components
 				std::getline(in, rest);
 				if (rest.size() > 200)
 					rest.resize(200);
-				Coop::Log("net: the other PC:%s", rest.c_str());
+				Coop::LogQuiet("net: the other PC:%s", rest.c_str());
 				return;
 			}
 			if (cmd == "coopReportReq" || cmd == "coopReportAgain" || cmd == "coopReportPart")
@@ -2844,19 +2852,19 @@ namespace Components
 				const auto* pps = reinterpret_cast<std::uint8_t*>(0x714BA8); // cg.predictedPlayerState
 				const auto* snapP = *reinterpret_cast<std::uint8_t**>(0x6FA5B4); // cg.snap / cg.nextSnap (cg_s at 0x6FA590)
 				const auto* nextP = *reinterpret_cast<std::uint8_t**>(0x6FA5B8);
-				Coop::Log("net: view: skipRendering %d menuType %d cl_paused %d connState %d | cg.time %d snap %d next %d frameInterp %.2f",
+				Coop::LogQuiet("net: view: skipRendering %d menuType %d cl_paused %d connState %d | cg.time %d snap %d next %d frameInterp %.2f",
 					*reinterpret_cast<std::uint8_t*>(0x1E20960), *reinterpret_cast<int*>(UI_MENU_TYPE),
 					(*reinterpret_cast<Game::dvar_s**>(0xF8CE50))->current.integer, *reinterpret_cast<int*>(0x85BD7C),
 					*reinterpret_cast<int*>(0x714B9C), snapP ? *reinterpret_cast<const int*>(snapP + 8) : -1, nextP ? *reinterpret_cast<const int*>(nextP + 8) : -1,
 					*reinterpret_cast<float*>(0x714B90));
-				Coop::Log("net: view: refdef vieworg (%.0f %.0f %.0f) yaw %.0f (cg_s layout %s)", Game::cgs->refdef.vieworg[0],
+				Coop::LogQuiet("net: view: refdef vieworg (%.0f %.0f %.0f) yaw %.0f (cg_s layout %s)", Game::cgs->refdef.vieworg[0],
 					Game::cgs->refdef.vieworg[1], Game::cgs->refdef.vieworg[2], Game::cgs->refdefViewAngles[1],
 					offsetof(Game::cg_s, predictedPlayerState) == 0x1A618 ? "ok" : "MISMATCH");
-				Coop::Log("net: view: snapshots %d (to client 1: %d), cg.clientNum %d, offset 0x%x | cg pps clientNum %d commandTime %d origin (%.0f %.0f %.0f)",
+				Coop::LogQuiet("net: view: snapshots %d (to client 1: %d), cg.clientNum %d, offset 0x%x | cg pps clientNum %d commandTime %d origin (%.0f %.0f %.0f)",
 					snapshotCalls, snapshotShifted, *reinterpret_cast<int*>(0x6FA590), snapshotOffset, *reinterpret_cast<const int*>(pps + 0xB8),
 					*reinterpret_cast<const int*>(pps), reinterpret_cast<const float*>(pps + 0x1C)[0], reinterpret_cast<const float*>(pps + 0x1C)[1],
 					reinterpret_cast<const float*>(pps + 0x1C)[2]);
-				Coop::Log("net: %s tick %d frames %zu ack %d hold %d | hash ok %d bad %d missing %d | p1 (%.0f %.0f %.0f) hp %d p2 (%.0f %.0f %.0f) hp %d | silent %llu ms | dropped %d/%d",
+				Coop::LogQuiet("net: %s tick %d frames %zu ack %d hold %d | hash ok %d bad %d missing %d | p1 (%.0f %.0f %.0f) hp %d p2 (%.0f %.0f %.0f) hp %d | silent %llu ms | dropped %d/%d",
 					role == CoopNet::ROLE_HOST ? "host" : "partner", LevelTime(), frames.size(), role == CoopNet::ROLE_HOST ? partnerAck : lastExecuted,
 					hostHolding, hashOk, hashBad, missing, o0[0], o0[1], o0[2], *reinterpret_cast<int*>(Coop::Entity(0) + 0x144),
 					o1[0], o1[1], o1[2], *reinterpret_cast<int*>(Coop::Entity(1) + 0x144), lastRecv ? now - lastRecv : 0ULL, droppedPackets, sentPackets);
@@ -2870,10 +2878,10 @@ namespace Components
 				}
 				const std::string stat = Utils::String::VA(" fps %.0f, longest frame %llu ms, held %llu ms, longest wait for a frame %llu ms, up %.1f kB/s, down %.1f kB/s, round trip %d ms",
 					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
-				Coop::Log("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
+				Coop::LogQuiet("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
 					localPresses, execPresses[0], execPresses[1], injected);
 				if (role == CoopNet::ROLE_PARTNER)
-					Coop::Log("net: picture: stood %llu ms in %d wait(s), longest %llu ms, longest step %d ms, frames held %zu, cushion %d ms",
+					Coop::LogQuiet("net: picture: stood %llu ms in %d wait(s), longest %llu ms, longest step %d ms, frames held %zu, cushion %d ms",
 						waitTotal, waits, waitMax, jumpMax, frames.size(), CUSHION + static_cast<int>(bufferMs));
 				waitTotal = 0;
 				waits = jumpMax = 0;
@@ -3142,7 +3150,7 @@ namespace Components
 				if (state != lastState[other])
 				{
 					lastState[other] = state;
-					Coop::Log("tag: player %d's body shown %d, head in sight %d", other + 1, state & 1, (state >> 1) & 1);
+					Coop::LogQuiet("tag: player %d's body shown %d, head in sight %d", other + 1, state & 1, (state >> 1) & 1);
 				}
 			}
 			if (alpha <= 0.0f)
@@ -3174,7 +3182,7 @@ namespace Components
 				{
 					lastLog = now;
 					const float* pos = reinterpret_cast<const float*>(Coop::GameClient(other) + 0x1C); // ps.origin
-					Coop::Log("tag: view (%.0f %.0f %.0f) axes f (%.2f %.2f %.2f) l (%.2f %.2f %.2f) u (%.2f %.2f %.2f) tan %.3f %.3f | head point (%.0f %.0f %.0f) "
+					Coop::LogQuiet("tag: view (%.0f %.0f %.0f) axes f (%.2f %.2f %.2f) l (%.2f %.2f %.2f) u (%.2f %.2f %.2f) tan %.3f %.3f | head point (%.0f %.0f %.0f) "
 						"player (%.0f %.0f %.0f) | proj %.0f %.0f %.0f -> (%.0f, %.0f) alpha %.2f | place size %.0f %.0f min %.0f %.0f v2r %.3f %.3f",
 						rd.vieworg[0], rd.vieworg[1], rd.vieworg[2], rd.viewaxis[0][0], rd.viewaxis[0][1], rd.viewaxis[0][2], rd.viewaxis[1][0],
 						rd.viewaxis[1][1], rd.viewaxis[1][2], rd.viewaxis[2][0], rd.viewaxis[2][1], rd.viewaxis[2][2], rd.tanHalfFovX, rd.tanHalfFovY,

@@ -21,6 +21,7 @@ namespace Components
 		static bool IsCursorWithin(HWND window);
 
 		static HWND GetWindow();
+		static void ShowNativeCursor() { CursorVisible = TRUE; } // co-op fork: the developer console's pointer (ui_nativeCursor's loop)
 
 		static void OnWndMessage(UINT Msg, Utils::Slot<WndProcCallback> callback);
 

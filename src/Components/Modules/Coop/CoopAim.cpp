@@ -76,7 +76,7 @@ namespace Components
 			if (ok && partnerTargets < 20)
 			{
 				++partnerTargets;
-				Coop::Log("aim: entity %d is an aim target for player 2 (player 1 does not see it)",
+				Coop::LogQuiet("aim: entity %d is an aim target for player 2 (player 1 does not see it)",
 					static_cast<int>((ent - Coop::Entity(0)) / (Coop::Entity(1) - Coop::Entity(0))));
 			}
 			return ok;
