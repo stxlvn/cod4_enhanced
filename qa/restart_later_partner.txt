@@ -1,0 +1,11 @@
+# the partner of restart_later_host.txt: stays in the mission until the host leaves it
+set coop_qa_keephealth 1
+set coop_port 28961
+set coop_name Bravo
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+wait 25000
+quit

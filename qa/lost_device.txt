@@ -1,0 +1,17 @@
+# A device reset (Alt+Tab in full screen), many times in a row, in the menu and while a level loads, then vid_restart: no hang
+# (the log's "images in the table" must stay the same), the level comes back.
+set sv_allowCheats 1
+wait 3000
+coop_qa_lostdevice 300
+wait 30000
+coop_qa_lostdevice 150
+devmap bog_a
+waitlevel 3000
+wait 20000
+screenshotJPEG
+vid_restart
+wait 8000
+waitlevel 2000
+wait 2000
+screenshotJPEG
+quit

@@ -16,6 +16,8 @@
 #include "CoopWorld.hpp"
 #include "CoopModelLight.hpp"
 #include "CoopFxMesh.hpp"
+#include "CoopFxPool.hpp"
+#include "CoopVideo.hpp"
 #include "CoopReport.hpp"
 #include "CoopUpdate.hpp"
 #include "CoopVoice.hpp"
@@ -773,6 +775,7 @@ namespace Components
 			GetSystemTimeAsFileTime(&levelLifeStart);
 			botWeaponSelect = 0;
 			CoopSplit::OnLevelStart();
+			CoopVideo::LevelStarts();
 			CoopNet::ClearShowOnly();
 			int want = coop_players ? coop_players->current.integer : 1;
 			if (CoopNet::Active())
@@ -2276,10 +2279,10 @@ namespace Components
 				std::uint8_t* ent = Entity(i);
 				const float* o = reinterpret_cast<float*>(cl + GC_ORIGIN);
 				Log("status: client %d weapons %08x %08x", i, *reinterpret_cast<std::uint32_t*>(cl + 0x534), *reinterpret_cast<std::uint32_t*>(cl + 0x538));
-				Log("status: client %d downed %d pmf %x eye %d/%.1f connected %d clientNum %d pm %d weapon %d origin (%.0f %.0f %.0f) view yaw %.0f | ent inuse %d health %d client %p sentient %p",
+				Log("status: client %d downed %d pmf %x eye %d/%.1f connected %d clientNum %d pm %d weapon %d origin (%.0f %.0f %.0f) view yaw %.0f ads %.2f | ent inuse %d health %d client %p sentient %p",
 					i, IsDown(i) ? 1 : 0, *reinterpret_cast<std::uint32_t*>(cl + 0xC), *reinterpret_cast<int*>(cl + 0xF0), *reinterpret_cast<float*>(cl + 0xF4),
 					*reinterpret_cast<int*>(cl + GC_CONNECTED), *reinterpret_cast<int*>(cl + GC_CLIENTNUM), *reinterpret_cast<int*>(cl + GC_PMTYPE), *reinterpret_cast<int*>(cl + GC_WEAPON),
-					o[0], o[1], o[2], reinterpret_cast<float*>(cl + GC_VIEWANGLES)[1], ent[ENT_INUSE],
+					o[0], o[1], o[2], reinterpret_cast<float*>(cl + GC_VIEWANGLES)[1], reinterpret_cast<Game::playerState_s*>(cl)->fWeaponPosFrac, ent[ENT_INUSE],
 					reinterpret_cast<Game::gentity_s*>(ent)->health, *reinterpret_cast<void**>(ent + ENT_CLIENT), *reinterpret_cast<void**>(ent + ENT_SENTIENT));
 			}
 		});
@@ -2305,6 +2308,8 @@ namespace Components
 		CoopWorld::Install();
 		CoopModelLight::Install();
 		CoopFxMesh::Install();
+		CoopFxPool::Install();
+		CoopVideo::Install();
 		Scheduler::Loop([]
 		{
 			if (presentThroughDevice || !CoopDxWrapper::Active() || !Game::dx || !Game::dx->device)

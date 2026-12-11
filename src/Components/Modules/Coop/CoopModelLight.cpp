@@ -28,6 +28,7 @@ namespace Components
 		std::uint16_t smodelIndex[BLOCKS];
 		std::uint32_t usedFrameCount[BLOCKS];
 		bool applied = false;
+		int warm = 0; // frames since the renderer's start, up to 4
 
 		void Apply()
 		{
@@ -69,6 +70,7 @@ namespace Components
 		void __cdecl InitGlobals_Hk()
 		{
 			static bool asked = false;
+			warm = 0;
 			if (!asked)
 			{
 				asked = true;
@@ -90,8 +92,8 @@ namespace Components
 		// how close the moving models came to their last block (modelLightGlob), to the log when it is near
 		void Watch()
 		{
-			static int warm = 0, frames = 0, failed = 0;
-			if (warm < 4) // the ring of the last frames' blocks starts empty
+			static int frames = 0, failed = 0;
+			if (warm < 4) // the ring of the last frames' blocks starts empty (after a vid_restart it points at freed memory)
 			{
 				++warm;
 				return;

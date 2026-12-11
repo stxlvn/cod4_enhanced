@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopPads.hpp"
+#include "../Gamepad.hpp"
 
 // The gamepads, ported from MW2 Enhanced's pads.c (the same rules).
 //
@@ -564,6 +565,11 @@ namespace Components
 			coop_sdl_pads = Dvars::Register::Dvar_RegisterBool("coop_sdl_pads", "Gamepads that are not Xbox pads (PlayStation, Switch, "
 				"8BitDo and others) through SDL 3 (next start)", true, Game::saved);
 		});
+		Scheduler::Loop([]
+		{
+			if (qaPad.on && !*reinterpret_cast<const int*>(0x13E06EC)) // (the game's window is not the active one)
+				Gamepad::QaMove();
+		}, Scheduler::Pipeline::MAIN);
 		Command::Add("coop_qa_sdlpad", [](Command::Params* params)
 		{
 			char qa[8];

@@ -933,7 +933,8 @@ body_follow( index )
 		want_gun = "";
 		// (hasweapon: after takeAllWeapons the current weapon still names the last one; Safehouse's interrogation showed player 1's
 		// body with his rifle, run va4)
-		if ( isdefined( weapon ) && weapon != "none" && self.health > 0 && self hasweapon( weapon ) )
+		// (self.coop_scene_nogun: a scene leaves his hands empty, e.g. at the Sea Knight's mounted gun)
+		if ( isdefined( weapon ) && weapon != "none" && self.health > 0 && self hasweapon( weapon ) && !isdefined( self.coop_scene_nogun ) )
 			want_gun = getweaponmodel( weapon );
 		if ( want_gun != gun )
 		{

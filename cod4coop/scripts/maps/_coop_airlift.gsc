@@ -38,9 +38,10 @@ others()
 cabin_offset()
 {
 	// tag_turret_exit faces the tail; the gunner stands 36 units in front of it and 26 to the helicopter's right (QA g2: both
-	// players' positions). This spot is behind his back, 41 units further in, facing the door (cabin_yaw): QA g3 frames show
-	// the door, the gun and the battle (spots 45..55 to the right are outside the hull; -90 -30 0 was behind the pilots)
-	off = ( -36, 15, 0 );
+	// players' positions). This spot is further in and toward the pilots, so that he sees the battle through the door past the
+	// gunner's body (straight behind him, -36 15 0, the body filled the door). Spots 45..55 to the right are outside the hull;
+	// -90 -30 0 is behind the pilots
+	off = ( -62, 15, 0 );
 	if ( getdvar( "coop_qa_cabinoff" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_cabinoff" ), " " );
@@ -49,12 +50,12 @@ cabin_offset()
 	return off;
 }
 
-// the cabin rider's facing from the helicopter's front: -90 is the gunner's door (QA: coop_qa_cabinyaw)
+// the cabin rider's facing from the helicopter's front: -90 is straight out of the gunner's door (QA: coop_qa_cabinyaw)
 cabin_yaw()
 {
 	if ( getdvar( "coop_qa_cabinyaw" ) != "" )
 		return getdvarint( "coop_qa_cabinyaw" );
-	return -90;
+	return -120;
 }
 
 // seaknight_player_mount_gun: the gunner is on the gun, the others ride in the cabin
@@ -86,6 +87,7 @@ cabin_ride()
 	else
 		self setorigin( spot - ( 0, 0, 60 ) );
 	self playerlinktodelta( anchor, "tag_origin", 1, 60, 60, 30, 30 );
+	self setplayerangles( anchor gettagangles( "tag_origin" ) ); // (out of the door, wherever he looked before)
 	setdvar( "coop_air" + self getentitynumber(), "cabin" );
 	setdvar( "coop_qa_airtag", "tag " + angles + " heli " + heli.angles + " off " + off ); // (QA)
 }
@@ -703,6 +705,20 @@ waittill_trigger_seaknight_gun()
 	}
 }
 
+// the gunner's body (what the rider sees): an AI's stance at a mounted gun, hands on its grips
+#using_animtree( "generic_human" );
+gunner_pose( p )
+{
+	p.coop_scene_anim = %saw_gunner_aim_level_center;
+	p.coop_scene_nogun = true;
+}
+
+gunner_pose_end( p )
+{
+	p.coop_scene_anim = undefined;
+	p.coop_scene_nogun = undefined;
+}
+
 // airlift.gsc seaknight_player_mount_gun (@replace): the game's steps on the gunner, then the others ride in the cabin
 seaknight_player_mount_gun( lerp )
 {
@@ -725,6 +741,7 @@ seaknight_player_mount_gun( lerp )
 		level.seaknight maps\_coop_common::lerp_view_to_tag( g, "tag_player", 1, 1, 0, 0, 0, 0 );
 	}
 	level.seaknight useby( g );
+	gunner_pose( g );
 	level.seaknight thread maps\airlift::seaknight_fire_turret();
 	ride_start();
 	tagAngles = level.seaknight gettagangles( "tag_player" );
@@ -753,6 +770,7 @@ seaknight_player_dismount_gun()
 	level thread maps\airlift::overheat_disable();
 
 	level.seaknight useby( g );
+	gunner_pose_end( g );
 	g unlink();
 	g playerlinktodelta( level.seaknight, "tag_player", 1, 50, 50, 30, 45 );
 	wait 0.05;
@@ -770,6 +788,9 @@ seaknight_player_dismount_gun()
 // airlift.gsc player_death (@replace): the gunner who dies on the gun keeps his view on it (the game: level.player)
 player_death()
 {
+	// (called at the level's start) the first rides have no living ally to take the players' bodies' look from (_coop body_follow):
+	// the two did not see each other until Smoketown
+	level.coop_body_character = character\character_sp_usmc_zach::main;
 	while ( !isdefined( level.players ) )
 		wait 0.05;
 	for ( i = 0; i < level.players.size; i++ )
@@ -861,6 +882,7 @@ gun_swap( newg )
 		anchor delete();
 
 	heli useby( oldg );
+	gunner_pose_end( oldg );
 	oldg unlink();
 	oldg enableWeapons();
 	oldg allowprone( true );
@@ -872,6 +894,7 @@ gun_swap( newg )
 	newg allowcrouch( false );
 	heli maps\_coop_common::lerp_view_to_tag( newg, "tag_player", 1, 1, 0, 0, 0, 0 );
 	heli useby( newg );
+	gunner_pose( newg );
 	newg setplayerangles( heli gettagangles( "tag_player" ) );
 	level.coop_gunner = newg;
 	if ( !isdefined( level.coop_gun_swaps ) )

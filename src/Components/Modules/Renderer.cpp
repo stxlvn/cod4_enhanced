@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopVideo.hpp"
 #include "Coop/CoopSplit.hpp"
 
 namespace Components
@@ -437,6 +438,7 @@ namespace Components
 		//	Begin device recovery (not D3D9Ex)
 		Utils::Hook(0x5DA0A0, []
 		{
+			CoopVideo::BeforeRecover();
 			Game::DB_BeginRecoverLostDevice();
 			BeginRecoverDeviceSignal();
 		}, HOOK_CALL).install()->quick();

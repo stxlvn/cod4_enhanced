@@ -8,6 +8,7 @@
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
 #include "CoopInput.hpp"
+#include "CoopVideo.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
@@ -1242,7 +1243,7 @@ namespace Components
 			{
 				lastKeep = now;
 				const auto* running = Dvars::Functions::Dvar_FindVar("sv_running");
-				if (!CoopNet::Active() && (!running || !running->current.enabled))
+				if (!CoopNet::Active() && (!running || !running->current.enabled) && !CoopVideo::Restoring())
 					Coop::KeepSoloLastSave();
 			}
 			if (sock != INVALID_SOCKET)
@@ -2138,7 +2139,7 @@ namespace Components
 				if (CoopSplit::Active() && !open && (sawLevel || now - startedAt > 60000))
 				{
 					const int menuType = *reinterpret_cast<int*>(UI_MENU_TYPE);
-					if (LevelRunning() || menuType != 1)
+					if (LevelRunning() || menuType != 1 || CoopVideo::Restoring())
 						menuSince = 0;
 					else if (!menuSince)
 						menuSince = now;

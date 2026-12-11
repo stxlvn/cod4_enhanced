@@ -84,6 +84,8 @@ namespace Components
 		static void SetSplitPort(int port);
 		// co-op fork: the XInput port of the pad player 1 plays with now (-1: none in use; the rumble)
 		static int ActivePort();
+		static void FirstLayout(); // the default layout of the pad, for a player who never chose one
+		static void QaMove(); // (a QA run's window is not in front: the game does not read player 1's pad then)
 		// co-op fork, split screen player 2 (CoopSplit builds his command and turns his view itself): the aim assist on his
 		// pad, with his view's targets in aaGlobArray[0] (swapped with his client state). Gives the slowdown scales for his
 		// turning and adds the lock-on and the ADS snap to output (which starts at input's angles). Player 1's gpad_slowdown,

@@ -3503,7 +3503,10 @@ namespace Components
 		// player 1: the keyboard and mouse (no pad: the other pads are player 2's) or his own pad (the game's gamepad input on)
 		Gamepad::SetSplitPort(player1Device >= 0 ? player1Device : -1);
 		if (player1Device >= 0)
+		{
 			Command::Execute("set gpad_enabled 1", true);
+			Gamepad::FirstLayout(); // (the option in the settings was never on: the pad had no buttons)
+		}
 		Command::Execute(Utils::String::VA("set coop_split_pad %d", player2Pad), true);
 		Command::Execute("set coop_players 2", true);
 		Command::Execute("set coop_bot stand", true); // (the server's bot think only until his own usercmds arrive)

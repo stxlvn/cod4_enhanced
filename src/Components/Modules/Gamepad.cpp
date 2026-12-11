@@ -1115,7 +1115,7 @@ namespace Components
 	void Gamepad::Key_SetBinding_Hk(const int localClientNum, const int keyNum, const char* binding)
 	{
 		if (Key_IsValidGamePadChar(keyNum))
-			Dvars::Functions::SetRaw(Dvars::gpad_buttonConfig, "custom");
+			Dvars::Functions::Dvar_SetStringByName("gpad_buttonConfig", "custom");
 		Game::Key_SetBinding(localClientNum, keyNum, binding);
 	}
 
@@ -2023,6 +2023,29 @@ namespace Components
 		Dvars::Functions::SetRaw(Dvars::gpad_present, gpadPresent);
 	}
 
+	void Gamepad::FirstLayout()
+	{
+		if (!Dvars::gpad_enabled->current.enabled)
+			return;
+		const std::string gpadSticksConfig = Dvars::gpad_sticksConfig->current.string;
+		const std::string gpadButtonConfig = Dvars::gpad_buttonConfig->current.string;
+		if (gpadSticksConfig.empty())
+		{
+			Dvars::Functions::Dvar_SetStringByName("gpad_sticksConfig", "thumbstick_default");
+			Command::Execute("bindgpsticksconfigs", false);
+		}
+		if (gpadButtonConfig.empty())
+		{
+			Dvars::Functions::Dvar_SetStringByName("gpad_buttonConfig", "buttons_default");
+			Command::Execute("bindgpbuttonsconfigs", false);
+		}
+	}
+
+	void Gamepad::QaMove()
+	{
+		IN_GamePadsMove();
+	}
+
 	void Gamepad::IN_Frame_Hk()
 	{
 		RawMouse::IN_MouseMove();
@@ -2403,22 +2426,7 @@ namespace Components
 
 		UIScript::Add("gamepadFirstExecIfEnabled", []([[maybe_unused]] const UIScript::Token& token, [[maybe_unused]] const Game::uiInfo_s* info)
 		{
-			if (Dvars::gpad_enabled->current.enabled)
-			{
-				std::string gpadSticksConfig = Dvars::gpad_sticksConfig->current.string;
-				std::string gpadButtonConfig = Dvars::gpad_buttonConfig->current.string;
-				if (gpadSticksConfig.empty())
-				{
-					Dvars::Functions::SetRaw(Dvars::gpad_sticksConfig, "thumbstick_default");
-					Command::Execute("bindgpsticksconfigs", false);
-				}
-				if (gpadButtonConfig.empty())
-				{
-					Dvars::Functions::SetRaw(Dvars::gpad_buttonConfig, "buttons_default");
-					Command::Execute("bindgpbuttonsconfigs", false);
-				}
-
-			}
+			FirstLayout();
 		});
 	}
 

@@ -127,21 +127,6 @@ namespace Dvars
 			dvar->latched.enabled = value;
 		}
 
-		void SetRaw(const char* dvarName, const char* value)
-		{
-			if (const auto& dvar = Functions::Dvar_FindVar(dvarName); dvar)
-			{
-				dvar->current.string = value;
-				dvar->latched.string = value;
-			}
-		}
-
-		void SetRaw(Game::dvar_s* dvar, const char* value)
-		{
-			dvar->current.string = value;
-			dvar->latched.string = value;
-		}
-
 		const char* Dvar_ValueToString(const Game::dvar_s* dvar, Game::DvarValue value)
 		{
 			const char* text = "";

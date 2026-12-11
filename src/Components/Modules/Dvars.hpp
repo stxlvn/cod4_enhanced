@@ -91,8 +91,10 @@ namespace Dvars
 		// Sets
 		void SetRaw(const char* dvarName, bool value);
 		void SetRaw(Game::dvar_s* dvar, bool value);
-		void SetRaw(const char* dvarName, const char* value);
-		void SetRaw(Game::dvar_s* dvar, const char* value);
+		// (co-op fork: none for strings: the game frees a dvar's string as one of its own, and with a literal in there its string
+		// memory was ruined: it hung as it quit)
+		void SetRaw(const char* dvarName, const char* value) = delete;
+		void SetRaw(Game::dvar_s* dvar, const char* value) = delete;
 
 		const char* Dvar_ValueToString(const Game::dvar_s* dvar, Game::DvarValue value);
 	}

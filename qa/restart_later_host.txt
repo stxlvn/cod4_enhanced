@@ -1,0 +1,33 @@
+# New picture settings in a network mission (CoopVideo.cpp), pair (partner: restart_later_partner.txt): the host says Yes in the
+# settings popup on killhouse. Pass: a line at the left says it waits for the main menu (frames 1 and 2: with and without the
+# menu), the session goes on (the partner's hashes ok); after the session, once the host left his lobby, "video: the vid_restart
+# that waited" in the log and the main menu again (frame 3).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_name Alpha
+wait 4000
+coop_host killhouse
+waitlevel 4000
+wait 6000
+coop_qa_key esc
+wait 700
+openmenu vid_restart_popmenu_listen
+wait 500
+coop_qa_menuitem vid_restart_popmenu_listen vid_restart
+wait 1000
+screenshotJPEG
+wait 500
+coop_qa_key esc
+wait 1500
+screenshotJPEG
+wait 8000
+r_fullscreen 0
+disconnect
+wait 8000
+coop_lobby noticeclose
+coop_lobby leave
+closemenu coop_lobby
+wait 9000
+screenshotJPEG
+wait 500
+quit
