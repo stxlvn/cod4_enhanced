@@ -24,7 +24,7 @@ import subset_win1251
 
 STYLES = {
     # file: (weight, room beside a stem, style name, OS/2 weight)
-    "default.otf": (6, 66, None, None),
+    "default.otf": (0, 60, None, None),
     "defaultBold.otf": (32, 66, "Bold", 700),
 }
 
