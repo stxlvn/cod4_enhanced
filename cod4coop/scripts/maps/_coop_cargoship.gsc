@@ -12,6 +12,8 @@
 // - Also per player: the gas mask's put-on animation, the ship's roll on the view (_sea), the end screen's shellshock, the bridge
 //   guards' and the drunk's early death by either player's shot, the sleeper waking at either player, the door clips, the cargo
 //   hold's pistol ambusher going for the nearest player.
+// - The zones that switch the deck's and the holds' effects and the vision (fx_handler, vision_change): one player in a zone of
+//   the deck and the other in one of the holds switched them every frame (coop_fx_handler_trig).
 // - The jump: each player jumps on his own (standing in the jump zone, facing the Seaknight). Price catches the first as in the
 //   game; the Seaknight waits for the second, whom Gaz catches beside Price on the ramp; then it leaves. If the second does not
 //   jump in time it leaves without him: mission failed (never one player left behind).
@@ -908,4 +910,78 @@ coop_cs_init()
 	level.coop_cs_seat_offset = ( 0, -30, 0 );
 	level.coop_cs_rope_hold = 35; // seconds into the rope's animation
 	level.coop_cs_land_offset = ( 0, 48, 0 ); // player 2's landing spot on the bridge from player 1's (world)
+}
+
+// ---- the deck's and the holds' zones (cargoship_code misc_fx_handler_trig, misc_vision) ----
+// An fx_handler zone (script_noteworthy topside_fx / cargohold_fx) sets its flag and clears the others; misc_fx_handlers then
+// pauses one set of effects and restarts the other, the rain and the sea with them, and each restarted effect is a new entity
+// (_fx.gsc spawnFx; a deleted one stays taken for a second). One player in the deck's zone at the top of the stairs and the
+// other in the hold's below switched it every frame: 11 December, the owner's friend on the stairs down after the aft deck, both
+// games crawled for 25 s, then "G_Spawn: no free entities" (in a test pair from that checkpoint: _fx.gsc line 97). In co-op a
+// zone switches only when no other living player stands in a zone of the effects now on: the last one to leave decides.
+coop_fx_handler_trig()
+{
+	if ( !isdefined( level.fx_handlers ) )
+		level.fx_handlers = [];
+	level.fx_handlers[ level.fx_handlers.size ] = self.script_noteworthy;
+	while ( true )
+	{
+		self waittill( "trigger", other );
+		if ( coop_zone_held( "fx_handler", self, other ) )
+			continue;
+		for ( i = 0; i < level.fx_handlers.size; i++ )
+		{
+			if ( level.fx_handlers[ i ] == self.script_noteworthy )
+				common_scripts\utility::flag_set( level.fx_handlers[ i ] );
+			else
+				common_scripts\utility::flag_clear( level.fx_handlers[ i ] );
+		}
+	}
+}
+
+// a vision_change zone (script_noteworthy: the vision, script_parameters "time <seconds>"): the same rule, with the vision now on
+coop_vision_trig()
+{
+	time = 5;
+	words = [];
+	if ( isdefined( self.script_parameters ) )
+		words = strtok( self.script_parameters, ":;, " );
+	for ( i = 0; i + 1 < words.size; i++ )
+	{
+		if ( words[ i ] == "time" )
+			time = int( words[ i + 1 ] );
+	}
+	while ( true )
+	{
+		self waittill( "trigger", other );
+		if ( coop_zone_held( "vision_change", self, other ) )
+			continue;
+		maps\_utility::set_vision_set( self.script_noteworthy, time );
+	}
+}
+
+// another living player than other stands in a zone (targetname name) other than self whose state is on now: its fx_handler
+// flag set, or its vision the level's (level.lvl_visionset)
+coop_zone_held( name, self_zone, other )
+{
+	if ( !isdefined( other ) || !isplayer( other ) || !isdefined( level.players ) || level.players.size < 2 )
+		return false;
+	zones = getentarray( name, "targetname" );
+	for ( i = 0; i < zones.size; i++ )
+	{
+		z = zones[ i ];
+		if ( z == self_zone || !isdefined( z.script_noteworthy ) || z.script_noteworthy == self_zone.script_noteworthy )
+			continue;
+		if ( name == "fx_handler" && !common_scripts\utility::flag( z.script_noteworthy ) )
+			continue;
+		if ( name == "vision_change" && ( !isdefined( level.lvl_visionset ) || level.lvl_visionset != z.script_noteworthy ) )
+			continue;
+		for ( k = 0; k < level.players.size; k++ )
+		{
+			p = level.players[ k ];
+			if ( p != other && isalive( p ) && p istouching( z ) )
+				return true;
+		}
+	}
+	return false;
 }

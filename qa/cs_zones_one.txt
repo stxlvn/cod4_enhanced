@@ -1,0 +1,35 @@
+# Crew Expendable co-op, one process: the zones of the deck's and the holds' effects (fx_handler) on the stairs down after the aft
+# deck. 11 December, the owner's friend: player 1 at the top (deck zone), player 2 below (hold zone): the effects were switched
+# every frame, each restarted effect a new entity, "G_Spawn: no free entities" (_fx.gsc line 97) within seconds. Pass: no script
+# error; topside_fx (dvar coop_f_topside_fx) stays 1 while player 1 holds the deck zone, goes 0 once both are below, stays 0 while
+# player 2 is below, 1 once both are up again; num_entities stays as it was (coop_status).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set start hallways
+devmap cargoship
+waitlevel 6000
+god
+set coop_qa_cmd flagwatch 0 topside_fx
+wait 200
+set coop_qa_cmd tp 0 -2798 -84 64 270
+wait 300
+set coop_qa_cmd tp 1 -2792 -131 48 270
+wait 2000
+logdvar coop_f_topside_fx
+set coop_qa_cmd tp 1 -2819 -230 -88 270
+wait 4000
+logdvar coop_f_topside_fx
+set coop_qa_cmd tp 0 -2830 -270 -88 270
+wait 4000
+logdvar coop_f_topside_fx
+screenshotJPEG
+set coop_qa_cmd tp 0 -2798 -84 64 270
+wait 4000
+logdvar coop_f_topside_fx
+set coop_qa_cmd tp 1 -2780 -60 64 270
+wait 4000
+logdvar coop_f_topside_fx
+coop_status
+quit

@@ -69,3 +69,8 @@ if( !isdefined( trace[ "entity" ] ) || trace[ "entity" ] != level.player )
 @with
 if( !isdefined( trace[ "entity" ] ) || !isplayer( trace[ "entity" ] ) )
 @end
+
+# the deck's and the holds' zones (fx_handler, vision_change), a player in each: the effects were switched every frame, a new
+# entity for each restarted effect, "G_Spawn: no free entities" (maps/_coop_cargoship.gsc)
+@replace misc_fx_handler_trig maps\_coop_cargoship::coop_fx_handler_trig
+@replace misc_vision maps\_coop_cargoship::coop_vision_trig
