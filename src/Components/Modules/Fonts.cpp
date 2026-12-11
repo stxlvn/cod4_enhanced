@@ -14,12 +14,12 @@
 //   The English game keeps all fonts on one atlas (fonts/gamefonts_pc); IW3SP-MOD's Russian fonts use two (ru_gamefonts_1 / _2).
 //   The mod builds one atlas for all the planned fonts, installs it into the first font's atlas image and points every patched
 //   font at that material (its glyph rectangles all refer to the new atlas).
-// A replacement atlas is built on the game's own D3D9 device. Its glyphs are rasterized at 4x resolution, while the game's glyph
-// metrics remain in logical 1x coordinates. The texture has ATLAS_MIPS levels (4x, 2x, 1x). Latin letters and their Cyrillic
+// A replacement atlas is built on the game's own D3D9 device. Its glyphs are rasterized at 8x resolution, while the game's glyph
+// metrics remain in logical 1x coordinates. The texture has ATLAS_MIPS levels (8x to 1x). Latin letters and their Cyrillic
 // look-alikes share identical bitmaps, as they do in the game's own tables.
 // The game places a glyph on a grid of whole units only (x0, y0, pixelWidth, pixelHeight, dx). Each glyph's bitmap is therefore
 // grown with a transparent margin to a whole number of units on all four sides (the fontgrid helpers below), and its quad is that
-// size: the 4x bitmap lands on the quad exactly, with no stretch and no rounding of the ink's edges.
+// size: the bitmap lands on the quad exactly, with no stretch and no rounding of the ink's edges.
 // The unit is 1 / m of a logical pixel (the method of ttf2iwi): a font's pixelHeight is written as its height * m and the engine
 // scales text by it, so the size on the screen stays and the positions and advances get m times finer. m is 4, 2 or 1: the finest
 // that all glyphs of the font fit in the record's 8-bit fields.
@@ -53,6 +53,9 @@ static inline int fontgrid_ceil_div(int a, int d)
 {
 	return -fontgrid_floor_div(-a, d);
 }
+
+#define FONT_RENDER_SCALE 8 // k
+#define FONT_GRID_MAX 4
 
 // value / d rounded to the nearest integer, halves away from zero (an advance in texels to units).
 static inline int fontgrid_round_div(double value, int d)
@@ -141,10 +144,106 @@ void log_printf(const char* fmt, ...)
 
 Game::dvar_s* fonts_enable = nullptr;
 Game::dvar_s* fonts_force = nullptr;
+Game::dvar_s* fonts_lod = nullptr;
 Game::dvar_s* fonts_mip = nullptr;
 
 int settings_fonts(void) { return fonts_enable && fonts_enable->current.enabled; }
-int settings_fontmip(void) { return !fonts_mip || fonts_mip->current.enabled; }
+
+// How the atlas is filtered. A texture's filter in a material is a code (3 bits the filter, 2 bits the mip mode, 3 bits clamping); the engine turns it into Direct3D's
+// states through a table of 24 (0x1DA84F0, made by R_SetTexFilter 0x619060 from the r_texFilter* dvars). The text must not follow those dvars: the game's "Force
+// Trilinear" mixes the level with more pixels than the text has on the screen with the one that has fewer, and that is a blur. The bias here (fonts_lod) takes the mix one level
+// up, to about the exact part of every pixel that the letter covers. The code (filter 5, mip mode 2) is one the game has no meaning for, so its table entry is the text's
+// alone. Bit 31 of the entry, which the engine passes on without looking at it, tells the wrapped R_HW_SetSamplerState (0x618B10) to give the sampler the bias.
+constexpr std::uint8_t TEXT_SAMPLER = 0x15;
+constexpr std::uint32_t TEXT_FLAG = 0x80000000;
+constexpr std::uintptr_t SAMPLER_TABLE = 0x1DA84F0;
+float text_lod = -0.8f;
+
+void __cdecl TextFilter()
+{
+	const bool linear = !fonts_mip || fonts_mip->current.enabled;
+	// min and mag linear, no anisotropy, between the levels: the nearest one or a mix of two
+	*reinterpret_cast<std::uint32_t*>(SAMPLER_TABLE + TEXT_SAMPLER * 4) = TEXT_FLAG | (linear ? 0x20000u : 0x10000u) | 0x2201u;
+	if (fonts_lod)
+		text_lod = fonts_lod->current.value;
+}
+
+// 0x6191CF, R_SetTexFilter after its loop: mov edx, r_texFilterMipBias (the pointer at 0x18CB3D8)
+__declspec(naked) void SetTexFilter_Stub()
+{
+	__asm
+	{
+		pushad
+		call TextFilter
+		popad
+		mov edx, ds:[0x18CB3D8]
+		push 0x6191D5
+		retn
+	}
+}
+
+// R_HW_SetSamplerState: EAX the new state, EDI the device, on the stack the sampler and the old state
+__declspec(naked) void SetSamplerState_Stub()
+{
+	__asm
+	{
+		mov edx, [esp + 8]
+		xor edx, eax
+		jns same // TEXT_FLAG did not change
+		mov ecx, text_lod
+		test eax, eax
+		js set
+		mov ecx, ds:[0x1626C54] // the game's own bias
+	set:
+		push eax
+		push ecx
+		push 8 // D3DSAMP_MIPMAPLODBIAS
+		push dword ptr [esp + 0x10] // the sampler
+		push edi
+		mov edx, [edi]
+		call dword ptr [edx + 0x114]
+		pop eax
+	same:
+		push 0x618B10
+		retn
+	}
+}
+
+// The glow behind a text. The engine draws the letter four more times, 1.75 times as wide and 1.125 times as tall, shifted by a table (0x6C2B34, x and y of +-1) times two of
+// the font's own pixels. Its material draws only what is at least half opaque (alpha test >= 128), so the copies' edges are hard, and the eye sees stripes and boxes
+// around the letters. On the mod's fonts the copies are GLOW_COPIES, of the letter's own size and so much fainter, spread about it like a blur; the engine's loop
+// (0x5FE9C6 to 0x5FEB7F) is left alone and only gets other numbers.
+constexpr int GLOW_COPIES = 24;
+constexpr int GLOW_ENGINE_COPIES = 4;
+constexpr float GLOW_WIDTH = 0.12f, GLOW_HEIGHT = 0.085f; // the blur, in heights of the font
+float glow_offsets[GLOW_COPIES][2];
+double glow_move_x = -0.75, glow_move_y = -0.125, glow_size_x = 1.75, glow_size_y = 1.125; // the engine's, until Fonts::Glow
+std::uint32_t glow_share = 256;                                                            // how bright a copy is, in 256ths
+
+// 0x5FEAF4, before the engine draws a copy: mov ecx, [esp + 0x10], its colour, and movzx edx, byte ptr [esi + 6]
+__declspec(naked) void GlowColor_Stub()
+{
+	__asm
+	{
+		mov edx, [esp + 0x10]
+		mov ecx, edx
+		and edx, 0x00FF00FF // red and blue
+		imul edx, glow_share
+		shr edx, 8
+		and edx, 0x00FF00FF
+		mov eax, ecx
+		and eax, 0x0000FF00 // green
+		imul eax, glow_share
+		shr eax, 8
+		and eax, 0x0000FF00
+		and ecx, 0xFF000000
+		or ecx, edx
+		or ecx, eax
+		movzx edx, byte ptr [esi + 6]
+		push 0x5FEAFC
+		retn
+	}
+}
 
 int localize_is_russian(void)
 {
@@ -218,15 +317,15 @@ int is_atlas_material_name(const char* name)
 
 #define DEF_IMAGE 8
 #define GLYPH_SIZE 24
-#define FONT_RENDER_SCALE 4
 #define SYSTEM_FALLBACK_WIDTH_PERCENT 86
 #define ATLAS_MIN_WIDTH 1024
 #define ATLAS_MAX_SIZE 4096
 #define ATLAS_GLYPH_PADDING 1
 #define FONT_FILE_MARKER "MW2F"
-// Levels of the atlas: 4x, 2x and 1x of the logical size. The packer puts every glyph in a cell whose origin and size are multiples of 4 pixels, so a
+// Levels of the atlas: 8x, 4x, 2x and 1x of the logical size. The packer puts every glyph in a cell whose origin and size are multiples of 8 pixels, so a
 // texel of these levels never covers two cells (a 0.5x level would, and bleed one glyph into its neighbour).
-#define ATLAS_MIPS 3
+#define ATLAS_MIPS 4
+#define ATLAS_CELL FONT_RENDER_SCALE
 
 // The faces are the supplied files in cod4coop\fonts: objective.ttf is the in-level text (the English game's squarish stroke font; drawn by
 // tools/fonts/make_objective.py), default.otf and defaultBold.otf the menus and subtitles (the English game's Conduit; tools/fonts/make_menu.py).
@@ -250,11 +349,11 @@ static const struct {
 typedef struct {
 	// A bitmap is made twice. render() gives the ink as GDI drew it (w, h tight, ox, oy its place). Once the font's grid is known (finish_job), grid_bitmap() makes
 	// the bitmap that goes into the atlas from it: the same ink with a transparent margin up to the grid's units, w = lw * q, h = lh * q, and the tight one is dropped.
-	int w, h;       // 4x bitmap dimensions used for atlas packing (0 for a blank glyph)
-	int ox, oy;     // tight bitmap only: 4x left bearing and top above the baseline
+	int w, h;       // FONT_RENDER_SCALE x bitmap dimensions, used for atlas packing (0 for a blank glyph)
+	int ox, oy;     // tight bitmap only: FONT_RENDER_SCALE x left bearing and top above the baseline
 	int left, top;  // gridded bitmap only: the quad in units: from the pen to its left edge, from the baseline up to its top edge (the glyph's x0 and, with the baseline, y0)
 	int lw, lh;     // the quad's size in units (pixelWidth, pixelHeight)
-	double adv;     // 4x advance; -1 means the face has no matching character
+	double adv;     // FONT_RENDER_SCALE x advance; -1 means the face has no matching character
 	uint8_t *alpha; // w * h, 0..255
 	uint32_t hash;
 	int x, y;       // where the bitmap sits in the atlas (set by the packer)
@@ -879,12 +978,18 @@ static MAT2 glyph_matrix(int width_percent)
     return matrix;
 }
 
-// Use the face's unhinted ABC advance instead of the rasterizer's grid-fitted cell increment.
-static double glyph_advance(HDC context, wchar_t ch, int width_percent, int fallback)
+// Use the face's unhinted ABC advance instead of the rasterizer's grid-fitted cell increment. GDI rounds it to a whole pixel of the font it is asked of, and the
+// font table's grid rounds it again (twice the same way makes the words wider), so it is asked of the face at ADVANCE_SCALE times the size.
+#define ADVANCE_SCALE 8
+static double glyph_advance(HDC context, HFONT large, wchar_t ch, int width_percent, int fallback)
 {
-    ABCFLOAT abc;
-    if (GetCharABCWidthsFloatW(context, ch, ch, &abc)) {
-        double advance = (double)abc.abcfA + abc.abcfB + abc.abcfC;
+    ABCFLOAT abc = {};
+    HGDIOBJ old = SelectObject(context, large);
+    BOOL known = old && old != HGDI_ERROR && GetCharABCWidthsFloatW(context, ch, ch, &abc);
+    if (old && old != HGDI_ERROR)
+        SelectObject(context, old);
+    if (known) {
+        double advance = ((double)abc.abcfA + abc.abcfB + abc.abcfC) / ADVANCE_SCALE;
         advance *= (double)width_percent / 100.0;
         if (advance >= 0.0 && advance <= (double)ATLAS_MAX_SIZE * FONT_RENDER_SCALE)
             return advance;
@@ -893,7 +998,7 @@ static double glyph_advance(HDC context, wchar_t ch, int width_percent, int fall
 }
 
 // Render each glyph once with the face's selected width transform; never substitute a differently rendered face for a GDI error.
-static int render(HFONT font, wchar_t ch, int width_percent, const char **failure)
+static int render(HFONT font, HFONT large, wchar_t ch, int width_percent, const char **failure)
 {
     if (failure) *failure = NULL;
     if (bitmap_count == bitmap_cap) {
@@ -940,7 +1045,7 @@ static int render(HFONT font, wchar_t ch, int width_percent, const char **failur
         if (failure) *failure = "GDI glyph bitmap size query";
         goto fail;
     }
-    b->adv = glyph_advance(dc, ch, width_percent, (int)gm.gmCellIncX);
+    b->adv = glyph_advance(dc, large, ch, width_percent, (int)gm.gmCellIncX);
     if (size && gm.gmBlackBoxX && gm.gmBlackBoxY) {
         int width = (int)gm.gmBlackBoxX;
         int height = (int)gm.gmBlackBoxY;
@@ -1083,23 +1188,23 @@ static int pack(const int *order, int count, int width, int max_height)
     int x = 0, y = 0, row_h = 0;
     for (int i = 0; i < count; i++) {
         Bitmap *b = &bitmaps[order[i]];
-        // one transparent 4-pixel texel before the bitmap (the next cell's before-texel serves as the one after it): the 1x level's bilinear
+        // one transparent 8-pixel texel before the bitmap (the next cell's before-texel serves as the one after it): the 1x level's bilinear
         // sample at the quad's edge reads a whole texel outside it, which must not hold a neighbour's glyph
-        int cw = ((b->w + 3) & ~3) + 4;
-        int ch = ((b->h + 3) & ~3) + 4;
-        if (x + cw + 4 > width) {
+        int cw = ((b->w + ATLAS_CELL - 1) & ~(ATLAS_CELL - 1)) + ATLAS_CELL;
+        int ch = ((b->h + ATLAS_CELL - 1) & ~(ATLAS_CELL - 1)) + ATLAS_CELL;
+        if (x + cw + ATLAS_CELL > width) {
             x = 0;
             y += row_h;
             row_h = 0;
         }
         if (cw > width) return 0;
-        b->x = x + 4;
-        b->y = y + 4;
+        b->x = x + ATLAS_CELL;
+        b->y = y + ATLAS_CELL;
         x += cw;
         if (ch > row_h) row_h = ch;
     }
-    y += row_h + 4;
-    y = (y + 3) & ~3;
+    y += row_h + ATLAS_CELL;
+    y = (y + ATLAS_CELL - 1) & ~(ATLAS_CELL - 1);
     return y <= max_height ? y : 0;
 }
 
@@ -1218,7 +1323,7 @@ static int job_fits(const FontJob *j, int m)
 static int finish_job(FontJob *j, const char *name)
 {
 	int m = 1;
-	for (int c = FONT_RENDER_SCALE; c > 1; c--)
+	for (int c = FONT_GRID_MAX; c > 1; c--)
 		if (FONT_RENDER_SCALE % c == 0 && job_fits(j, c)) {
 			m = c;
 			break;
@@ -1248,7 +1353,7 @@ static int finish_job(FontJob *j, const char *name)
 		j->bitmap_of[i] = bi;
 	}
 	log_printf("fonts: %s: grid of %d unit%s per pixel (%d texels each), pixelHeight %d -> %d%s%s", name, m, m == 1 ? "" : "s", j->q, j->pixel_height, j->pixel_height * m,
-		   m < FONT_RENDER_SCALE ? "; a finer grid does not fit the glyphs' 8-bit fields" : "", outside ? "; glyphs outside the record left blank" : "");
+		   m < FONT_GRID_MAX ? "; a finer grid does not fit the glyphs' 8-bit fields" : "", outside ? "; glyphs outside the record left blank" : "");
 	if (outside)
 		log_printf("fonts: %s: %d glyphs do not fit the game's glyph record even on the whole-pixel grid and are blank", name, outside);
 	return 1;
@@ -1330,9 +1435,15 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 		if (fallback_px < 1) fallback_px = 1;
 		HFONT font = make_font(plan[p].face, font_px * FONT_RENDER_SCALE);
 		HFONT fallback = make_font(fallback_face, fallback_px * FONT_RENDER_SCALE);
+		struct OwnedFont {
+			HFONT handle;
+			~OwnedFont() { if (handle) DeleteObject(handle); }
+		};
+		OwnedFont large = {make_font(plan[p].face, font_px * FONT_RENDER_SCALE * ADVANCE_SCALE)}; // for the advances
+		OwnedFont fallback_large = {make_font(fallback_face, fallback_px * FONT_RENDER_SCALE * ADVANCE_SCALE)};
 		int font_width = face_width_percent[plan[p].face] ? face_width_percent[plan[p].face] : 100;
 		int fallback_width = face_width_percent[fallback_face] ? face_width_percent[fallback_face] : 100;
-		if (!font || !fallback) {
+		if (!font || !fallback || !large.handle || !fallback_large.handle) {
 			log_printf("fonts: GDI could not create the requested font for %s", plan[p].name);
 			if (font) DeleteObject(font);
 			if (fallback) DeleteObject(fallback);
@@ -1356,7 +1467,7 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 				bi = add_blank_bitmap(0);
 			} else {
 				printable_count++;
-				bi = render(font, ch, font_width, &render_failure);
+				bi = render(font, large.handle, ch, font_width, &render_failure);
 				int primary_failed = bi < 0;
 				int primary_missing = bi >= 0 && bitmaps[bi].adv < 0;
 				if (primary_failed && is_per_glyph_gdi_failure(render_failure)) {
@@ -1371,7 +1482,7 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 				} else if (primary_missing) {
 					fallback_count++;
 					const char *fallback_failure = NULL;
-					int fallback_bi = render(fallback, ch, fallback_width, &fallback_failure);
+					int fallback_bi = render(fallback, fallback_large.handle, ch, fallback_width, &fallback_failure);
 					if (fallback_bi >= 0) {
 						bi = fallback_bi;
 						if (bitmaps[bi].adv < 0) {
@@ -1472,7 +1583,7 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 			break;
 		}
 	}
-	log_printf("fonts: %d fonts, %d glyph renders, %d distinct bitmaps, atlas %d x %d (content height %d), native raster %dx, ABC advances with GDI fallback, glyph quads grown to each font's grid (bitmap and quad match exactly), advances rounded to that grid, three mip levels, system fallback width %d%%", njobs, bitmap_count, nuniq, atlas_width, atlas_h, content_h, FONT_RENDER_SCALE, system_fallback_width_percent);
+	log_printf("fonts: %d fonts, %d glyph renders, %d distinct bitmaps, atlas %d x %d (content height %d), native raster %dx, ABC advances with GDI fallback, glyph quads grown to each font's grid (bitmap and quad match exactly), advances rounded to that grid, four mip levels, system fallback width %d%%", njobs, bitmap_count, nuniq, atlas_width, atlas_h, content_h, FONT_RENDER_SCALE, system_fallback_width_percent);
 	if (!atlas_h) {
 		log_printf("fonts: glyphs do not fit supported texture dimensions; will retry on the next font asset");
 		free(unique);
@@ -1562,7 +1673,6 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 		if (prev != alpha)
 			free(prev);
 	}
-	// Keep the renderer's sampler state unchanged; font filtering must be changed in the rendering path.
 	free(alpha);
 	// Update the glyph tables, then install the new texture.
 	int yoff_clamped = 0; // glyphs whose y0 does not fit the game's s8 (they would be drawn off by the clamp)
@@ -1624,11 +1734,9 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 	{
 		uint8_t *table = *(uint8_t *const *)(atlas_material + MATERIAL_TABLE);
 		uint8_t before = table[6];
-		// The material's texture def says "no mip filter" (state 0xe2: bits 0-1 the filter, linear; bits 2-3 the mip mode, off; bits 5-7 clamp), so the new levels
-		// were never read, and the game's r_texFilterMipMode does not reach this sampler. Bits 2-3 = 2 is linear between the levels ([display] fontmip=0 leaves it).
-		if (settings_fontmip())
-			table[6] = (uint8_t)((table[6] & ~0x0c) | 0x08);
-		log_printf("fonts: atlas texture def sampler state 0x%02x -> 0x%02x (mip filter %s)", before, table[6], settings_fontmip() ? "linear" : "as the game has it");
+		// the atlas's own filter code (see TextFilter): nothing else in the game uses it
+		table[6] = (uint8_t)((table[6] & 0xe0) | TEXT_SAMPLER);
+		log_printf("fonts: atlas texture def sampler state 0x%02x -> 0x%02x", before, table[6]);
 	}
 	// every patched font on the atlas material (IW3SP-MOD's Russian fonts are spread over two atlases)
 	{
@@ -1843,30 +1951,38 @@ namespace Components
 		}
 	}
 
-	// The engine's text glow is the glyph drawn four times, shifted by this table (four x, y pairs of +-1, in the exe's text drawing at 0x5fe9c6) times two of the
-	// font's own pixels. The mod's fonts have several times finer pixels (see the top of the file), so the four copies fell almost on each other and showed up as stripes
-	// instead of a smooth glow. The table is made as much larger as the level-title font is than the English game's 35 pixels.
-	void Fonts::GlowSpread()
+	// The glow of the mod's fonts (see GlowColor_Stub). The engine counts the copies' shifts in the font's own pixels, which are several times finer in the mod's fonts
+	// (see the top of the file), so they follow the height of the level-title font.
+	void Fonts::Glow()
 	{
-		constexpr auto OFFSETS = 0x6C2B34;
-		constexpr float ENGLISH_HEIGHT = 35.0f;
-		static constexpr float SIGNS[8] = { -1, -1, -1, 1, 1, -1, 1, 1 };
+		constexpr float ENGLISH_HEIGHT = 35.0f; // the game's own font: its glow is left alone
 		const auto* font = static_cast<const std::uint8_t*>(Find(FONT_ASSET_TYPE, "fonts/objectiveFont"));
-		if (!font)
+		const int height = font ? *reinterpret_cast<const int*>(font + FONT_HEIGHT) : 0;
+		static int applied = 0;
+		if (static_cast<float>(height) <= ENGLISH_HEIGHT || height == applied)
 			return;
-		const float spread = std::max(1.0f, static_cast<float>(*reinterpret_cast<const int*>(font + FONT_HEIGHT)) / ENGLISH_HEIGHT);
-		static float applied = 1.0f;
-		if (spread == applied)
-			return;
-		applied = spread;
-		for (int i = 0; i < 8; i++)
-			Utils::Hook::Set<float>(OFFSETS + i * sizeof(float), SIGNS[i] * spread);
-		log_printf("fonts: text glow spread %.2f", spread);
+		applied = height;
+		for (int i = 0; i < GLOW_COPIES; i++)
+		{
+			// points of a round Gaussian: equal shares of it outwards, each a golden angle further
+			const float radius = std::sqrt(-2.0f * std::log(1.0f - (static_cast<float>(i) + 0.5f) / GLOW_COPIES));
+			const float angle = static_cast<float>(i) * 2.399963f;
+			glow_offsets[i][0] = std::cos(angle) * radius * GLOW_WIDTH * static_cast<float>(height) / 2.0f;
+			glow_offsets[i][1] = std::sin(angle) * radius * GLOW_HEIGHT * static_cast<float>(height) / 2.0f;
+		}
+		glow_move_x = glow_move_y = 0.0;
+		glow_size_x = glow_size_y = 1.0;
+		glow_share = static_cast<std::uint32_t>(256.0f * std::sqrt(static_cast<float>(GLOW_ENGINE_COPIES) / GLOW_COPIES)); // (the shader squares the colour)
+		// the loop's start first: the renderer may be in it, and with the other order it would run past the old table's end
+		Utils::Hook::Set<std::uintptr_t>(0x5FE9C7, reinterpret_cast<std::uintptr_t>(&glow_offsets[0][1]));
+		Utils::Hook::Set<std::uintptr_t>(0x5FEB71, reinterpret_cast<std::uintptr_t>(&glow_offsets[0][1]) + sizeof(glow_offsets));
+		log_printf("fonts: text glow of %d copies for a font of %d", GLOW_COPIES, height);
 	}
 
 	void Fonts::Tick()
 	{
-		GlowSpread();
+		Glow();
+		TextFilter();
 		if (!settings_fonts())
 			return Waiting("fonts_enable is 0");
 		if (!localize_is_russian())
@@ -1924,8 +2040,17 @@ namespace Components
 		{
 			fonts_enable = Dvars::Register::Dvar_RegisterBool("fonts_enable", "Russian game: draw the text with the mod's fonts (cod4coop\\fonts)", true, Game::saved);
 			fonts_force = Dvars::Register::Dvar_RegisterBool("fonts_force", "Test: the mod's fonts in any language", false, Game::none);
-			fonts_mip = Dvars::Register::Dvar_RegisterBool("fonts_mip", "The mod's font atlas filtered between its levels", true, Game::saved);
+			fonts_lod = Dvars::Register::Dvar_RegisterFloat("fonts_lod", "The mod's text: LOD bias of its atlas (lower: sharper)", -0.8f, -4.0f, 4.0f, Game::none);
+			fonts_mip = Dvars::Register::Dvar_RegisterBool("fonts_mip", "The mod's text: its atlas filtered between two levels", true, Game::none);
 		});
+		Utils::Hook(0x5FEAF4, GlowColor_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook::Set<double*>(0x5FE9D5, &glow_move_x);
+		Utils::Hook::Set<double*>(0x5FE9F1, &glow_move_y);
+		Utils::Hook::Set<double*>(0x5FEB1C, &glow_size_y);
+		Utils::Hook::Set<double*>(0x5FEB3F, &glow_size_x);
+		Utils::Hook(0x6191CF, SetTexFilter_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x619E56, SetSamplerState_Stub, HOOK_CALL).install()->quick(); // R_SetSampler
+		Utils::Hook(0x619EC2, SetSamplerState_Stub, HOOK_CALL).install()->quick(); // R_SetSamplerState
 		Scheduler::Loop(Tick, Scheduler::Pipeline::MAIN, 500ms);
 	}
 }

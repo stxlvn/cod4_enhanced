@@ -13,7 +13,7 @@ namespace Components
 		static void* Find(int type, const char* name);
 		static void Collect(Game::XAssetHeader header, void* userdata);
 		static std::vector<std::pair<std::string, void*>> Loaded;
-		static void GlowSpread();
+		static void Glow();
 		static void Tick();
 		static void Waiting(const std::string& why);
 	};
