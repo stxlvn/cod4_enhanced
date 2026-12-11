@@ -149,7 +149,7 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 - `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), the lobby (`CoopLobby`), the save sent to a partner (`CoopSaveShare`), updates (`CoopUpdate`), players, bodies and engine hooks (`Coop`), split screen (`CoopSplit`), the text patches of the game's scripts (`CoopScripts`), the test runner (`CoopQA`).
 - `cod4coop/scripts/maps/_coop*.gsc`: the co-op scripts, one module per reworked mission or system.
 - `cod4coop/patches/<script>.patch`: what a session changes in the game's own scripts: anchors with one-line hooks into the co-op scripts, and `@replace` lines for functions that run a co-op version ([format](cod4coop/patches/README.md)). They apply in memory as the scripts load, in a co-op session only. No script of the game is in this repository.
-- `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/subset_win1251.py` cuts a font for `cod4coop/fonts`).
+- `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/make_objective.py` and `make_menu.py` make the files of `cod4coop/fonts`).
 
 </details>
 
@@ -211,7 +211,7 @@ Call of Duty 4: Modern Warfare Enhanced stands on other people's work:
 - **[IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod)** by JerryALT and contributors: the single-player client this mod is a fork of. Its own credits: [docs/IW3SP-MOD.md](docs/IW3SP-MOD.md).
 - **[KisakC4](https://github.com/SwagSoftware/KisakC4)** (formerly KisakCOD), the decompilation of Call of Duty 4: read for how the engine works.
 - **[IW4x](https://github.com/iw4x/iw4x-client)**: the base of IW3SP-MOD, and a reference for the engine.
-- **[h1-mod](https://github.com/auroramod/h1-mod)**: the fonts of the Russian game's new look, SIL Open Font License ([details](cod4coop/fonts/H1MOD-FONTS.txt)).
+- **[h1-mod](https://github.com/auroramod/h1-mod)**: the fonts of the Russian game's new look, SIL Open Font License ([details](cod4coop/fonts/FONTS.txt)).
 - **[dxwrapper](https://github.com/elishacloud/dxwrapper)** by Elisha Riedlinger (zlib license for its own code): the picture options. Shipped unchanged (v1.9.8700.25), its `License.txt` next to it.
 - **[SDL](https://libsdl.org)** 3 by Sam Lantinga and contributors (zlib license): the gamepads that are not Xbox pads. Shipped unchanged (3.4.20), its license next to it.
 - **Infinity Ward**: the Spec Ops co-op of Modern Warfare 2, the model for this one.

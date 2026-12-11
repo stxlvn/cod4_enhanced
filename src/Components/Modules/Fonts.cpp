@@ -1,8 +1,8 @@
 // Russian game: fonts closer to the English original (a port of MW2 Enhanced's fonts.c, same owner, to IW3SP-MOD / CoD4).
 //
 // The Russian CoD4 draws its text with generic Cyrillic fonts. The mod replaces the glyphs of the game's font assets with glyphs
-// rendered by Windows GDI from the user-selectable files bank.ttf, default.otf and defaultBold.otf in <game dir>\cod4coop\fonts
-// (the bundled defaults are h1-mod's SIL OFL fonts, cod4coop/fonts/H1MOD-FONTS.txt; users can replace the files without changing their names).
+// rendered by Windows GDI from the user-selectable files objective.ttf, default.otf and defaultBold.otf in <game dir>\cod4coop\fonts
+// (where the bundled ones come from: cod4coop/fonts/FONTS.txt; users can replace the files without changing their names).
 //
 // How the game's fonts work (IW3, Game::Font_s / Game::Glyph in Structs.hpp):
 //   Font_s (asset type 0x13): name, pixelHeight (int), glyphCount (int), Material *material, Material *glowMaterial, Glyph *glyphs.
@@ -219,7 +219,6 @@ int is_atlas_material_name(const char* name)
 #define DEF_IMAGE 8
 #define GLYPH_SIZE 24
 #define FONT_RENDER_SCALE 4
-#define FONT_FACE_Y_ADJUST 2
 #define SYSTEM_FALLBACK_WIDTH_PERCENT 86
 #define ATLAS_MIN_WIDTH 1024
 #define ATLAS_MAX_SIZE 4096
@@ -229,22 +228,23 @@ int is_atlas_material_name(const char* name)
 // texel of these levels never covers two cells (a 0.5x level would, and bleed one glyph into its neighbour).
 #define ATLAS_MIPS 3
 
-// The faces are the supplied files in cod4coop\fonts; the bundled defaults approximate Bank Gothic, Conduit and Carbon.
-// The font assets that live on the shared atlas, and the face assigned to each asset.
-enum { FACE_BANK, FACE_TEXT, FACE_BOLD, FACE_COUNT };
-static const char *const face_files[FACE_COUNT] = {"bank.ttf", "default.otf", "defaultBold.otf"};
+// The faces are the supplied files in cod4coop\fonts: objective.ttf is the in-level text (the English game's squarish stroke font; drawn by
+// tools/fonts/make_objective.py), default.otf and defaultBold.otf the menus and subtitles (the English game's Conduit; tools/fonts/make_menu.py).
+// The font assets that live on the shared atlas, the face of each asset, and the size and place of its letters in the English game's own
+// tables: cap is the height of H, baseline the height of the baseline above the pen, both as a fraction of the asset's pixelHeight.
+enum { FACE_OBJECTIVE, FACE_TEXT, FACE_BOLD, FACE_COUNT };
+static const char *const face_files[FACE_COUNT] = {"objective.ttf", "default.otf", "defaultBold.otf"};
 
 static const struct {
 	const char *name;
 	int face;
+	double cap, baseline;
 } plan[] = {
 	// the IW3 names (R_RegisterFont("fonts/objectiveFont") etc.; MW2's table had them in lower case)
-	{"fonts/bigFont", FACE_TEXT}, {"fonts/extraBigFont", FACE_TEXT}, {"fonts/objectiveFont", FACE_BOLD},
-	{"fonts/hudBigFont", FACE_BANK}, {"fonts/hudSmallFont", FACE_BANK}, {"fonts/normalFont", FACE_TEXT},
-	{"fonts/smallFont", FACE_TEXT}, {"fonts/boldFont", FACE_BOLD}, {"fonts/consoleFont", FACE_TEXT},
+	{"fonts/bigFont", FACE_TEXT, 0.555, 0.195},	  {"fonts/extraBigFont", FACE_TEXT, 0.555, 0.195}, {"fonts/objectiveFont", FACE_OBJECTIVE, 0.56, 0.197},
+	{"fonts/normalFont", FACE_TEXT, 0.555, 0.195}, {"fonts/smallFont", FACE_TEXT, 0.555, 0.195},   {"fonts/boldFont", FACE_BOLD, 0.555, 0.19},
+	{"fonts/consoleFont", FACE_TEXT, 0.533, 0.255},
 };
-// The target height of Й, including its breve, as a fraction of the game font asset height.
-#define CAP_FACTOR 0.685
 #define PLAN_COUNT (int)(sizeof(plan) / sizeof(plan[0]))
 
 typedef struct {
@@ -615,7 +615,7 @@ static uint8_t *make_private_font_data(uint8_t *source, size_t source_size, cons
 
 static void make_font_alias(int index, char *alias, size_t alias_size)
 {
-    static const char suffix[FACE_COUNT] = {'B', 'T', 'D'};
+    static const char suffix[FACE_COUNT] = {'O', 'T', 'D'};
     _snprintf(alias, alias_size, "MW2E%08lX%c", (unsigned long)GetCurrentProcessId(), suffix[index]);
     if (alias_size)
         alias[alias_size - 1] = 0;
@@ -634,7 +634,7 @@ static void alias_to_wide(const char *alias, wchar_t *wide, size_t wide_count)
 
 static int make_font_path(int index, wchar_t *path, size_t path_count)
 {
-    static const wchar_t *const files[FACE_COUNT] = {L"bank.ttf", L"default.otf", L"defaultBold.otf"};
+    static const wchar_t *const files[FACE_COUNT] = {L"objective.ttf", L"default.otf", L"defaultBold.otf"};
     int n = _snwprintf(path, path_count, L"%ls%ls", font_dir, files[index]);
     if (n < 0 || (size_t)n >= path_count) {
         if (path_count) path[path_count - 1] = 0;
@@ -718,13 +718,13 @@ static void use_system_fallback_face(int index, const wchar_t *reason)
     face_width_percent[index] = system_fallback_width_percent;
     if (reason)
         log_printf("fonts: %ls unavailable (%ls); using system %ls at %d%% width",
-                   index == FACE_BANK ? L"bank.ttf" : index == FACE_TEXT ? L"default.otf" : L"defaultBold.otf",
+                   index == FACE_OBJECTIVE ? L"objective.ttf" : index == FACE_TEXT ? L"default.otf" : L"defaultBold.otf",
                    reason, family[index], face_width_percent[index]);
 }
 
 static int load_faces_unlocked(void)
 {
-    static const wchar_t *const files[FACE_COUNT] = {L"bank.ttf", L"default.otf", L"defaultBold.otf"};
+    static const wchar_t *const files[FACE_COUNT] = {L"objective.ttf", L"default.otf", L"defaultBold.otf"};
     if (faces_loaded)
         return dc != NULL;
 
@@ -844,19 +844,16 @@ static HFONT make_font(int face, int px)
     return font;
 }
 
-// Estimate glyph size from Й where available so the top breve is included in the target cap height.
+// The height of H as a fraction of the font's size.
 static double cap_ratio(int face)
 {
     HFONT font = make_font(face, 200);
     if (!font) return 0.7;
     HGDIOBJ old = SelectObject(dc, font);
-    wchar_t ch = L'\x0419';
-    WORD index = 0xffff;
-    if (GetGlyphIndicesW(dc, &ch, 1, &index, GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR || index == 0xffff) ch = L'H';
     GLYPHMETRICS gm;
     MAT2 id = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
     double ratio = 0.7;
-    if (GetGlyphOutlineW(dc, ch, GGO_METRICS, &gm, 0, NULL, &id) != GDI_ERROR && gm.gmBlackBoxY) ratio = gm.gmBlackBoxY / 200.0;
+    if (GetGlyphOutlineW(dc, L'H', GGO_METRICS, &gm, 0, NULL, &id) != GDI_ERROR && gm.gmBlackBoxY) ratio = gm.gmBlackBoxY / 200.0;
     if (ratio < 0.25 || ratio > 0.95) ratio = 0.7;
     SelectObject(dc, old);
     DeleteObject(font);
@@ -871,7 +868,7 @@ static uint32_t hash_bytes(const uint8_t *p, size_t n, uint32_t h)
 	return h;
 }
 
-// Apply the Bank Gothic width correction while retaining the font face's vertical metrics.
+// Apply the face's width correction while retaining the font face's vertical metrics.
 static MAT2 glyph_matrix(int width_percent)
 {
     MAT2 matrix = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
@@ -1200,9 +1197,7 @@ int fonts_units_per_pixel(const void *font)
 
 static int job_baseline(const FontJob *j, int m)
 {
-	double adjust = 0;
-    adjust = FONT_FACE_Y_ADJUST;
-	return (int)((j->pixel_height * 0.13 + adjust) * m + 0.5); // m = 1: the whole-pixel baseline of the original tables
+	return (int)(j->pixel_height * plan[j->plan_index].baseline * m + 0.5);
 }
 
 // Does every glyph of the font fit the game's 8-bit record on a grid of m units per pixel?
@@ -1328,9 +1323,9 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 			free_bitmaps();
 			return;
 		}
-		int fallback_face = plan[p].face == FACE_TEXT ? FACE_BANK : FACE_TEXT;
-		int font_px = (int)(j->pixel_height * CAP_FACTOR / ratio[plan[p].face] + 0.5);
-		int fallback_px = (int)(j->pixel_height * CAP_FACTOR / ratio[fallback_face] + 0.5);
+		int fallback_face = plan[p].face == FACE_TEXT ? FACE_BOLD : FACE_TEXT;
+		int font_px = (int)(j->pixel_height * plan[p].cap / ratio[plan[p].face] + 0.5);
+		int fallback_px = (int)(j->pixel_height * plan[p].cap / ratio[fallback_face] + 0.5);
 		if (font_px < 1) font_px = 1;
 		if (fallback_px < 1) fallback_px = 1;
 		HFONT font = make_font(plan[p].face, font_px * FONT_RENDER_SCALE);
@@ -1659,7 +1654,7 @@ static void patch_all_impl(void *(*find)(int, const char *), const uint8_t *atla
 		patched_signatures[p] = hash_bytes(patched_glyphs[p], (size_t)j->count * GLYPH_SIZE, 2166136261u);
 	}
 	patched = 1;
-	log_printf("fonts: %d fonts now use the mod's glyphs (bank.ttf, default.otf, defaultBold.otf)", njobs);
+	log_printf("fonts: %d fonts now use the mod's glyphs (objective.ttf, default.otf, defaultBold.otf)", njobs);
 	free_bitmaps();
 	free(unique);
 }
@@ -1848,8 +1843,30 @@ namespace Components
 		}
 	}
 
+	// The engine's text glow is the glyph drawn four times, shifted by this table (four x, y pairs of +-1, in the exe's text drawing at 0x5fe9c6) times two of the
+	// font's own pixels. The mod's fonts have several times finer pixels (see the top of the file), so the four copies fell almost on each other and showed up as stripes
+	// instead of a smooth glow. The table is made as much larger as the level-title font is than the English game's 35 pixels.
+	void Fonts::GlowSpread()
+	{
+		constexpr auto OFFSETS = 0x6C2B34;
+		constexpr float ENGLISH_HEIGHT = 35.0f;
+		static constexpr float SIGNS[8] = { -1, -1, -1, 1, 1, -1, 1, 1 };
+		const auto* font = static_cast<const std::uint8_t*>(Find(FONT_ASSET_TYPE, "fonts/objectiveFont"));
+		if (!font)
+			return;
+		const float spread = std::max(1.0f, static_cast<float>(*reinterpret_cast<const int*>(font + FONT_HEIGHT)) / ENGLISH_HEIGHT);
+		static float applied = 1.0f;
+		if (spread == applied)
+			return;
+		applied = spread;
+		for (int i = 0; i < 8; i++)
+			Utils::Hook::Set<float>(OFFSETS + i * sizeof(float), SIGNS[i] * spread);
+		log_printf("fonts: text glow spread %.2f", spread);
+	}
+
 	void Fonts::Tick()
 	{
+		GlowSpread();
 		if (!settings_fonts())
 			return Waiting("fonts_enable is 0");
 		if (!localize_is_russian())

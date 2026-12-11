@@ -149,7 +149,7 @@
 - `src/Components/Modules/Coop/`: сессия и синхронизация (`CoopNet`), лобби (`CoopLobby`), игроки, тела и перехваты движка (`Coop`), разделённый экран (`CoopSplit`), правки скриптов игры (`CoopScripts`), запуск тестов (`CoopQA`).
 - `cod4coop/scripts/maps/_coop*.gsc`: скрипты кооператива, по модулю на миссию или систему.
 - `cod4coop/patches/<скрипт>.patch`: что сессия меняет в скриптах самой игры: якоря с однострочными вызовами и строки `@replace` для функций, у которых есть кооперативная версия ([формат](cod4coop/patches/README.md), на английском). Применяются в памяти при загрузке и только в кооперативной сессии. Скриптов игры в репозитории нет.
-- `src/Components/Modules/Fonts.cpp`: русские шрифты (`tools/fonts/subset_win1251.py` обрезает шрифт для `cod4coop/fonts`).
+- `src/Components/Modules/Fonts.cpp`: русские шрифты (файлы из `cod4coop/fonts` делают `tools/fonts/make_objective.py` и `make_menu.py`).
 
 </details>
 
@@ -211,7 +211,7 @@ Call of Duty 4: Modern Warfare Enhanced стоит на чужой работе:
 - **[IW3SP-MOD](https://gitea.com/JerryALT/iw3sp_mod)** от JerryALT и участников: клиент одиночной игры, форком которого является этот мод. Его благодарности: [docs/IW3SP-MOD.md](docs/IW3SP-MOD.md).
 - **[KisakC4](https://github.com/SwagSoftware/KisakC4)** (раньше KisakCOD), декомпиляция Call of Duty 4: по ней мы разбирались, как устроен движок.
 - **[IW4x](https://github.com/iw4x/iw4x-client)**: основа IW3SP-MOD и справочник по движку.
-- **[h1-mod](https://github.com/auroramod/h1-mod)**: шрифты для русской игры, SIL Open Font License ([подробнее](cod4coop/fonts/H1MOD-FONTS.txt)).
+- **[h1-mod](https://github.com/auroramod/h1-mod)**: шрифты для русской игры, SIL Open Font License ([подробнее](cod4coop/fonts/FONTS.txt)).
 - **[dxwrapper](https://github.com/elishacloud/dxwrapper)** Элиши Ридлингера (лицензия zlib для его кода): настройки картинки. Идёт без изменений (v1.9.8700.25), рядом лежит его `License.txt`.
 - **[SDL](https://libsdl.org)** 3 Сэма Лантинги и соавторов (лицензия zlib): геймпады не Xbox. Идёт без изменений (3.4.20), лицензия лежит рядом.
 - **Infinity Ward**: кооператив Спецопераций Modern Warfare 2, образец для этого.

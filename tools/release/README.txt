@@ -56,7 +56,7 @@ anisotropic filtering, frame limit and counter.
 - Split screen: two keyboards and mice were tested with simulated devices only; both players use the same key bindings.
 
 === Licence ===
-GPL-3.0 (LICENSE), as IW3SP-MOD. Fonts: h1-mod's, SIL Open Font License (cod4coop\fonts\H1MOD-FONTS.txt).
+GPL-3.0 (LICENSE), as IW3SP-MOD. Fonts: h1-mod's, SIL Open Font License (cod4coop\fonts\FONTS.txt).
 dxwrapper by Elisha Riedlinger (https://github.com/elishacloud/dxwrapper), its own licence: cod4coop\dxwrapper\License.txt.
 SDL 3 (https://libsdl.org), zlib licence: cod4coop\SDL3-LICENSE.txt.
 Call of Duty and Modern Warfare are trademarks of Activision; fan project, you need your own copy of the game.

@@ -173,6 +173,23 @@ namespace Components
 				retn
 			}
 		}
+
+		// The weapon's name stands where a long subtitle ends. The game never draws both (it hides the HUD under a subtitle); with the HUD kept, the name waits.
+		// At 0x422209 (CG_DrawPlayerWeaponName): the call of CG_FadeHudMenu (0x4219B0), whose result is the name's alpha (0: not drawn).
+		__declspec(naked) void WeaponNameFade_Stub()
+		{
+			__asm
+			{
+				cmp dword ptr ds:[0x813578], 0 // the subtitle window's lines: 0x813510 + 2 * 0x34
+				jg hide
+				push 0x4219B0
+				retn
+
+			hide:
+				fldz
+				retn
+			}
+		}
 	}
 
 	void CoopHud::Install()
@@ -183,6 +200,7 @@ namespace Components
 				"screen while a subtitle shows (0: the game's way, hidden)", true, Game::saved);
 		});
 		Utils::Hook(0x560BC7, MsgWndActive_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x422209, WeaponNameFade_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x4F9D87, UpdateOverlay_Stub, HOOK_CALL).install()->quick();     // Player_UpdateCursorHints
 		for (const std::uintptr_t call : { 0x4F9AD9u, 0x4F9B3Cu, 0x4F9B83u, 0x4F9BACu, 0x4F9BBDu, 0x4F9BF9u, 0x4F9C18u, 0x4F9C29u, 0x4F9C45u })
 			Utils::Hook(call, OverlayConfigstring, HOOK_CALL).install()->quick(); // G_UpdateFriendlyOverlay's SV_SetConfigstring

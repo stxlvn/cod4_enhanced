@@ -1,0 +1,19 @@
+The fonts in this folder: objective.ttf, default.otf and defaultBold.otf.
+The mod draws the Russian game's text with them (src/Components/Modules/Fonts.cpp, a port of MW2 Enhanced's src/fonts.c) so
+that it looks like the English game's; the file names are what the mod looks for, so other fonts can be put here under the same
+names.
+
+== objective.ttf: the text in the levels (titles, objectives, weapon names)
+   "CoD4 Enhanced Objective" 1.0, drawn for this mod by tools/fonts/make_objective.py from plain strokes, in the manner of the
+   English game's font; no outline of another font is in it. Latin and Cyrillic, 203 characters.
+   SIL Open Font License 1.1: https://openfontlicense.org
+
+== default.otf, defaultBold.otf: the menus and the subtitles, and their bold
+   Made by tools/fonts/make_menu.py from h1-mod's "H*-Mod Mix Medium" 1.20
+   (https://github.com/auroramod/h1-mod, commit 60e7352b4d0a7c83e55a21504a7d19a5029b95eb,
+   data/zonetool/h1_mod_common/fonts/default.otf, 5,372,856 bytes,
+   SHA-256 36636672d28b7c48b52369918abb6c7241ddf4a86500da8b7681c6eae311663d):
+   cut to the 222 characters of Windows-1251 (the code page of the Russian CoD4's font tables), the strokes a little thicker
+   (the bold: much thicker), the letters spaced anew.
+   Licence stated in the file's name table: "This Font Software is licensed under the SIL Open Font License, Version 1.1. This
+   license is available with a FAQ at: http://scripts.sil.org/OFL". The file declares no Reserved Font Name.
