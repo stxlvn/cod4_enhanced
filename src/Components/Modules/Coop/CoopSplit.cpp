@@ -106,6 +106,7 @@ namespace Components
 		// rectangles clears that view's half of the target only.
 		volatile int clipType = -1;
 		volatile int clearViewportFixed = 0; // QA: split clears that needed the half's viewport
+		volatile int clearsWhole = 0;        // QA: split clears of a target that is not the picture (a shadow map)
 		std::uintptr_t draw3dTarget = 0x62A9E0;
 		using Clear_t = HRESULT(__stdcall*)(IDirect3DDevice9*, DWORD, const D3DRECT*, DWORD, D3DCOLOR, float, DWORD);
 		Clear_t origClear = nullptr;
@@ -122,6 +123,16 @@ namespace Components
 					D3DSURFACE_DESC desc{};
 					target->GetDesc(&desc);
 					target->Release();
+					// The shadow maps are drawn in here too (the sun's two partitions one under the other in a 1024 x 2048 target, each
+					// spot light's, the shadow cookies): clipped to a "half" of those, each view's clear left the near or the far
+					// partition as the other view had drawn it, and a half's shadows turned with the other player's look (0.1.0-beta).
+					// Only a target of the picture's size has halves.
+					const auto* vid = reinterpret_cast<const UINT*>(0x85BC9C); // cls.vidConfig: scene width, height, display width, height
+					if ((desc.Width != vid[0] || desc.Height != vid[1]) && (desc.Width != vid[2] || desc.Height != vid[3]))
+					{
+						clearsWhole++;
+						return origClear(device, count, rects, flags, color, z, stencil);
+					}
 					const LONG half = static_cast<LONG>(desc.Height / 2);
 					const D3DRECT r = { 0, type == 1 ? 0 : half, static_cast<LONG>(desc.Width), type == 1 ? half : static_cast<LONG>(desc.Height) };
 					// D3D9 clips a clear's rectangles to the current viewport, and the engine's R_SetRenderTarget skips SetRenderTarget
@@ -996,7 +1007,7 @@ namespace Components
 			long long last = 0;           // splitMicros of his last usercmd
 			unsigned prev = 0;            // buttons of the last usercmd (edges)
 			DWORD bDown = 0;              // B held since (tap: crouch, hold: prone)
-			bool crouch = false, prone = false, sprint = false;
+			bool crouch = false, prone = false;
 			int device = -2;              // logged on change: -1 bot, 0..3 pad port, 4 QA pad
 			unsigned prevTriggers = 0;    // bit 0 right trigger, bit 1 left trigger down (edges)
 		} padPlayer;
@@ -1295,9 +1306,15 @@ namespace Components
 			if (p.crouch) buttons |= 0x200;
 			if (p.prone) buttons |= 0x100;
 			if (b & XINPUT_GAMEPAD_X) buttons |= 0x20;               // use / reload
-			if (pressed & XINPUT_GAMEPAD_LEFT_THUMB) p.sprint = true;
-			if (pad.ly < 0.5f) p.sprint = false;
-			if (p.sprint) buttons |= 0x2;
+			// The sprint button only while he holds it: a click starts a sprint and the game keeps it on (PM_UpdateSprint ends
+			// it when the stick goes back, at a shot, the sights, a jump ...). Held on for as long as he ran, as before, the
+			// game started the sprint again in the frame after each of those ended it, and starting one takes the sights down
+			// (PM_StartSprint -> PM_ExitAimDownSight; the PC's PM_SprintStartInterferingButtons lacks the console's check of
+			// the sights): no aiming out of a sprint (Blaze's report). With a trigger down the stick's click is the held
+			// breath alone.
+			if (pressed & XINPUT_GAMEPAD_LEFT_THUMB && pad.ly >= 0.5f)
+				p.crouch = p.prone = false; // a sprint out of a crouch, as the console's
+			if ((b & XINPUT_GAMEPAD_LEFT_THUMB) && pad.lt <= 0.3f && pad.rt <= 0.3f) buttons |= 0x2;
 			if (b & XINPUT_GAMEPAD_LEFT_THUMB) buttons |= 0x2000;     // hold breath (+breath_sprint does both)
 			if (b & XINPUT_GAMEPAD_RIGHT_THUMB) buttons |= 0x4;       // melee
 			if (b & XINPUT_GAMEPAD_RIGHT_SHOULDER) buttons |= 0x4000; // frag
@@ -2322,6 +2339,7 @@ namespace Components
 		// player's snapshot but is still in use on the server keeps its DObj (the other player may draw it); a freed entity
 		// is freed as before.
 		int dobjFreesKept = 0;
+		bool modelsOld = false; // QA: "coop_qa_cells oldmodels", with the models lost at each new entity
 
 		bool __cdecl KeepSharedDObj(int entnum)
 		{
@@ -2356,6 +2374,280 @@ namespace Components
 				push 0x42BCAB
 				retn
 			}
+		}
+
+		// Models lost at each new entity (0.1.0-beta: enemies nobody could see, late in a level; a level restart brought them
+		// back): CG_CreateNextSnap clones the server's model of every entity its snapshot sees for the first time (0x42B67D; the
+		// clone waits in clientObjMapBuffered 0xFC1920 until CG_SetNextSnap takes it). Both players' snapshots see each new entity
+		// once, so player 2's cloned it a second time over player 1's clone, and the model and its animation tree stayed taken
+		// for good. The engine has 112 trees for actors and corpses (G_AllocAnimClientTree 0x477910): once they were gone, a
+		// new actor got no client model at all. Now an entity whose client model is up to date (serverDObjDirty 0xFC2B20) is not
+		// cloned again, and a model that is written over is freed first.
+		int clonesSpared = 0, staleModelsFreed = 0;
+
+		void FreeModel(std::uint16_t* slot)
+		{
+			const int index = *slot;
+			if (index <= 0 || index >= 2048)
+				return;
+			const std::uint32_t dobj = 0xF8F918 + index * 100;
+			const std::uint32_t tree = *reinterpret_cast<const std::uint32_t*>(dobj);
+			*slot = 0;
+			++*reinterpret_cast<int*>(0xFC1918); // objFreeCount
+			*reinterpret_cast<std::uint8_t*>(0xF8F118 + index) = 0;
+			const auto* trees = reinterpret_cast<const std::uint32_t*>(0xE3AA40);
+			const bool actors = std::find(trees, trees + 112, tree) != trees + 112;
+			++staleModelsFreed;
+			__asm
+			{
+				pushad
+				mov esi, dobj
+				mov eax, 0x598E80 // DObjFree
+				call eax
+				popad
+			}
+			if (!tree)
+				return;
+			if (actors)
+			{
+				__asm
+				{
+					pushad
+					mov esi, tree
+					mov eax, 0x477970 // G_FreeAnimClientTree
+					call eax
+					popad
+				}
+			}
+			else
+			{
+				__asm
+				{
+					pushad
+					mov eax, tree
+					mov ecx, 0x535D90 // Com_XAnimFreeSmallTree
+					call ecx
+					popad
+				}
+			}
+		}
+
+		bool __cdecl SpareClone(const std::uint8_t* cent, int newEntity)
+		{
+			const int entnum = *reinterpret_cast<const std::uint16_t*>(cent + 0x13E);
+			if (entnum >= 0x880)
+				return false;
+			auto* buffered = reinterpret_cast<std::uint16_t*>(0xFC1920) + entnum;
+			const bool dirty = *reinterpret_cast<const std::uint8_t*>(0xFC2B20 + (entnum >> 3)) & (1 << (entnum & 7));
+			if (newEntity && context1Valid && !dirty && !modelsOld &&
+				(*buffered || *reinterpret_cast<const std::uint16_t*>(0xFC2C30 + entnum * 2)))
+			{
+				++clonesSpared;
+				return true;
+			}
+			if (!modelsOld)
+				FreeModel(buffered);
+			return false;
+		}
+
+		// CG_CreateNextSnap's two calls of CG_DObjCloneToBuffer 0x42B0C0 (EAX the server's animation tree, [esp+4] the local client,
+		// [esp+8] the centity; 1 when cloned)
+		void __declspec(naked) CloneChanged_Stub()
+		{
+			__asm
+			{
+				pushad
+				push 0
+				push dword ptr [esp + 0x2C]
+				call SpareClone
+				add esp, 8
+				popad
+				push 0x42B0C0
+				retn
+			}
+		}
+
+		void __declspec(naked) CloneNew_Stub()
+		{
+			__asm
+			{
+				pushad
+				push 1
+				push dword ptr [esp + 0x2C]
+				call SpareClone
+				add esp, 8
+				test al, al
+				popad
+				jnz spare
+				push 0x42B0C0
+				retn
+			spare:
+				xor eax, eax
+				retn
+			}
+		}
+
+		void __cdecl FreeStaleModel(int entnum)
+		{
+			if (entnum >= 0 && entnum < 0x900 && !modelsOld)
+				FreeModel(reinterpret_cast<std::uint16_t*>(0xFC2C30) + entnum);
+		}
+
+		void __declspec(naked) TakeNewModel_Stub()
+		{
+			// replaces MOV [ESI*2 + clientObjMap],AX (a new entity's model out of the buffer, CG_SetNextSnap)
+			__asm
+			{
+				pushad
+				push esi
+				call FreeStaleModel
+				add esp, 4
+				popad
+				mov word ptr [esi * 2 + 0xFC2C30], ax
+				retn
+			}
+		}
+
+		// The renderer's list of the map cells each entity stands in (GfxWorld +0xFC, one bit per entity and cell; R_LinkDObjEntity)
+		// is one for both cgames, and the list decides what a view draws. CG_ProcessNextSnap (0x42BCD0) takes the entities that
+		// left the snapshot out of it, and an entity goes back in only when it moves 16 units (CG_SetCEntityPose's origin array,
+		// one for both as well): a man who stands still (a machine gunner in his window) and left one player's snapshot was
+		// invisible to the other from then on (0.1.0-beta: shots from nobody). While the split draws, an entity in the other
+		// player's snapshot stays in: a view that has no such entity in its own snapshot draws nothing for it anyway, and when it
+		// leaves the other one's too it is taken out then.
+		int cellLinksKept = 0;
+		bool cellLinksOld = false; // QA: "coop_qa_cells old", without the fix
+
+		// the snapshot of the player whose client state is not live (cg.nextSnap, in the memory the context swap swaps)
+		const std::uint8_t* OtherSnapshot()
+		{
+			const auto* held = Context1Ptr(0x6FA5B8);
+			const auto at = held ? *reinterpret_cast<const std::uintptr_t*>(held) : 0;
+			if (!at)
+				return nullptr;
+			const auto* snap = Context1Ptr(at);
+			return snap ? snap : reinterpret_cast<const std::uint8_t*>(at);
+		}
+
+		bool __cdecl KeepCellLinks(int entnum)
+		{
+			if (!splitDrawing || !context1Valid || cellLinksOld)
+				return false;
+			const auto* snap = OtherSnapshot();
+			if (!snap)
+				return false;
+			const int count = std::min(*reinterpret_cast<const int*>(snap + 0xB2E0), 0x800);
+			const auto* nums = reinterpret_cast<const int*>(snap + 0xB2E4);
+			for (int i = 0; i < count; ++i)
+			{
+				if (nums[i] != entnum)
+					continue;
+				++cellLinksKept;
+				return true;
+			}
+			return false;
+		}
+
+		void __declspec(naked) CellUnlink_Stub()
+		{
+			// replaces CALL 0x5EAA60 (the cells' list, EAX = the local client, ECX = ESI = the entity); the two calls after it take the
+			// entity out of the lights' lists and of the collision world
+			__asm
+			{
+				pushad
+				push esi
+				call KeepCellLinks
+				add esp, 4
+				test al, al
+				popad
+				jnz keep
+				push 0x5EAA60
+				retn
+			keep:
+				add esp, 4
+				push 0x42BD00
+				retn
+			}
+		}
+
+		// QA: the actors of each player's snapshot that stand in no cell of the map (no view draws them)
+		void CellsStatus()
+		{
+			const auto* world = *reinterpret_cast<std::uint8_t* const*>(0x1623EA0);
+			if (!world)
+				return;
+			const int cells = *reinterpret_cast<const int*>(world + 0xF0);
+			const auto* bits = *reinterpret_cast<const std::uint8_t* const*>(world + 0xFC);
+			for (int player = 0; player < 2; ++player)
+			{
+				if (player == 1 && !context1Valid)
+					break;
+				const bool other = player != context;
+				const auto* snap = other ? OtherSnapshot() : *reinterpret_cast<const std::uint8_t* const*>(0x6FA5B8);
+				if (!snap)
+					continue;
+				const int count = *reinterpret_cast<const int*>(snap + 0xB2E0);
+				int actors = 0, nowhere = 0, first = -1;
+				for (int i = 0; i < count && i < 0x800; ++i)
+				{
+					const int ent = *reinterpret_cast<const int*>(snap + 0xB2E4 + 4 * i);
+					if (ent < 0 || ent >= 0x880 || !Coop::Entity(ent)[0xA8])
+						continue;
+					const auto* cent = (other ? Context1Ptr(0x72B6E8) : reinterpret_cast<const std::uint8_t*>(0x72B6E8)) + ent * 0x180;
+					if (cent[0x16F] != 14) // ET_ACTOR
+						continue;
+					++actors;
+					bool linked = false;
+					for (int c = 0; c < cells && !linked; ++c)
+						linked = (*reinterpret_cast<const std::uint32_t*>(bits + c * 0x200 + (ent >> 5) * 4) & (0x80000000u >> (ent & 31))) != 0;
+					if (!linked && nowhere++ == 0)
+						first = ent;
+				}
+				Coop::Log("cells: player %d's snapshot has %d actors, %d of them in no cell (first %d); links kept %d", player + 1, actors, nowhere,
+					first, cellLinksKept);
+			}
+			// the client's 112 animation trees of actors (G_AllocAnimClientTree 0x477910) and the models' table: what no entity's
+			// client model uses is lost
+			int trees = 0, models = 0, lostTrees = 0, lostModels = 0, waiting = 0, without = 0;
+			std::vector<bool> used(2048);
+			const auto use = [&](std::uintptr_t map, int size)
+			{
+				for (int e = 0; e < size; ++e)
+					used[reinterpret_cast<const std::uint16_t*>(map)[e] & 2047] = true;
+			};
+			use(0xF8E018, 0x880); // the server's, the client's, the client's that wait for their snapshot
+			use(0xFC2C30, 0x900);
+			use(0xFC1920, 0x900);
+			for (int i = 0; i < 112; ++i)
+			{
+				if (!*reinterpret_cast<const std::uint8_t*>(0xE3AC00 + i))
+					continue;
+				++trees;
+				const auto tree = reinterpret_cast<const std::uint32_t*>(0xE3AA40)[i];
+				bool found = false;
+				for (int m = 1; m < 2048 && !found; ++m)
+					found = used[m] && *reinterpret_cast<const std::uint32_t*>(0xF8F918 + m * 100) == tree;
+				lostTrees += !found;
+			}
+			for (int i = 1; i < 2048; ++i)
+			{
+				const bool taken = *reinterpret_cast<const std::uint8_t*>(0xF8F118 + i) != 0;
+				models += taken;
+				lostModels += taken && !used[i];
+			}
+			for (int e = 0; e < 0x900; ++e)
+				waiting += *reinterpret_cast<const std::uint16_t*>(0xFC1920 + e * 2) != 0;
+			const auto* snap = *reinterpret_cast<const std::uint8_t* const*>(0x6FA5B8);
+			for (int i = 0; snap && i < *reinterpret_cast<const int*>(snap + 0xB2E0); ++i)
+			{
+				const int ent = *reinterpret_cast<const int*>(snap + 0xB2E4 + 4 * i);
+				const int type = *reinterpret_cast<const std::uint8_t*>(0x72B6E8 + ent * 0x180 + 0xC8);
+				if ((type == 14 || type == 16) && !*reinterpret_cast<const std::uint16_t*>(0xFC2C30 + ent * 2))
+					++without;
+			}
+			Coop::Log("cells: %d of 112 actors' animation trees in use (%d lost), %d models (%d lost, %d waiting); actors and corpses without a "
+				"model: %d; second clones spared %d, overwritten models freed %d", trees, lostTrees, models, lostModels, waiting, without,
+				clonesSpared, staleModelsFreed);
 		}
 
 		// Overlay per view (the other player's nickname over his head, the downed and revive texts): CoopNet draws them once over the
@@ -2433,8 +2725,9 @@ namespace Components
 		// Full-screen overlays of the cgame's menus, the gas mask (hud.menu's FacemaskOverlay: an item 854 x 480 virtual units
 		// centred on the 640-wide screen, so it covers a 16:9 screen): in a half four times as wide as high its 854 units covered
 		// only the middle of the half (tour shot 0572). While the halves draw, an item wider than the 640-unit screen and as high
-		// as it gets the whole half (x 0, w 640, horizontal FULLSCREEN, which the HUD scale leaves alone); for the whole screen
-		// it has its own rectangle back.
+		// as it gets the whole half (0 0 640 x 480, FULLSCREEN both ways, which the HUD scale leaves alone; with only the
+		// horizontal one the mask hung above its half, its lower edge at three quarters of it: Blaze's report); for the whole
+		// screen it has its own rectangle back.
 		struct WideItem
 		{
 			Game::itemDef_s* item;
@@ -2487,9 +2780,13 @@ namespace Components
 					c.x = w.rectClient.x - w.rect.x; // the screen's left edge once the menu's place is added
 					c.w = 640.0f;
 					c.horzAlign = 4;
-					r.x = 0.0f;
+					c.y = w.rectClient.y - w.rect.y;
+					c.h = 480.0f;
+					c.vertAlign = 4;
+					r.x = r.y = 0.0f;
 					r.w = 640.0f;
-					r.horzAlign = 4;
+					r.h = 480.0f;
+					r.horzAlign = r.vertAlign = 4;
 				}
 				else
 				{
@@ -2985,6 +3282,15 @@ namespace Components
 		}
 	}
 
+	// The first server frames of a level run before its cgame begins (CG_Init, where his context is let go): with the old one still
+	// there his last commands, made in the level before, ran in the new one, and their time, the old level's, became his: the
+	// game moves a player only from his time on (Pmove), so he stood still with empty hands until the new level had lasted as
+	// long as the old one (Blaze's report: Charlie Don't Surf after Blackout; a restart of the level cured it).
+	void CoopSplit::OnLevelStart()
+	{
+		context1Valid = false;
+	}
+
 	bool CoopSplit::RunPlayer2()
 	{
 		if (!SplitOn() || !context1Valid || !Player2Ready())
@@ -3009,6 +3315,14 @@ namespace Components
 		if (n > 32)
 			n = 32;
 		ack = number;
+		// his time (ps.commandTime) is never ahead of the level's: see OnLevelStart; a save made then has it, too
+		int& commandTime = *reinterpret_cast<int*>(Coop::GameClient(1));
+		const int levelTime = Coop::LevelTimeNow();
+		if (commandTime > levelTime + 2000)
+		{
+			Coop::Log("split: player 2's time %d is ahead of the level's, %d: set back", commandTime, levelTime);
+			commandTime = levelTime;
+		}
 		std::uint8_t cmds[32][USERCMD];
 		for (int k = 0; k < n; ++k)
 			std::memcpy(cmds[k], Context1Ptr(CL_CMDS) + ((number - n + 1 + k) & 63) * USERCMD, USERCMD);
@@ -3255,6 +3569,11 @@ namespace Components
 		Utils::Hook(0x4477E1, ScreenUiRefresh, HOOK_CALL).install()->quick(); // the screen field's UI_Refresh calls
 		Utils::Hook(0x44780D, ScreenUiRefresh, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42BADC, LeftSnapshotFree_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x42B541, CloneChanged_Stub, HOOK_CALL).install()->quick();       // CG_CreateNextSnap: a changed model
+		Utils::Hook(0x42B67D, CloneNew_Stub, HOOK_CALL).install()->quick();           // and a new entity's
+		Utils::Hook(0x42BC1D, TakeNewModel_Stub, HOOK_CALL).install()->quick();       // CG_SetNextSnap: a new entity's model
+		Utils::Hook::Nop(0x42BC22, 3);
+		Utils::Hook(0x42BD30, CellUnlink_Stub, HOOK_CALL).install()->quick(); // CG_ProcessNextSnap
 		Utils::Hook(0x447715, EndOfList_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x42A58A, SaveScreen_Stub, HOOK_CALL).install()->quick();    // CG_DrawShellShockSavedScreenBlendBlurred
 		Utils::Hook(0x42A715, SaveScreen_Stub, HOOK_CALL).install()->quick();    // CG_DrawShellShockSavedScreenBlendFlashed
@@ -3263,6 +3582,15 @@ namespace Components
 		Utils::Hook::Nop(0x42BAE1, 4);
 		Utils::Hook(0x5FF871, BackendBegin_Stub, HOOK_JUMP).install()->quick(); // RB_RenderCommandFrame (render thread)
 		Utils::Hook(0x5FF8A8, Draw3D_Stub, HOOK_CALL).install()->quick();       // its RB_Draw3D
+		Command::Add("coop_qa_cells", [](Command::Params* params)
+		{
+			if (params->size() > 1)
+			{
+				cellLinksOld = !strcmp(params->get(1), "old");
+				modelsOld = !strcmp(params->get(1), "oldmodels");
+			}
+			CellsStatus();
+		});
 		// QA: where the sun of this level is in the sky, and each view's state of it
 		Command::Add("coop_qa_sun", []
 		{

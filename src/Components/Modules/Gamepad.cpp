@@ -930,6 +930,11 @@ namespace Components
 		cmd->pitchmove = ClampChar(cmd->pitchmove + pitchMove);
 		cmd->yawmove = ClampChar(cmd->yawmove + yawMove);
 
+		// co-op fork: the sights before the sprint, as on the console (a sprint started while the stick is held down takes the
+		// sights down; the PC's PM_SprintStartInterferingButtons does not look at them)
+		if (cmd->buttons & Game::CMD_BUTTON_ADS)
+			cmd->buttons &= ~0x2; // BUTTON_SPRINT
+
 		// Check for frozen controls. Flag name should start with PMF_
 		if (CG_ShouldUpdateViewAngles() && (clientActive.snap.ps.pm_flags & Game::PMF_FROZEN) == 0)
 		{

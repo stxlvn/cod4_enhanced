@@ -1,0 +1,75 @@
+# Split screen, one copy: Blackout's evac, then Charlie Don't Surf right after it in the same process. Player 2 (the QA pad) must
+# come down the rope with his weapon and walk at once (0.1.0-beta: his time was the old level's, he stood still without a weapon
+# until the new level had lasted as long as the old one): after "ground" his status has a weapon and his place changes with the
+# stick; then the sights out of a sprint (ads 1.00 in the "t ... p2" line) and fire while walking. About 4 minutes.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_split_pad -1
+set start rescue
+set coop_qa_split 1
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+devmap blackout
+waitlevel 3000
+god
+notarget
+set coop_qa_split 1
+set coop_qa_cmd flagwatch 0 blackhawk_lands
+wait 300
+set coop_qa_cmd flagset 0 blackout_rescue_complete
+waitdvar coop_f_blackhawk_lands 1 120000
+waitdvar coop_qa_evacready 1 90000
+wait 1000
+set coop_qa_bko tpdoor 0
+wait 600
++gostand
+wait 300
+-gostand
+wait 300
+screenshotJPEG
+wait 1000
+screenshotJPEG
+wait 5000
+set coop_qa_bko tpdoor 1
+wait 800
+set coop_qa_pad2 "0 0 0 0 0 0 1000"
+wait 400
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+waitdvar coop_evac1 aboard1 8000
+waitdvar mapname armada 90000
+set start default
+waitlevel 4000
+wait 3000
+screenshotJPEG
+coop_status
+wait 6000
+screenshotJPEG
+waitdvar coop_armada1 drop 90000
+coop_status
+screenshotJPEG
+waitdvar coop_armada1 ground 30000
+wait 2500
+coop_status
+screenshotJPEG
+set coop_qa_pad2 "0 1 0 0 0 0 0"
+wait 2000
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+coop_status
+screenshotJPEG
+set coop_qa_pad2 "0 1 0 0 0 0 40"
+wait 1500
+coop_status
+set coop_qa_pad2 "0 1 0 0 1 0 40"
+wait 1500
+coop_status
+screenshotJPEG
+set coop_qa_pad2 "0 -1 0 0 0 1 0"
+wait 2000
+coop_status
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 500
+quit

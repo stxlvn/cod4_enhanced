@@ -15,6 +15,8 @@ namespace Components
 		// the server's think for player 2 (G_RunFrame, after player 1's usercmds): runs the usercmds his own client context made
 		// since the last server frame and returns true; false when the split screen does not feed him (the test bot then)
 		static bool RunPlayer2();
+		// a level begins on the server (G_InitGame): player 2's usercmds of the level before are not for it
+		static void OnLevelStart();
 		// the field of view scale while the split screen draws (coop_split_fovscale), else 1
 		static float FovScale();
 		// this frame drew player 2's own view in the split screen (each view drew its own overlay texts)

@@ -520,7 +520,9 @@ coop_look_training()
 	if ( isdefined( getdvar( "ui_mousepitch" ) ) && getdvar( "ui_mousepitch" ) == "1" )
 		setDvar( "ui_start_inverted", 1 );
 	wait 0.1;
-	if ( getdvar( "coop_qa_skipmenu" ) != "1" )
+	// Split screen: no question (0.1.0-beta: player 2's menu never opened, nobody could answer it and he stood still for good).
+	// Player 2's pad has its own setting for it in the split screen lobby, player 1's is in the game's options.
+	if ( getdvar( "coop_qa_skipmenu" ) != "1" && getdvar( "coop_split" ) != "1" && getdvar( "coop_qa_split" ) != "1" )
 	{
 		setDvar( "ui_invert_string", "@KILLHOUSE_AXIS_OPTION_MENU1_ALL" );
 		level.coop_invert_left = level.players.size;

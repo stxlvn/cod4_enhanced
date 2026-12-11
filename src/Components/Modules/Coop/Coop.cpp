@@ -771,6 +771,7 @@ namespace Components
 		{
 			GetSystemTimeAsFileTime(&levelLifeStart);
 			botWeaponSelect = 0;
+			CoopSplit::OnLevelStart();
 			CoopNet::ClearShowOnly();
 			int want = coop_players ? coop_players->current.integer : 1;
 			if (CoopNet::Active())
