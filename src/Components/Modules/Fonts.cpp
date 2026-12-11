@@ -210,15 +210,15 @@ __declspec(naked) void SetSamplerState_Stub()
 }
 
 // The glow behind a text. The engine draws the letter four more times, 1.75 times as wide and 1.125 times as tall, shifted by a table (0x6C2B34, x and y of +-1) times two of
-// the font's own pixels. Its material draws only what is at least half opaque (alpha test >= 128), so the copies' edges are hard, and the eye sees stripes and boxes
-// around the letters. On the mod's fonts the copies are GLOW_COPIES, of the letter's own size and so much fainter, spread about it like a blur; the engine's loop
-// (0x5FE9C6 to 0x5FEB7F) is left alone and only gets other numbers.
-constexpr int GLOW_COPIES = 24;
+// the font's own pixels. Its material draws only what is at least half opaque (alpha test >= 128), so the copies' edges are hard, and on fonts as sharp as the mod's the eye
+// sees stripes and boxes around the letters. There the copies are GLOW_COPIES, so much fainter, at points of a disc that spreads them as far as the engine's four are on
+// the English game's font: that game's glow, blurred. The engine's loop (0x5FE9C6 to 0x5FEB7F) is left alone and only gets another table.
+constexpr int GLOW_COPIES = 8; // (more would be a few 256ths of a colour each, and rounded off)
 constexpr int GLOW_ENGINE_COPIES = 4;
-constexpr float GLOW_WIDTH = 0.12f, GLOW_HEIGHT = 0.085f; // the blur, in heights of the font
+constexpr float GLOW_ENGINE_FONT = 35.0f;  // the height of the English game's font, in its pixels
+constexpr float GLOW_RADIUS = 2.0f;        // of the disc, in the table's +-1 (as spread along x and y as four copies at +-1)
 float glow_offsets[GLOW_COPIES][2];
-double glow_move_x = -0.75, glow_move_y = -0.125, glow_size_x = 1.75, glow_size_y = 1.125; // the engine's, until Fonts::Glow
-std::uint32_t glow_share = 256;                                                            // how bright a copy is, in 256ths
+std::uint32_t glow_share = 256;            // how bright a copy is, in 256ths
 
 // 0x5FEAF4, before the engine draws a copy: mov ecx, [esp + 0x10], its colour, and movzx edx, byte ptr [esi + 6]
 __declspec(naked) void GlowColor_Stub()
@@ -1955,28 +1955,24 @@ namespace Components
 	// (see the top of the file), so they follow the height of the level-title font.
 	void Fonts::Glow()
 	{
-		constexpr float ENGLISH_HEIGHT = 35.0f; // the game's own font: its glow is left alone
 		const auto* font = static_cast<const std::uint8_t*>(Find(FONT_ASSET_TYPE, "fonts/objectiveFont"));
-		const int height = font ? *reinterpret_cast<const int*>(font + FONT_HEIGHT) : 0;
-		static int applied = 0;
-		if (static_cast<float>(height) <= ENGLISH_HEIGHT || height == applied)
+		const float spread = font ? static_cast<float>(*reinterpret_cast<const int*>(font + FONT_HEIGHT)) / GLOW_ENGINE_FONT : 0.0f;
+		static float applied = 1.0f;
+		if (spread <= 1.0f || spread == applied) // the game's own fonts: their glow is left alone
 			return;
-		applied = height;
+		applied = spread;
 		for (int i = 0; i < GLOW_COPIES; i++)
 		{
-			// points of a round Gaussian: equal shares of it outwards, each a golden angle further
-			const float radius = std::sqrt(-2.0f * std::log(1.0f - (static_cast<float>(i) + 0.5f) / GLOW_COPIES));
-			const float angle = static_cast<float>(i) * 2.399963f;
-			glow_offsets[i][0] = std::cos(angle) * radius * GLOW_WIDTH * static_cast<float>(height) / 2.0f;
-			glow_offsets[i][1] = std::sin(angle) * radius * GLOW_HEIGHT * static_cast<float>(height) / 2.0f;
+			const float radius = std::sqrt((static_cast<float>(i) + 0.5f) / GLOW_COPIES) * GLOW_RADIUS * spread;
+			const float angle = static_cast<float>(i) * 2.399963f; // the golden angle
+			glow_offsets[i][0] = std::cos(angle) * radius;
+			glow_offsets[i][1] = std::sin(angle) * radius;
 		}
-		glow_move_x = glow_move_y = 0.0;
-		glow_size_x = glow_size_y = 1.0;
-		glow_share = static_cast<std::uint32_t>(256.0f * std::sqrt(static_cast<float>(GLOW_ENGINE_COPIES) / GLOW_COPIES)); // (the shader squares the colour)
+		glow_share = 256 * GLOW_ENGINE_COPIES / GLOW_COPIES;
 		// the loop's start first: the renderer may be in it, and with the other order it would run past the old table's end
 		Utils::Hook::Set<std::uintptr_t>(0x5FE9C7, reinterpret_cast<std::uintptr_t>(&glow_offsets[0][1]));
 		Utils::Hook::Set<std::uintptr_t>(0x5FEB71, reinterpret_cast<std::uintptr_t>(&glow_offsets[0][1]) + sizeof(glow_offsets));
-		log_printf("fonts: text glow of %d copies for a font of %d", GLOW_COPIES, height);
+		log_printf("fonts: text glow of %d copies, spread %.2f", GLOW_COPIES, spread);
 	}
 
 	void Fonts::Tick()
@@ -2044,10 +2040,6 @@ namespace Components
 			fonts_mip = Dvars::Register::Dvar_RegisterBool("fonts_mip", "The mod's text: its atlas filtered between two levels", true, Game::none);
 		});
 		Utils::Hook(0x5FEAF4, GlowColor_Stub, HOOK_JUMP).install()->quick();
-		Utils::Hook::Set<double*>(0x5FE9D5, &glow_move_x);
-		Utils::Hook::Set<double*>(0x5FE9F1, &glow_move_y);
-		Utils::Hook::Set<double*>(0x5FEB1C, &glow_size_y);
-		Utils::Hook::Set<double*>(0x5FEB3F, &glow_size_x);
 		Utils::Hook(0x6191CF, SetTexFilter_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x619E56, SetSamplerState_Stub, HOOK_CALL).install()->quick(); // R_SetSampler
 		Utils::Hook(0x619EC2, SetSamplerState_Stub, HOOK_CALL).install()->quick(); // R_SetSamplerState
