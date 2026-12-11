@@ -21,6 +21,9 @@ namespace Components
 		constexpr int MOVING_BLOCKS = 2048;
 		constexpr int STATIC_BLOCKS = BLOCKS - MOVING_BLOCKS;
 		constexpr int NEW_PER_FRAME = 2000; // the back end takes 4096 new blocks a frame (modelLightingPatchList), 2048 may be moving models'
+		// a level's first frame, with nothing lit yet: as many as the game's own 3072 (the Bog's start from the air needs 2433: with
+		// 2000 the rest was not drawn for that frame); the moving models have the game's own 1024 left
+		constexpr int NEW_FIRST_FRAME = 3072;
 		constexpr std::uintptr_t ENTRY_LIMIT = 0x1DA8300, ASSIGNED = 0x1DA8304, FREEABLE = 0x1DA8308; // smodelLightGlob.local
 
 		// smodelLightGlob's three arrays of 4096, made longer
@@ -125,10 +128,11 @@ namespace Components
 			if (!applied)
 				return;
 			const unsigned assigned = *reinterpret_cast<const unsigned*>(ASSIGNED);
-			const unsigned grow = std::min<unsigned>(NEW_PER_FRAME, STATIC_BLOCKS - std::min<unsigned>(assigned, STATIC_BLOCKS));
+			const unsigned room = assigned ? NEW_PER_FRAME : NEW_FIRST_FRAME;
+			const unsigned grow = std::min<unsigned>(room, STATIC_BLOCKS - std::min<unsigned>(assigned, STATIC_BLOCKS));
 			*reinterpret_cast<unsigned*>(ENTRY_LIMIT) = assigned + grow;
 			auto& freeable = *reinterpret_cast<unsigned*>(FREEABLE);
-			freeable = std::min<unsigned>(freeable, NEW_PER_FRAME - grow);
+			freeable = std::min<unsigned>(freeable, room - grow);
 		}
 	}
 
