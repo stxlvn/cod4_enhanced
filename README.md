@@ -132,7 +132,7 @@ Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report`
 - Split screen: both players use the same key bindings.
 - Arcade mode is off in co-op.
 - Ambient sounds follow player 1 on both PCs.
-- On a very bad connection your partner's own moves show up to a third of a second late (`coop_net_smooth 0` brings the old, jumpy picture back).
+- On a very bad connection your partner sees the world up to a third of a second late (`coop_net_smooth 0` brings the old, jumpy picture back).
 
 ## 🧪 How it's tested
 
@@ -179,7 +179,7 @@ Open the console with `~`. A right click in it hides the mod's own messages, cha
 - **Error:** the game's own errors go to `coop.log` too ("error:" lines). A fatal one minimizes a full-screen game, so that you can read its message.
 - **Discord's overlay** does not show in the game: its hook froze or crashed it with an NVIDIA card when the screen settings changed. `coop_discord_overlay 1` lets it in again, with that risk.
 
-`coop.log` starts anew with the game: copy it before you start again.
+`coop.log` starts anew with the game: copy it before you start again. Not in the `cod4coop` folder? Windows keeps the files of a game in a protected folder (Program Files, for one) elsewhere: type `coop_log` in the console (`~`), and Explorer opens on it.
 
 </details>
 

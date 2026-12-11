@@ -204,21 +204,24 @@ coop_table_top( pos, ignore )
 // ---- lane 2: player 2's targets ----
 
 // Station two is a copy of station one (cod4_enhanced issue 1, the owner: everything as player 1's): the level's own targets,
-// plywood and target bases, one station over (+104 in x, the stations' spacing). A text patch runs this in killhouse's main
+// plywood and target bases. A text patch runs this in killhouse's main
 // right before the level lays its plywood down, while station one's targets still stand as the map has them; the level's
 // own start then moves station one's, and this moves station two's copies the same way at the same moment:
 // - the plywood sheet (script_brushmodel *105): a copy with the same script_noteworthy "plywood" (coopclonebrushmodel), so the
 //   level's own silently_lowerPlywoodWalls / raisePlywoodWalls / lowerPlywoodWalls move both;
-// - the three rifle dummies (rifle_target_dummy, lane1): copies of the brushes, each linked to its own pivot (a copy of the
+// - the three rifle dummies (rifle_target_dummy, lane1): copies of the brushes on the bases the map has in lane two (static
+//   models with no targets on them: 3670 -92, 3734 -308, 3758 214), each linked to its own pivot (a copy of the
 //   dummy's orgEnt); laid down as killhouse_code targetDummyThink lays station one's (the pivot's pitch -90 in 0.25 s), raised
 //   and lowered as moveTargetDummy does (lane2_raise / lane2_lower); no script_noteworthy, so the level's code that counts
-//   player 1's hits leaves them alone (the lamp over station one's targets is a light of the map: station two has none);
+//   player 1's hits leaves them alone (the lamp over station one's targets is a light of the map: station two has none).
+//   0.1.2-beta put them one station over (+104 in x): from station two the far target of station one (3585 220) then stood
+//   half behind player 2's near one (3622 -84), so his shots went through his own target into player 1's, or he took player
+//   1's for his own (11 December, the owner's friend at 3661 -826). Now his nearest one is 3 degrees clear of station one's;
+// - the plywood sheet and its legs: in front of those targets (+140 in x);
 // - the aim-down and aim-up targets (aim_down_target, aim_up_target): copies turned as new_look_training_setup turns the
-//   originals;
-// - the concrete target bases (the map's static bc_target_dummy_base models under station one's dummies, its aim-down target
-//   and its plywood's legs): script models at the same places +104 (not solid: a script model collides as an unrotated box);
-// - the map's three decorative target bases that stood in station two's lane (static models, no targets on them) are hidden
-//   (coophidesmodel: drawing only).
+//   originals, one station over (+104 in x);
+// - the concrete bases of the aim-down target and of the plywood's legs: script models (not solid: a script model collides as
+//   an unrotated box) at the map's static bc_target_dummy_base models of station one, moved as the copies are.
 // The deck mock-up's targets that player 2 shot before stay in the deck course.
 station_two_copy()
 {
@@ -226,12 +229,18 @@ station_two_copy()
 		return;
 	thread coop_table_pairs();
 	off = ( 104, 0, 0 );
+	sheetoff = ( 140, 0, 0 );
 	sheets = getentarray( "plywood", "script_noteworthy" );
 	if ( sheets.size == 1 )
 	{
-		copy = sheets[ 0 ] coopclonebrushmodel( sheets[ 0 ].origin + off, sheets[ 0 ].angles, true );
+		copy = sheets[ 0 ] coopclonebrushmodel( sheets[ 0 ].origin + sheetoff, sheets[ 0 ].angles, true );
 		if ( isdefined( copy ) )
+		{
 			setdvar( "coop_qa_plywood2", copy getentitynumber() ); // (QA)
+			level.coop_sheets = []; // each player's own (coop_pen_lane)
+			level.coop_sheets[ 0 ] = sheets[ 0 ];
+			level.coop_sheets[ 1 ] = copy;
+		}
 	}
 	level.coop_lane2 = [];
 	dummies = getentarray( "rifle_target_dummy", "script_noteworthy" );
@@ -239,9 +248,15 @@ station_two_copy()
 	{
 		d = dummies[ i ];
 		org = getent( d.target, "targetname" );
-		pivot = spawn( "script_origin", org.origin + off );
+		// onto the map's base in lane two at the same distance (station one's dummies: 3518 -84, 3552 -302, 3585 220)
+		doff = ( 152, 0, 0 );
+		if ( d.origin[ 1 ] < -200 )
+			doff = ( 182, 0, 0 );
+		else if ( d.origin[ 1 ] > 100 )
+			doff = ( 174, 0, 0 );
+		pivot = spawn( "script_origin", org.origin + doff );
 		pivot.angles = org.angles;
-		t = d coopclonebrushmodel( d.origin + off, d.angles );
+		t = d coopclonebrushmodel( d.origin + doff, d.angles );
 		if ( !isdefined( t ) )
 			continue;
 		t linkto( pivot );
@@ -266,25 +281,19 @@ station_two_copy()
 		level.coop_lane2[ 3 ] = down2;
 		level.coop_lane2[ 4 ] = up2;
 	}
-	// the concrete bases (bc_target_dummy_base, yaw -90: the map's static models at station one)
+	// the concrete bases (bc_target_dummy_base, yaw -90: the map's static models at station one): the aim-down target's, the
+	// plywood's legs
 	bases = [];
-	bases[ 0 ] = ( 3518, -90, 4 );
-	bases[ 1 ] = ( 3552, -306, 4 );
-	bases[ 2 ] = ( 3584, 216, 4 );
-	bases[ 3 ] = ( 3553, -507, 4 );
-	bases[ 4 ] = ( 3528, -440, 4 );
-	bases[ 5 ] = ( 3576, -440, 4 );
+	bases[ 0 ] = ( 3553, -507, 4 ) + off;
+	bases[ 1 ] = ( 3528, -440, 4 ) + sheetoff;
+	bases[ 2 ] = ( 3576, -440, 4 ) + sheetoff;
 	for ( i = 0; i < bases.size; i++ )
 	{
-		b = spawn( "script_model", bases[ i ] + off );
+		b = spawn( "script_model", bases[ i ] );
 		b.angles = ( 0, -90, 0 );
 		b setmodel( "bc_target_dummy_base" );
 		b notsolid();
 	}
-	// the decorative bases in station two's lane
-	coophidesmodel( ( 3670, -92, 4 ), "bc_target_dummy_base" );
-	coophidesmodel( ( 3734, -308, 4 ), "bc_target_dummy_base" );
-	coophidesmodel( ( 3758, 214, 4 ), "bc_target_dummy_base" );
 	level.coop_lane2_hits = 0;
 	setdvar( "coop_kh_lane2", level.coop_lane2.size ); // QA trace
 }
@@ -297,6 +306,8 @@ lane2_init()
 // a dummy of station two up / down as killhouse_code moveTargetDummy moves station one's
 lane2_raise( t )
 {
+	while ( t.coop_moving )
+		wait 0.05;
 	if ( t.coop_raised )
 		return;
 	t.coop_raised = true;
@@ -310,13 +321,28 @@ lane2_raise( t )
 
 lane2_lower( t )
 {
-	if ( !t.coop_raised )
+	if ( !t.coop_raised || t.coop_moving )
 		return;
 	t setcandamage( false );
 	t.coop_raised = false;
+	t.coop_moving = true;
 	t.coop_pivot rotatepitch( -90, 0.75, 0.25, 0.25 );
 	wait 0.75;
+	t.coop_moving = false;
 	t playsound( "killhouse_target_up" );
+}
+
+// hit: down at once, as killhouse_code target_down drops station one's. Start it as a thread: the timed round's next target
+// comes up 0.1 s after a hit (0.1.2-beta waited the slow 0.75 s above after each of player 2's hits: 7 in 10 s could not be done)
+lane2_hit_down()
+{
+	self.coop_moving = true;
+	self setcandamage( false );
+	self playsound( "killhouse_target_up" );
+	self.coop_pivot rotatepitch( -90, 0.25 );
+	wait 0.5;
+	self.coop_raised = false;
+	self.coop_moving = false;
 }
 
 lane2_lower_all()
@@ -348,7 +374,12 @@ lane2_wait_hit( t, mode )
 		}
 		if ( mode == "hip" && coop_ads( p ) )
 		{
+			// down, Gaz's line, up again (targetDummyThink)
 			thread maps\killhouse_code::keyHint( "stop_ads", 2, true );
+			t thread lane2_hit_down();
+			thread lane2_stop_aiming();
+			wait 0.5;
+			lane2_raise( t );
 			continue;
 		}
 		break;
@@ -356,7 +387,26 @@ lane2_wait_hit( t, mode )
 	t notify( "hit" );
 	level.coop_lane2_hits++;
 	t playsound( "killhouse_buzzer" );
-	lane2_lower( t );
+	t thread lane2_hit_down();
+}
+
+// Gaz to a player who aims down the sights in the hip fire step (targetDummyThink)
+lane2_stop_aiming()
+{
+	if ( !isdefined( level.waters_speaking ) || level.waters_speaking )
+		return;
+	level.waters_speaking = true;
+	if ( level.waters_last_line == 0 )
+	{
+		level.waters maps\killhouse_code::execDialog( "stopaiming" );
+		level.waters_last_line = 1;
+	}
+	else
+	{
+		level.waters maps\killhouse_code::execDialog( "seeyoufire" );
+		level.waters_last_line = 0;
+	}
+	level.waters_speaking = false;
 }
 
 lane2_dummies( mode, flagname )
@@ -374,7 +424,8 @@ lane2_dummy_thread( mode )
 	lane2_wait_hit( self, mode );
 }
 
-// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, station_two_copy)
+// any of the three hit (the penetration step; station two's targets behind its own plywood sheet, station_two_copy); each that
+// is hit goes down, as station one's
 lane2_any_dummy( flagname )
 {
 	level.coop_lane2_hits = 0;
@@ -384,13 +435,12 @@ lane2_any_dummy( flagname )
 		level.coop_lane2[ i ] thread lane2_count_any();
 	while ( level.coop_lane2_hits == 0 )
 		wait 0.05;
-	level notify( "coop_lane2_any" );
 	common_scripts\utility::flag_set( flagname );
 }
 
 lane2_count_any()
 {
-	level endon( "coop_lane2_any" );
+	level endon( "coop_lane2_down" );
 	p = level.players[ 1 ];
 	while ( true )
 	{
@@ -402,7 +452,9 @@ lane2_count_any()
 	level.coop_lane2_hits++;
 	setdvar( "coop_qa_lane2hit", gettime() ); // (QA)
 	self playsound( "killhouse_buzzer" );
+	self thread lane2_hit_down();
 }
+
 // the timed round (killhouse timedTargets for lane 2): one random target at a time, count the hits until "times_up"
 lane2_timed()
 {
@@ -622,6 +674,10 @@ coop_penetration_shooting()
 	thread lane2_any_dummy( "coop_pen2" );
 	maps\killhouse_code::setObjectiveString( "obj_rifle", &"KILLHOUSE_SHOOT_A_TARGET_THROUGH" );
 	level.targets_hit = 0;
+	common_scripts\utility::flag_init( "coop_pen_lane0" );
+	common_scripts\utility::flag_init( "coop_pen_lane1" );
+	thread coop_pen_lane( 0 );
+	thread coop_pen_lane( 1 );
 	wait 0.5;
 	//I want you to shoot the targets through the wood.
 	level.waters maps\killhouse_code::execDialog( "shoottargets" );
@@ -632,14 +688,44 @@ coop_penetration_shooting()
 	//Good.
 	level.waters maps\killhouse_code::execDialog( "good" );
 	maps\killhouse_code::setObjectiveState( "obj_rifle", "done" );
-	maps\killhouse_code::lowerPlywoodWalls();
+	common_scripts\utility::flag_wait( "coop_pen_lane0" );
+	common_scripts\utility::flag_wait( "coop_pen_lane1" );
 	setdvar( "coop_kh_plywood", "down" ); // (QA)
-	maps\killhouse_code::lowerTargetDummies( "rifle", undefined, undefined );
-	for ( i = 0; i < 3; i++ )
-		lane2_lower( level.coop_lane2[ i ] );
 	wait 0.5;
 	common_scripts\utility::flag_clear( "aa_rifle_training" );
 	thread coop_timed_shooting();
+}
+
+// the penetration step at station n + 1: its own sheet and targets go down once its own player has shot a target through it (the
+// level lowers them after Gaz's "Good."); the other player's stay up
+coop_pen_lane( n )
+{
+	if ( n == 0 )
+	{
+		while ( level.targets_hit == 0 )
+			wait 0.05;
+	}
+	else
+		common_scripts\utility::flag_wait( "coop_pen2" );
+	wait 0.8;
+	if ( isdefined( level.coop_sheets ) )
+	{
+		// (killhouse_code lowerPlywoodWalls)
+		level.coop_sheets[ n ] rotateroll( -90, 0.25, 0.1, 0.1 );
+		level.coop_sheets[ n ] playsound( "killhouse_target_up_wood" );
+	}
+	else if ( n == 0 )
+		maps\killhouse_code::lowerPlywoodWalls();
+	if ( n == 0 )
+		maps\killhouse_code::lowerTargetDummies( "rifle", undefined, undefined );
+	else
+	{
+		level notify( "coop_lane2_down" );
+		lane2_lower_all();
+	}
+	setdvar( "coop_kh_pen_lane" + n, gettime() ); // (QA)
+	wait 0.75;
+	common_scripts\utility::flag_set( "coop_pen_lane" + n );
 }
 
 coop_timed_shooting()
@@ -668,6 +754,9 @@ coop_timed_shooting()
 	passed = [];
 	passed[ 0 ] = false;
 	passed[ 1 ] = false;
+	// Player 2 over a network sees a target come up, and his shot reaches it, the round trip later: every round he does not make
+	// asks one hit less of him, at least 4 (the level: 7 in 10 s)
+	need2 = 7;
 	numRepeats = 0;
 	while ( true )
 	{
@@ -675,6 +764,7 @@ coop_timed_shooting()
 		lane2_lower_all();
 		level.num_hit = 0;
 		level.coop_num_hit2 = 0;
+		setdvar( "coop_kh_round", numRepeats + 1 ); // (QA)
 		if ( !passed[ 0 ] )
 			thread maps\killhouse::timedTargets();
 		if ( !passed[ 1 ] )
@@ -684,8 +774,10 @@ coop_timed_shooting()
 		setdvar( "coop_kh_timed", level.num_hit + " " + level.coop_num_hit2 ); // QA trace
 		if ( level.num_hit > 6 )
 			passed[ 0 ] = true;
-		if ( level.coop_num_hit2 > 6 )
+		if ( level.coop_num_hit2 >= need2 )
 			passed[ 1 ] = true;
+		else if ( need2 > 4 && getdvar( "coop_split" ) != "1" )
+			need2--;
 		if ( passed[ 0 ] && passed[ 1 ] )
 			break;
 		wait 1;
@@ -982,6 +1074,7 @@ coop_kh_qa()
 	level.coop_kh_qa_started = true;
 	setdvar( "coop_qa_kh", "" );
 	level.coop_qa_autohit = false;
+	level.coop_qa_autohit1 = false;
 	thread coop_kh_autohit();
 	thread coop_kh_qa_flags();
 	while ( true )
@@ -994,6 +1087,29 @@ coop_kh_qa()
 		w = strtok( cmd, " " );
 		if ( w[ 0 ] == "autohit" && w.size > 1 )
 			level.coop_qa_autohit = w[ 1 ] == "1";
+		// "autohit1 1" = the same on station one only
+		else if ( w[ 0 ] == "autohit1" && w.size > 1 )
+			level.coop_qa_autohit1 = w[ 1 ] == "1";
+		// "trace": each hit on the rifle targets of both stations, in dvar coop_kh_hit: station, target, player (0 none), time
+		else if ( w[ 0 ] == "trace" && isdefined( level.coop_lane2 ) )
+		{
+			dummies = maps\killhouse_code::getTargetDummies( "rifle" );
+			for ( i = 0; i < dummies.size; i++ )
+			{
+				dummies[ i ] thread coop_kh_trace( 1, i );
+				if ( w.size > 1 ) // "trace up": station one's all stand up
+					dummies[ i ] thread coop_kh_keep_up();
+			}
+			for ( i = 0; i < 3; i++ )
+				level.coop_lane2[ i ] thread coop_kh_trace( 2, i );
+		}
+		// "autoaim2 1": player 2 looks at each target of station two 0.7 s after it came up (his shots are his own)
+		else if ( w[ 0 ] == "autoaim2" && w.size > 1 )
+		{
+			level notify( "coop_qa_autoaim2" );
+			if ( w[ 1 ] == "1" )
+				thread coop_kh_autoaim2();
+		}
 		else if ( w[ 0 ] == "melon" && w.size > 1 && int( w[ 1 ] ) == 0 )
 			getEnt( "scr_watermelon", "targetname" ) notify( "trigger", level.players[ 0 ] );
 		else if ( w[ 0 ] == "melon" && w.size > 1 && isdefined( level.coop_melon2 ) )
@@ -1040,12 +1156,12 @@ coop_kh_qa()
 			level.player notify( "sprinted" );
 		else if ( w[ 0 ] == "autohitship" && w.size > 1 )
 			level.coop_qa_autohitship = w[ 1 ] == "1";
-		// "aimlane2 <i>": player 2 looks at station two's target i (its middle)
+		// "aimlane2 <i>": player 2 looks at station two's target i (getorigin: a brush model's middle)
 		else if ( w[ 0 ] == "aimlane2" && w.size > 1 && isdefined( level.coop_lane2 ) && int( w[ 1 ] ) < level.coop_lane2.size )
 		{
 			p = level.players[ 1 ];
 			t = level.coop_lane2[ int( w[ 1 ] ) ];
-			p setplayerangles( vectortoangles( t getorigin() + ( 0, 0, 40 ) - p geteye() ) );
+			p setplayerangles( vectortoangles( t getorigin() - p geteye() ) );
 		}
 	}
 }
@@ -1110,7 +1226,7 @@ coop_kh_autohit()
 	while ( true )
 	{
 		wait 0.3;
-		if ( !level.coop_qa_autohit )
+		if ( !level.coop_qa_autohit && !level.coop_qa_autohit1 )
 			continue;
 		p0 = level.players[ 0 ];
 		p1 = level.players[ 1 ];
@@ -1125,10 +1241,59 @@ coop_kh_autohit()
 		look[ 1 ] = getEnt( "aim_down_target", "targetname" );
 		for ( i = 0; i < look.size; i++ )
 			look[ i ] notify( "damage", 50, p0 );
+		if ( !level.coop_qa_autohit )
+			continue;
 		for ( i = 0; isdefined( level.coop_lane2 ) && i < level.coop_lane2.size; i++ )
 		{
-			if ( level.coop_lane2[ i ].coop_raised )
+			if ( level.coop_lane2[ i ].coop_raised && !( isdefined( level.coop_lane2[ i ].coop_moving ) && level.coop_lane2[ i ].coop_moving ) )
 				level.coop_lane2[ i ] notify( "damage", 50, p1 );
+		}
+	}
+}
+
+coop_kh_trace( station, target )
+{
+	while ( true )
+	{
+		self waittill( "damage", amount, attacker, dir, point );
+		n = 0;
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			if ( isdefined( attacker ) && attacker == level.players[ i ] )
+				n = i + 1;
+		}
+		setdvar( "coop_kh_hit", "station " + station + " target " + target + " by player " + n + " at " + gettime() );
+		if ( isdefined( attacker ) && isdefined( point ) && n > 0 )
+			setdvar( "coop_kh_hitat", "point " + int( point[ 0 ] ) + " " + int( point[ 1 ] ) + " " + int( point[ 2 ] ) + " target " + int( self.origin[ 0 ] ) + " " + int( self.origin[ 1 ] ) + " " + int( self.origin[ 2 ] ) + " eye " + attacker geteye() + " angles " + attacker getplayerangles() + " ads " + attacker playerads() );
+	}
+}
+
+coop_kh_keep_up()
+{
+	while ( true )
+	{
+		wait 1;
+		if ( !self.raised && !self.moving )
+			self thread maps\killhouse_code::moveTargetDummy( "raise" );
+	}
+}
+
+coop_kh_autoaim2()
+{
+	level endon( "coop_qa_autoaim2" );
+	p = level.players[ 1 ];
+	while ( true )
+	{
+		wait 0.05;
+		for ( i = 0; i < 3; i++ )
+		{
+			t = level.coop_lane2[ i ];
+			if ( !t.coop_raised || t.coop_moving )
+				continue;
+			wait 0.7;
+			p setplayerangles( vectortoangles( t getorigin() + ( getdvarfloat( "coop_qa_khaim" ), 0, 0 ) - p geteye() ) );
+			while ( t.coop_raised && !t.coop_moving )
+				wait 0.05;
 		}
 	}
 }

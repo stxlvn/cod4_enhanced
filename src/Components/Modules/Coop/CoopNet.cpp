@@ -147,6 +147,19 @@ namespace Components
 		int framedButtons[2] = {};     // host: buttons of each player's last command in a frame that runs
 		int framedTime[2] = { INT_MIN, INT_MIN }; // host: its serverTime (an older or equal one does not run: ExecuteInputs)
 		int injected = 0;              // host: presses added (InjectPresses)
+		// This PC's newest usercmd while it still takes in newer ones (CoopNet::NewCommand); 0 = none open. Presses of the commands
+		// as the client made them, of those that stay in its ring, and how many of the first the second do not have.
+		Game::dvar_s* coop_net_merge = nullptr;
+		constexpr int CMD_MSEC = 16;
+		constexpr int MAX_QUEUED_CMDS = 48; // host: the partner's commands waiting for a frame (over 0.75 s of them); more: folded
+		int openCmd = 0;
+		bool mergeStarted = false;
+		int rawButtons = 0, keptButtons = 0;
+		int rawPresses[32] = {}, keptPresses[32] = {}, mergedPresses[32] = {};
+		// this PC's own player as its client predicts him, for the status line: times the host's frames put him elsewhere
+		// (CG_PredictPlayerState, cg.predictedErrorTime / predictedError) and how far
+		int predictionMisses = 0, predictionMissTime = 0;
+		float predictionMissMax = 0, predictionMissSum = 0;
 		int ignoredOOB = 0;            // co-op messages from an address not the other PC's (HandleOOB; logged up to 10 a level life)
 		constexpr int MAX_PRESS_DEBT = 16; // presses still to add per button bit at most (more: dropped, not a burst of them)
 		// presses of the attack button (status line): made on this PC, and run by the frames for each player
@@ -267,11 +280,13 @@ namespace Components
 		// faster than real time, not all at once; the cushion grows by what the waits take while they keep coming.
 		Game::dvar_s* coop_net_smooth = nullptr;
 		constexpr int CUSHION = 2 * TICK;        // always kept (one wait less for every late packet)
-		constexpr int BUFFER_MAX = 5 * TICK;     // the most the waits add to it: the partner's own moves come that much later
-		constexpr int BUFFER_DECAY = 25;         // ms taken off it each second without waits
+		constexpr int BUFFER_MAX = 4 * TICK;     // the most the waits add to it: the world is shown that much later
+		constexpr int BUFFER_DECAY = 10;         // ms taken off it each second without waits
 		constexpr ULONGLONG WAITS_TOGETHER = 10000; // a wait alone (the host's PC loading something) adds nothing: one after another within this time
 		constexpr int SNAP_BEHIND = 1500;        // farther behind than this: the rest at once, as IW4
 		constexpr float CATCHUP_MS = 400.0f;     // behind by this much: twice the speed; less behind, less of it (at least 1.1)
+		constexpr float SLOWDOWN_MS = 300.0f;    // more than a tick short of the cushion: slower, down to half the speed, so that a
+		                                         // late packet makes the game slow for a moment rather than stand
 		float bufferMs = 0, catchUpCarry = 0;
 		ULONGLONG lastWaitEnd = 0, bufferAt = 0;
 		ULONGLONG cutUntil = 0; // QA coop_qa_cut: all co-op traffic of this PC (session and lobby, both ways) is lost until then
@@ -459,6 +474,9 @@ namespace Components
 			lastSentCmd = localCounted = lastLocalCmd;
 			localPresses = execPresses[0] = execPresses[1] = 0;
 			localDown = execDown[0] = execDown[1] = false;
+			openCmd = 0;
+			mergeStarted = false;
+			std::fill(std::begin(mergedPresses), std::end(mergedPresses), 0);
 			heldMs = 0;
 			srtt = rttVar = 0;
 			std::fill(std::begin(madePresses), std::end(madePresses), 0);
@@ -719,11 +737,11 @@ namespace Components
 		// com_maxfps 0), and the older ones were dropped, so a short click could vanish (player 2's shots at the range "did not
 		// count", 6 December). The newest MAX_CMDS_PER_BLOCK stay; the buttons of the older ones go into the first of them, so a
 		// press inside the dropped part still happens (one command later).
-		void FoldCmds(std::vector<Cmd>& cmds)
+		void FoldCmds(std::vector<Cmd>& cmds, size_t most = MAX_CMDS_PER_BLOCK)
 		{
-			if (cmds.size() <= MAX_CMDS_PER_BLOCK)
+			if (cmds.size() <= most)
 				return;
-			const size_t drop = cmds.size() - MAX_CMDS_PER_BLOCK;
+			const size_t drop = cmds.size() - most;
 			int buttons = 0;
 			for (size_t i = 0; i < drop; i++)
 				buttons |= CmdButtons(cmds[i]);
@@ -744,13 +762,24 @@ namespace Components
 			madeButtons = CmdButtons(c);
 		}
 
-		// host: player p's commands of the frame being built. Only a command newer than the last that ran runs (ExecuteInputs);
-		// presses made (made) but not in those that ran go into the next commands that run: a command without the button between
-		// two without it gets it (an exact new press; the last command's next is not known yet, a press there that merges with
-		// one in the next tick shows up as missing again and is added later).
-		void InjectPresses(std::vector<Cmd>& cmds, int p, const int* made)
+		// this PC's presses so far, those merged commands lost included (NewCommand)
+		std::array<int, 32> MadePresses()
+		{
+			std::array<int, 32> made;
+			for (int bit = 0; bit < 32; bit++)
+				made[bit] = madePresses[bit] + mergedPresses[bit];
+			return made;
+		}
+
+		// host: player p's commands, the first `framed` of them for the frame being built (the rest wait for the next ones). Only a
+		// command newer than the last that ran runs (ExecuteInputs); presses made (made) but not in those that ran or wait go into
+		// the next commands that run: a command without the button between two without it gets it (an exact new press; the last
+		// command's next is not known yet, a press there that merges with one in the next tick shows up as missing again and is
+		// added later).
+		void InjectPresses(std::vector<Cmd>& cmds, int p, const int* made, size_t framed)
 		{
 			std::vector<size_t> run;
+			size_t now = 0; // how many of them run in this frame
 			int t = framedTime[p];
 			for (size_t i = 0; i < cmds.size(); i++)
 			{
@@ -759,15 +788,17 @@ namespace Components
 				{
 					run.push_back(i);
 					t = st;
+					if (i < framed)
+						now++;
 				}
 			}
-			if (run.empty())
+			if (!now)
 				return;
 			auto buttons = [&](size_t j) { return CmdButtons(cmds[run[j]]); };
-			auto presses = [&](int bit)
+			auto presses = [&](int bit, size_t count)
 			{
 				int n = 0, prev = framedButtons[p];
-				for (size_t j = 0; j < run.size(); j++)
+				for (size_t j = 0; j < count; j++)
 				{
 					n += (buttons(j) & ~prev) >> bit & 1;
 					prev = buttons(j);
@@ -776,14 +807,14 @@ namespace Components
 			};
 			for (int bit = 0; bit < 32; bit++)
 			{
-				int debt = made[bit] - framedPresses[p][bit] - presses(bit);
+				int debt = made[bit] - framedPresses[p][bit] - presses(bit, run.size());
 				if (debt > MAX_PRESS_DEBT)
 				{
 					framedPresses[p][bit] += debt - MAX_PRESS_DEBT;
 					debt = MAX_PRESS_DEBT;
 				}
 				const int b = 1 << bit;
-				for (size_t j = 0; j < run.size() && debt > 0; j++)
+				for (size_t j = 0; j < now && debt > 0; j++)
 				{
 					const int prev = j ? buttons(j - 1) : framedButtons[p];
 					const int next = j + 1 < run.size() ? buttons(j + 1) : 0;
@@ -796,15 +827,43 @@ namespace Components
 				}
 			}
 			for (int bit = 0; bit < 32; bit++)
-				framedPresses[p][bit] = std::min(framedPresses[p][bit] + presses(bit), std::max(made[bit], framedPresses[p][bit]));
-			framedButtons[p] = buttons(run.size() - 1);
-			framedTime[p] = t;
+				framedPresses[p][bit] = std::min(framedPresses[p][bit] + presses(bit, now), std::max(made[bit], framedPresses[p][bit]));
+			framedButtons[p] = buttons(now - 1);
+			framedTime[p] = *reinterpret_cast<const int*>(cmds[run[now - 1]].data());
+		}
+
+		std::uint8_t* RingCmd(int n)
+		{
+			return reinterpret_cast<std::uint8_t*>(CL_CMDS) + (n & 63) * USERCMD;
+		}
+
+		// the newest of this PC's commands that is done (NewCommand: an open one still changes)
+		int LastCmd()
+		{
+			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			return openCmd && openCmd == number ? number - 1 : number;
+		}
+
+		// the open command is done: its presses counted, and those that went under in it
+		void CloseCmd()
+		{
+			if (!openCmd)
+				return;
+			const int buttons = *reinterpret_cast<int*>(RingCmd(openCmd) + 4);
+			openCmd = 0;
+			const int down = buttons & ~keptButtons;
+			keptButtons = buttons;
+			for (int bit = 0; bit < 32; bit++)
+			{
+				keptPresses[bit] += down >> bit & 1;
+				mergedPresses[bit] = std::max(mergedPresses[bit], rawPresses[bit] - keptPresses[bit]);
+			}
 		}
 
 		// attack presses made on this PC (each command of the client's ring once)
 		void CountLocalPresses()
 		{
-			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			const int number = LastCmd();
 			for (int n = std::max(localCounted + 1, number - 63); n <= number; n++)
 			{
 				const bool down = (*reinterpret_cast<int*>(CL_CMDS + (n & 63) * USERCMD + 4) & 1) != 0;
@@ -819,7 +878,10 @@ namespace Components
 		std::vector<Cmd> TakeLocalCmds(int self)
 		{
 			std::vector<Cmd> out;
-			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			// the host's own go into this frame as they are: done now, unless its game time has not moved (it would not run)
+			if (openCmd && *reinterpret_cast<int*>(RingCmd(openCmd)) > *reinterpret_cast<int*>(RingCmd(openCmd - 1)))
+				CloseCmd();
+			const int number = LastCmd();
 			CountLocalPresses();
 			int from = lastLocalCmd + 1;
 			if (number - from + 1 > 63)
@@ -835,7 +897,7 @@ namespace Components
 				out.push_back(c);
 			}
 			lastLocalCmd = number;
-			*reinterpret_cast<int*>(CL_CMDACK) = number;
+			*reinterpret_cast<int*>(CL_CMDACK) = *reinterpret_cast<int*>(CL_CMDNUMBER);
 			FoldCmds(out);
 			return out;
 		}
@@ -877,8 +939,8 @@ namespace Components
 				ack += TICK;
 			put32(static_cast<std::uint32_t>(ack));
 			// newest cmds of the ring (resent each packet: losses heal, the host drops duplicates by serverTime); more new ones
-			// since the last packet than a packet holds (above ~500 fps): all of them, folded (FoldCmds)
-			const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+			// since the last packet than a packet holds (a stall of this PC): all of them, folded (FoldCmds)
+			const int number = LastCmd();
 			CountLocalPresses();
 			std::vector<Cmd> cmds;
 			const char* bot = coop_localbot ? coop_localbot->current.string : "";
@@ -894,19 +956,20 @@ namespace Components
 				cmds.push_back(c);
 			}
 			FoldCmds(cmds);
-			*reinterpret_cast<int*>(CL_CMDACK) = number;
+			*reinterpret_cast<int*>(CL_CMDACK) = *reinterpret_cast<int*>(CL_CMDNUMBER);
 			PutCmds(pkt, cmds);
 			{
+				const auto made = MadePresses();
 				int k = 0;
 				for (int bit = 0; bit < 32; bit++)
-					k += madePresses[bit] > 0;
+					k += made[bit] > 0;
 				pkt.push_back(static_cast<std::uint8_t>(k));
 				for (int bit = 0; bit < 32; bit++)
-					if (madePresses[bit] > 0)
+					if (made[bit] > 0)
 					{
 						pkt.push_back(static_cast<std::uint8_t>(bit));
-						pkt.push_back(static_cast<std::uint8_t>(madePresses[bit]));
-						pkt.push_back(static_cast<std::uint8_t>(madePresses[bit] >> 8));
+						pkt.push_back(static_cast<std::uint8_t>(made[bit]));
+						pkt.push_back(static_cast<std::uint8_t>(made[bit] >> 8));
 					}
 			}
 			const int seq = *reinterpret_cast<int*>(CL_RELSEQ);
@@ -1148,7 +1211,7 @@ namespace Components
 				f.time = t;
 				f.hash = StateHash();
 				f.cmds[0] = TakeLocalCmds(0);
-				InjectPresses(f.cmds[0], 0, madePresses); // its commands taken after a hold share one serverTime
+				InjectPresses(f.cmds[0], 0, MadePresses().data(), f.cmds[0].size()); // its commands taken after a hold share one serverTime
 				f.rel[0] = TakeLocalReliable();
 				f.rel[1] = partnerRelQueue;
 				partnerRelQueue.clear();
@@ -1156,10 +1219,14 @@ namespace Components
 				{
 					return *reinterpret_cast<const int*>(a.data()) < *reinterpret_cast<const int*>(b.data());
 				});
-				FoldCmds(partnerQueue);
-				InjectPresses(partnerQueue, 1, partnerPresses);
-				f.cmds[1] = partnerQueue;
-				partnerQueue.clear();
+				// more of them than a block holds (a late packet's with those after it): the rest in the next frames, so that each runs
+				// as the partner's own PC already showed it. Folded, they ran otherwise there, and he was thrown back (11 December)
+				const bool keepAll = !coop_net_merge || coop_net_merge->current.enabled;
+				FoldCmds(partnerQueue, keepAll ? MAX_QUEUED_CMDS : MAX_CMDS_PER_BLOCK);
+				const size_t framed = std::min<size_t>(partnerQueue.size(), MAX_CMDS_PER_BLOCK);
+				InjectPresses(partnerQueue, 1, partnerPresses, framed);
+				f.cmds[1].assign(partnerQueue.begin(), partnerQueue.begin() + framed);
+				partnerQueue.erase(partnerQueue.begin(), partnerQueue.begin() + framed);
 				Serialize(f);
 				Execute(f);
 				lastTickTime = GetTickCount64();
@@ -1226,7 +1293,7 @@ namespace Components
 				return;
 			waits++;
 			if (lastWaitEnd && now - lastWaitEnd < WAITS_TOGETHER && ms < 5000)
-				bufferMs = std::min(bufferMs + static_cast<float>(ms) / 2, static_cast<float>(BUFFER_MAX));
+				bufferMs = std::min(bufferMs + static_cast<float>(ms), static_cast<float>(BUFFER_MAX));
 			lastWaitEnd = now;
 		}
 
@@ -1251,6 +1318,13 @@ namespace Components
 				const int extra = std::min(static_cast<int>(catchUpCarry), over);
 				catchUpCarry -= static_cast<float>(static_cast<int>(catchUpCarry));
 				msec += extra;
+			}
+			else if (over < -TICK)
+			{
+				const float speed = std::clamp(1.0f + static_cast<float>(over + TICK) / SLOWDOWN_MS, 0.5f, 1.0f);
+				catchUpCarry += static_cast<float>(msec) * speed;
+				msec = std::min(static_cast<int>(catchUpCarry), msec);
+				catchUpCarry -= static_cast<float>(msec);
 			}
 			return std::min(msec, cap);
 		}
@@ -2880,6 +2954,10 @@ namespace Components
 					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
 				Coop::LogQuiet("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
 					localPresses, execPresses[0], execPresses[1], injected);
+				Coop::LogQuiet("net: own player: put elsewhere %d time(s), up to %.1f units, %.1f in all | shots shown %d",
+					predictionMisses, predictionMissMax, predictionMissSum, CoopSplit::ShotsShown());
+				predictionMisses = 0;
+				predictionMissMax = predictionMissSum = 0;
 				if (role == CoopNet::ROLE_PARTNER)
 					Coop::LogQuiet("net: picture: stood %llu ms in %d wait(s), longest %llu ms, longest step %d ms, frames held %zu, cushion %d ms",
 						waitTotal, waits, waitMax, jumpMax, frames.size(), CUSHION + static_cast<int>(bufferMs));
@@ -3431,6 +3509,65 @@ namespace Components
 		return role != ROLE_OFF && launched;
 	}
 
+	// CL_CreateNewCommands has put this frame's usercmd into the client's ring (CoopSplit's hook in CG_DrawActiveFrame).
+	// The engine makes one for every picture drawn, and its ring holds 64. The client shows its own player ahead of the host by
+	// running again every command the host's frames do not have yet (CG_PredictPlayerState): over a network that is the round
+	// trip's worth. A friend at 790 fps over a 150-600 ms link had 64 commands in 80 ms: the rest were gone, the player was shown
+	// elsewhere than the frames then put him (thrown back at each move), and a shot the ring had forgotten was shown again when
+	// its frame came (11 December). So one command covers CMD_MSEC of game time or more: until then a newer one replaces the last
+	// (its view and movement the newest, the buttons of both), the ring reaches back a second at any frame rate, and the host
+	// gets no more of them than it runs. IW4's ring holds 128 and its partner sends 3 to 32 of them a packet.
+	void CoopNet::NewCommand()
+	{
+		static int errorTime = 0;
+		if (const int at = *reinterpret_cast<int*>(0x72005C); at != errorTime) // cg.predictedErrorTime; predictedError after it
+		{
+			errorTime = at;
+			const float* e = reinterpret_cast<float*>(0x720060);
+			const float length = std::sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+			predictionMisses++;
+			predictionMissSum += length;
+			predictionMissMax = std::max(predictionMissMax, length);
+		}
+		if (!Active() || (coop_net_merge && !coop_net_merge->current.enabled))
+		{
+			openCmd = 0;
+			mergeStarted = false;
+			return;
+		}
+		int& number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+		if (number < 2)
+			return;
+		std::uint8_t* cmd = RingCmd(number);
+		const int time = *reinterpret_cast<int*>(cmd);
+		const int buttons = *reinterpret_cast<int*>(cmd + 4);
+		if (!mergeStarted)
+		{
+			mergeStarted = true;
+			openCmd = 0;
+			rawButtons = keptButtons = buttons;
+			std::fill(std::begin(rawPresses), std::end(rawPresses), 0);
+			std::fill(std::begin(keptPresses), std::end(keptPresses), 0);
+			std::fill(std::begin(mergedPresses), std::end(mergedPresses), 0);
+		}
+		const int down = buttons & ~rawButtons;
+		rawButtons = buttons;
+		for (int bit = 0; bit < 32; bit++)
+			rawPresses[bit] += down >> bit & 1;
+		if (openCmd && openCmd == number - 1 && time >= *reinterpret_cast<int*>(RingCmd(openCmd)))
+		{
+			*reinterpret_cast<int*>(cmd + 4) |= *reinterpret_cast<int*>(RingCmd(openCmd) + 4);
+			std::memcpy(RingCmd(openCmd), cmd, USERCMD);
+			number = openCmd;
+		}
+		else if (openCmd) // the ring or the game time started again (a load)
+			CloseCmd();
+		openCmd = number;
+		const int since = time - *reinterpret_cast<int*>(RingCmd(number - 1));
+		if (since < 0 || since >= CMD_MSEC)
+			CloseCmd();
+	}
+
 	bool CoopNet::HoldPendingFrame()
 	{
 		if (!CoopNet::Active() || ownReload || reloadPending || !*reinterpret_cast<int*>(0x14C30AC) || *reinterpret_cast<int*>(0x14B110C))
@@ -3484,6 +3621,8 @@ namespace Components
 			coop_localbotfire = Dvars::Register::Dvar_RegisterBool("coop_localbotfire", "Test: this PC's bot fires every 4 s", false, Game::none);
 			coop_net_smooth = Dvars::Register::Dvar_RegisterBool("coop_net_smooth",
 				"Co-op partner: catch up smoothly after a wait for the host, and keep a little behind it while the link is bad", true, Game::none);
+			coop_net_merge = Dvars::Register::Dvar_RegisterBool("coop_net_merge",
+				"Co-op: one player command per 16 ms of game time at any frame rate, and every one of the partner's runs", true, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
 			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);
 			coop_linklimits = Dvars::Register::Dvar_RegisterBool("coop_linklimits", "Host, test: send limits on a link the link test finds slow (frame resend budget, the partner's input pacing); off: no gain in QA", false, Game::none);

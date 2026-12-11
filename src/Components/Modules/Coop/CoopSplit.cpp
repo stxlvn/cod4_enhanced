@@ -1678,13 +1678,18 @@ namespace Components
 			p2Cmds++;
 		}
 
+		const std::uintptr_t CL_CreateNewCommands = 0x440370;
+
 		void __declspec(naked) CreateNewCommands_Stub()
 		{
 			__asm
 			{
 				cmp dword ptr [context], 1
 				je p2
-				push 0x440370
+				call dword ptr [CL_CreateNewCommands]
+				pushad
+				call CoopNet::NewCommand
+				popad
 				retn
 			p2:
 				pushad
@@ -1821,6 +1826,7 @@ namespace Components
 		// CG_EntityEvent takes the event in EAX
 		const std::uintptr_t CG_EntityEvent = 0x418950;
 		static_assert(CG_ENTITIES + CENTITY == 0x72B868, "player 2's centity");
+		int shotsShown = 0;  // player 1's own shots his client has shown (the status line of a network session)
 		int eventSource = 0; // 0 none, 1 player 2's entity events in context 0, 2 his playerstate events in context 1
 		int soundStarts[2] = {}, soundsFromP2Entity = 0, soundsFromP2Playerstate = 0, soundsMuted = 0;
 
@@ -1861,6 +1867,13 @@ namespace Components
 				mov dword ptr [eventSource], 0
 				retn
 			play:
+				cmp eax, 0x1A // EV_FIRE_WEAPON
+				je shot
+				cmp eax, 0x1B // EV_FIRE_WEAPON_LASTSHOT
+				jne other
+			shot:
+				inc dword ptr [shotsShown]
+			other:
 				push 0x418950
 				retn
 			}
@@ -3483,6 +3496,11 @@ namespace Components
 			default: return "";
 			}
 		}
+	}
+
+	int CoopSplit::ShotsShown()
+	{
+		return shotsShown;
 	}
 
 	bool CoopSplit::Active()

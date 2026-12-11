@@ -83,9 +83,8 @@ namespace Components
 		}
 
 		// the last <max> bytes of a file (from the start of a line), NULs as spaces, scrubbed; false if there is none
-		bool ReadTail(const std::string& path, unsigned max, std::string& out)
+		bool ReadTail(HANDLE h, unsigned max, std::string& out)
 		{
-			HANDLE h = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
 			if (h == INVALID_HANDLE_VALUE)
 				return false;
 			LARGE_INTEGER size{};
@@ -110,6 +109,18 @@ namespace Components
 					c = ' ';
 			Scrub(out);
 			return true;
+		}
+
+		bool ReadTail(const std::string& path, unsigned max, std::string& out)
+		{
+			return ReadTail(CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+				OPEN_EXISTING, 0, nullptr), max, out);
+		}
+
+		bool ReadLogTail(unsigned max, std::string& out)
+		{
+			return ReadTail(CreateFileW(Coop::LogPath().c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+				nullptr, OPEN_EXISTING, 0, nullptr), max, out);
 		}
 
 		bool ReadWhole(const std::string& path, std::string& out, unsigned max)
@@ -429,7 +440,7 @@ namespace Components
 			z.dosTime = static_cast<std::uint16_t>((t.wHour << 11) | (t.wMinute << 5) | (t.wSecond / 2));
 			z.dosDate = static_cast<std::uint16_t>(((t.wYear - 1980) << 9) | (t.wMonth << 5) | t.wDay);
 			std::string data;
-			if (ReadTail(gameDir + "cod4coop\\coop.log", OWN_LOG_MAX, data))
+			if (ReadLogTail(OWN_LOG_MAX, data))
 				z.Add("coop.log", data);
 			else
 				notes += "- this PC's co-op log could not be read\r\n";
@@ -656,7 +667,7 @@ namespace Components
 		}
 		else if (cmd != "coopReportReq")
 			return;
-		if (!ReadTail(gameDir + "cod4coop\\coop.log", OTHER_LOG_MAX, job.text))
+		if (!ReadLogTail(OTHER_LOG_MAX, job.text))
 			return;
 		if (job.text.size() > OTHER_LOG_MAX)
 			job.text.resize(OTHER_LOG_MAX); // (scrubbing may have grown it)

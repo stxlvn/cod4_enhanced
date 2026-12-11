@@ -1,0 +1,359 @@
+# Player 2's own movement and shots over a slow network, partner side (see movenet_host.txt): through the relay on port 28970,
+# 24 times: walks one way while turning, changes direction, clicks twice.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+set coop_port 28961
+coop_connect 127.0.0.1:28970
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitlevel 7000
++lookup
+wait 1500
+-lookup
+wait 300
++forward
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
++forward
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
++forward
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
++forward
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
++forward
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
++forward
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-forward
+wait 180
++moveright
++right
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-right
+wait 150
++attack
+wait 60
+-attack
+-moveright
+wait 180
++back
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-back
+wait 180
++moveleft
++left
+wait 300
++attack
+wait 60
+-attack
+wait 200
+-left
+wait 150
++attack
+wait 60
+-attack
+-moveleft
+wait 180
+wait 3000
+coop_status
+wait 9000
+quit

@@ -14,6 +14,7 @@ namespace Components
 		static void Log(const char* fmt, ...);
 		static void LogFileOnly(const char* text); // coop.log only (any thread; Log also prints to the game's console)
 		static void LogQuiet(const char* fmt, ...); // the same, formatted: for lines written all the time
+		static std::wstring LogPath(); // the file it writes to, empty while there is none
 		// Number of players in the current level (1 = plain single player).
 		static int Players();
 		// Will the level that is loading have two players (a session, or the coop_players 2 test bot)? Known before G_InitGame

@@ -29,6 +29,8 @@ namespace Components
 		static int Player2PadKey(const char* command);
 		// player 2's pad while the split screen draws his view: its XInput port 0..3, 4 the QA pad (coop_qa_pad2), -1 none
 		static int Player2Device();
+		// player 1's own shots shown on this PC since the game started
+		static int ShotsShown();
 		// the split screen lobby's mode (coop_split): Begin at its Start (player 1's device: -1 the keyboard and mouse, else
 		// his pad's port; player 2's pad port), End back at the main menu (the dvars it changed are restored)
 		static bool Active();

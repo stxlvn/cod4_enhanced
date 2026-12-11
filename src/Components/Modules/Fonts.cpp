@@ -279,7 +279,8 @@ static const GUID IID_Device9Ex = {0xb18b10ce, 0x2649, 0x405a, {0x87, 0x0f, 0x95
 // A texture like the game's. With r_d3d9ex 1 the game's device is a D3D9Ex device, which has no managed pool (CreateTexture
 // there fails with D3DERR_INVALIDCALL: the Russian fonts never loaded and the atlas was rebuilt on every font asset, an
 // owner's log of 6 December): a dynamic texture in the default pool, as the D3D9Ex module does for the game's own textures
-// (an Ex device is never lost, so the default pool needs no reset handling).
+// (an Ex device is never lost, so the default pool needs no reset handling). The device may not say that it is one: dxwrapper's
+// stands in between and answers as a plain device, so a refused managed texture is asked for again the other way.
 IDirect3DTexture9* modtex_create(void* like, UINT w, UINT h, UINT levels, D3DFORMAT format, HRESULT* out_hr)
 {
 	IDirect3DDevice9* dev = nullptr;
@@ -297,7 +298,9 @@ IDirect3DTexture9* modtex_create(void* like, UINT w, UINT h, UINT levels, D3DFOR
 		usage = D3DUSAGE_DYNAMIC;
 		pool = D3DPOOL_DEFAULT;
 	}
-	const HRESULT hr = dev->CreateTexture(w, h, levels, usage, format, pool, &tex, nullptr);
+	HRESULT hr = dev->CreateTexture(w, h, levels, usage, format, pool, &tex, nullptr);
+	if (hr == D3DERR_INVALIDCALL && pool == D3DPOOL_MANAGED)
+		hr = dev->CreateTexture(w, h, levels, D3DUSAGE_DYNAMIC, format, D3DPOOL_DEFAULT, &tex, nullptr);
 	dev->Release();
 	if (out_hr)
 		*out_hr = hr;

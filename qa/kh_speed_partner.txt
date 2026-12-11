@@ -1,0 +1,238 @@
+# Gaz's range with player 2's own shots, partner side (see kh_speed_host.txt): a burst through his plywood, then a short burst
+# each 0.4 s in the timed rounds.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+set coop_port 28961
+coop_connect 127.0.0.1:28970
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitdvar coop_qa_khshot 1 240000
+wait 300
++attack
+wait 200
+-attack
+wait 1500
+screenshotJPEG
+waitdvar coop_kh_round 1 60000
++speed_throw
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
+waitdvar coop_kh_round 2 12000
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
++attack
+wait 60
+-attack
+wait 340
+-speed_throw
+waitdvar coop_kh_step sidearm 90000
+wait 2000
+coop_status
+wait 9000
+quit

@@ -1,0 +1,63 @@
+# Gaz's range with player 2's own shots, pair, host side (partner: kh_speed_partner.txt, through a relay on 28970 for a slow
+# link). 11 December: player 2's targets did not go down when he hit them through the plywood, both sheets went down once the
+# quicker player was done, and in the timed round each of player 2's hits cost him 0.75 s more than player 1's: 7 in 10 s
+# could not be done. Pass: player 2's burst through his sheet lowers his sheet and target only (coop_kh_pen_lane1 set,
+# coop_kh_pen_lane0 not; frame); then player 1's; in the timed round player 2 (looking at each target 0.7 s after it came up)
+# gets 7 hits with his own shots (coop_kh_timed "<player 1> <player 2>") in the first round or two; the step "sidearm" comes.
+# Player 2 stands where the owner's friend stood (3661 -826). Later the same day: "player 2 shoots his own targets, but player 1's
+# get the hits": from there station one's far target stood half behind his near one. The timed round keeps station one's
+# three up (coop_qa_kh "trace up") and logs every hit (coop_kh_hit "station <s> target <t> by player <n>"): none of player 2's
+# may be on station one.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set com_maxfps 0
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 6000
+coopqaset coop_qa_cmd give 0 g36c
+waitlevel 6500
+coopqaset coop_qa_cmd give 1 g36c
+waitdvar coop_kh_step rifles 60000
+coopqaset coop_qa_cmd tp 0 3552 -850 4 90
+wait 500
+coopqaset coop_qa_cmd tp 1 3661 -826 4 90
+coopqaset coop_qa_ads 1
+waitdvar coop_kh_step look 60000
+wait 1500
+coopqaset coop_qa_kh autohit 1
+waitdvar coop_kh_step hip 60000
+coopqaset coop_qa_ads 0
+waitdvar coop_kh_step penetration 60000
+coopqaset coop_qa_kh autohit 0
+waitdvar coop_kh_plywood up 30000
+wait 4000
+coopqaset coop_qa_kh aimlane2 0
+wait 700
+coopqaset coop_qa_khshot 1
+wait 4000
+logdvar coop_kh_pen_lane0
+logdvar coop_kh_pen_lane1
+screenshotJPEG
+wait 500
+coopqaset coop_qa_kh autohit1 1
+waitdvar coop_kh_step timed 30000
+coopqaset coop_qa_kh autohit1 0
+logdvar coop_kh_pen_lane0
+wait 500
+coopqaset coop_qa_khaim 0
+coopqaset coop_qa_kh trace up
+wait 500
+coopqaset coop_qa_kh autoaim2 1
+waitdvar coop_kh_round 2 40000
+logdvar coop_kh_timed
+coopqaset coop_qa_kh autohit1 1
+waitdvar coop_kh_step sidearm 60000
+logdvar coop_kh_timed
+logdvar coop_kh_round
+wait 2000
+coop_status
+wait 2000
+quit

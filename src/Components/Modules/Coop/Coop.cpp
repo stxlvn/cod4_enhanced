@@ -18,6 +18,7 @@
 #include "CoopModelLight.hpp"
 #include "CoopFxMesh.hpp"
 #include "CoopFxPool.hpp"
+#include <io.h>
 #include "CoopVideo.hpp"
 #include "CoopReport.hpp"
 #include "CoopUpdate.hpp"
@@ -96,6 +97,7 @@ namespace Components
 		int spawning = -1;        // client being spawned by us
 		int lastLog = -1000000;
 		FILE* logFile = nullptr;
+		std::wstring logPath; // where it really is (LogPath)
 
 		Game::dvar_s* coop_players = nullptr;
 		Game::dvar_s* coop_bot = nullptr;
@@ -891,6 +893,65 @@ namespace Components
 		}
 	}
 
+	namespace
+	{
+		std::wstring EnvFolder(const wchar_t* name)
+		{
+			wchar_t buf[MAX_PATH] = {};
+			const DWORD n = GetEnvironmentVariableW(name, buf, MAX_PATH);
+			return n && n < MAX_PATH ? buf : L"";
+		}
+
+		// coop.log: <game>\cod4coop, or, where the game's folder takes no files (Windows' ransomware protection, a read-only
+		// folder), %LOCALAPPDATA%\cod4coop. In a folder only administrators may write to (Program Files) Windows itself puts it into
+		// %LOCALAPPDATA%\VirtualStore\... without an error, so its real place is asked for (11 December: a friend's game "had no
+		// log"). Tried again every 30 s while it fails.
+		void OpenLog()
+		{
+			static ULONGLONG next = 0;
+			const ULONGLONG now = GetTickCount64();
+			if (now < next)
+				return;
+			next = now + 30000;
+			wchar_t exe[MAX_PATH] = {};
+			GetModuleFileNameW(nullptr, exe, MAX_PATH);
+			std::wstring game = exe;
+			game.resize(game.find_last_of(L"\\/") + 1);
+			DWORD error = 0;
+			for (const auto& dir : { game + L"cod4coop", EnvFolder(L"LOCALAPPDATA") + L"\\cod4coop" })
+			{
+				CreateDirectoryW(dir.c_str(), nullptr);
+				logFile = _wfsopen((dir + L"\\coop.log").c_str(), L"w", _SH_DENYNO);
+				if (logFile)
+				{
+					logPath = dir + L"\\coop.log";
+					break;
+				}
+				if (!error)
+					error = GetLastError();
+			}
+			if (!logFile)
+				return;
+			wchar_t real[1024] = {};
+			const DWORD n = GetFinalPathNameByHandleW(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(logFile))), real, 1024, 0);
+			if (n && n < 1024)
+				logPath = wcsncmp(real, L"\\\\?\\", 4) || !wcsncmp(real, L"\\\\?\\UNC\\", 8) ? real : real + 4;
+			const std::wstring local = EnvFolder(L"LOCALAPPDATA");
+			if (!local.empty() && !_wcsnicmp(logPath.c_str(), local.c_str(), local.size()) && _wcsnicmp(game.c_str(), local.c_str(), local.size()))
+			{
+				const std::wstring rest = logPath.substr(local.size());
+				char shown[1024] = {};
+				WideCharToMultiByte(CP_ACP, 0, rest.c_str(), -1, shown, sizeof(shown) - 1, nullptr, nullptr);
+				Coop::Log("log: the game's folder takes no files (error %lu): this log is %%LOCALAPPDATA%%%s (console: coop_log)", error, shown);
+			}
+		}
+	}
+
+	std::wstring Coop::LogPath()
+	{
+		return logPath;
+	}
+
 	void Coop::Log(const char* fmt, ...)
 	{
 		char buf[2048];
@@ -899,10 +960,7 @@ namespace Components
 		vsnprintf(buf, sizeof(buf), fmt, ap);
 		va_end(ap);
 		if (!logFile)
-		{
-			std::filesystem::create_directories("cod4coop");
-			logFile = fopen("cod4coop\\coop.log", "w");
-		}
+			OpenLog();
 		if (logFile)
 		{
 			SYSTEMTIME st;
@@ -2238,6 +2296,13 @@ namespace Components
 		}, false);
 		Utils::Hook::Set<void*>(0x6DEBF4, reinterpret_cast<void*>(PlayerDie_Hook)); // entityHandlers[0x11].die
 		Utils::Hook(0x4AE5E0, G_Damage_Stub, HOOK_JUMP).install()->quick();
+
+		// coop_log: Explorer on coop.log (OpenLog: it may be somewhere else than in the game's folder)
+		Command::Add("coop_log", [](Command::Params*)
+		{
+			if (!logPath.empty())
+				ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + logPath + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+		});
 
 		// coop_hurt <client> <damage>: damage a player through G_Damage (QA of downed / revive). Inflictor and attacker: the world.
 		Command::Add("coop_hurt", [](Command::Params* params)
