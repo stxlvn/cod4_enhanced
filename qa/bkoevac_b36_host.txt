@@ -26,12 +26,13 @@ wait 600
 +gostand
 wait 300
 -gostand
-waitdvar coop_f_player_gets_on_heli 1 10000
 wait 3000
 coopqaset coop_qa_bko tpdoor 1
 wait 300
 coopqaset coop_qa_step jump
 waitdvar coop_evac1 aboard1 20000
+# (the level goes on once both are aboard)
+waitdvar coop_f_player_gets_on_heli 1 10000
 wait 3000
 screenshotJPEG
 coop_status

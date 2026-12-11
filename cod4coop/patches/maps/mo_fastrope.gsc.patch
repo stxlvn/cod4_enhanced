@@ -8,3 +8,10 @@ playerWeaponTake();
 playerWeaponTake();
 	thread maps\_coop_cargoship::coop_fastrope_partners( self );
 @end
+
+# the rope stays at the door until player 2 is down it too
+@find
+wait length - 1.5;
+@with
+maps\_coop_cargoship::coop_rope_wait( self, rope, xall, length );
+@end

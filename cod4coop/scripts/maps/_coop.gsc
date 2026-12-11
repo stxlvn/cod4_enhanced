@@ -817,6 +817,16 @@ body_follow( index )
 		if ( allies.size )
 		{
 			guy = allies[ 0 ];
+			// (rather a plain soldier than one of the story's men: in hunted both players flew as two more Nikolais)
+			for ( k = 0; k < allies.size; k++ )
+			{
+				name = allies[ k ].classname;
+				if ( isdefined( name ) && !issubstr( name, "vip" ) && !issubstr( name, "hero" ) )
+				{
+					guy = allies[ k ];
+					break;
+				}
+			}
 			break;
 		}
 		if ( isdefined( level.coop_body_character ) )
@@ -874,8 +884,13 @@ body_follow( index )
 			pos = self.coop_body_origin;
 		vel = ( pos - last ) * 20; // units per second (server frames are 50 ms)
 		speed = length( ( vel[ 0 ], vel[ 1 ], 0 ) );
+		step = pos - last;
 		last = pos;
 		view = self getplayerangles();
+		// (the origin a script reads of a player a vehicle carries is the last frame's: his body rode 50 ms behind it, 30 units
+		// behind his place in jeepride's truck, outside Blackout's helicopter. Put where he will be)
+		if ( self cooplinked() && length( step ) < 200 )
+			pos = pos + step;
 		body.origin = pos;
 		turn = 0; // (moving back at an angle: body_update)
 		if ( isdefined( body.coop_turn ) )
@@ -2026,6 +2041,8 @@ qa_commands()
 			setblur( int( w[ 2 ] ), 0.3 ); // blur <n> <radius>: the script screen blur (every player)
 		else if ( w[ 0 ] == "look" && w.size >= 4 )
 			p setplayerangles( ( int( w[ 2 ] ), int( w[ 3 ] ), 0 ) ); // look <n> <pitch> <yaw>
+		else if ( w[ 0 ] == "faceother" )
+			p setplayerangles( vectortoangles( level.players[ 1 - n ].origin + ( 0, 0, 40 ) - p geteye() ) ); // looks at the other player
 		else if ( w[ 0 ] == "ignoreme" && w.size >= 3 )
 			p.ignoreme = ( int( w[ 2 ] ) != 0 );
 		else if ( w[ 0 ] == "tpnear" && w.size >= 5 && int( w[ 2 ] ) < level.players.size )
@@ -2325,6 +2342,47 @@ qa_commands()
 		{
 			// the level's difficulty as its scripts read it at the start (maps\_gameskill setSkill), into this PC's coop_qa_gameskill
 			setdvar( "coop_qa_gameskill", level.gameskill );
+		}
+		else if ( w[ 0 ] == "nextmission" )
+			level thread maps\_utility::nextmission(); // the mission is finished: the level change to the next one
+		else if ( w[ 0 ] == "aitp" && w.size >= 6 )
+		{
+			// the friendly whose animname is w[ 2 ] put at w[ 3 ] w[ 4 ] w[ 5 ]
+			guys = getaiarray( "allies" );
+			for ( k = 0; k < guys.size; k++ )
+			{
+				if ( isdefined( guys[ k ].animname ) && guys[ k ].animname == w[ 2 ] )
+				{
+					// (on a tag: the engine does not teleport a free soldier player 1 could see)
+					org = spawn( "script_origin", guys[ k ].origin );
+					guys[ k ] linkto( org );
+					org.origin = ( int( w[ 3 ] ), int( w[ 4 ] ), int( w[ 5 ] ) );
+					wait 0.1;
+					guys[ k ] unlink();
+					org delete();
+					setdvar( "coop_qa_aitp", w[ 2 ] + " " + guys[ k ].origin );
+				}
+			}
+		}
+		else if ( w[ 0 ] == "aipos" && w.size >= 2 )
+		{
+			// where the friendlies are and what they are up to (one coop_qa_log line each)
+			guys = getaiarray( "allies" );
+			for ( k = 0; k < guys.size; k++ )
+			{
+				e = guys[ k ];
+				t = "ai " + e getentitynumber();
+				if ( isdefined( e.animname ) )
+					t = t + " " + e.animname;
+				if ( isdefined( e.script_forcecolor ) )
+					t = t + " color " + e.script_forcecolor;
+				if ( isdefined( e.currentcolorcode ) )
+					t = t + " code " + e.currentcolorcode;
+				if ( isdefined( e.color_node ) )
+					t = t + " node " + e.color_node.origin;
+				t = t + " goal " + e.goalpos + " r " + e.goalradius;
+				setdvar( "coop_qa_log", t + " at " + e.origin );
+			}
 		}
 		else if ( w[ 0 ] == "menuresponse" && w.size >= 4 )
 		{

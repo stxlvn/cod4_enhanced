@@ -9,6 +9,14 @@ if ( maps\_coop_blackout::coop_on() ) { maps\_coop_blackout::rappel_all( rappel_
 	rappel_trigger waittill( "trigger" );
 @end
 
+# Blackout's power station for two (maps/_coop_blackout.gsc): Price and Gaz come to Kamarov whichever way the players went in
+@find
+create_rope( "ally2_rappel_node" );
+@with
+create_rope( "ally2_rappel_node" );
+	thread maps\_coop_blackout::power_station( ::gaz_and_kamarov_fight );
+@end
+
 # Blackout's farmhouse and overlook for two (maps/_coop_blackout.gsc): the lights go out when both are at the door
 # (at most 60 s), the flashlight guy fires at the nearest player he can hit, the overlook's mortars follow any
 # player's scope, the chess guys notice the nearer player, the sleeping guy's light check and the damage flag take

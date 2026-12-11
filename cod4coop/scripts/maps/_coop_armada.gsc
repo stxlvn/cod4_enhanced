@@ -8,8 +8,8 @@
 // ride_partners(): the other player rides his own hidden rig with the same player animations on an anchor beside player 1's
 // seat and plays the player drop a few seconds after player 1, sliding the same rope; his anchor moves onto player 1's seat
 // before the drop reaches for the rope. The helicopter waits for him (his rig is in its unload queue). Each player sees the
-// other one's body as a double playing the seat's AI animations (bh_2_idle / bh_2_drop, what an AI in seat 3 plays), shown
-// only on the other PC (coopshowonlyto); the _coop bodies are hidden until each one has landed.
+// other one's body as a double (_coop_heliseat) who sits on the floor by the door as the sniper beside them does (bh_1_idle /
+// bh_1_drop, seat 2's), shown only to the other player; the _coop bodies are hidden until each one has landed.
 
 
 coop_on()
@@ -44,10 +44,12 @@ ride_partners()
 	if ( !coop_on() )
 		return;
 	level.player.coop_scene_hide = true;
+	level.coop_doubles = [];
 	self thread double_of( level.player, 0 );
 	for ( i = 1; i < level.players.size; i++ )
 		level.players[ i ] thread partner_ride( self, i );
 	self thread qa_unloaded();
+	thread maps\_coop_heliseat::qa( self );
 }
 
 // (QA) at the level's start, whatever the start point (a text patch after "thread flag_on_flash();")
@@ -106,10 +108,39 @@ qa_look()
 	}
 }
 
+// (QA) coop_qa_armtrack 1: where the sniper, the players and their doubles are during the drop (the rope's timing)
+qa_track()
+{
+	if ( getdvar( "coop_qa_armtrack" ) == "" )
+		return;
+	guy = undefined;
+	for ( i = 0; i < self.riders.size; i++ )
+	{
+		if ( self.riders[ i ].pos == 2 )
+			guy = self.riders[ i ];
+	}
+	start = gettime();
+	while ( gettime() - start < 14000 )
+	{
+		t = "drop " + ( gettime() - start );
+		if ( isdefined( guy ) )
+			t = t + " sniper " + maps\_coop_heliseat::local( self, guy gettagorigin( "j_mainroot" ) );
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			t = t + " p" + i + " " + maps\_coop_heliseat::local( self, level.players[ i ].origin );
+			if ( isdefined( level.coop_doubles[ i ] ) )
+				t = t + " d " + maps\_coop_heliseat::local( self, level.coop_doubles[ i ] gettagorigin( "j_mainroot" ) );
+		}
+		setdvar( "coop_qa_log", t );
+		wait 0.25;
+	}
+}
+
 qa_unloaded()
 {
 	self waittill( "unload" );
 	start = gettime();
+	thread qa_track();
 	self waittill( "unloaded" );
 	setdvar( "coop_qa_armunload", gettime() - start ); // (QA: ms from the unload until the Blackhawk let its last rider go)
 }
@@ -135,7 +166,7 @@ partner_ride( heli, index )
 	self unlink();
 	self playerlinktodelta( rig, "tag_player", 1.0, 60, 28, 30, 30, true );
 	setdvar( "coop_armada" + index, "seat" );
-	heli thread double_of( self, index, anchor );
+	heli thread double_of( self, index );
 
 	// as player_control_during_ride does for level.player
 	self allowsprint( false );
@@ -202,7 +233,7 @@ landing_clear( anchor, heli )
 			return;
 		move = spot - self.origin;
 		ang = heli gettagangles( "tag_detach" );
-		off = ( vectordot( move, anglestoforward( ang ) ), vectordot( move, anglestoright( ang ) ), 0 );
+		off = ( vectordot( move, anglestoforward( ang ) ), 0 - vectordot( move, anglestoright( ang ) ), 0 ); // (linkto's second is left)
 		setdvar( "coop_qa_armland", "aside " + int( length( off ) ) );
 		steps = 15;
 		for ( k = 1; k <= steps; k++ )
@@ -357,73 +388,41 @@ unstack_landing()
 	}
 }
 
-#using_animtree( "generic_human" );
-// player <index>'s body for the other PC while he rides and ropes down (self: the Blackhawk): his body's look playing the seat's
-// AI animations on his seat (player 1: tag_detach; the other: his anchor, which moves with him)
-double_of( p, index, anchor )
+// player <index>'s body for the other player while he rides and ropes down (self: the Blackhawk)
+double_of( p, index )
 {
 	p endon( "death" );
-	while ( !isdefined( level.coop_bodies ) || !isdefined( level.coop_bodies[ index ] ) )
-		wait 0.05;
-	body = level.coop_bodies[ index ];
-	animpos = maps\_vehicle_aianim::anim_pos( self, 3 );
-	own = false;
-	if ( !isdefined( anchor ) )
-	{
-		anchor = spawn( "script_model", self gettagorigin( "tag_detach" ) );
-		anchor setmodel( "tag_origin" );
-		anchor.angles = self gettagangles( "tag_detach" );
-		anchor linkto( self, "tag_detach", ( 0, 0, 0 ), ( 0, 0, 0 ) );
-		own = true;
-	}
-	double = spawn( "script_model", anchor.origin );
-	double setmodel( body.model );
-	double useanimtree( #animtree );
-	count = body getattachsize();
-	for ( k = 0; k < count; k++ )
-	{
-		tag = body getattachtagname( k );
-		if ( tag == "tag_weapon_right" || tag == "tag_weapon_left" || tag == "tag_inhand" )
-			continue;
-		double attach( body getattachmodelname( k ), tag );
-	}
-	double notsolid();
-	double thread keep_shown_to( 1 - index );
-	double linkto( anchor, "tag_origin", ( 0, 0, 0 ), ( 0, 0, 0 ) );
-	double thread loop_on( anchor, animpos.idle );
+	// the seat: the floor by the door in the pose of the sniper beside them (seat 2), his head where the player's eye is (seat
+	// 3's own pose is on the bench, its head 19 units above the player's eye: each one had the other's chest in his face)
+	seat = maps\_vehicle_aianim::anim_pos( self, 2 );
+	off = ( -24, 4, 0 );
+	if ( index > 0 )
+		off = off + seat_offset();
+	double = maps\_coop_heliseat::seat( p, index, self, seat.idle, off, 0 );
+	place = double.coop_place;
+	level.coop_doubles[ index ] = double;
 	if ( getdvar( "coop_qa_armada" ) == "probe" )
 		double thread qa_double( p, index, self );
 	self waittill( "unload" );
 	if ( index > 0 )
 		wait drop_delay();
-	// the AI drop slides earlier than the player drop (QA probe: the AI on the rope 4.0 - 7.0 s, the player 5.5 - 8.75 s, about the
-	// same speed) and walks off sideways at the bottom: shifted (QA: 1.5 s trailed the player by up to 174 units, 0.6 s), and the _coop
-	// body (which walks with his moves) takes over when he lands
+	// the sniper's drop takes the rope 2.75 s in, the player drop 4.75 s in, and both slide about as fast (QA track: 2 s apart all
+	// the way down); his place moves to the rope with him (the other player's anchor already moves in move_seat)
 	wait double_shift();
-	double notify( "coop_armada_drop" );
-	double thread drop_on( anchor, animpos.getout );
-	wait 8.5 - double_shift(); // (the player drop is on the ground 8.5 s in)
-	double delete();
-	if ( own )
-		anchor delete();
+	double notify( "coop_seat_end" );
+	if ( index > 0 )
+		place thread move_seat( self, off, 0.25, 3 );
+	else
+		place thread move_seat( self, off, 2.25, 1 );
+	double thread drop_on( place, seat.getout );
+	wait 8.5 - double_shift(); // (the player drop is on the ground 8.5 s in: the _coop body, which walks with his moves, takes over)
+	maps\_coop_heliseat::unseat( double );
 	p.coop_scene_hide = undefined;
-}
-
-// coopshowonlyto again and again: the DLL's list of such entities is not in a save, a checkpoint loaded during the ride (the game
-// saves at 7 s and as player 1 slides down) would show each player his own double
-keep_shown_to( n )
-{
-	self endon( "death" );
-	for ( ;; )
-	{
-		self coopshowonlyto( n );
-		wait 0.25;
-	}
 }
 
 double_shift()
 {
-	return 1.0;
+	return 2.0;
 }
 
 // ---- the rest of the level ----

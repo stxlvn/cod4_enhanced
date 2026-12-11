@@ -405,7 +405,12 @@ coop_fastrope_partners( heli )
 {
 	if ( !coop_on() )
 		return;
-	level.players[ 0 ].coop_scene_hide = true; // a seated body would stand through the cabin
+	level.players[ 0 ].coop_scene_hide = true; // (his body would stand through the cabin: a double sits there, coop_seated)
+	level.players[ 0 ] thread coop_seated( heli, 0 );
+	anims = [];
+	for ( i = 1; i < 9; i++ )
+		anims[ anims.size ] = level.scr_anim[ maps\mo_fastrope::fastrope_animname( heli.type, i ) ][ "idle" ][ 0 ];
+	thread maps\_coop_heliseat::qa( heli.model, anims );
 	level.players[ 0 ] thread coop_fastrope_body_p1( heli );
 	for ( i = 1; i < level.players.size; i++ )
 		level.players[ i ] thread coop_fastrope_partner( heli );
@@ -423,6 +428,17 @@ coop_fastrope_body_p1( heli )
 	if ( isdefined( self.time ) )
 		wait self.time;
 	self.coop_scene_anim = undefined;
+}
+
+// the other player sees him on the rear bench (the pose of the man at its left end, moved to where his eyes are) until he ropes
+// down
+coop_seated( heli, index )
+{
+	self endon( "death" );
+	off = ( 0, -64, 0 );
+	if ( index )
+		off = ( 0, -37, 0 );
+	self thread maps\_coop_heliseat::seat_while_hidden( index, heli.model, level.scr_anim[ maps\mo_fastrope::fastrope_animname( heli.type, 6 ) ][ "idle" ][ 0 ], off, 0 );
 }
 
 coop_rope_slide_anim( heli )
@@ -446,6 +462,7 @@ coop_fastrope_partner( heli )
 	self endon( "death" );
 	self DisableWeapons();
 	self.coop_scene_hide = true;
+	self thread coop_seated( heli, self.coop_index );
 
 	// his seat: the player's ride animation on an anchor beside player 1's (placed in tag_detach axes, then linked)
 	tagangles = heli.model gettagangles( "tag_detach" );
@@ -487,6 +504,7 @@ coop_fastrope_partner( heli )
 	self setplayerangles( ( 15, 70, 0 ) );
 
 	heli.vehicle waittill( "reached_wait_node" );
+	setdvar( "coop_cs_rope", "hover" ); // QA trace
 	// player 1 goes first; the next man takes the rope once he has left the queue, at the Blackhawk's unload spacing
 	while ( coop_in_que( heli, level.player ) )
 		wait 0.05;
@@ -623,6 +641,7 @@ coop_fastrope_unload( heli, camera, anchor )
 	link moveto( ( 3200, 225, 337 ) + level.coop_cs_land_offset, .5 );
 	link notify( "stopanimscripted" );
 	self EnableWeapons();
+	self.coop_cs_roped = true; // (coop_rope_wait)
 	wait .4;
 	self unlink();
 	self allowLean( true );
@@ -633,6 +652,45 @@ coop_fastrope_unload( heli, camera, anchor )
 	link delete();
 	camera delete();
 	anchor delete();
+}
+
+// mo_fastrope::fastrope_ropethink's wait for its "ropeall" animation (the right door's rope: it swings out, hangs, and is let go
+// in the last second and a half): the animation is made for one player's descent, and player 2 slid down nothing (the rope was
+// gone about two seconds before his turn: Blaze's report). While the rope hangs its animation stands still until every player
+// is down, then it runs on.
+coop_rope_wait( heli, rope, xall, length )
+{
+	if ( !coop_on() )
+	{
+		wait length - 1.5;
+		return;
+	}
+	hold = level.coop_cs_rope_hold;
+	if ( getdvar( "coop_qa_cs_ropehold" ) != "" )
+		hold = getdvarfloat( "coop_qa_cs_ropehold" ); // QA
+	setdvar( "coop_cs_ropeanim", length + " s, stands still at " + hold ); // QA trace
+	for ( t = 0; t < hold; t += 0.05 )
+	{
+		wait 0.05;
+		if ( getdvar( "coop_qa_cs_ropehold" ) != "" )
+			setdvar( "coop_cs_ropeclock", t ); // QA
+	}
+	rope setflaggedanim( "single anim", level.scr_anim[ heli.targetname ][ xall ], 1, 0, 0 );
+	for ( t = 0; t < 25 && !coop_ropes_down(); t += 0.05 )
+		wait 0.05;
+	rope setflaggedanim( "single anim", level.scr_anim[ heli.targetname ][ xall ], 1, 0, 1 );
+	setdvar( "coop_cs_ropeanim", "stood still for " + t + " s" ); // QA trace
+	wait length - hold - 1.5;
+}
+
+coop_ropes_down()
+{
+	for ( i = 1; i < level.players.size; i++ )
+	{
+		if ( isalive( level.players[ i ] ) && !isdefined( level.players[ i ].coop_cs_roped ) )
+			return false;
+	}
+	return true;
 }
 
 // mo_fastrope::play_fast_rope_fx for self
@@ -848,5 +906,6 @@ coop_cs_init()
 	// (+30 had him outside the Blackhawk). QA probe (coop_qa_cs probe): player 1's eye at right -27, the riders on the right
 	// at -31..-36 and on the left at -93..-109; -30 puts him in the cabin's middle beside player 1, facing the cockpit
 	level.coop_cs_seat_offset = ( 0, -30, 0 );
+	level.coop_cs_rope_hold = 35; // seconds into the rope's animation
 	level.coop_cs_land_offset = ( 0, 48, 0 ); // player 2's landing spot on the bridge from player 1's (world)
 }

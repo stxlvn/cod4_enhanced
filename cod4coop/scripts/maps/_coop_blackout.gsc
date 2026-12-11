@@ -12,10 +12,15 @@
 // The evac Blackhawk (plan: blackout 7, "vehicle ride: second seat"): the game boarded level.player when he jumped by the door
 // (vertical speed over 8 inside the player_near_heli trigger) and took off 10.5 s later, leaving player 2 at the LZ. A text
 // patch where the level starts its jump check runs evac instead: each player near the door who presses jump (the key, routed
-// per player; player 2's vertical speed was not seen) boards on his own: the first on the level's rig with the level's steps
-// (player_gets_on_heli, Gaz and the informant 2.5 s later), the second on a rig of his own 36 units to the left of the first
-// (the best of four seats in QA frames). The take-off waits until every living player is aboard, at most 30 s after the first
-// (the late one is then seated), and comes at least the game's 10.5 s after the first boarding.
+// per player; player 2's vertical speed was not seen) boards on his own: the first on the level's rig, the second on a rig of his own 36 units to the left of the first (the best
+// of four seats in QA frames). The level's steps (player_gets_on_heli, Gaz and the informant 2.5 s later, the take-off after
+// 10.5 s) wait until every living player is aboard, at most 30 s after the first (the late one is then seated).
+//
+// The power station above the rope: Price and Gaz come to Kamarov by color orders, the last of which (p10) sends them through
+// the trigger that starts their scene. Each way in has a trigger with the order before it (p7) and one with p10; each p10 takes
+// away only its own way's p7, so a second player on the other way sent them back, and a player who was inside before the cliff
+// fight was over gave no order at all: Price never came (0.1.0-beta, Blaze's report). Here the first p10 takes both p7 away,
+// and whoever has not come 15 s after a player and Kamarov's lines are there is sent to the scene.
 
 
 coop_on()
@@ -164,6 +169,60 @@ delete_mg_spawners()
 	}
 }
 
+// ---- the power station ----
+
+// self = the trigger of the scene (prep_for_rappel), fight = the game's gaz_and_kamarov_fight (what that trigger starts for
+// the soldier who touches it)
+power_station( fight )
+{
+	common_scripts\utility::flag_wait( "cliff_complete" );
+	if ( !coop_on() )
+		return;
+	thread one_way_in();
+	common_scripts\utility::flag_wait( "kam_starts_talking" );
+	wait 15;
+	guys = [];
+	guys[ guys.size ] = level.kamarov;
+	guys[ guys.size ] = level.gaz;
+	guys[ guys.size ] = level.price;
+	for ( i = 0; i < guys.size; i++ )
+	{
+		if ( !isalive( guys[ i ] ) || isdefined( guys[ i ].kam_gaz_fight ) )
+			continue;
+		setdvar( "coop_bko_fetched", guys[ i ].animname ); // (QA)
+		guys[ i ] thread [[ fight ]]();
+	}
+}
+
+one_way_in()
+{
+	before = [];
+	triggers = getentarray( "trigger_multiple", "classname" );
+	for ( i = 0; i < triggers.size; i++ )
+	{
+		if ( !isdefined( triggers[ i ].script_color_allies ) )
+			continue;
+		if ( triggers[ i ].script_color_allies == "p7" )
+			before[ before.size ] = triggers[ i ];
+		else if ( triggers[ i ].script_color_allies == "p10" )
+			triggers[ i ] thread last_order();
+	}
+	level waittill( "coop_bko_in" );
+	setdvar( "coop_bko_in", before.size ); // (QA)
+	for ( i = 0; i < before.size; i++ )
+	{
+		if ( isdefined( before[ i ] ) )
+			before[ i ] delete();
+	}
+}
+
+last_order()
+{
+	self endon( "death" );
+	self waittill( "trigger" );
+	level notify( "coop_bko_in" );
+}
+
 // ---- the evac Blackhawk ----
 
 flag_trigger( name )
@@ -183,6 +242,7 @@ evac( blackhawk, model, trigger, node )
 	level.coop_evac = 0;
 	setdvar( "coop_qa_evacready", 1 ); // (QA)
 	thread qa_evac( model, blackhawk );
+	thread maps\_coop_heliseat::qa( blackhawk );
 	near = flag_trigger( "player_near_heli" );
 	// the jump key notifies the player who pressed it (one entry in the command table; CoopNet routes it per player):
 	// player 2's vertical speed was not seen by the game's check (QA n4)
@@ -192,18 +252,15 @@ evac( blackhawk, model, trigger, node )
 		level.players[ i ] thread evac_watch( blackhawk, model, near );
 	thread evac_hint( near );
 
-	common_scripts\utility::flag_wait( "player_gets_on_heli" );
+	while ( !level.coop_evac )
+		wait 0.05;
 	trigger delete();
 	first = gettime();
 
-	guys = [];
-	guys[ guys.size ] = level.gaz;
-	guys[ guys.size ] = level.vip;
-	wait 2.5;
-	common_scripts\utility::array_thread( guys, maps\_utility::_linkto, blackhawk, "tag_detach" );
-	blackhawk thread maps\_anim::anim_single( guys, "evac", "tag_detach" );
-	wait 8;
-	// the take-off waits for every living player aboard, at most 30 s after the first boarding; then the late one is seated
+	// The take-off waits for every living player aboard, at most 30 s after the first boarding; then the late one is seated.
+	// Gaz and Nikolai climb in only then (and the outro's music, player_gets_on_heli): Nikolai's lines are in their boarding
+	// animation and Price's answer is in his take-off animation, 8 s later. (0.1.0-beta: Nikolai said it all after the first
+	// player's boarding, and Price answered nobody when the second one was in: Blaze's report.)
 	while ( level.coop_evac < living_players() && gettime() - first < 30000 )
 		wait 0.25;
 	for ( i = 0; i < level.players.size; i++ )
@@ -215,8 +272,14 @@ evac( blackhawk, model, trigger, node )
 			p evac_board( blackhawk, model );
 		}
 	}
-	if ( gettime() - first < 10500 )
-		wait ( 10500 - ( gettime() - first ) ) / 1000;
+	common_scripts\utility::flag_set( "player_gets_on_heli" );
+	guys = [];
+	guys[ guys.size ] = level.gaz;
+	guys[ guys.size ] = level.vip;
+	wait 2.5;
+	common_scripts\utility::array_thread( guys, maps\_utility::_linkto, blackhawk, "tag_detach" );
+	blackhawk thread maps\_anim::anim_single( guys, "evac", "tag_detach" );
+	wait 8;
 	common_scripts\utility::flag_clear( "blackhawk_lands" );
 	blackhawk notify( "stop_loop" ); // stop Price's loop
 	blackhawk thread maps\_anim::anim_single_solo( level.price, "evac_flyaway", "tag_detach" );
@@ -264,7 +327,7 @@ evac_hint( near )
 	level.hud_mantle[ "icon" ].alpha = 0;
 }
 
-// a player boards: the first on the level's rig (linked to tag_detach), the next on his own rig 36 units to its left
+// a player boards: the first on the level's rig (linked to tag_detach), the next on his own rig beside it
 evac_board( heli, rig1 )
 {
 	if ( isdefined( self.coop_evac ) )
@@ -272,10 +335,9 @@ evac_board( heli, rig1 )
 	self.coop_evac = true;
 	index = level.coop_evac;
 	level.coop_evac++;
-	if ( !common_scripts\utility::flag( "player_gets_on_heli" ) )
-		common_scripts\utility::flag_set( "player_gets_on_heli" );
 	self allowcrouch( false );
 	self disableweapons();
+	rig = rig1;
 	if ( !index )
 	{
 		rig1 maps\_coop_common::lerp_view_to_tag_oldstyle( self, "tag_player", 0.5, 0.9, 90, 90, 90, 90 );
@@ -284,9 +346,8 @@ evac_board( heli, rig1 )
 	else
 	{
 		angles = heli gettagangles( "tag_detach" );
-		// left of the first: QA frames of four seats (right 36: his view in Gaz; behind 36: in Price's hat; ahead 36: the seat
-		// backs; left 36: Price and the informant in view)
-		offset = anglestoright( angles ) * -36;
+		// on the bench between the first player and Gaz (right 36 is Gaz, left 22 is the edge of the left door)
+		offset = anglestoright( angles ) * evac_seat();
 		if ( getdvar( "coop_qa_evacoff" ) != "" )
 		{
 			// QA: "<forward> <right>" units from tag_detach, to try seats
@@ -304,6 +365,7 @@ evac_board( heli, rig1 )
 		rig maps\_coop_common::lerp_view_to_tag_oldstyle( self, "tag_player", 0.5, 0.9, 90, 90, 90, 90 );
 		anchor thread maps\_anim::anim_single_solo( rig, "player_evac", "tag_origin" );
 	}
+	self thread evac_double( heli, rig, index );
 	setdvar( "coop_evac" + self getentitynumber(), "aboard" + index );
 }
 
@@ -457,4 +519,52 @@ players_maxvisibledist( v )
 {
 	for ( i = 0; i < level.players.size; i++ )
 		level.players[ i ].maxvisibledist = v;
+}
+
+// Aboard the evac Blackhawk each player is a first-person rig: his _coop body stood upright at his origin, through the cabin
+// floor, and fell behind the helicopter as it flew. Once he has climbed in the other player sees a double instead that sits
+// where he sits: on the front bench facing the tail, in the pose Price waits in on the other bench (turned round), his
+// rifle on his knees. Player 2 sits between player 1 and Gaz (QA: 36 units to the left of player 1 was outside the left door).
+evac_double( heli, rig, index )
+{
+	self endon( "death" );
+	heli endon( "death" );
+	who = 0;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( level.players[ i ] == self )
+			who = i;
+	}
+	if ( getdvar( "coop_qa_evactrack" ) != "" )
+		self thread qa_evac_track( heli, rig, index );
+	wait evac_climb(); // (the boarding animation itself goes on through the flight)
+	self.coop_scene_hide = true;
+	// (Price's hips in that pose are 40 behind and 86 left of tag_detach: turned round, put at the player's place)
+	off = ( -31, 171, 0 );
+	if ( index )
+		off = off - ( 0, evac_seat(), 0 );
+	self thread maps\_coop_heliseat::seat_while_hidden( who, heli, level.scr_anim[ "price" ][ "evac_idle" ][ 0 ], off, 180 );
+}
+
+// seconds from the boarding animation's start until the player sits
+evac_climb()
+{
+	return 3;
+}
+
+// (QA) coop_qa_evactrack 1: where the player is as he climbs in
+qa_evac_track( heli, rig, index )
+{
+	start = gettime();
+	while ( gettime() - start < 8000 )
+	{
+		setdvar( "coop_qa_log", "climb " + index + " " + ( gettime() - start ) + " player " + maps\_coop_heliseat::local( heli, self.origin ) + " yaw " + maps\_coop_heliseat::yaw_in( heli, rig gettagangles( "tag_player" )[ 1 ] ) );
+		wait 0.25;
+	}
+}
+
+// the second player's place on the bench: this many units to the right of the first one's
+evac_seat()
+{
+	return 19;
 }

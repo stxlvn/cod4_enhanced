@@ -3,8 +3,8 @@
 // Text patches of hunted.gsc call this in a session:
 // - Flight (hunted 2): the other player rides the same Blackhawk on a seat of their own beside player 1's (the game linked
 //   only level.player; player 2 stood at the crash site for the 26 s flight), with the same view limits, no weapon, no crouch
-//   or prone, invulnerable, the rumble of the crash for both. Both bodies are hidden on the flight (a standing body would
-//   stand through the cabin).
+//   or prone, invulnerable, the rumble of the crash for both. Each one sees the other's double on the front bench
+//   (flight_seated; the standing _coop bodies, which would stand through the cabin, are hidden).
 // - Wake-up (hunted 3): the other player lies in the grass beside player 1 on a second anim origin, on the same hidden view rig
 //   and animations (hunted_opening_player_idle, then hunted_opening_player), and Gaz pulls them up with Price's animation on
 //   that origin, as Price does for player 1 (the owner's choice). If Gaz is not there 6 s after Price starts, the player gets
@@ -66,8 +66,10 @@ flight_partners( heli )
 	if ( !coop_on() )
 		return;
 	level.player.coop_scene_hide = true;
+	level.player thread flight_seated( heli, 0 );
 	for ( i = 1; i < level.players.size; i++ )
 		level.players[ i ] thread flight_ride( heli, i );
+	thread maps\_coop_heliseat::qa( heli );
 }
 
 flight_ride( heli, index )
@@ -87,12 +89,24 @@ flight_ride( heli, index )
 	self playerlinktodelta( tag, "tag_origin", 0.5, 80, 80, 30, 20 );
 	self setplayerangles( ( 0, 35, 0 ) );
 	setdvar( "coop_qa_hflight" + index, "seat" );
+	self thread flight_seated( heli, index );
 	self thread flight_qa_seat( heli, tag );
 	common_scripts\utility::flag_wait( "blackhawk_down" );
 	if ( !isdefined( self.coop_wake_rig ) )
 		self unlink();
 	setdvar( "coop_qa_hflight" + index, "down" );
 	tag delete();
+}
+
+// the other player sees him on the front bench, beside the rider of seat 6 and in his pose, until the helicopter is down
+flight_seated( heli, index )
+{
+	off = ( 0, 52, 0 );
+	if ( index )
+		off = ( 0, 22, 0 );
+	double = maps\_coop_heliseat::seat( self, index, heli, maps\_vehicle_aianim::anim_pos( heli, 6 ).idle, off, 0 );
+	common_scripts\utility::flag_wait( "blackhawk_down" );
+	maps\_coop_heliseat::unseat( double );
 }
 
 // (QA) a new coop_qa_hseat during the flight moves the seat
