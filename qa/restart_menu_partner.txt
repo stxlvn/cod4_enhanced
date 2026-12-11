@@ -13,6 +13,10 @@ fast_restart
 wait 1500
 screenshotJPEG
 coop_status
+# the pause menu's difficulty, another server command: the game must go on (it stopped for both: CoopNet NextTick)
+difficultyHard
+wait 2000
+logdvar g_gameskill
 wait 60000
 coop_status
 wait 60000
