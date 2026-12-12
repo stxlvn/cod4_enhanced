@@ -1778,8 +1778,96 @@ qa_keep_health()
 //   "aimtarget <n>"               player n looks at the first lock-on target (coop_qa_aimtarget = how many)
 //   "countclass <n> <classname>"  how many entities of that class (coop_qa_count_<classname>)
 //   "countnear <n> <class> <targetname> <radius>"  how many of that class near that entity (coop_qa_near_<class>)
+//   "colorpair <n> [team]"       player 0 in a color trigger, player 1 in one of the same color with another code (allies by
+//                                 default) -> coop_qa_colorpair "<color> <code> <code> <x y z> <x y z>" or "none ..."
+//   "colororders <n>"             color orders that changed something so far (maps\_coop_common::color_trigger_orders) ->
+//                                 coop_qa_colororders
+//   "zonepair <n> <a>[:i] <b>[:i]" player 0 on the floor in the entity of targetname a (the i-th, 0 by default), player 1 in b
+//                                 -> coop_qa_zonepair "<x y z> <x y z>" or "none ..."
+//   "zoneswitches <n>"            how often a zone fought over by two players changed the state so far (maps\_coop_common::
+//                                 zone_switched) -> coop_qa_zoneswitches
 //   "touchwho <n> <volume>"       who is not inside that volume (players p0 p1, friendly AI by animname) -> coop_qa_touchwho
 // QA rftest / rfcall: does IW3SP-MOD's ReplaceFunc hold, and does it survive a savegame load?
+// colorpair: two color triggers (trigger_multiple) of one color and different codes, player 0 inside the first and player 1 inside
+// the second, neither in the other's
+qa_color_pair( team )
+{
+	if ( !isdefined( level.coop_color_triggers ) || !isdefined( level.coop_color_triggers[ team ] ) || level.players.size < 2 )
+		return "none (no color triggers or one player)";
+	list = level.coop_color_triggers[ team ];
+	p0 = level.players[ 0 ];
+	p1 = level.players[ 1 ];
+	tries = 0;
+	for ( i = 0; i < list.size && tries < 60; i++ )
+	{
+		a = list[ i ];
+		if ( !isdefined( a ) || a.classname != "trigger_multiple" || a.origin[ 2 ] < -5000 )
+			continue;	// (trigger_off puts a trigger 10000 units down)
+		ca = a.coop_color[ team ];
+		keys = getarraykeys( ca );
+		for ( k = 0; k < keys.size && tries < 60; k++ )
+		{
+			color = keys[ k ];
+			for ( j = 0; j < list.size && tries < 60; j++ )
+			{
+				b = list[ j ];
+				if ( j == i || !isdefined( b ) || b.classname != "trigger_multiple" || b.origin[ 2 ] < -5000 )
+					continue;
+				cb = b.coop_color[ team ];
+				if ( !isdefined( cb ) || !isdefined( cb[ color ] ) || cb[ color ] == ca[ color ] )
+					continue;
+				tries++;
+				pa = qa_put_inside( p0, a );
+				pb = qa_put_inside( p1, b );
+				if ( isdefined( pa ) && isdefined( pb ) && !( p0 istouching( b ) ) && !( p1 istouching( a ) ) )
+					return color + " " + ca[ color ] + " " + cb[ color ] + " " + int( pa[ 0 ] ) + " " + int( pa[ 1 ] ) + " " + int( pa[ 2 ] ) + " " + int( pb[ 0 ] ) + " " + int( pb[ 1 ] ) + " " + int( pb[ 2 ] );
+			}
+		}
+	}
+	return "none (" + list.size + " triggers, " + tries + " pairs tried)";
+}
+
+// "targetname" or "targetname:index"
+qa_zone_ent( name )
+{
+	t = strtok( name, ":" );
+	es = getentarray( t[ 0 ], "targetname" );
+	k = 0;
+	if ( t.size > 1 )
+		k = int( t[ 1 ] );
+	if ( k < es.size )
+		return es[ k ];
+	return undefined;
+}
+
+// put the player on the floor at a point inside the volume (under its origin, else under the nearest of a 32-unit grid around
+// it; he stays in it standing there); undefined if none
+qa_put_inside( p, e )
+{
+	from = p.origin;
+	for ( r = 0; r <= 384; r += 32 )
+	{
+		for ( dz = -64; dz <= 192; dz += 64 )
+		{
+			for ( dx = 0 - r; dx <= r; dx += 32 )
+			{
+				for ( dy = 0 - r; dy <= r; dy += 32 )
+				{
+					if ( abs( dx ) != r && abs( dy ) != r )
+						continue;
+					at = e.origin + ( dx, dy, dz );
+					floor = bullettrace( at, at - ( 0, 0, 2000 ), false, undefined )[ "position" ];
+					p setorigin( floor + ( 0, 0, 1 ) );
+					if ( p istouching( e ) )
+						return p.origin;
+				}
+			}
+		}
+	}
+	p setorigin( from );
+	return undefined;
+}
+
 qa_rf_a()
 {
 	return "a";
@@ -2260,6 +2348,42 @@ qa_commands()
 				}
 			}
 			setdvar( "coop_qa_near_" + w[ 2 ], n2 );
+		}
+		else if ( w[ 0 ] == "colorpair" )
+		{
+			team = "allies";
+			if ( w.size >= 3 )
+				team = w[ 2 ];
+			setdvar( "coop_qa_colorpair", qa_color_pair( team ) );
+		}
+		else if ( w[ 0 ] == "zonepair" && w.size >= 4 )
+		{
+			za = qa_zone_ent( w[ 2 ] );
+			zb = qa_zone_ent( w[ 3 ] );
+			res = "none (" + w[ 2 ] + " or " + w[ 3 ] + " not found)";
+			if ( isdefined( za ) && isdefined( zb ) && level.players.size >= 2 )
+			{
+				pa = qa_put_inside( level.players[ 0 ], za );
+				pb = qa_put_inside( level.players[ 1 ], zb );
+				res = "none (no floor inside)";
+				if ( isdefined( pa ) && isdefined( pb ) )
+					res = int( pa[ 0 ] ) + " " + int( pa[ 1 ] ) + " " + int( pa[ 2 ] ) + " " + int( pb[ 0 ] ) + " " + int( pb[ 1 ] ) + " " + int( pb[ 2 ] );
+			}
+			setdvar( "coop_qa_zonepair", res );
+		}
+		else if ( w[ 0 ] == "zoneswitches" )
+		{
+			n2 = 0;
+			if ( isdefined( level.coop_zone_switches ) )
+				n2 = level.coop_zone_switches;
+			setdvar( "coop_qa_zoneswitches", n2 );
+		}
+		else if ( w[ 0 ] == "colororders" )
+		{
+			n2 = 0;
+			if ( isdefined( level.coop_color_orders ) )
+				n2 = level.coop_color_orders;
+			setdvar( "coop_qa_colororders", n2 );
 		}
 		else if ( w[ 0 ] == "touchwho" && w.size >= 3 )
 		{

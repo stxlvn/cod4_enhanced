@@ -383,6 +383,197 @@ any_touching( zone )
 	return isdefined( player_touching( zone ) );
 }
 
+// ---- zones that fight over one shared state (12 December audit) ----
+// In single player one player stands in one zone at a time. Two players can stand in two zones that set the same state to
+// different values (a vision, a fog, the minimap, which effects run, the friendlies' orders): each zone fired every frame, the
+// state changed twice a frame and everything behind it ran again (Crew Expendable's effects: "G_Spawn: no free entities").
+// The rule everywhere: a zone takes the state over only when no other living player stands in a zone that gave the state now
+// in force, so the last player to leave it decides. coop_qa_nohold 1 turns the rule off (QA: the game's way, for a before run).
+
+// QA: a zone changed the state (coop_qa_cmd zoneswitches)
+zone_switched()
+{
+	if ( !isdefined( level.coop_zone_switches ) )
+		level.coop_zone_switches = 0;
+	level.coop_zone_switches++;
+}
+
+// a living player other than "other" stands in this zone
+held_by_other( zone, other )
+{
+	if ( !isdefined( zone ) || !isdefined( other ) || !isplayer( other ) || getdvar( "coop_qa_nohold" ) == "1" )
+		return false;
+	players = all_players();
+	for ( i = 0; i < players.size; i++ )
+	{
+		p = players[ i ];
+		if ( p != other && isalive( p ) && p istouching( zone ) )
+			return true;
+	}
+	return false;
+}
+
+// any living player in any of these zones
+any_touching_any( zones )
+{
+	for ( i = 0; i < zones.size; i++ )
+	{
+		if ( isdefined( zones[ i ] ) && any_touching( zones[ i ] ) )
+			return true;
+	}
+	return false;
+}
+
+// two zones that take turns (The Bog's and Scout Sniper's fog): wait until a player fires "zone" while no other player stands in
+// "now_zone", the zone whose state is in force
+zone_wait_free( zone, now_zone )
+{
+	for ( ;; )
+	{
+		zone waittill( "trigger", other );
+		if ( !held_by_other( now_zone, other ) )
+		{
+			zone_switched();
+			return other;
+		}
+	}
+}
+
+// zones each give a state (zone.coop_key); "other" fired one that gives "mine" while "now" is in force: is another player in a
+// zone that gives "now"?
+zone_state_held( zones, now, mine, other )
+{
+	if ( !isdefined( now ) || ( isdefined( mine ) && now == mine ) )
+		return false;
+	for ( i = 0; i < zones.size; i++ )
+	{
+		z = zones[ i ];
+		if ( isdefined( z ) && isdefined( z.coop_key ) && z.coop_key == now && held_by_other( z, other ) )
+			return true;
+	}
+	return false;
+}
+
+// _colors.gsc trigger_issues_orders: a color trigger sends the friendlies (or enemies) of each of its colors to its nodes. In
+// single player the player in one trigger sent the same order every frame (dropped as the order already in force). A player in
+// a trigger of "b1" and the other in one of "b2": blue went from b1 to b2 and back every frame, the soldiers never got
+// anywhere. A color's order now changes only when no other player stands in a trigger that gave the order in force; the
+// trigger's other colors still go through.
+color_trigger_orders( color_team, team )
+{
+	array = maps\_colors::get_colorcodes_from_trigger( color_team, team );
+	colorCodes = array[ "colorCodes" ];
+	colorCodesByColorIndex = array[ "colorCodesByColorIndex" ];
+	colors = array[ "colors" ];
+
+	if ( !isdefined( self.coop_color ) )
+		self.coop_color = [];
+	self.coop_color[ team ] = colorCodesByColorIndex;
+	if ( !isdefined( level.coop_color_triggers ) )
+		level.coop_color_triggers = [];
+	if ( !isdefined( level.coop_color_triggers[ team ] ) )
+		level.coop_color_triggers[ team ] = [];
+	level.coop_color_triggers[ team ][ level.coop_color_triggers[ team ].size ] = self;
+	if ( !isdefined( level.coop_color_orders ) )
+		level.coop_color_orders = 0;
+
+	for ( ;; )
+	{
+		self waittill( "trigger", other );
+
+		if ( isdefined( self.activated_color_trigger ) )
+		{
+			// activated by an activate_trigger() call, so the orders went out already (as the game)
+			self.activated_color_trigger = undefined;
+			continue;
+		}
+
+		codes = [];
+		cols = [];
+		for ( i = 0; i < colors.size; i++ )
+		{
+			if ( color_held( team, colors[ i ], colorCodes[ i ], self, other ) )
+				continue;
+			codes[ codes.size ] = colorCodes[ i ];
+			cols[ cols.size ] = colors[ i ];
+			now = level.currentColorForced[ team ][ colors[ i ] ];
+			if ( !isdefined( now ) || now != colorCodes[ i ] )
+				level.coop_color_orders++;	// QA: orders that change something (coop_qa_cmd colorpair)
+		}
+		if ( cols.size )
+			maps\_colors::activate_color_trigger_internal( codes, cols, team, colorCodesByColorIndex );
+	}
+}
+
+// is another living player in a color trigger (not this one) that gave this color's order now in force?
+color_held( team, color, code, zone, other )
+{
+	now = level.currentColorForced[ team ][ color ];
+	if ( !isdefined( now ) || now == code )
+		return false;
+	list = level.coop_color_triggers[ team ];
+	for ( i = 0; i < list.size; i++ )
+	{
+		t = list[ i ];
+		if ( !isdefined( t ) || t == zone )
+			continue;
+		cc = t.coop_color[ team ];
+		if ( !isdefined( cc ) || !isdefined( cc[ color ] ) || cc[ color ] != now )
+			continue;
+		if ( held_by_other( t, other ) )
+			return true;
+	}
+	return false;
+}
+
+// _load.gsc friendly_respawn_trigger / friendly_respawn_clear (The Sins of the Father, The Bog, War Pig, Charlie Don't Surf,
+// Blackout, Ultimatum): a zone that lets dead friendlies come back at once from its spawner, and a zone that stops it, both
+// every half second while a player stands in them. A player in each (or in two of the first kind) changed it every half second.
+friendly_respawn_trigger( trigger )
+{
+	spawners = getentarray( trigger.target, "targetname" );
+	spawner = spawners[ 0 ];
+	spawners = undefined;
+
+	spawner endon( "death" );
+
+	for ( ;; )
+	{
+		trigger waittill( "trigger", other );
+		if ( !respawn_zone_held( trigger, other ) )
+		{
+			if ( !isdefined( level.coop_respawn_zone ) || level.coop_respawn_zone != trigger )
+				zone_switched();
+			level.coop_respawn_zone = trigger;
+			level.respawn_spawner = spawner;
+			common_scripts\utility::flag_set( "respawn_friendlies" );
+		}
+		wait( 0.5 );
+	}
+}
+
+friendly_respawn_clear( trigger )
+{
+	for ( ;; )
+	{
+		trigger waittill( "trigger", other );
+		if ( !respawn_zone_held( trigger, other ) )
+		{
+			if ( !isdefined( level.coop_respawn_zone ) || level.coop_respawn_zone != trigger )
+				zone_switched();
+			level.coop_respawn_zone = trigger;
+			common_scripts\utility::flag_clear( "respawn_friendlies" );
+		}
+		wait( 0.5 );
+	}
+}
+
+// the zone of either kind that had the last say: is another player in it?
+respawn_zone_held( trigger, other )
+{
+	return isdefined( level.coop_respawn_zone ) && level.coop_respawn_zone != trigger && held_by_other( level.coop_respawn_zone, other );
+}
+
 // nothing solid between a living player's eyes and this point
 any_player_sees( point )
 {

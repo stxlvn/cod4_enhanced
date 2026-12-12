@@ -110,3 +110,8 @@ while ( level.player istouching( trigger ) )
 while ( maps\_coop_common::any_touching( trigger ) )
 			wait( 0.05 );
 @end
+
+# the zones that let dead friendlies come back at once (friendly_respawn_trigger) and stop it (friendly_respawn_clear): a player
+# in each, or in two with different spawners, changed it every half second (maps/_coop_common.gsc)
+@replace friendly_respawn_trigger maps\_coop_common::friendly_respawn_trigger
+@replace friendly_respawn_clear maps\_coop_common::friendly_respawn_clear

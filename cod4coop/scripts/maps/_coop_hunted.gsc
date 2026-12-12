@@ -1019,3 +1019,24 @@ ac130_kill_zone()
 		wait 0.05;
 	}
 }
+
+// The vision zones (vision_trigger, the game's visionset_trigger): a zone fires every frame a player stands in it. A player in
+// each of two zones of different visions switched the picture every frame. A zone takes the picture over only when no other
+// player stands in a zone of the vision now in force.
+coop_visionset_trigger( struct )
+{
+	if ( !isdefined( struct.coop_zones ) )
+		struct.coop_zones = getentarray( "vision_trigger", "targetname" );
+	self.coop_key = self.script_noteworthy;
+	while ( true )
+	{
+		self waittill( "trigger", other );
+		if ( maps\_coop_common::zone_state_held( struct.coop_zones, level.lvl_visionset, self.script_noteworthy, other ) )
+			continue;
+		if ( !isdefined( level.lvl_visionset ) || level.lvl_visionset != self.script_noteworthy )
+			maps\_coop_common::zone_switched();
+		struct notify( "new_visionset" );
+		maps\_utility::set_vision_set( self.script_noteworthy, self.script_delay );
+		struct waittill( "new_visionset" );
+	}
+}

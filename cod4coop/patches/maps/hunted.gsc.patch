@@ -184,3 +184,6 @@ level.player setplayerangles ( node.angles );
 level.player setplayerangles ( node.angles );
 	maps\_coop_hunted::partners_to_start();
 @end
+
+# the vision zones (vision_trigger): a player in each of two zones of different visions switched the picture every frame
+@replace visionset_trigger maps\_coop_hunted::coop_visionset_trigger

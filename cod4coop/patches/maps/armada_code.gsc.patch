@@ -13,3 +13,7 @@ level.player notifyOnCommand( "player_flash", "-smoke" );
 @with
 maps\_coop_armada::players_notifyoncommand( "player_flash", "-smoke" );
 @end
+
+# the TVs' zones (near_tv) asked whether player 1 stood in them: player 2 near a TV alone started the film and stopped it again
+# every frame, and stopped it for player 1 at another TV (maps/_coop_armada.gsc)
+@replace near_tv maps\_coop_armada::coop_near_tv

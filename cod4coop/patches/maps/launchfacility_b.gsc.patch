@@ -126,3 +126,6 @@ level.player setplayerangles ( elevator_player.angles );
 	maps\_coop_common::partners_beside_player1();
 @end
 
+
+# the minimap zones of the upper and lower floors (map_change): a player on each floor switched the minimap every frame
+@replace map_change maps\_coop_warroom::coop_map_change

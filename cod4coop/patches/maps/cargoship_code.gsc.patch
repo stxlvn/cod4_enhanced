@@ -74,3 +74,13 @@ if( !isdefined( trace[ "entity" ] ) || !isplayer( trace[ "entity" ] ) )
 # entity for each restarted effect, "G_Spawn: no free entities" (maps/_coop_cargoship.gsc)
 @replace misc_fx_handler_trig maps\_coop_cargoship::coop_fx_handler_trig
 @replace misc_vision maps\_coop_cargoship::coop_vision_trig
+
+# the water leaks' blur asked whether player 1 stood in the leak: player 2 in it alone blurred the picture on and off
+@find
+while( level.player istouching(self) )
+@with
+while( maps\_coop_common::any_touching( self ) )
+@end
+
+# the escape's no-prone zones (player_noprone) kept player 1 up whoever walked in: each player in one now
+@replace player_noprone maps\_coop_cargoship::coop_player_noprone

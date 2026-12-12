@@ -100,3 +100,17 @@ flag_set( "ok_to_do_spotting" );
 maps\_coop_bog_b::finale_wait( node.origin );
 	flag_set( "ok_to_do_spotting" );
 @end
+
+# the fog zones fog_in / fog_out take turns: a player in each switched the fog every frame. A zone takes over only when no
+# other player stands in the one whose fog is in force (maps/_coop_common.gsc zone_wait_free)
+@find
+fog_in waittill( "trigger" );
+@with
+maps\_coop_common::zone_wait_free( fog_in, fog_out );
+@end
+
+@find
+fog_out waittill( "trigger" );
+@with
+maps\_coop_common::zone_wait_free( fog_out, fog_in );
+@end

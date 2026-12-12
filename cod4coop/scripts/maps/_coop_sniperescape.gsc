@@ -2283,3 +2283,23 @@ fair_resupply()
 		}
 	}
 }
+
+// The fairground zones (fair_zone_trigger): the enemies' flankers head for the zone a player is in. The game's zone turned itself
+// off once it was the zone and back on when another took over: a player in each of two zones made them take turns every frame,
+// a new zone for the enemies each frame. A zone now takes over only when no other player stands in the zone in force (zones stay
+// on; the zone in force just ignores its own trigger).
+coop_fair_zone_trigger()
+{
+	orgs = self maps\_utility::get_linked_structs();
+	common_scripts\utility::array_thread( orgs, maps\sniperescape_code::fair_zone_orgs_init );
+	for ( ;; )
+	{
+		self waittill( "trigger", other );
+		if ( isdefined( level.fair_zone ) && ( level.fair_zone == self || maps\_coop_common::held_by_other( level.fair_zone, other ) ) )
+			continue;
+		level.fair_zone = self;
+		maps\_coop_common::zone_switched();
+		level.fairground_zone_orgs = orgs;
+		level notify( "fairground_new_zone" );
+	}
+}

@@ -1711,9 +1711,12 @@ namespace Components
 	}
 
 	// Both places that hand player 1's usercmds to the game (G_RunFrame state 1 via 0x4A3F60, and state 7) call the player trail next.
+	static void WatchEntities(); // (below, by LogBot)
+
 	void __cdecl Coop::PlayerTrail_Hook(std::uint8_t* ent)
 	{
 		Utils::Hook::Call<void(std::uint8_t*)>(PlayerTrail_f)(ent);
+		WatchEntities();
 		if (players > 1 && !CoopNet::Active() && *reinterpret_cast<int*>(GameClient(1) + GC_CONNECTED) == 2 && !CoopSplit::RunPlayer2())
 			BotThink();
 	}
@@ -1986,6 +1989,72 @@ namespace Components
 		for (int i = 0; i < total; ++i)
 			count += *(Coop::Entity(i) + ENT_INUSE) != 0;
 		return count;
+	}
+
+	// A flood of entities (12 December, Crew Expendable: the deck's and the holds' effect zones, a player in each, switched the
+	// effects every frame, each switch a new entity per effect; the game crawled for 25 s, then "G_Spawn: no free entities"). Once
+	// a second of level time the entities in use are counted by class; when they grew by 150 or more in that second and 1800 or
+	// more are in use, coop.log names the classes that grew (at most every 5 s), so a flood shows its cause before the game stops.
+	static void WatchEntities()
+	{
+		static int lastT = 0, lastUse = 0, lastWarn = -100000;
+		static std::unordered_map<int, int> prev;
+		const int t = LevelTime();
+		if (t < lastT)
+		{
+			lastT = t; // another level or a load
+			lastUse = 0;
+			lastWarn = -100000;
+			prev.clear();
+		}
+		if (t - lastT < 1000)
+			return;
+		lastT = t;
+
+		std::unordered_map<int, int> now;
+		int use = 0;
+		const int total = (std::min)(*reinterpret_cast<const int*>(0xE18E24), 0x880); // level.num_entities
+		for (int i = 0; i < total; ++i)
+		{
+			std::uint8_t* e = Coop::Entity(i);
+			if (!e || !e[ENT_INUSE])
+				continue;
+			++use;
+			const auto* g = reinterpret_cast<const Game::gentity_s*>(e);
+			// by class; entities without one (spawnFx's effects ...) by entity type, as -1 - type
+			now[g->classname ? static_cast<int>(g->classname) : -1 - static_cast<int>(static_cast<std::uint8_t>(e[0]))]++;
+		}
+
+		if (lastUse && use - lastUse >= 150 && use >= 1800 && t - lastWarn >= 5000)
+		{
+			lastWarn = t;
+			std::vector<std::pair<int, int>> grew; // (growth, key)
+			for (const auto& [key, n] : now)
+			{
+				const auto it = prev.find(key);
+				const int d = n - (it == prev.end() ? 0 : it->second);
+				if (d > 0)
+					grew.emplace_back(d, key);
+			}
+			std::sort(grew.begin(), grew.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+			std::string list;
+			for (std::size_t k = 0; k < grew.size() && k < 5; ++k)
+			{
+				const int key = grew[k].second;
+				char item[96];
+				if (key >= 0)
+				{
+					const char* cn = Game::SL_ConvertToString(static_cast<unsigned int>(key));
+					std::snprintf(item, sizeof(item), "%s%s +%d (%d)", k ? ", " : "", cn ? cn : "?", grew[k].first, now[key]);
+				}
+				else
+					std::snprintf(item, sizeof(item), "%sentity type %d +%d (%d)", k ? ", " : "", -1 - key, grew[k].first, now[key]);
+				list += item;
+			}
+			Coop::Log("entities: %d in use, +%d in a second (the game stops at %d); grew: %s", use, use - lastUse, 0x880 - 2, list.c_str());
+		}
+		lastUse = use;
+		prev.swap(now);
 	}
 
 	void Coop::LogBot()

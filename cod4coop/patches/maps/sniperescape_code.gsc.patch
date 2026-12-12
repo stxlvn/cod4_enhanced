@@ -54,3 +54,7 @@ if ( distance( ai[ i ].origin, level.player.origin ) > 500 )
 if ( distance( ai[ i ].origin, ai[ i ].enemy.origin ) > 500 )
 				break;
 @end
+
+# the fairground zones (fair_zone_trigger): a player in each of two zones made them take turns every frame, a new zone for the
+# enemies each frame (maps/_coop_sniperescape.gsc)
+@replace fair_zone_trigger maps\_coop_sniperescape::coop_fair_zone_trigger

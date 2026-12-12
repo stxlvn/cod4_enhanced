@@ -536,3 +536,24 @@ probe( heli )
 		wait 0.25;
 	}
 }
+
+// The TVs (near_tv zones, the game's near_tv): the film runs while a player is near one. The game asked whether level.player
+// stood in the zone: player 2 near a TV alone started the film and stopped it again every frame, and player 2 leaving a TV
+// stopped it for player 1 at another. Now it stops once nobody is near any TV.
+coop_near_tv()
+{
+	level endon( "tvstation_entered" );
+	zones = getentarray( "near_tv", "targetname" );
+	while ( 1 )
+	{
+		self waittill( "trigger" );
+		common_scripts\utility::flag_set( "near_tv" );
+		while ( maps\_coop_common::any_touching_any( zones ) )
+			wait 1;
+		if ( !common_scripts\utility::flag( "near_tv" ) || maps\_coop_common::any_touching_any( zones ) )
+			continue;	// another TV's zone stopped it, or someone came back
+		StopCinematicInGame();
+		level notify( "away_from_tv" );
+		common_scripts\utility::flag_clear( "near_tv" );
+	}
+}

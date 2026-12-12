@@ -182,3 +182,24 @@ level.player setplayerangles( nodes[i].angles );
 
 # the near blur of lying prone: each player's own (maps/_coop_scoutsniper.gsc)
 @replace player_prone_DOF maps\_coop_scoutsniper::players_prone_dof
+
+# the fog zones trigger_fogdist3000 / trigger_fogdist5000 take turns: a player in each switched the fog every frame
+# (maps/_coop_common.gsc zone_wait_free)
+@find
+trigger_fogdist3000 waittill( "trigger" );
+@with
+maps\_coop_common::zone_wait_free( trigger_fogdist3000, trigger_fogdist5000 );
+@end
+
+@find
+trigger_fogdist5000 waittill( "trigger" );
+@with
+maps\_coop_common::zone_wait_free( trigger_fogdist5000, trigger_fogdist3000 );
+@end
+
+# fake_radiation: the Geiger counter's zone asked whether player 1 stood in it; player 2 in it alone switched it on and off
+@find
+while( level.player istouching( self ) )
+@with
+while( maps\_coop_common::any_touching( self ) )
+@end

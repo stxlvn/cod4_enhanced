@@ -344,3 +344,23 @@ qa_warroom()
 		}
 	}
 }
+
+// The minimap zones of the upper and lower floors (the game's map_change): a player on each floor switched the minimap every
+// frame. A zone switches it only when no other player stands in the zone of the minimap now shown.
+coop_map_change( compass_map_name )
+{
+	self.coop_key = compass_map_name;
+	if ( !isdefined( level.coop_minimap_zones ) )
+		level.coop_minimap_zones = [];
+	level.coop_minimap_zones[ level.coop_minimap_zones.size ] = self;
+	for ( ;; )
+	{
+		self waittill( "trigger", other );
+		if ( maps\_coop_common::zone_state_held( level.coop_minimap_zones, level.coop_minimap_now, compass_map_name, other ) )
+			continue;
+		if ( !isdefined( level.coop_minimap_now ) || level.coop_minimap_now != compass_map_name )
+			maps\_coop_common::zone_switched();
+		level.coop_minimap_now = compass_map_name;
+		maps\_compass::setupMiniMap( compass_map_name );
+	}
+}

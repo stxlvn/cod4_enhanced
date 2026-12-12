@@ -6,3 +6,7 @@ if ( taker == level.player )
 @with
 if ( isplayer( taker ) )
 @end
+
+# a player in a color trigger of one code and the other in one of another code of the same color: the friendlies (or enemies) of
+# that color were sent from one to the other every frame and got nowhere (maps/_coop_common.gsc color_trigger_orders)
+@replace trigger_issues_orders maps\_coop_common::color_trigger_orders

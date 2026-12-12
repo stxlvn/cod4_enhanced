@@ -1,0 +1,58 @@
+# The Bog's fog zones fog_in / fog_out, player 1 in one, player 2 in the other (12 December audit): the fog's switches
+# (coop_qa_zoneswitches) in 3 s: with the hold rule off about one a frame (62 on 12 December); pass: with it on none.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap bog_b
+waitlevel 8000
+god
+coop_status
+set coop_qa_nohold 1
+set coop_qa_cmd zonepair 0 fog_in fog_out
+wait 300
+logdvar coop_qa_zonepair
+set coop_qa_nohold 1
+wait 300
+set coop_qa_cmd zoneswitches 0
+wait 100
+logdvar coop_qa_zoneswitches
+wait 3000
+set coop_qa_cmd zoneswitches 0
+wait 100
+logdvar coop_qa_zoneswitches
+set coop_qa_nohold 0
+wait 300
+set coop_qa_cmd zoneswitches 0
+wait 100
+logdvar coop_qa_zoneswitches
+wait 3000
+set coop_qa_cmd zoneswitches 0
+wait 100
+logdvar coop_qa_zoneswitches
+set coop_qa_nohold 1
+set coop_qa_cmd colorpair 0
+wait 300
+logdvar coop_qa_colorpair
+set coop_qa_nohold 1
+wait 300
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+wait 3000
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+set coop_qa_nohold 0
+wait 300
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+wait 3000
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+coop_status
+screenshotJPEG
+wait 300
+quit

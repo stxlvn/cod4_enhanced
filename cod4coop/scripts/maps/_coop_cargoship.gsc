@@ -964,8 +964,8 @@ coop_vision_trig()
 // flag set, or its vision the level's (level.lvl_visionset)
 coop_zone_held( name, self_zone, other )
 {
-	if ( !isdefined( other ) || !isplayer( other ) || !isdefined( level.players ) || level.players.size < 2 )
-		return false;
+	if ( !isdefined( other ) || !isplayer( other ) || !isdefined( level.players ) || level.players.size < 2 || getdvar( "coop_qa_nohold" ) == "1" )
+		return false;	// (coop_qa_nohold 1: the game's way, QA)
 	zones = getentarray( name, "targetname" );
 	for ( i = 0; i < zones.size; i++ )
 	{
@@ -984,4 +984,10 @@ coop_zone_held( name, self_zone, other )
 		}
 	}
 	return false;
+}
+
+// The escape's no-prone zones (the game's player_noprone kept level.player up whoever walked in): each player in one stays up.
+coop_player_noprone()
+{
+	self maps\_coop_common::stance_limit( false );
 }

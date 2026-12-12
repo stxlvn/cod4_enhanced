@@ -1,0 +1,37 @@
+# Two players in color triggers of one color with different codes (12 December audit): The Bog, player 1 in a trigger of r1,
+# player 2 in one of r11. The friendlies' orders that change something (coop_qa_colororders) in 3 s: with the hold rule off
+# (coop_qa_nohold 1, the game's way) about two a frame (124 on 12 December); pass: with it on (coop_qa_nohold 0) no more than 1.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap bog_a
+waitlevel 8000
+god
+coop_status
+set coop_qa_nohold 1
+set coop_qa_cmd colorpair 0
+wait 300
+logdvar coop_qa_colorpair
+set coop_qa_nohold 1
+wait 300
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+wait 3000
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+set coop_qa_nohold 0
+wait 300
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+wait 3000
+set coop_qa_cmd colororders 0
+wait 100
+logdvar coop_qa_colororders
+coop_status
+screenshotJPEG
+wait 300
+quit
