@@ -72,7 +72,7 @@ namespace Components
 		std::mutex logLock;
 		std::vector<std::string> logLines;
 
-		void Say(const char* fmt, ...)
+		void Say(_Printf_format_string_ const char* fmt, ...)
 		{
 			char buf[900];
 			va_list ap;

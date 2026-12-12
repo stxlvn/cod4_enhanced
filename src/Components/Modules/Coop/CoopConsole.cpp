@@ -339,7 +339,7 @@ namespace Components
 
 using namespace Components;
 
-void log_printf(const char* fmt, ...)
+void log_printf(_Printf_format_string_ const char* fmt, ...)
 {
 	char text[1024];
 	va_list ap;

@@ -1,0 +1,18 @@
+# Hunted's AC-130 kill zone and "back in action", pair, partner side (host: hunted_zoneback_host.txt).
+set sv_allowCheats 1
+set coop_testgod 0
+set coop_qa_keephealth 0
+set coop_respawn 0
+set start ac130
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitdvar coop_qa_downs1 1 60000
+wait 58000
+screenshotJPEG
+coop_status
+wait 6000
+quit

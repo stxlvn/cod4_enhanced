@@ -123,7 +123,7 @@ namespace Components
 		SDL_JoystickID qaId = 0;
 
 		// coop.log only: the SDL thread must not print to the game's console
-		void PadLog(const char* fmt, ...)
+		void PadLog(_Printf_format_string_ const char* fmt, ...)
 		{
 			char buf[512];
 			va_list ap;

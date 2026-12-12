@@ -242,7 +242,9 @@ threatbias_watch()
 	while ( true )
 	{
 		wait 1;
-		self.threatbias = int( self skill_own( "threatbias", level.player.threatbias ) );
+		// (not over a level's own value for him: Game Over's layer of death, player_layer; it was player 1's again within 1 s)
+		if ( !isdefined( self.coop_layer ) )
+			self.threatbias = int( self skill_own( "threatbias", level.player.threatbias ) );
 		if ( isdefined( level.coop_skill ) )
 		{
 			// (again after a savegame: dvars are not in it)
@@ -580,6 +582,10 @@ downed()
 {
 	self.coop_isdown = true;
 	self.coop_down_from = self getstance();
+	if ( !isdefined( self.coop_downs ) )
+		self.coop_downs = 0;
+	self.coop_downs++;
+	setdvar( "coop_qa_downs" + self.coop_index, self.coop_downs ); // (QA: how many times he went down in this level)
 	self.coop_preincap_weapon = self getcurrentweapon(); // before the weapons go off (MW2 takes it in part 1)
 	i = self.coop_index;
 	partner = level.players[ 1 - i ];
@@ -611,8 +617,16 @@ downed()
 	held = 0;
 	revived = false;
 	quote = "A downed player was not revived in time.";
+	gotup = false;
 	while ( left > 0 || respawn )
 	{
+		// got up by a scene meanwhile (War Pig's drag at the tanker: get_up_invulnerable): this wait is over; before, the timer
+		// ran on and failed the mission in the ending
+		if ( !isdefined( self.coop_isdown ) )
+		{
+			gotup = true;
+			break;
+		}
 		if ( isdefined( partner.coop_isdown ) || partner.health <= 0 )
 		{
 			quote = "Both players went down.";
@@ -620,7 +634,10 @@ downed()
 		}
 		// Use within 128 units (the native side takes it out of the partner's usercmd: coopreviveuse; usebuttonpressed covers a
 		// player whose input does not go through it, player 1 in one process)
-		if ( ( partner coopreviveuse() || partner usebuttonpressed() ) && distance( partner.origin, self.origin ) < 128 )
+		// (not by a carrier, MacMillan's or the pilot's: the carry took his weapons, and a revive's end gave them back with the body
+		// on his shoulder)
+		if ( ( partner coopreviveuse() || partner usebuttonpressed() ) && distance( partner.origin, self.origin ) < 128
+			&& !( isdefined( level.coop_carrier ) && level.coop_carrier == partner ) )
 		{
 			if ( !held )
 				self revive_freeze( partner, true );
@@ -655,6 +672,13 @@ downed()
 	}
 	setdvar( "coop_downtime" + i, 0 );
 	setdvar( "coop_revive" + i, 0 );
+	if ( gotup )
+	{
+		// (the down effects end; get_up already ran; a revive half held is not let go here: the scene set the partner's controls)
+		println( "coop: player " + ( self.coop_index + 1 ) + " got up in a scene while down: his bleed-out ends" );
+		self notify( "coop_revived" );
+		return;
+	}
 	if ( held )
 		self revive_freeze( partner, false );
 	if ( !revived )
@@ -2134,6 +2158,8 @@ qa_commands()
 			p setplayerangles( vectortoangles( level.players[ 1 - n ].origin + ( 0, 0, 40 ) - p geteye() ) ); // looks at the other player
 		else if ( w[ 0 ] == "ignoreme" && w.size >= 3 )
 			p.ignoreme = ( int( w[ 2 ] ) != 0 );
+		else if ( w[ 0 ] == "nodogkill" ) // player n as MacMillan's carrier: dogs bite him, they do not take him down
+			p.dogs_dont_instant_kill = true;
 		else if ( w[ 0 ] == "tpnear" && w.size >= 5 && int( w[ 2 ] ) < level.players.size )
 		{
 			// player n put <dist> units from player m in direction <yaw>, looking at him (15 degrees down)

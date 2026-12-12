@@ -383,6 +383,7 @@ namespace Components
 			if (code != 0 && code != 2 && code != 3) // not ERR_FATAL (Sys_Error follows), ERR_SERVERDISCONNECT, ERR_DISCONNECT
 				lastDrop = GetTickCount64();
 			LogError("Com_Error", code, fmt, ap);
+			CoopSplit::OnComError();
 		}
 
 		void __cdecl LogSysError(const char* fmt, va_list ap)

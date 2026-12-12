@@ -1,0 +1,24 @@
+# Game Over's ending with a downed player 2, pair, partner side (host: jeep_dragdown_host.txt). No god for player 2: the blast
+# must put him down (coop_testgod 1 on both PCs, the same tick); the host's difficulty comes in coopLaunch.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_jeepblast 1
+set start bridge_zak
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitdvar coop_qa_jeepdrag start 150000
+logdvar coop_qa_jeepgetup1
+wait 4000
+screenshotJPEG
+waitdvar coop_qa_jeeppistol1 1 230000
+wait 1500
+screenshotJPEG
+wait 96000
+set coop_qa_jeepblast 0
+wait 500
+quit

@@ -43,6 +43,7 @@ coop_dog_attack_player()
 		{
 			p.coop_dog_last_time = getTime();
 			p.coop_dog_counter++;
+			setdvar( "coop_qa_dogbite" + p.coop_index, p.coop_dog_counter ); // (QA)
 			self setflaggedanimrestart( "meleeanim", %german_shepherd_run_attack, 1, 0.2, 1 );
 			self animscripts\shared::DoNoteTracks( "meleeanim", ::coop_bite_notetracks );
 		}
@@ -78,10 +79,12 @@ coop_clear_attacked_on_death( p )
 // dog_cant_kill_in_one_hit per player (the level's dogs_dont_instant_kill is set on level.player: it covers both)
 coop_dog_cant_kill_in_one_hit( p )
 {
-	if ( isdefined( p.dogs_dont_instant_kill ) || isdefined( level.player.dogs_dont_instant_kill ) )
-		return true;
+	// the counter first: the caller adds one to it on true (a carrier of MacMillan, dogs_dont_instant_kill, had none: "++"
+	// on undefined stopped the scripts at the first dog that went for him)
 	if ( !isdefined( p.coop_dog_counter ) || !isdefined( p.coop_dog_last_time ) || getTime() - p.coop_dog_last_time > 8000 )
 		p.coop_dog_counter = 0;
+	if ( isdefined( p.dogs_dont_instant_kill ) || isdefined( level.player.dogs_dont_instant_kill ) )
+		return true;
 	return p.coop_dog_counter < maps\_coop::skill_dog_hits( p ) && p.health > 25;
 }
 

@@ -146,6 +146,15 @@ t72_kill_player()
 	while ( isalive( self ) )
 	{
 		wait 0.1;
+		// down (the last stand): the MG lets go of him; up again, the trigger takes him again only inside it (before, it hit him
+		// every 0.1 s wherever a revive or "back in action" put him, until the T-72 blew)
+		if ( isdefined( self.coop_isdown ) )
+		{
+			setdvar( "coop_qa_t72kill" + self getentitynumber(), "off" ); // (QA)
+			self waittill( "coop_revived" );
+			self.coop_t72_kill = undefined;
+			return;
+		}
 		if ( isdefined( level.t72 ) )
 		{
 			level.t72 thread maps\_utility::play_sound_on_entity( "t72_fire" );

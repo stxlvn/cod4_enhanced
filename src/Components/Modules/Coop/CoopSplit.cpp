@@ -2892,7 +2892,9 @@ namespace Components
 			uiLeftOut = false;
 			cgMenusOnce = cgMenusSkipped;
 			cgMenusSkipped = false;
-			Utils::Hook::Call<void(int)>(0x447730)(ui ? 0 : cgameDrew);
+			// (through the Scheduler: its own hook of this call, RenderFrameStub, ran the renderer pipeline (toasts, DevGui, the
+			// native cursor); this one, installed after it, replaced it and the pipeline stopped from 12-10 on)
+			Scheduler::RenderFrame(ui ? 0 : cgameDrew);
 			cgMenusOnce = false;
 		}
 
@@ -3172,6 +3174,20 @@ namespace Components
 			issueType = -1;
 		}
 
+		// What the split draw changed, for the error path: a Com_Error in a view's cgame frame (ERR_DROP and the rest leave it with a
+		// longjmp) skipped the draw's end, so player 2's client state stayed live (context 1), the views' size and splitDrawing
+		// stayed set, and the next level, split or not, ran with the hooks of player 2's frame (server frames deferred for good).
+		struct DrawState
+		{
+			bool active = false;
+			int fullHeight = 0;
+			float fullAspect = 0.0f;
+			float screenWidth = 0.0f, screenHeight = 0.0f;
+			bool gpadSet = false, gpadWas = false;
+			DWORD thread = 0;
+		} drawState;
+		bool qaPlayer2Error = false; // QA: coop_qa_p2error, a Com_Error in player 2's next cgame frame
+
 		int __cdecl CGameRendering()
 		{
 			const bool test = SplitOn();
@@ -3197,6 +3213,7 @@ namespace Components
 				PatchClear(device);
 			const float screenWidth = static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)); // cls.vidConfig.displayWidth
 			const float screenHeight = static_cast<float>(*reinterpret_cast<int*>(0x85BCA8));
+			drawState = { true, fullHeight, fullAspect, screenWidth, screenHeight, false, false, GetCurrentThreadId() };
 			SetViewPlacement(screenWidth, static_cast<float>(half), HudScale());
 			drawView = 0;
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
@@ -3241,14 +3258,22 @@ namespace Components
 					// his HUD as a pad player's (hud.menu's DPad_Console: the action slots round the d-pad picture, not the
 					// keyboard's column of [5] [6] [7] [N]): gpad_in_use, player 1's device, reads true while his view draws
 					const bool gpadWas = Dvars::gpad_in_use && Dvars::gpad_in_use->current.enabled;
+					drawState.gpadWas = gpadWas;
+					drawState.gpadSet = true;
 					if (Dvars::gpad_in_use && Player2OnPad())
 						Dvars::gpad_in_use->current.enabled = true;
 					else if (Dvars::gpad_in_use && CoopInput::Player2Kbm()) // (his keyboard: the keyboard's slots, whatever player 1 holds)
 						Dvars::gpad_in_use->current.enabled = false;
+					if (qaPlayer2Error)
+					{
+						qaPlayer2Error = false;
+						Game::Com_Error(1, "QA: an error in player 2's cgame frame (coop_qa_p2error)"); // ERR_DROP
+					}
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 					JitView(1);
 					if (Dvars::gpad_in_use)
 						Dvars::gpad_in_use->current.enabled = gpadWas;
+					drawState.gpadSet = false;
 					WaitFrontendWorkers();
 					MeshFill(*reinterpret_cast<std::uint8_t**>(0x1621DEC), 1);
 					float view[3];
@@ -3312,6 +3337,7 @@ namespace Components
 			SetViewPlacement(screenWidth, screenHeight);
 			cgs[3] = fullHeight;
 			*aspect = fullAspect;
+			drawState.active = false;
 			return drew;
 		}
 
@@ -3391,6 +3417,28 @@ namespace Components
 	int CoopSplit::Context()
 	{
 		return context;
+	}
+
+	void CoopSplit::OnComError()
+	{
+		if (!drawState.active || drawState.thread != GetCurrentThreadId())
+			return;
+		drawState.active = false;
+		const int wasContext = context, wasView = drawView;
+		if (context == 1)
+			SwapContext(); // player 1's client state live again, player 2's back in its keeping
+		if (drawState.gpadSet && Dvars::gpad_in_use)
+			Dvars::gpad_in_use->current.enabled = drawState.gpadWas;
+		drawState.gpadSet = false;
+		auto* cgs = reinterpret_cast<int*>(CGS);
+		cgs[1] = 0;
+		cgs[3] = drawState.fullHeight;
+		*reinterpret_cast<float*>(CGS + 0x10) = drawState.fullAspect;
+		splitDrawing = false;
+		drawView = 0;
+		SetViewPlacement(drawState.screenWidth, drawState.screenHeight);
+		Coop::Log("split: a game error while view %d drew (client state %d live): the views and player 1's client state set back",
+			wasView + 1, wasContext + 1);
 	}
 
 	bool CoopSplit::Drawing()
@@ -3618,6 +3666,10 @@ namespace Components
 		Scheduler::Loop(PadMenu, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x447710, ViewUiRefresh, HOOK_CALL).install()->quick(); // CL_CGameRendering: UI_Refresh
 		Utils::Hook(0x447872, ScreenField, HOOK_CALL).install()->quick();   // SCR_UpdateFrame: the screen field
+		Scheduler::Once([]
+		{
+			Coop::Log("split: the renderer pipeline runs (the screen field's hook hands over to the Scheduler)");
+		}, Scheduler::Pipeline::RENDERER);
 		Utils::Hook(0x411107, CgMenus_Stub, HOOK_CALL).install()->quick();  // CG_Draw2D: the cgame's Menu_PaintAll
 		Utils::Hook(0x5C4BE3, ClRestart, HOOK_CALL).install()->quick();
 		Utils::Hook(0x424B7B, DeadQuote_Stub, HOOK_CALL).install()->quick();
@@ -3647,6 +3699,16 @@ namespace Components
 			CellsStatus();
 		});
 		// QA: where the sun of this level is in the sky, and each view's state of it
+		// QA (cheats only): a Com_Error (ERR_DROP) in player 2's next cgame frame of the split screen
+		Command::Add("coop_qa_p2error", []
+		{
+			const auto* cheats = Dvars::Functions::Dvar_FindVar("sv_cheats");
+			if (!cheats || !cheats->current.enabled)
+				return;
+			qaPlayer2Error = true;
+			Coop::Log("split: QA: an error in player 2's next cgame frame");
+		});
+
 		Command::Add("coop_qa_sun", []
 		{
 			const auto* world = *reinterpret_cast<std::uint8_t* const*>(0x1623EA0);

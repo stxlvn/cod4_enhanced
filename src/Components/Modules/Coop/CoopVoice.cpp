@@ -54,8 +54,21 @@ namespace Components
 		// state the threads read (the main thread writes it each frame)
 		volatile LONG sessionOn = 0, volumePct = 100;
 		volatile LONG keyDown = 0;      // +coop_talk
-		volatile LONG talkUntil = 0;    // GetTickCount: the tail after the key is let go
-		volatile LONG qaToneUntil = 0;  // QA: a tone in place of the microphone until then
+		volatile LONG talkUntil = 0;    // NowMs: the tail after the key is let go (0: never let go)
+		volatile LONG qaToneUntil = 0;  // QA: a tone in place of the microphone until then (0: never asked)
+		DWORD tickSkew = 0;             // QA: COD4COOP_TICK_SKEW, ms added to this file's clock (a PC up for weeks)
+
+		DWORD NowMs()
+		{
+			return GetTickCount() + tickSkew;
+		}
+
+		// A time still to come. 0 is "none": without that check an unset time read as still to come once Windows had been up
+		// 24.9 days (GetTickCount past 2^31), and the PC sent the QA tone to the other player all session (MW2 Enhanced issue 37)
+		bool StillAhead(LONG until, DWORD now)
+		{
+			return until && static_cast<LONG>(now - static_cast<DWORD>(until)) < 0;
+		}
 		volatile LONG qaToneHz = 440;
 		volatile LONG qaListenHz = 440;
 		volatile LONG micOpen = 0, outOpen = 0;
@@ -154,7 +167,7 @@ namespace Components
 			std::memcpy(pkt.data(), TAG, TAG_LEN);
 			std::uint8_t* h = pkt.data() + TAG_LEN;
 			const std::uint16_t s = seqOut++;
-			const std::uint32_t ms = GetTickCount();
+			const std::uint32_t ms = NowMs();
 			h[0] = 1;
 			h[1] = last ? 1 : 0;
 			std::memcpy(h + 2, &s, 2);
@@ -182,7 +195,7 @@ namespace Components
 
 		bool Talking(DWORD now)
 		{
-			return (keyDown || static_cast<LONG>(now - static_cast<DWORD>(talkUntil)) < 0) && sessionOn;
+			return (keyDown || StillAhead(talkUntil, now)) && sessionOn;
 		}
 
 		DWORD WINAPI CaptureThread(LPVOID)
@@ -194,11 +207,11 @@ namespace Components
 			WAVEFORMATEX fmt{ WAVE_FORMAT_PCM, 1, RATE, RATE * 2, 2, 16, 0 };
 			bool wasTalking = false;
 			int sent = 0;
-			DWORD statAt = GetTickCount();
+			DWORD statAt = NowMs();
 			for (;;)
 			{
-				const DWORD now = GetTickCount();
-				const bool tone = static_cast<LONG>(now - static_cast<DWORD>(qaToneUntil)) < 0;
+				const DWORD now = NowMs();
+				const bool tone = StillAhead(qaToneUntil, now);
 				if (tone && sessionOn) // QA: a frame of tone every 40 ms, no microphone
 				{
 					short pcm[FRAME];
@@ -249,7 +262,7 @@ namespace Components
 					for (int i = 0; i < IN_BUFS; i++)
 						if (hdr[i].dwFlags & WHDR_DONE)
 						{
-							const bool talking = Talking(GetTickCount());
+							const bool talking = Talking(NowMs());
 							if (talking)
 							{
 								QueueFrame(reinterpret_cast<const short*>(hdr[i].lpData), false);
@@ -264,12 +277,12 @@ namespace Components
 				}
 				else
 					Sleep(50);
-				if (GetTickCount() - statAt >= 5000)
+				if (NowMs() - statAt >= 5000)
 				{
 					if (sent)
 						Say("voice: " + std::to_string(sent) + " frame(s) sent in 5 s (" + std::to_string(sent * PACKET / 5) + " bytes/s)");
 					sent = 0;
-					statAt = GetTickCount();
+					statAt = NowMs();
 				}
 			}
 		}
@@ -306,7 +319,7 @@ namespace Components
 				w.outPrepare(out, &hdr[i], sizeof(hdr[i]));
 				w.outWrite(out, &hdr[i], sizeof(hdr[i])); // (silence first: the ring runs from now on)
 			}
-			DWORD statAt = GetTickCount();
+			DWORD statAt = NowMs();
 			for (;;)
 			{
 				WaitForSingleObject(done, 100);
@@ -339,7 +352,7 @@ namespace Components
 					hdr[i].dwFlags &= ~WHDR_DONE;
 					w.outWrite(out, &hdr[i], sizeof(hdr[i]));
 				}
-				if (GetTickCount() - statAt >= 5000)
+				if (NowMs() - statAt >= 5000)
 				{
 					std::string line;
 					{
@@ -357,7 +370,7 @@ namespace Components
 					}
 					if (!line.empty())
 						Say(line);
-					statAt = GetTickCount();
+					statAt = NowMs();
 				}
 			}
 		}
@@ -382,6 +395,11 @@ namespace Components
 			w.outOpen = reinterpret_cast<decltype(w.outOpen)>(GetProcAddress(m, "waveOutOpen"));
 			w.outPrepare = reinterpret_cast<decltype(w.outPrepare)>(GetProcAddress(m, "waveOutPrepareHeader"));
 			w.outWrite = reinterpret_cast<decltype(w.outWrite)>(GetProcAddress(m, "waveOutWrite"));
+			if (const char* skew = std::getenv("COD4COOP_TICK_SKEW")) // QA: as if Windows had been up that many ms longer (2147483648: 24.9 days)
+			{
+				tickSkew = static_cast<DWORD>(std::strtoul(skew, nullptr, 0));
+				Coop::Log("voice: QA: the clock is skewed by %lu ms (now %lu)", static_cast<unsigned long>(tickSkew), static_cast<unsigned long>(NowMs()));
+			}
 			if (HANDLE h = CreateThread(nullptr, 0, CaptureThread, nullptr, 0, nullptr))
 				CloseHandle(h);
 			if (HANDLE h = CreateThread(nullptr, 0, PlaybackThread, nullptr, 0, nullptr))
@@ -443,7 +461,7 @@ namespace Components
 			gTotal += e;
 		}
 		Dvars::Functions::Dvar_SetStringByName("coop_voice_rx", std::to_string(++rxTotal).c_str());
-		const DWORD now = GetTickCount();
+		const DWORD now = NowMs();
 		if (now - talkNoteAt > 3000) // the start of the other player's talk (after 3 s without it): one line
 		{
 			std::string name = CoopNet::TextForGame(CoopNet::PeerNickUtf8());
@@ -473,7 +491,7 @@ namespace Components
 		Command::Add("-coop_talk", [](Command::Params*)
 		{
 			InterlockedExchange(&keyDown, 0);
-			InterlockedExchange(&talkUntil, static_cast<LONG>(GetTickCount() + TAIL_MS));
+			InterlockedExchange(&talkUntil, static_cast<LONG>((NowMs() + TAIL_MS) | 1));
 		});
 		// QA: coop_voice_qa tone <hz> <ms> (a tone sent instead of the microphone), coop_voice_qa listen <hz> (the other PC's frames
 		// measured at that frequency)
@@ -489,7 +507,7 @@ namespace Components
 			else if (what == "tone" && params->size() > 3)
 			{
 				InterlockedExchange(&qaToneHz, hz > 0 ? hz : 440);
-				InterlockedExchange(&qaToneUntil, static_cast<LONG>(GetTickCount() + static_cast<DWORD>(std::atoi(params->get(3)))));
+				InterlockedExchange(&qaToneUntil, static_cast<LONG>((NowMs() + static_cast<DWORD>(std::atoi(params->get(3)))) | 1));
 				Coop::Log("voice: QA: a %ld Hz tone is sent for %s ms (session %s, output %s)", static_cast<long>(qaToneHz), params->get(3),
 					sessionOn ? "on" : "off", outOpen ? "open" : "closed");
 			}

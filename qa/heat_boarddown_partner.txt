@@ -1,0 +1,24 @@
+# Heat's rescue Sea Knight with player 2 down, pair, partner side (host: heat_boarddown_host.txt): no god for player 2;
+# coophurt puts him down once player 1 is aboard and he was sent 600 units off.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitdvar coop_board0 aboard 260000
+wait 1500
+coophurt 100000
+waitdvar coop_board1 aboard 40000
+wait 1500
+screenshotJPEG
+waitdvar coop_f_outtahere 1 90000
+wait 2500
+screenshotJPEG
+wait 8000
+quit

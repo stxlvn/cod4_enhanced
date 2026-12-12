@@ -1,0 +1,40 @@
+# Game Over's ending with a downed player 2 (maps/_coop.gsc downed, _coop_jeepride.gsc drag_start), pair, host side (partner:
+# jeep_dragdown_partner.txt), start "bridge_zak", Veteran (60 s to bleed out). coop_qa_jeepblast 1 (both PCs) puts every player
+# in the tanker's blast: player 2 goes down there (tanker_kill_partners), the drag stands him up (coop_qa_jeepgetup1 1) and his
+# bleed-out wait must end with it (coop_downtime1, his seconds left, 0). 90 s after the pistol came (coop_qa_jeeppistol1 1) the
+# ending still runs: hud_missionFailed 0. Before the fix the timer ran on under the drag and failed the mission 60 s after the
+# blast. Player 1 god (the game keeps level.player out of the blast); coop_testgod keeps player 2
+# from going down to the bridge's gunfire before it.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_jeepblast 1
+set start bridge_zak
+wait 6000
+difficultyfu
+wait 300
+logdvar g_gameskill
+coop_host jeepride
+waitlevel 3000
+god
+waitdvar coop_qa_jeepdrag start 120000
+logdvar coop_qa_jeepgetup1
+wait 2000
+logdvar coop_downtime1
+coop_status
+wait 4000
+screenshotJPEG
+waitdvar coop_qa_jeeppistol1 1 200000
+wait 1500
+screenshotJPEG
+wait 90000
+coop_status
+logdvar coop_qa_jeeppistol1
+logdvar coop_downtime1
+logdvar hud_missionFailed
+difficultymedium
+wait 300
+logdvar g_gameskill
+set coop_qa_jeepblast 0
+wait 500
+quit

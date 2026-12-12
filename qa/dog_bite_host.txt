@@ -1,0 +1,30 @@
+# A dog on MacMillan's carrier (maps/_coop_dog.gsc coop_dog_cant_kill_in_one_hit), pair, host side (partner:
+# dog_bite_partner.txt), All Ghillied Up as dog_host.txt: player 2 gets the carry's dogs_dont_instant_kill (coop_qa_cmd
+# nodogkill 1, One Shot, One Kill's carrier has it), is spotted, and a dog goes for him: it must bite (coop_qa_dogbite1 1, 2, ...)
+# and the scripts run on. Before the fix the first bite was "++" on an undefined counter: a script error ended the level.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set cg_drawgun 0
+coop_host scoutsniper
+waitlevel 15000
+god
+coopqaset coop_qa_cmd flagwatch 0 _stealth_spotted
+wait 300
+waitdvar coop_stealth_players 2 30000
+waitdvar coop_stealth_vis x 3000
+coopqaset coop_qa_cmd nodogkill 1
+wait 3000
+coopqaset coop_qa_cmd nearenemy 1 300 10
+waitdvar coop_f__stealth_spotted 1 20000
+coopqaset coop_qa_cmd ignoreme 0 1
+waitdvar coop_qa_dogbite1 1 120000
+wait 4000
+logdvar coop_qa_dogbite1
+logdvar coop_dog_seq1
+screenshotJPEG
+coop_status
+wait 3000
+coop_status
+coop_stop
+wait 2000
+quit

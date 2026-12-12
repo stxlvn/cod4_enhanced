@@ -29,6 +29,8 @@ namespace Components
 			std::chrono::milliseconds delay = 0ms);
 		static void Loop(const std::function<void()>& callback, Pipeline type,
 			std::chrono::milliseconds delay = 0ms);
+		// SCR_UpdateFrame's screen field and then the renderer pipeline (for a hook of its own at that call: CoopSplit)
+		static void RenderFrame(int index);
 		static void Once(const std::function<void()>& callback, Pipeline type,
 			std::chrono::milliseconds delay = 0ms);
 		static void OnGameInitialized(const std::function<void()>& callback, Pipeline type,

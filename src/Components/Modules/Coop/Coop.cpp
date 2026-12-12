@@ -1256,15 +1256,18 @@ namespace Components
 			}
 			CopyFileA((dir + "\\progress.txt").c_str(), (dir + "\\progress.old.txt").c_str(), FALSE);
 		}
-		if (GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES)
-			MoveFileExA(file.c_str(), (file + ".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+		// both files written beside their places first: a write that fails (a full disk, an antivirus lock) leaves the checkpoint
+		// and progress.txt as they were (before, the old checkpoint was moved aside and a cut-off new one stood in its place)
+		const std::string saveTmp = file + ".tmp";
 		{
-			std::ofstream f(file, std::ios::binary | std::ios::trunc);
+			std::ofstream f(saveTmp, std::ios::binary | std::ios::trunc);
 			f.write(save.data(), static_cast<std::streamsize>(save.size()));
 			f.flush();
 			if (!f)
 			{
-				Log("saves: %s cannot be written", file.c_str());
+				f.close();
+				DeleteFileA(saveTmp.c_str());
+				Log("saves: %s cannot be written", saveTmp.c_str());
 				return false;
 			}
 		}
@@ -1277,6 +1280,23 @@ namespace Components
 				if (!m.empty())
 					f << "member " << m << "\n";
 			}
+			f.flush();
+			if (!f)
+			{
+				f.close();
+				DeleteFileA(tmp.c_str());
+				DeleteFileA(saveTmp.c_str());
+				Log("saves: %s cannot be written", tmp.c_str());
+				return false;
+			}
+		}
+		if (GetFileAttributesA(file.c_str()) != INVALID_FILE_ATTRIBUTES)
+			MoveFileExA(file.c_str(), (file + ".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+		if (!MoveFileExA(saveTmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING))
+		{
+			Log("saves: %s cannot be put in place (error %lu)", file.c_str(), GetLastError());
+			DeleteFileA(tmp.c_str());
+			return false;
 		}
 		MoveFileExA(tmp.c_str(), (dir + "\\progress.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
 		Progress now;
@@ -1420,7 +1440,9 @@ namespace Components
 	// came and the level's start scripts hit undefined level.grigsby).
 	static bool NearActorSpawn(const float* c)
 	{
-		for (int i = 0; i < 1022; i++)
+		// every entity in use (single player has 0x880; 1022 was multiplayer's limit and left the later spawners out)
+		const int total = (std::min)(*reinterpret_cast<const int*>(LEVEL_NUM_ENTITIES), 0x880);
+		for (int i = 0; i < total; i++)
 		{
 			std::uint8_t* e = Coop::Entity(i);
 			if (!e || !e[ENT_INUSE])

@@ -8,6 +8,9 @@ namespace Components
 		static void Install();
 		// whose client state is live while the split screen draws: 0 player 1 (always outside it), 1 player 2
 		static int Context();
+		// the game's Com_Error (CoopWatchdog, before it leaves the frame): a split draw it breaks off is set back (player 1's
+		// client state live, the full screen's view)
+		static void OnComError();
 		// both halves are being drawn, each from its own player's client state
 		static bool Drawing();
 		// where a variable of player 2's client state is kept while player 1's is live; null when player 2 has none

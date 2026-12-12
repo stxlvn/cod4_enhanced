@@ -938,7 +938,12 @@ carrier_waits_to_drop_price( trigger, c )
 	{
 		trigger.origin = ( 0, 0, -1500 );
 		if ( is_down( c ) || !isalive( c ) )
+		{
+			// (MacMillan drops at his feet: the game's slide to the drop point would take him to the last good spot, maybe far
+			// back, through a wall or on another floor)
+			level.price_drop_point = undefined;
 			return true;
+		}
 		if ( isdefined( level.coop_drop_used ) )
 			return false;
 
@@ -1128,7 +1133,8 @@ carrier_puts_down_price( c, quick )
 		c unlink();
 		org delete();
 		model delete();
-		c carry_moves( true );
+		if ( !is_down( c ) ) // (shot down in the put-down: the last stand's limits stay, as on the quick way)
+			c carry_moves( true );
 		c setorigin( original_player_org );
 	}
 
@@ -1954,11 +1960,67 @@ final_heli_clip()
 	{
 		for ( i = 0; i < inside.size; i++ )
 		{
-			if ( isalive( inside[ i ] ) )
+			// (while he is in it and up: a downed one put back beside the other is out of it; before, he was killed wherever he stood)
+			if ( isalive( inside[ i ] ) && !isdefined( inside[ i ].coop_isdown ) && inside[ i ] istouching( self ) )
 				inside[ i ] kill_now();
 		}
 		wait( 0.05 );
 	}
+}
+
+// sniperescape_wounding heli_shot_down_detection (@replace): the Mi-28 goes down after 36 frames of aim at it (the game's
+// player_looking_at, 0.995) by either player who is up, a frame counted once (the game: player 1's aim only; player 2 shooting
+// at it alone let it kill MacMillan 25 s later: heli_kills_price)
+heli_shot_down_detection()
+{
+	level endon( "heli_shot_down" );
+	count = 0;
+	for ( ;; )
+	{
+		qa_heli_look();
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			p = level.players[ i ];
+			if ( isalive( p ) && !isdefined( p.coop_isdown ) && aim_at( p, level.price_heli.origin, 0.995 ) )
+			{
+				count++;
+				setdvar( "coop_qa_heliaim", i + " " + count ); // (QA)
+				break;
+			}
+		}
+		if ( count > 35 )
+			break;
+		wait( 0.05 );
+	}
+	common_scripts\utility::flag_set( "heli_shot_down" );
+}
+
+// QA: coop_qa_heliaimat <n> (set on both PCs): player n looks at the Mi-28 every frame, the other straight away from it
+qa_heli_look()
+{
+	qa = getdvar( "coop_qa_heliaimat" );
+	if ( qa == "" || int( qa ) >= level.players.size )
+		return;
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		dir = level.price_heli.origin - p geteye();
+		if ( i != int( qa ) )
+			dir = ( 0, 0, 0 ) - dir;
+		p setplayerangles( vectortoangles( dir ) );
+	}
+}
+
+// _utility player_looking_at for this player
+aim_at( player, start, dot )
+{
+	end = player geteye();
+	forward = anglestoforward( vectortoangles( start - end ) );
+	player_forward = anglestoforward( player getplayerangles() );
+	if ( vectordot( forward, player_forward ) < dot )
+		return false;
+	trace = bullettrace( start, end, false, undefined );
+	return trace[ "fraction" ] == 1;
 }
 
 // the crash's rumble on every player's pad (the game: player 1's)

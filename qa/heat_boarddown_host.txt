@@ -1,0 +1,41 @@
+# Heat's rescue Sea Knight with player 2 DOWN (maps/_coop_board.gsc heat_seat_downed_watch), pair, host side (partner:
+# heat_boarddown_partner.txt), start "seaknight" as heat_boardlate_host.txt. Player 1 boards; player 2, 600 units off, goes down
+# (coophurt; the dev start's kill zones may put him down before that): nobody is left to revive him, so he is seated at once
+# (coop_boardlate1 down, then coop_board1 aboard), stands up (coop_downtime1 0: his bleed-out wait ended) and both fly off with
+# no mission failure (hud_missionFailed 0). Before the fix he bled out on the
+# ground, or was seated still down after the 30 s wait.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set start seaknight
+coop_host village_defend
+waitlevel 3000
+god
+coopqaset coop_qa_cmd tpnear 1 0 100 0
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 seaknight_can_be_boarded
+wait 500
+coopqaset coop_qa_cmd flagwatch 0 outtahere
+waitdvar coop_f_seaknight_can_be_boarded 1 150000
+coopqaset coop_qa_cmd seaknightdoor 0 0
+waitdvar coop_board0 aboard 15000
+coopqaset coop_qa_cmd tpnear 1 0 600 0
+waitdvar coop_qa_downs1 1 20000
+waitdvar coop_boardlate1 down 10000
+waitdvar coop_board1 aboard 20000
+logdvar coop_board1
+logdvar coop_qa_downs1
+wait 2000
+logdvar coop_downtime1
+wait 1500
+screenshotJPEG
+coop_status
+waitdvar coop_f_outtahere 1 90000
+logdvar coop_downtime1
+logdvar hud_missionFailed
+wait 2500
+screenshotJPEG
+coop_status
+wait 6000
+quit

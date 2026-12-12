@@ -11,9 +11,9 @@ namespace Components
 	public:
 		Coop();
 
-		static void Log(const char* fmt, ...);
+		static void Log(_Printf_format_string_ const char* fmt, ...);
 		static void LogFileOnly(const char* text); // coop.log only (any thread; Log also prints to the game's console)
-		static void LogQuiet(const char* fmt, ...); // the same, formatted: for lines written all the time
+		static void LogQuiet(_Printf_format_string_ const char* fmt, ...); // the same, formatted: for lines written all the time
 		static std::wstring LogPath(); // the file it writes to, empty while there is none
 		// Number of players in the current level (1 = plain single player).
 		static int Players();

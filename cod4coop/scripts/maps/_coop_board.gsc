@@ -21,6 +21,7 @@ heat_rescue( trigger )
 		level.players[ i ] thread heat_board_watch( trigger, i );
 
 	common_scripts\utility::flag_wait( "player_made_it" );
+	thread heat_seat_downed_watch();
 	thread maps\village_defend::rescue_teleport_friendlies();
 	thread heat_failsafe();
 	if ( isdefined( level.hudelem ) )
@@ -61,7 +62,28 @@ heat_board_watch( trigger, index )
 		self doDamage( self.health + 10000, self.origin );
 		return;
 	}
-	self heat_board( index );
+	// (on its own thread: the timeout's coop_board_seated ended this one, and a boarding begun in its last 0.25 s stopped half
+	// way, the player linked to a rig with no weapons)
+	self thread heat_board( index );
+}
+
+// a downed player is seated (and stands up) as soon as the other is aboard: the one aboard stays linked and cannot revive him
+// (before, he bled out on the ground, or aboard after the 30 s wait, and the mission failed at the take-off)
+heat_seat_downed_watch()
+{
+	while ( !heat_all_aboard() )
+	{
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			p = level.players[ i ];
+			if ( isalive( p ) && isdefined( p.coop_isdown ) && !isdefined( level.coop_boarded[ i ] ) )
+			{
+				setdvar( "coop_boardlate" + i, "down" ); // (QA)
+				p thread heat_board( i );
+			}
+		}
+		wait 0.25;
+	}
 }
 
 heat_board( index )
@@ -70,6 +92,8 @@ heat_board( index )
 		return;
 	level.coop_boarded[ index ] = true;
 	setdvar( "coop_board" + index, "boarding" );
+	if ( isdefined( self.coop_isdown ) )
+		self thread board_get_up();
 	if ( !common_scripts\utility::flag( "player_made_it" ) )
 		common_scripts\utility::flag_set( "player_made_it" );
 	// what the level does for level.player at player_made_it (village_defend_code seaknight)
@@ -144,4 +168,11 @@ heat_all_aboard_linked()
 			return false;
 	}
 	return true;
+}
+
+// a downed player who is seated stands up first (his bleed-out ends: maps\_coop downed), invulnerable as the others aboard
+board_get_up()
+{
+	self maps\_coop::get_up(); // (ends with wait 1 and disableinvulnerability)
+	self enableinvulnerability();
 }

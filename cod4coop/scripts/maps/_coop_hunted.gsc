@@ -998,26 +998,33 @@ ac130_kill_zone()
 	self endon( "death" );
 	for ( ;; )
 	{
-		if ( !common_scripts\utility::flag( "ac130_barrage" ) )
+		while ( !( self ac130_in_zone() ) )
+			wait 0.05;
+		setdvar( "coop_qa_ac130zone" + self getentitynumber(), "in" ); // (QA)
+		self enablehealthshield( false );
+		damage = 25 / getdvarfloat( "player_damagemultiplier" );
+		// while he is in it and up (the game's player died here; a downed one revived outside it or put back beside the other was
+		// hit on wherever he stood, and went down again a second after he got up)
+		while ( !isdefined( self.coop_isdown ) && self ac130_in_zone() )
 		{
-			if ( distance2d( ( 6264, 12264, 232 ), self.origin ) < 1200 )
-				break;
+			self dodamage( damage, ( 6896, 12118, 328 ) );
+			wait 0.05;
 		}
-		else if ( !common_scripts\utility::flag( "go_dazed" ) )
-		{
-			if ( distance2d( ( 5928, 12952, 200 ), self.origin ) < 1600 )
-				break;
-		}
-		wait 0.05;
+		self enablehealthshield( true );
+		setdvar( "coop_qa_ac130zone" + self getentitynumber(), "off" ); // (QA)
+		while ( isdefined( self.coop_isdown ) )
+			wait 0.05;
 	}
-	setdvar( "coop_qa_ac130zone" + self getentitynumber(), "in" ); // (QA)
-	self enablehealthshield( false );
-	damage = 25 / getdvarfloat( "player_damagemultiplier" );
-	for ( ;; )
-	{
-		self dodamage( damage, ( 6896, 12118, 328 ) );
-		wait 0.05;
-	}
+}
+
+// the game's two kill zones: the gas station's until the barrage, the field's until the daze
+ac130_in_zone()
+{
+	if ( !common_scripts\utility::flag( "ac130_barrage" ) )
+		return distance2d( ( 6264, 12264, 232 ), self.origin ) < 1200;
+	if ( !common_scripts\utility::flag( "go_dazed" ) )
+		return distance2d( ( 5928, 12952, 200 ), self.origin ) < 1600;
+	return false;
 }
 
 // The vision zones (vision_trigger, the game's visionset_trigger): a zone fires every frame a player stands in it. A player in

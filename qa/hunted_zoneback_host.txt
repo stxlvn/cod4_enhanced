@@ -1,0 +1,33 @@
+# Hunted's AC-130 kill zone and "back in action" (maps/_coop_hunted.gsc ac130_kill_zone), pair, host side (partner:
+# hunted_zoneback_partner.txt), start "ac130", coop_respawn 1. Player 2 (no god, no keephealth) walks into the gas station's
+# zone and goes down there (coop_qa_downs1 1); the zone lets go of him (coop_qa_ac130zone1 off); 45 s later he is put beside
+# player 1, outside it, and must stay up: coop_qa_downs1 still 1 ten seconds later. Before the fix the zone hit him on wherever
+# he stood: down again a second after he got up (coop_qa_downs1 2, coop_hits1 "last other").
+set sv_allowCheats 1
+set coop_testgod 0
+set coop_qa_keephealth 0
+set coop_respawn 1
+set start ac130
+coop_host hunted
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 ac130_defend_gasstation
+wait 2000
+coopqaset coop_qa_cmd tp 1 6264 12000 260 90
+waitdvar coop_qa_downs1 1 10000
+wait 1000
+logdvar coop_qa_ac130zone1
+logdvar coop_hits1
+coop_status
+wait 47000
+coop_status
+logdvar coop_qa_downs1
+wait 10000
+logdvar coop_qa_downs1
+logdvar coop_qa_ac130zone1
+logdvar coop_hits1
+screenshotJPEG
+logdvar hud_missionFailed
+coop_status
+wait 2000
+quit

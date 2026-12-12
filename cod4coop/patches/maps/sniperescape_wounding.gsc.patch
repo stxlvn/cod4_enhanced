@@ -5,6 +5,9 @@
 @replace kill_player_on_touch maps\_coop_sniperescape::kill_player_on_touch
 @replace final_heli_clip maps\_coop_sniperescape::final_heli_clip
 
+# The Mi-28 goes down on either player's aim at it (the game counted player 1's only: player 2 alone could not save MacMillan)
+@replace heli_shot_down_detection maps\_coop_sniperescape::heli_shot_down_detection
+
 @find
 level.player PlayRumbleOnEntity( "damage_heavy" );
 @with

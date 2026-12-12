@@ -525,6 +525,8 @@ cansave_after_revive()
 	wait 0.5;
 	while ( isdefined( self.coop_isdown ) )
 		wait 0.25;
+	// (the kill turned it off: the game's player died there, a revived one went on without the death protection to the end)
+	self enableHealthShield( true );
 	level.canSave = true;
 	setdvar( "coop_qa_ambushsave", 1 ); // (QA)
 }

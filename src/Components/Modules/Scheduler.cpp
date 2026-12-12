@@ -130,6 +130,11 @@ namespace Components
 		Utils::Hook::Call<void(int)>(0x447730)(index);
 		Execute(Pipeline::RENDERER);
 	}
+
+	void Scheduler::RenderFrame(int index)
+	{
+		RenderFrameStub(index);
+	}
 
 	void Scheduler::SysQuitStub(int block)
 	{

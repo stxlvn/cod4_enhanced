@@ -532,6 +532,8 @@ bomb_target( k )
 
 in_blast( p )
 {
+	if ( getdvar( "coop_qa_jeepblast" ) == "1" ) // (QA, set on both PCs: every player is in the blast)
+		return true;
 	return distance( ( -36286.3, -17573.5, 0 ), maps\_utility::flat_origin( p.origin ) ) < 962.438110;
 }
 
@@ -619,6 +621,7 @@ drag_start( playerview )
 
 get_up_invulnerable()
 {
+	setdvar( "coop_qa_jeepgetup" + self getentitynumber(), "1" ); // (QA)
 	self maps\_coop::get_up(); // (ends with wait 1 and disableinvulnerability)
 	self enableinvulnerability();
 }
@@ -761,6 +764,7 @@ qa_jeep()
 		setdvar( "coop_qa_jeeplayerkill" + i, "" );
 		setdvar( "coop_qa_jeepfall" + i, "" );
 		setdvar( "coop_qa_jeeppistol" + i, "" );
+		setdvar( "coop_qa_jeepgetup" + i, "" );
 	}
 	for ( ;; )
 	{

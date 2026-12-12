@@ -126,6 +126,7 @@ namespace Components
 		// tag <map>_<level time>; coopLaunch carries both, and the playthrough the session saves into (Coop::Playthrough)
 		std::string loadSave;
 		std::string loadTag;
+		ULONGLONG roleSince = 0;    // coop_host / coop_connect: before the level, the wait for the other PC ends after PRELAUNCH_*
 		ULONGLONG lastRecv = 0, lastConnectSend = 0, lastLaunchSend = 0, lastInputSend = 0, lastResend = 0, lastStatus = 0;
 
 		std::map<int, Frame> frames;  // host: sent, unacked; partner: received, not executed
@@ -183,6 +184,8 @@ namespace Components
 		constexpr DWORD UI_PlayerStart_f = 0x565330;
 		constexpr DWORD UI_MENU_TYPE = 0x1E209B4; // g_currentMenuType, 5 = UIMENU_PREGAME
 		constexpr int HOST_TIMEOUT = 10000;       // IW4 coop_hosttimeout
+		constexpr int PRELAUNCH_SILENT = 45000;   // before the level: the other PC heard from no more (or never, a wrong address)
+		constexpr int PRELAUNCH_ALONE = 60000;    // before the level: the host still without a partner
 
 		Game::dvar_s* coop_port = nullptr;
 		Game::dvar_s* coop_localbot = nullptr;
@@ -2349,10 +2352,15 @@ namespace Components
 				if (proto != PROTOCOL)
 				{
 					Coop::Log("net: coopConnect from %s with protocol %d (here %d): refused", Addr(from), proto, PROTOCOL);
+					// (the answer goes to that address; a running session's partner stays: a stray coopConnect from a third PC or
+					// another build of the mod ended it)
+					const sockaddr_in keepPeer = peer;
+					const bool keepHave = havePeer;
 					peer = from;
 					havePeer = true;
 					SendOOB("coopReject COOP_WRONGPROTOCOL");
-					havePeer = false;
+					peer = keepPeer;
+					havePeer = keepHave;
 					return;
 				}
 				// both PCs run the level's scripts with the same patches, or they desync
@@ -2360,10 +2368,15 @@ namespace Components
 				{
 					Coop::Log("net: coopConnect from %s with other co-op files (hash %s, here %s): refused", Addr(from), files.c_str(),
 						CoopScripts::FilesHash().c_str());
+					// (the answer goes to that address; a running session's partner stays: a stray coopConnect from a third PC or
+					// another build of the mod ended it)
+					const sockaddr_in keepPeer = peer;
+					const bool keepHave = havePeer;
 					peer = from;
 					havePeer = true;
 					SendOOB("coopReject COOP_WRONGFILES");
-					havePeer = false;
+					peer = keepPeer;
+					havePeer = keepHave;
 					return;
 				}
 				if (havePeer && (peer.sin_addr.s_addr != from.sin_addr.s_addr || peer.sin_port != from.sin_port) && (launched || bwPhase == 1))
@@ -2616,8 +2629,10 @@ namespace Components
 				std::string reason;
 				in >> reason;
 				Coop::Log("net: %s %s from %s", cmd.c_str(), reason.c_str(), Addr(from));
-				if (cmd == "coopDis" && CoopNet::Active())
+				if (cmd == "coopDis" && role != CoopNet::ROLE_OFF) // (before the level too: the other PC closed during the link test)
 					EndSession(nullptr, "The other player left the co-op game.", reason.empty() ? "COOP_LEFT" : reason);
+				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted && reason == "COOP_FULL")
+					EndSession(nullptr, "The host already plays with another partner.", reason);
 				// another version of the mod on the host: stop asking (it refuses every time) and say why
 				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted &&
 					(reason == "COOP_WRONGFILES" || reason == "COOP_WRONGPROTOCOL"))
@@ -2758,12 +2773,15 @@ namespace Components
 					}
 					continue;
 				}
-				lastRecv = GetTickCount64();
 				recvBytes += static_cast<unsigned>(len);
 				if (len >= 4 && *reinterpret_cast<std::uint32_t*>(buf) == 0xFFFFFFFF)
 					HandleOOB(from, std::string(reinterpret_cast<char*>(buf) + 4, len - 4));
 				else if (havePeer && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port == peer.sin_port)
 					HandleBinary(buf, len);
+				// the link watch hears the other PC only (after HandleOOB: a coopConnect it took counts): before, any packet to the port
+				// (a server browser's query on 28960, a scanner) kept a dead session waiting
+				if (havePeer && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port == peer.sin_port)
+					lastRecv = GetTickCount64();
 			}
 			const ULONGLONG now = GetTickCount64();
 			if (CoopNet::Active())
@@ -2852,6 +2870,21 @@ namespace Components
 					}
 					if (!mapname || hostMap != mapname->current.string || reloadPending)
 						hostMapSeen = now; // once per 3 s at most
+				}
+			}
+			// Before the level: the timeouts above run in a session only, so a host gone during the link test (closed, crashed,
+			// a lost coopLaunch), a partner gone in the lobby's last seconds or a wrong address left this PC on "Starting..." for good,
+			// with coop_port held. The lost session's way out: the lobby again (CoopRejoin).
+			if (role != CoopNet::ROLE_OFF && !launched && roleSince)
+			{
+				const ULONGLONG heard = (std::max)(roleSince, lastRecv);
+				const bool alone = role == CoopNet::ROLE_HOST && !havePeer;
+				if (now - heard > static_cast<ULONGLONG>(alone ? PRELAUNCH_ALONE : PRELAUNCH_SILENT))
+				{
+					Coop::Log("net: before the level: %s for %llu s", alone ? "no partner came" : "nothing from the other PC",
+						(now - heard) / 1000);
+					EndSession("COOP_TIMEOUT", "The connection with the other player was lost.");
+					return;
 				}
 			}
 			if (role == CoopNet::ROLE_PARTNER)
@@ -3648,6 +3681,8 @@ namespace Components
 			if (!Open(coop_port ? coop_port->current.integer : 28960))
 				return;
 			role = ROLE_HOST;
+			roleSince = GetTickCount64();
+			lastRecv = 0;
 			mapName = params->get(1);
 			loadSave = params->size() > 3 && std::strcmp(params->get(2), "-") ? params->get(2) : "";
 			loadTag = params->size() > 3 && !loadSave.empty() ? params->get(3) : "";
@@ -3748,6 +3783,8 @@ namespace Components
 			if (!Open(coop_port ? coop_port->current.integer : 0))
 				return;
 			role = ROLE_PARTNER;
+			roleSince = GetTickCount64();
+			lastRecv = 0;
 			havePeer = true;
 			accepted = false;
 			launched = false;
@@ -3844,7 +3881,7 @@ namespace Components
 		// the game quits: tell the other PC at once (else it notices after coop_hosttimeout)
 		Scheduler::OnGameShutdown([]
 		{
-			if (!CoopNet::Active())
+			if (role == CoopNet::ROLE_OFF) // (before the level too: the other PC stops waiting at once)
 				return;
 			if (CoopWatchdog::Fatal()) // (the game stops with an error: the record of the session stays, CoopRejoin)
 				SendOOB("coopDis COOP_ERROR");
