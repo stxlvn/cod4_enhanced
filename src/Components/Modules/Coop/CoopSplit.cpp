@@ -3701,7 +3701,9 @@ namespace Components
 		Utils::Hook(0x4110DD, Crosshair_Stub, HOOK_CALL).install()->quick();          // CG_Draw2D: CG_DrawCrosshair
 		Utils::Hook(0x4110D3, FriendlyIcon_Stub, HOOK_CALL).install()->quick();       // CG_Draw2D: the friendly fire icon
 		Utils::Hook(0x42AC7E, EndShockSound, HOOK_CALL).install()->quick();           // CG_UpdateShellShock
-		Utils::Hook(0x42A7EC, EndShockSound, HOOK_CALL).install()->quick();           // UpdateShellShockSound
+		// UpdateShellShockSound's tail JMP to EndShellShockSound (after its epilogue): a CALL there ran the rest of the function on
+		// the caller's frame and broke its EBP (Aftermath, which starts in a shell shock, crashed in CG_DrawActiveFrame)
+		Utils::Hook(0x42A7EC, EndShockSound, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x4343CD, ActionParms, HOOK_CALL).install()->quick();             // CG_ActionSlotDown_f
 		Utils::Hook(0x41829A, EntityFx_Stub, HOOK_CALL).install()->quick();           // CG_AddCEntity: CG_Fx
 		Utils::Hook(0x4182A3, EntityLoopFx_Stub, HOOK_CALL).install()->quick();       // CG_AddCEntity: CG_LoopFx

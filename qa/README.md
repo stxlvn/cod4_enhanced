@@ -73,6 +73,12 @@ too: run any test with `COD4COOP_DUMP=1` set (the survey loads every level), the
 `python -I tools/qa/check_patches.py --original D:\coop-test\cod4-a\cod4coop\original --compare D:\coop-test\cod4-a\cod4coop\patched`
 (the second folder proves the checker patched exactly what the game did). Details: [cod4coop/patches/README.md](../cod4coop/patches/README.md).
 
+## The hooks without the game
+
+`python -I tools/qa/check_hooks.py D:\coop-test\cod4-a\iw3sp_mod.exe` reads every `Utils::Hook(` in `src` and reports a
+`HOOK_CALL` over a function's tail jump: the stub would return into the bytes after the jump and run them on the caller's
+frame (Aftermath crashed that way on 12 December). Run it after adding a call hook.
+
 ## Step files
 
 | Step | Meaning |
