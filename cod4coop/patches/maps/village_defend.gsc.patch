@@ -47,12 +47,9 @@ nAttacker == level.player
 isplayer( nAttacker )
 @end
 
-# the mortars land away from every player; the ridgeline under fire kills whoever stays in it
-@find
-dist = distance(level.player.origin, hit.origin);
-@with
-dist = maps\_coop_village_defend::nearest_player_dist( hit.origin );
-@end
+# the mortars land away from every player (a round with every hit near a player waits); the ridgeline under fire kills whoever
+# stays in it
+@replace southern_hill_mortars_timing maps\_coop_village_defend::southern_hill_mortars_timing
 
 @replace southern_hill_mortars_killplayer maps\_coop_village_defend::southern_hill_mortars_killplayer
 

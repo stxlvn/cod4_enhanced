@@ -165,7 +165,7 @@ partner_ride( heli, index )
 	rig thread loop_on( anchor, animpos.player_idle );
 	self unlink();
 	self playerlinktodelta( rig, "tag_player", 1.0, 60, 28, 30, 30, true );
-	setdvar( "coop_armada" + index, "seat" );
+	rope_state( index, "seat" );
 	heli thread double_of( self, index );
 
 	// as player_control_during_ride does for level.player
@@ -185,7 +185,7 @@ partner_ride( heli, index )
 	self disableweapons();
 	rig notify( "coop_armada_drop" );
 	rig thread drop_on( anchor, animpos.player_getout );
-	setdvar( "coop_armada" + index, "drop" );
+	rope_state( index, "drop" );
 	anchor thread move_seat( heli, seat_offset(), 2.25, 2.25 );
 	self thread rope_sounds();
 	self thread stance_bounce();
@@ -194,7 +194,7 @@ partner_ride( heli, index )
 	self unlink();
 	self enableweapons();
 	rig notify( "jumpedout" );
-	setdvar( "coop_armada" + index, "ground" );
+	rope_state( index, "ground" );
 	wait 0.05;
 	rig delete();
 	anchor thread delete_later( 1 ); // (after his double, which plays on it)
@@ -294,12 +294,23 @@ rope_release( rope, tag, idleanim )
 	rope unlink();
 }
 
+// a player's place on the way down in the level (a checkpoint holds it; a dvar did not), and in a dvar for QA
+rope_state( index, state )
+{
+	if ( !isdefined( level.coop_armada_state ) )
+		level.coop_armada_state = [];
+	level.coop_armada_state[ index ] = state;
+	setdvar( "coop_armada" + index, state ); // (QA)
+}
+
 partner_on_rope()
 {
 	for ( i = 1; i < level.players.size; i++ )
 	{
-		state = getdvar( "coop_armada" + i );
-		if ( isalive( level.players[ i ] ) && ( state == "seat" || state == "drop" ) )
+		if ( !isalive( level.players[ i ] ) || !isdefined( level.coop_armada_state ) || !isdefined( level.coop_armada_state[ i ] ) )
+			continue;
+		state = level.coop_armada_state[ i ];
+		if ( state == "seat" || state == "drop" )
 			return true;
 	}
 	return false;

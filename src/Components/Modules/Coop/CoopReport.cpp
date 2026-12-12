@@ -38,20 +38,35 @@ namespace Components
 
 		std::string userDir, gameDirNoSlash, userName, pcName;
 
+		// one pass into a new string: replacing in place moved the rest of a megabyte of log once per match, seconds for a name
+		// that the log holds thousands of times
 		void ReplaceAll(std::string& s, const std::string& what, const std::string& with)
 		{
 			if (what.size() < 3)
 				return;
+			const int first = std::tolower(static_cast<unsigned char>(what[0]));
+			std::string out;
+			bool any = false;
+			size_t from = 0;
 			for (size_t i = 0; i + what.size() <= s.size();)
 			{
-				if (!_strnicmp(s.c_str() + i, what.c_str(), what.size()))
+				if (std::tolower(static_cast<unsigned char>(s[i])) == first && !_strnicmp(s.c_str() + i, what.c_str(), what.size()))
 				{
-					s.replace(i, what.size(), with);
-					i += with.size();
+					if (!any)
+						out.reserve(s.size() + s.size() / 8);
+					any = true;
+					out.append(s, from, i - from);
+					out += with;
+					i += what.size();
+					from = i;
 				}
 				else
 					i++;
 			}
+			if (!any)
+				return;
+			out.append(s, from, std::string::npos);
+			s.swap(out);
 		}
 
 		void Scrub(std::string& s)
@@ -173,7 +188,7 @@ namespace Components
 
 		// ---- the zip (stored)
 
-		std::uint32_t Crc32(const void* data, size_t n)
+		std::uint32_t Crc32(const void* data, size_t n, std::uint32_t crc = 0) // (crc: of the bytes before these)
 		{
 			static std::uint32_t table[256];
 			if (!table[1])
@@ -184,7 +199,7 @@ namespace Components
 						c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1;
 					table[i] = c;
 				}
-			std::uint32_t c = 0xffffffffu;
+			std::uint32_t c = crc ^ 0xffffffffu;
 			const auto* p = static_cast<const std::uint8_t*>(data);
 			for (size_t i = 0; i < n; i++)
 				c = table[(c ^ p[i]) & 0xff] ^ (c >> 8);
@@ -224,7 +239,61 @@ namespace Components
 
 			void Add(const std::string& name, const std::string& data)
 			{
-				Entry e{ name, Crc32(data.data(), data.size()), static_cast<std::uint32_t>(data.size()), at };
+				Header(Entry{ name, Crc32(data.data(), data.size()), static_cast<std::uint32_t>(data.size()), at });
+				Put(data.data(), static_cast<std::uint32_t>(data.size()));
+			}
+
+			// a file of up to <max> bytes, read a megabyte at a time (a crash dump of a few hundred MB in one string could not be
+			// had in this 32-bit process and threw on the report's thread); false if there is none or it is too big
+			bool AddFile(const std::string& name, const std::string& path, std::uint32_t max)
+			{
+				HANDLE f = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+				if (f == INVALID_HANDLE_VALUE)
+					return false;
+				LARGE_INTEGER size{};
+				GetFileSizeEx(f, &size);
+				if (size.QuadPart <= 0 || size.QuadPart > max)
+				{
+					CloseHandle(f);
+					return false;
+				}
+				const auto total = static_cast<std::uint32_t>(size.QuadPart);
+				std::vector<char> buf(1u << 20);
+				std::uint32_t crc = 0, seen = 0;
+				DWORD got = 0;
+				while (seen < total && ReadFile(f, buf.data(), (std::min)(static_cast<std::uint32_t>(buf.size()), total - seen), &got, nullptr) && got)
+				{
+					crc = Crc32(buf.data(), got, crc);
+					seen += got;
+				}
+				if (seen != total)
+				{
+					CloseHandle(f);
+					return false;
+				}
+				Header(Entry{ name, crc, total, at });
+				LARGE_INTEGER zero{};
+				SetFilePointerEx(f, zero, nullptr, FILE_BEGIN);
+				std::uint32_t put = 0;
+				while (put < total && ReadFile(f, buf.data(), (std::min)(static_cast<std::uint32_t>(buf.size()), total - put), &got, nullptr) && got)
+				{
+					Put(buf.data(), got);
+					put += got;
+				}
+				std::fill(buf.begin(), buf.end(), '\0');
+				while (put < total) // (shorter the second time: zeros keep the zip's offsets right; its CRC will not match)
+				{
+					const std::uint32_t n = (std::min)(static_cast<std::uint32_t>(buf.size()), total - put);
+					Put(buf.data(), n);
+					put += n;
+				}
+				CloseHandle(f);
+				return true;
+			}
+
+			void Header(const Entry& e)
+			{
+				const std::string& name = e.name;
 				std::uint8_t hdr[30] = {};
 				Put32(hdr, 0x04034b50);
 				Put16(hdr + 4, 20);
@@ -236,7 +305,6 @@ namespace Components
 				Put16(hdr + 26, static_cast<std::uint16_t>(name.size()));
 				Put(hdr, 30);
 				Put(name.data(), static_cast<std::uint32_t>(name.size()));
-				Put(data.data(), e.size);
 				entries.push_back(e);
 			}
 
@@ -274,6 +342,7 @@ namespace Components
 		std::mutex otherLock;
 		std::string otherBuf;       // the other PC's log as it comes
 		int otherTotal = -1;        // its length (-1: nothing yet)
+		ULONGLONG otherPieceAt = 0; // when the last piece came
 		std::vector<bool> otherHave; // a flag for each piece
 		std::string otherId;        // the report it is for
 
@@ -285,6 +354,14 @@ namespace Components
 			size_t next = 0;
 		};
 		std::deque<SendJob> sendJobs;
+		// jobs whose log a worker thread has read and scrubbed (the main thread takes them in PumpSends)
+		std::mutex readyLock;
+		std::deque<SendJob> readyJobs;
+		volatile LONG reading = 0;
+		// the log as read for the last report asked for (under readyLock): its pieces asked for again come from the same text (read
+		// again, the log had grown and every piece had another total, which the other PC threw away)
+		std::string sentId, sentText;
+		constexpr int PARTS_PER_SECOND = 120; // (1 MB in about 9 s: a burst of a megabyte lost pieces and the game's own packets)
 
 		void OnPart(const std::string& text)
 		{
@@ -314,6 +391,7 @@ namespace Components
 			{
 				std::memcpy(otherBuf.data() + off, text.data() + p, n);
 				otherHave[off / PART] = true;
+				otherPieceAt = GetTickCount64();
 			}
 		}
 
@@ -329,7 +407,30 @@ namespace Components
 
 		void PumpSends()
 		{
-			for (int sent = 0; sent < 40 && !sendJobs.empty();)
+			{
+				std::lock_guard<std::mutex> g(readyLock);
+				while (!readyJobs.empty())
+				{
+					SendJob& job = readyJobs.front();
+					Coop::Log("report: the other player asks for this PC's log (%s%s)", job.id.c_str(), job.offsets.empty() ? "" : ", pieces again");
+					if (sendJobs.size() >= 3) // (asked again and again: the oldest goes)
+						sendJobs.pop_front();
+					sendJobs.push_back(std::move(job));
+					readyJobs.pop_front();
+				}
+			}
+			static ULONGLONG last = 0;
+			static double budget = 0.0;
+			const ULONGLONG now = GetTickCount64();
+			if (sendJobs.empty())
+			{
+				last = now;
+				budget = 0.0;
+				return;
+			}
+			budget = (std::min)(budget + (now - last) * PARTS_PER_SECOND / 1000.0, PARTS_PER_SECOND / 5.0);
+			last = now;
+			for (int sent = 0; budget >= 1.0 && !sendJobs.empty();)
 			{
 				SendJob& job = sendJobs.front();
 				const int len = static_cast<int>(job.text.size());
@@ -344,9 +445,10 @@ namespace Components
 				job.next++;
 				if (off < 0 || off >= len)
 					continue;
-				const int n = std::min(PART, len - off);
+				const int n = (std::min)(PART, len - off);
 				CoopNet::SendText("coopReportPart " + job.id + " " + std::to_string(off) + " " + std::to_string(len) + " " + job.text.substr(off, n));
 				sent++;
+				budget -= 1.0;
 			}
 		}
 
@@ -396,19 +498,24 @@ namespace Components
 			if (a->askedOther)
 			{
 				const ULONGLONG start = GetTickCount64();
-				bool askedAgain = false;
+				int askedAgain = 0;
+				ULONGLONG askedAt = 0;
 				for (;;)
 				{
 					Sleep(250);
 					int total;
+					ULONGLONG pieceAt;
 					{
 						std::lock_guard<std::mutex> g(otherLock);
 						total = otherTotal;
+						pieceAt = otherPieceAt;
 					}
 					const std::vector<int> missing = total > 0 ? MissingPieces(40) : std::vector<int>();
 					if (total > 0 && missing.empty())
 						break;
-					if (GetTickCount64() - start > 6000 && !missing.empty() && !askedAgain)
+					// the missing ones again once 2 s went by without a piece (1 MB comes in about 9 s: PARTS_PER_SECOND), 3 times at most
+					const ULONGLONG now = GetTickCount64();
+					if (!missing.empty() && askedAgain < 3 && now - start > 3000 && now - pieceAt > 2000 && now - askedAt > 2000)
 					{
 						std::string text = "coopReportAgain " + reportId;
 						for (const int off : missing)
@@ -418,9 +525,10 @@ namespace Components
 							std::lock_guard<std::mutex> g(makerLogLock);
 							makerSends.push_back(text);
 						}
-						askedAgain = true;
+						askedAgain++;
+						askedAt = now;
 					}
-					if (GetTickCount64() - start > 15000)
+					if (GetTickCount64() - start > 20000)
 						break;
 				}
 			}
@@ -472,7 +580,7 @@ namespace Components
 				notes += "- no screenshot (no frame was drawn)\r\n";
 			FILETIME dumpTime{};
 			const std::string dump = Newest(gameDir + "iw3sp_data\\minidumps\\", "*.dmp", nullptr, &dumpTime);
-			if (!dump.empty() && ReadWhole(dump, data, 256u << 20) && !data.empty())
+			if (!dump.empty() && z.AddFile("crash.dmp", dump, 256u << 20))
 			{
 				SYSTEMTIME ct{}, lt{};
 				if (FileTimeToSystemTime(&dumpTime, &ct) && SystemTimeToTzSpecificLocalTime(nullptr, &ct, &lt))
@@ -481,7 +589,6 @@ namespace Components
 					snprintf(m, sizeof(m), "- crash.dmp is from %04u-%02u-%02u %02u:%02u\r\n", lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute);
 					notes += m;
 				}
-				z.Add("crash.dmp", data);
 			}
 			char readme[4096];
 			const int rn = snprintf(readme, sizeof(readme),
@@ -667,12 +774,35 @@ namespace Components
 		}
 		else if (cmd != "coopReportReq")
 			return;
-		if (!ReadLogTail(OTHER_LOG_MAX, job.text))
+		if (cmd == "coopReportAgain")
+		{
+			std::lock_guard<std::mutex> g(readyLock);
+			if (sentId == id)
+			{
+				job.text = sentText;
+				readyJobs.push_back(std::move(job));
+				return;
+			}
+		}
+		// the log is read and scrubbed on a thread of its own (a megabyte: not in a game frame); two at most at a time
+		if (InterlockedIncrement(&reading) > 2)
+		{
+			InterlockedDecrement(&reading);
 			return;
-		if (job.text.size() > OTHER_LOG_MAX)
-			job.text.resize(OTHER_LOG_MAX); // (scrubbing may have grown it)
-		Coop::Log("report: the other player asks for this PC's log (%s%s)", id.c_str(), cmd == "coopReportAgain" ? ", pieces again" : "");
-		sendJobs.push_back(std::move(job));
+		}
+		std::thread([job = std::move(job)]() mutable
+		{
+			if (ReadLogTail(OTHER_LOG_MAX, job.text))
+			{
+				if (job.text.size() > OTHER_LOG_MAX)
+					job.text.resize(OTHER_LOG_MAX); // (scrubbing may have grown it)
+				std::lock_guard<std::mutex> g(readyLock);
+				sentId = job.id;
+				sentText = job.text;
+				readyJobs.push_back(std::move(job));
+			}
+			InterlockedDecrement(&reading);
+		}).detach();
 	}
 
 	void CoopReport::Install()

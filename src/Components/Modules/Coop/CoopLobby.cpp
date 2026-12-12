@@ -378,7 +378,21 @@ namespace Components
 			return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
 		}
 
-		bool ParseAddr(const std::string& text, sockaddr_in& out)
+		// A name typed into the address field is looked up on its own thread: getaddrinfo can take seconds (a slow or missing DNS
+		// server) and the menu would stand still. Tick hands the answer to Join; a newer request makes an older answer stale.
+		struct Lookup
+		{
+			std::mutex lock;
+			int request = 0;
+			int answered = 0;
+			bool found = false;
+			std::string text;
+			sockaddr_in addr{};
+		};
+		const std::shared_ptr<Lookup> lookup = std::make_shared<Lookup>();
+
+		// 1: an address (out set), 0: not one, -1: a name to look up (out has the port)
+		int ParseAddrNow(const std::string& text, sockaddr_in& out, std::string& name)
 		{
 			std::string host = text;
 			int port = DEFAULT_PORT;
@@ -393,20 +407,44 @@ namespace Components
 			while (!host.empty() && host.back() == ' ')
 				host.pop_back();
 			if (host.empty() || port <= 0 || port > 65535)
-				return false;
+				return 0;
 			out = {};
 			out.sin_family = AF_INET;
 			out.sin_port = htons(static_cast<u_short>(port));
 			if (inet_pton(AF_INET, host.c_str(), &out.sin_addr) == 1)
-				return true;
-			addrinfo hints{};
-			hints.ai_family = AF_INET;
-			addrinfo* res = nullptr;
-			if (getaddrinfo(host.c_str(), nullptr, &hints, &res) != 0 || !res)
-				return false;
-			out.sin_addr = reinterpret_cast<sockaddr_in*>(res->ai_addr)->sin_addr;
-			freeaddrinfo(res);
-			return true;
+				return 1;
+			if (host.find_first_of(" \t/\\") != std::string::npos)
+				return 0;
+			name = host;
+			return -1;
+		}
+
+		void StartLookup(const std::string& text, const std::string& name, const sockaddr_in& withPort)
+		{
+			int request;
+			{
+				std::lock_guard<std::mutex> hold(lookup->lock);
+				request = ++lookup->request;
+				lookup->text = text;
+			}
+			std::thread([state = lookup, request, name, withPort]
+			{
+				sockaddr_in out = withPort;
+				addrinfo hints{};
+				hints.ai_family = AF_INET;
+				addrinfo* res = nullptr;
+				const bool ok = getaddrinfo(name.c_str(), nullptr, &hints, &res) == 0 && res;
+				if (ok)
+					out.sin_addr = reinterpret_cast<sockaddr_in*>(res->ai_addr)->sin_addr;
+				if (res)
+					freeaddrinfo(res);
+				std::lock_guard<std::mutex> hold(state->lock);
+				if (request != state->request)
+					return;
+				state->answered = request;
+				state->found = ok;
+				state->addr = out;
+			}).detach();
 		}
 
 		int CoopPort()
@@ -765,8 +803,15 @@ namespace Components
 			Coop::Log("lobby: status: %s", s.c_str());
 		}
 
+		void ForgetLookup()
+		{
+			std::lock_guard<std::mutex> hold(lookup->lock);
+			lookup->request++;
+		}
+
 		void Stop()
 		{
+			ForgetLookup(); // (a name still being looked up joins nothing after a cancel)
 			CloseSocket();
 			mode = Mode::Off;
 			partner = {};
@@ -881,6 +926,7 @@ namespace Components
 
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
 		{
+			ForgetLookup(); // (this join, not a name looked up before it)
 			if (!OpenSocket(0))
 				return;
 			mode = Mode::Client;
@@ -1233,6 +1279,24 @@ namespace Components
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
+			{
+				// a name looked up for the address field: join it, unless another join began meanwhile
+				std::unique_lock<std::mutex> hold(lookup->lock);
+				if (lookup->answered && lookup->answered == lookup->request)
+				{
+					const bool resolved = lookup->found;
+					const sockaddr_in addr = lookup->addr;
+					const std::string text = lookup->text;
+					lookup->answered = 0;
+					lookup->request++; // (answered once)
+					hold.unlock();
+					if (resolved)
+						Join(addr, 0, "");
+					else
+						SetStatus(Format("T_BADADDR", text));
+					UpdateUi();
+				}
+			}
 			Split::Tick(now);
 			RejoinTick(now);
 			if (mode != Mode::Off || !LevelRunning()) // (not in a mission: the folders are not listed every second while one runs)
@@ -2464,13 +2528,21 @@ namespace Components
 			{
 				const std::string text = arg.empty() ? DvarString(ui_coop_address) : arg;
 				sockaddr_in a{};
-				if (!ParseAddr(text, a))
+				std::string lookupName;
+				const int parsed = ParseAddrNow(text, a, lookupName);
+				if (parsed == 0)
 				{
 					SetStatus(Format("T_BADADDR", text));
 					return;
 				}
 				pendingJoin = -1;
-				Join(a, 0, "");
+				if (parsed < 0)
+				{
+					StartLookup(text, lookupName, a);
+					SetStatus(Format("T_CONNECTING", text));
+				}
+				else
+					Join(a, 0, "");
 			}
 			UpdateUi();
 		}

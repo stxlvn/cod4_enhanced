@@ -163,6 +163,7 @@ qa_bog()
 	setdvar( "coop_qa_bmpkills", "0" );
 	setdvar( "coop_qa_ambushed", "" );
 	setdvar( "coop_qa_ambushsave", "" );
+	setdvar( "coop_qa_ambushstop", "" );
 	setdvar( "coop_qa_c4armed", "" );
 	setdvar( "coop_qa_c4blocked", "" );
 	setdvar( "coop_qa_zpuclear", "" );
@@ -515,6 +516,17 @@ player_gets_ambushed()
 	victim thread cansave_after_revive();
 	victim enableHealthShield( false );
 	victim dodamage( victim.health + 500, ( 0, 0, 0 ) );
+	// the guns stop on him once he is down: the game's fire loops ran to the end of the level at the downed player, and whoever
+	// came to revive him stood in their line
+	for ( i = 0; i < 40 && !isdefined( victim.coop_isdown ); i++ )
+		wait 0.05;
+	if ( !isdefined( victim.coop_isdown ) )
+		return;
+	gun1 notify( "stop_firing" );
+	gun2 notify( "stop_firing" );
+	gun1 cleartargetentity();
+	gun2 cleartargetentity();
+	setdvar( "coop_qa_ambushstop", 1 ); // (QA)
 }
 
 // the game turned saves off for good before the kill (the reload resets it); in a session the victim can be downed and revived

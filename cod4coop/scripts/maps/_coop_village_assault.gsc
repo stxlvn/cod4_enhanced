@@ -429,11 +429,25 @@ air_support_watch()
 			wait 0.05;
 
 		level notify( "air_support_canceled" );
-		thread maps\village_assault_code::chopper_air_support_deactive();
+		thread air_deactivate();
 		self air_hint_off();
 		if ( isdefined( level.coop_air_caller ) && level.coop_air_caller == self )
 			level.coop_air_caller = undefined;
 	}
+}
+
+// chopper_air_support_deactive for the arrow there is now: the game's deletes whatever arrow there is 50 ms later, and in that
+// time the other player could take the designator and make his own (a script error on a removed entity in its loop)
+air_deactivate()
+{
+	thread maps\village_assault_code::delete_attack_coord_hint();
+	arrow = level.chopperAttackArrow;
+	wait 0.05;
+	if ( !isdefined( arrow ) )
+		return;
+	if ( isdefined( level.chopperAttackArrow ) && level.chopperAttackArrow == arrow )
+		level.chopperAttackArrow = undefined;
+	arrow delete();
 }
 
 // the game's chopper_air_support_giveBackWeapon for this player
@@ -485,7 +499,7 @@ chopper_air_support_paint_target()
 	chopper_air_support_giveBackWeapon();
 	thread maps\village_assault_code::chopper_air_support_call_chopper( level.chopperAttackArrow.origin );
 	level notify( "air_support_called" );
-	maps\village_assault_code::chopper_air_support_deactive();
+	air_deactivate();
 
 	if ( level.chopperSupportCallNextAudio == 0 )
 		thread maps\_utility::radio_dialogue_queue( "ontheway" );			// Mosin Two-Five here. We're on the way. Standby for air support.

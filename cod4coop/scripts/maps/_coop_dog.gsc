@@ -423,6 +423,7 @@ coop_playerview_end()
 		p setcandamage( true );
 		p unlink();
 		p showViewModel();
+		p notify( "coop_dog_attack_over" ); // (no "player_saved_from_dog", no "death" either: he is down)
 		setdvar( "coop_dog_seq" + p.coop_index, "down" ); // QA trace
 	}
 	self.inSeq = undefined;

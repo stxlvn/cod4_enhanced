@@ -270,7 +270,20 @@ rad_kill( overlay )
 			overlay destroy();
 		self coopsetblur( 0, 0.5 );
 		self thread rad_blackout();
+		self thread rad_flags_off();
 	}
+}
+
+// the radiation's death marks (no damage rumble, the special death) off again once he is back up: they stayed for the rest of
+// the level
+rad_flags_off()
+{
+	self endon( "death" );
+	if ( isdefined( self.coop_isdown ) )
+		self waittill( "coop_revived" );
+	self.specialDamage = undefined;
+	self.specialDeath = undefined;
+	setdvar( "coop_qa_radflags" + self getentitynumber(), "off" ); // (QA)
 }
 
 // the shared flag: set while any player is poisoned

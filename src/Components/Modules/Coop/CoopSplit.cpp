@@ -2787,7 +2787,21 @@ namespace Components
 		void FitWideItems(bool split)
 		{
 			auto& dc = *reinterpret_cast<Game::UiContext*>(0x6F65E0); // cgDC
-			if (dc.menuCount != wideMenuCount || dc.Menus[0] != wideMenu0)
+			// A level's HUD menus load at the same place as the last level's (the same count, the same first menu): then the items
+			// kept here no longer have the rectangles this left them with, and they are found again (a level that began while they
+			// were fitted kept them as they were, and the next "give back" wrote old rectangles into whatever item was there)
+			bool stale = false;
+			for (const WideItem& w : wideItems)
+			{
+				const Game::rectDef_s& r = w.item->window.rect;
+				if (wideFitted ? !(r.x == 0.0f && r.y == 0.0f && r.w == 640.0f && r.h == 480.0f && r.horzAlign == 4 && r.vertAlign == 4)
+					: std::memcmp(&r, &w.rect, sizeof(r)) != 0)
+				{
+					stale = true;
+					break;
+				}
+			}
+			if (stale || dc.menuCount != wideMenuCount || dc.Menus[0] != wideMenu0)
 			{
 				// the HUD menus were loaded again: the old items are gone, nothing to give back
 				wideItems.clear();

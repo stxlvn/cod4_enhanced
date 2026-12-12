@@ -575,11 +575,12 @@ all_on_roof( trigger )
 
 // ---- the apartment MG nests ----
 
-// @replace apartment_mg_killzone: aim at the player who walked into the zone, while he stays in it
+// @replace apartment_mg_killzone: aim at the player who walked into the zone, while he stays in it. (The game's nests stopped on
+// "mg_player_kill", the end of the mission in single player; in co-op a victim goes down, and both nests stood still for the
+// rest of the level for the other player)
 apartment_mg_killzone( kill_trigger, zone_trigger, ender )
 {
 	level endon( ender );
-	level endon( "mg_player_kill" );
 
 	kill_trigger thread apartment_mg_kill( self, ender );
 
@@ -598,33 +599,46 @@ apartment_mg_killzone( kill_trigger, zone_trigger, ender )
 }
 
 // @replace apartment_mg_kill (self = the kill trigger): the player who walked in is the one the MG kills (the game: level.player
-// whoever walked in); stops on him when he is down and gives him his health shield back
+// whoever walked in); stops on him when he is down and gives him his health shield back. Then it waits for the next one who
+// is up inside (the other player, or the same one revived there): the game's "mg_player_kill" for the whole level is not sent
 apartment_mg_kill( mg, ender )
 {
 	level endon( ender );
 
-	who = undefined;
 	for ( ;; )
 	{
-		self waittill( "trigger", who );
-		if ( isdefined( who ) && isplayer( who ) && up( who ) )
-			break;
+		who = undefined;
+		for ( ;; )
+		{
+			self waittill( "trigger", who );
+			if ( isdefined( who ) && isplayer( who ) && up( who ) )
+				break;
+		}
+
+		setdvar( "coop_qa_amb_mgkill", who getentitynumber() ); // (QA)
+		if ( !isdefined( level.coop_qa_amb_mgkills ) )
+			level.coop_qa_amb_mgkills = 0;
+		level.coop_qa_amb_mgkills++;
+		setdvar( "coop_qa_amb_mgkills", level.coop_qa_amb_mgkills ); // (QA: victims so far)
+
+		who mg_kill_one( mg );
 	}
+}
 
-	level notify( "mg_player_kill" );
-	setdvar( "coop_qa_amb_mgkill", who getentitynumber() ); // (QA)
-
-	who endon( "death" );
-	who enablehealthshield( false );
+// (self = the victim) the MG's fire until he is down; his health shield back then
+mg_kill_one( mg )
+{
+	self endon( "death" );
+	self enablehealthshield( false );
 
 	damage = 25 / getdvarfloat( "player_damagemultiplier" );
 
-	while ( up( who ) )
+	while ( up( self ) )
 	{
-		who dodamage( damage, mg.origin );
+		self dodamage( damage, mg.origin );
 		wait 0.05;
 	}
-	who enablehealthshield( true );
+	self enablehealthshield( true );
 }
 
 // shoot_mg_targets: the targets nearest the player nearest this MG

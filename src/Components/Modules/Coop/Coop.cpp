@@ -196,6 +196,7 @@ namespace Components
 		}
 
 		bool consoleReady = false;
+		DWORD consoleThread = 0; // the thread that may print to the game's console (the main one, which marked it ready)
 
 		// Downed players = IW4 Spec Ops last stand (maps\_coop.gsc does the rest). The mark lives in the player state: pm_flags bit 27,
 		// so it is saved and loaded with the player, reaches the player's own client in the snapshot (SP copies the whole playerState)
@@ -968,7 +969,8 @@ namespace Components
 			fprintf(logFile, "%02d:%02d:%02d.%03d %s\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, buf);
 			fflush(logFile);
 		}
-		if (consoleReady)
+		// (another thread's line, the rumble watchdog's for one, goes to coop.log only: Com_Printf is the main thread's)
+		if (consoleReady && GetCurrentThreadId() == consoleThread)
 			Game::Com_Printf(0, "^5coop^7: %s\n", buf);
 	}
 
@@ -2113,6 +2115,7 @@ namespace Components
 		Events::OnDvarInit([]
 		{
 			consoleReady = true;
+			consoleThread = GetCurrentThreadId();
 			r_screenshotBackBuffer = Dvars::Register::Dvar_RegisterBool("r_screenshotBackBuffer", "Screenshots from the game's own frame (0: read the screen, the stock way)", true, Game::none);
 			coop_players =Dvars::Register::Dvar_RegisterInt("coop_players", "Players in the next level (1 or 2; 2 = co-op test: player 2 is a bot)", 1, 1, 2, Game::none);
 			coop_bot = Dvars::Register::Dvar_RegisterString("coop_bot", "Test bot for player 2: follow, front, walk, stand", "follow", Game::none);

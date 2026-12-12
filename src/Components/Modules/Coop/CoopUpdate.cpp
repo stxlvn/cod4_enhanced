@@ -42,6 +42,10 @@ namespace Components
 		std::atomic<bool> placing{ false };            // the files go in (after the download)
 		std::atomic<bool> checking{ false }, manual{ false }, atMenu{ false };
 		std::atomic<ULONGLONG> menuTickAt{ 0 };
+		// The files go in while the game's main thread stands still at the main menu: it gives the word (placeGate 2) and waits
+		// until they are in (3). Placed beside a running menu, a mission or a lobby could start half way through them (the
+		// thread checked the menu once, then took seconds), and quitting then left half of the old files and half of the new.
+		std::atomic<int> placeGate{ 0 }; // 0 nothing, 1 the thread waits for the word, 2 placing, 3 done
 		std::atomic<const char*> failKey{ nullptr };   // the text key of why the update was not installed
 
 		struct Asset
@@ -514,8 +518,13 @@ namespace Components
 			// the files go in while the main menu is up, never while a lobby or a level uses them (the menu's tick stops while a
 			// level loads: an old "main menu" does not count)
 			placing = true;
-			while (!atMenu || GetTickCount64() - menuTickAt > 1000)
-				Sleep(250);
+			placeGate = 1;
+			while (placeGate != 2)
+				Sleep(50);
+			struct GateOpen
+			{
+				~GateOpen() { placeGate = 3; } // (whatever way this ends, the main thread goes on)
+			} gateOpen;
 			if (!Place(jobs))
 			{
 				PutBack(jobs);
@@ -625,6 +634,23 @@ namespace Components
 				menuSince = now;
 			atMenu = menuSince && now - menuSince > 1500; // (a moment after the menu came up)
 			menuTickAt = now;
+			if (placeGate == 1 && atMenu)
+			{
+				// one frame with "placing the files" on the popup, then this thread waits for them (60 s at most)
+				static bool shown = false;
+				if (!shown)
+				{
+					shown = true;
+					SetDvar("ui_coop_upd_state", std::to_string(POPUP_WORKING));
+					SetDvar("ui_coop_upd_1", Text("T_UPD_PLACING"));
+					return;
+				}
+				placeGate = 2;
+				const ULONGLONG since = GetTickCount64();
+				while (placeGate != 3 && GetTickCount64() - since < 60000)
+					Sleep(10);
+				Coop::Log("update: the main thread waited %llu ms for the files", GetTickCount64() - since);
+			}
 
 			static bool asked = false, doneShown = false;
 			const int s = state;

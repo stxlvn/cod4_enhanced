@@ -37,7 +37,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x28; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x29; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -47,7 +47,8 @@ namespace Components
 		                               // the session options (fall damage, jump height, gravity: ApplySessionOptions);
 		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn); 0x27: the host's restart goes through
 		                               // the frames (cooprestart), the seed grows with each level life, 10 bodies on both PCs;
-		                               // 0x28: the host's sv_cheats goes through the frames (coopcheats)
+		                               // 0x28: the host's sv_cheats goes through the frames (coopcheats); 0x29: each player's
+		                               // commands meet the other's body where that player's PC drew it (ExecuteInputs, coop_net_rewind)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -83,6 +84,10 @@ namespace Components
 
 		constexpr int MAX_REL_PER_BLOCK = 16;
 		constexpr int MAX_REL_TEXT = 1000;
+		// A frame's reliable commands fill what the frame's commands leave of one packet (header 7, length 2): 16 of them of 1000
+		// bytes for each player made a frame of 32 KB, sent as 23 IP fragments that a lossy link rarely got all of, and the frame
+		// was sent again and again while the game waited for it. Those that do not fit go in the next frames.
+		constexpr size_t FRAME_BYTES_MAX = MAX_PACKET - 7 - 2;
 
 		SOCKET sock = INVALID_SOCKET;
 		sockaddr_in peer{};
@@ -161,6 +166,39 @@ namespace Components
 		// (CG_PredictPlayerState, cg.predictedErrorTime / predictedError) and how far
 		int predictionMisses = 0, predictionMissTime = 0;
 		float predictionMissMax = 0, predictionMissSum = 0;
+		// the first misses of each status period in detail (LogMiss): what the player did and how far back the client predicted
+		int missDetails = 0;
+		// partner: its own commands that ran here (ExecuteInputs) against its ring: run, made but never run (and the game time
+		// they covered), run with other bytes than it predicted with (CheckOwnCmd)
+		int ownRun = 0, ownLost = 0, ownLostMs = 0, ownChanged = 0, ownLogged = 0;
+		// partner: what its cgame predicted for each of its command times (NewCommand, newest prediction kept), compared with where
+		// the command put its player when it ran here (CompareOwnRun): which command first went elsewhere, and in what
+		struct PredictedState
+		{
+			float origin[3];
+			float velocity[3];
+			int pm_flags;
+			int pm_time;
+			int groundEntityNum;
+			int speed;
+			float yaw;
+		};
+		struct Predicted
+		{
+			int time = 0;
+			PredictedState ps;
+		};
+		std::array<Predicted, 128> predicted{};
+		int ownDiverged = 0, ownDivergedFirst = 0, divergeLogged = 0;
+		int rewinds = 0; // the other player's body put where a player's PC showed it for his commands (ExecuteInputs)
+		// test: the other player's body where this PC's cgame last had it (cg_entities 0x72B6E8, 0x180 each: pose.origin +0x14, the
+		// point its prediction collides with) against where this PC's commands then met it
+		float cgOtherPose[3] = {};
+		int poseFrames = 0;
+		float poseDiffMax = 0, poseDiffSum = 0;
+		bool lastOwnMatched = true;
+		constexpr int MISS_DETAIL_MAX = 8;
+		constexpr float MISS_DETAIL_UNITS = 2.0f;
 		int ignoredOOB = 0;            // co-op messages from an address not the other PC's (HandleOOB; logged up to 10 a level life)
 		constexpr int MAX_PRESS_DEBT = 16; // presses still to add per button bit at most (more: dropped, not a burst of them)
 		// presses of the attack button (status line): made on this PC, and run by the frames for each player
@@ -600,6 +638,13 @@ namespace Components
 					b.insert(b.end(), text.begin(), text.end());
 				}
 			}
+			static int bigLogged = 0;
+			if (b.size() > FRAME_BYTES_MAX && bigLogged < 10)
+			{
+				bigLogged++;
+				Coop::Log("net: frame %d is %d bytes, more than one packet holds (%d): sent in IP fragments", f.time, static_cast<int>(b.size()),
+					static_cast<int>(FRAME_BYTES_MAX));
+			}
 		}
 
 		bool Deserialize(const std::uint8_t* d, int len, Frame& f)
@@ -706,7 +751,7 @@ namespace Components
 			int packets = 0;
 			for (Frame* f : list)
 			{
-				if (pkt.size() + 2 + f->bytes.size() > MAX_PACKET || pkt[6] == 20)
+				if (pkt[6] && (pkt.size() + 2 + f->bytes.size() > MAX_PACKET || pkt[6] == 20)) // (an empty one is not sent)
 				{
 					send();
 					if (++packets >= 4 || (!fresh && hostUpBudget && sendTokens <= 0))
@@ -847,6 +892,115 @@ namespace Components
 			return openCmd && openCmd == number ? number - 1 : number;
 		}
 
+		// partner: its own command c runs in the frame of tick `tick` after one of time `last`: the commands of its ring between them
+		// were made, predicted with and never run (the prediction then puts the player elsewhere), and c's bytes are those it
+		// predicted with
+		// partner: its command of time st ran here (ExecuteInputs); its player against the cgame's newest prediction of that time
+		void CompareOwnRun(int st, const Cmd& c, int tick)
+		{
+			const Predicted& pr = predicted[static_cast<unsigned>(st) % predicted.size()];
+			if (pr.time != st)
+				return;
+			const auto* ps = reinterpret_cast<const Game::playerState_s*>(Coop::GameClient(CoopNet::LocalClient()));
+			const float dx = ps->origin[0] - pr.ps.origin[0], dy = ps->origin[1] - pr.ps.origin[1], dz = ps->origin[2] - pr.ps.origin[2];
+			const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+			const float vx = ps->velocity[0] - pr.ps.velocity[0], vy = ps->velocity[1] - pr.ps.velocity[1];
+			if (d < 0.25f && vx * vx + vy * vy < 4.0f)
+			{
+				lastOwnMatched = true;
+				return;
+			}
+			ownDiverged++;
+			const bool first = lastOwnMatched;
+			lastOwnMatched = false;
+			if (!first)
+				return;
+			ownDivergedFirst++;
+			if (divergeLogged >= 8)
+				return;
+			divergeLogged++;
+			const auto* uc = reinterpret_cast<const Game::usercmd_s*>(c.data());
+			// solid entities around the player (r.inuse +0xA8, r.linked +0xA4, r.contents +0xC4 in the player's clipmask, r.absmin /
+			// absmax +0xC8 / +0xD4 within 32 units): what the command may have met that the prediction did not
+			std::string around;
+			const int total = (std::min)(*reinterpret_cast<const int*>(0xE18E24), 0x880); // level.num_entities
+			for (int i = 0; i < total && around.size() < 200; i++)
+			{
+				if (i == CoopNet::LocalClient())
+					continue;
+				const std::uint8_t* e = Coop::Entity(i);
+				if (!e[0xA8] || !e[0xA4] || !(*reinterpret_cast<const int*>(e + 0xC4) & 0x281C011))
+					continue;
+				const float* mn = reinterpret_cast<const float*>(e + 0xC8);
+				const float* mx = reinterpret_cast<const float*>(e + 0xD4);
+				float gap = 0.0f;
+				for (int k = 0; k < 3; k++)
+					gap = (std::max)(gap, (std::max)(mn[k] - ps->origin[k], ps->origin[k] - mx[k]));
+				if (gap < 32.0f)
+				{
+					// and how far this PC's cgame last drew it from here (its pose.origin against r.currentOrigin)
+					const float* cg = reinterpret_cast<const float*>(reinterpret_cast<const std::uint8_t*>(0x72B6E8) + i * 0x180 + 0x14);
+					const float* sv = reinterpret_cast<const float*>(e + 0xE0);
+					const float cx = cg[0] - sv[0], cy = cg[1] - sv[1];
+					const float px = ps->origin[0] - sv[0], py = ps->origin[1] - sv[1];
+					around += Utils::String::VA(" #%d type %d contents 0x%x gap %.0f centre %.1f, drawn %.1f off", i, e[0],
+						*reinterpret_cast<const int*>(e + 0xC4), gap, std::sqrt(px * px + py * py), std::sqrt(cx * cx + cy * cy));
+				}
+			}
+			const float* other = reinterpret_cast<float*>(Coop::Entity(1 - CoopNet::LocalClient()) + 0xE0);
+			const float ox = ps->origin[0] - other[0], oy = ps->origin[1] - other[1], oz = ps->origin[2] - other[2];
+			Coop::LogQuiet("net: own command %d (tick %d) put the player %.2f units from the prediction (%.2f %.2f %.2f) | here: vel (%.0f %.0f %.0f)"
+				" flags 0x%x time %d ground %d speed %d yaw %.1f view height %.0f | predicted: vel (%.0f %.0f %.0f) flags 0x%x time %d ground %d"
+				" speed %d yaw %.1f | move f %d r %d buttons 0x%x | other player %.0f units | near:%s", st, tick, d, dx, dy, dz, ps->velocity[0],
+				ps->velocity[1], ps->velocity[2], ps->pm_flags, ps->pm_time, ps->groundEntityNum, ps->speed, ps->viewangles[1],
+				ps->viewHeightCurrent, pr.ps.velocity[0], pr.ps.velocity[1], pr.ps.velocity[2], pr.ps.pm_flags, pr.ps.pm_time,
+				pr.ps.groundEntityNum, pr.ps.speed, pr.ps.yaw, uc->forwardmove, uc->rightmove, uc->buttons,
+				std::sqrt(ox * ox + oy * oy + oz * oz), around.empty() ? " none" : around.c_str());
+		}
+
+		void CheckOwnCmd(int last, const Cmd& c, int tick)
+		{
+			const int st = *reinterpret_cast<const int*>(c.data());
+			const int number = LastCmd();
+			int lost = 0, lostFrom = 0;
+			const std::uint8_t* same = nullptr;
+			for (int n = number; n > number - 64 && n >= 1; n--)
+			{
+				const std::uint8_t* r = RingCmd(n);
+				const int t = *reinterpret_cast<const int*>(r);
+				if (t == st)
+					same = r;
+				else if (t > last && t < st && last > 0)
+				{
+					lost++;
+					lostFrom = t;
+				}
+			}
+			ownRun++;
+			if (lost)
+			{
+				ownLost += lost;
+				ownLostMs += st - lostFrom;
+			}
+			int diff = -1;
+			if (same)
+				for (int i = 0; i < USERCMD; i++)
+					if (same[i] != c[i])
+					{
+						diff = i;
+						break;
+					}
+			if (diff >= 0)
+				ownChanged++;
+			if ((lost || diff >= 0) && ownLogged < 8)
+			{
+				ownLogged++;
+				Coop::LogQuiet("net: own command %d at tick %d: %d made before it never ran (from %d, last run %d)%s", st, tick, lost,
+					lostFrom, last, diff >= 0 ? Utils::String::VA(", byte %d differs from the one predicted with (%02x here, %02x made)",
+						diff, c[diff], same[diff]) : same ? "" : ", not in the ring");
+			}
+		}
+
 		// the open command is done: its presses counted, and those that went under in it
 		void CloseCmd()
 		{
@@ -911,17 +1065,22 @@ namespace Components
 		}
 
 		// host: its own new reliable commands go into frame block 0 (they run on both PCs when the frame runs)
-		std::vector<std::pair<int, std::string>> TakeLocalReliable()
+		// (room: bytes left in the frame, 6 a command plus its text; one always goes when force is set)
+		std::vector<std::pair<int, std::string>> TakeLocalReliable(size_t& room, bool force)
 		{
 			std::vector<std::pair<int, std::string>> out;
 			int& seq = *reinterpret_cast<int*>(CL_RELSEQ);
 			int& ack = *reinterpret_cast<int*>(CL_RELACK);
 			while (ack != seq && static_cast<int>(out.size()) < MAX_REL_PER_BLOCK)
 			{
-				ack++;
-				std::string text(ReliableText(ack));
+				std::string text(ReliableText(ack + 1));
 				if (text.size() > MAX_REL_TEXT)
 					text.resize(MAX_REL_TEXT);
+				const size_t need = 6 + text.size();
+				if (need > room && !(force && out.empty()))
+					break;
+				room -= (std::min)(need, room);
+				ack++;
 				out.emplace_back(ack, std::move(text));
 			}
 			return out;
@@ -977,17 +1136,23 @@ namespace Components
 			}
 			const int seq = *reinterpret_cast<int*>(CL_RELSEQ);
 			const int relAck = *reinterpret_cast<int*>(CL_RELACK); // set when a frame with the command runs here
-			const int from = std::max(relAck + 1, seq - 7);
-			pkt.push_back(static_cast<std::uint8_t>(seq - from + 1 > 0 ? seq - from + 1 : 0));
+			// from the oldest one no frame has run yet, as many as fit in MAX_PACKET (the first always): the rest once the host's
+			// frames have run those. (It was the newest 8: once they no longer fit in one packet, one between could be passed over)
+			const int from = relAck + 1;
+			const size_t countAt = pkt.size();
+			pkt.push_back(0);
 			for (int n = from; n <= seq; n++)
 			{
 				std::string text(ReliableText(n));
 				if (text.size() > MAX_REL_TEXT)
 					text.resize(MAX_REL_TEXT);
+				if (n > from && (pkt.size() + 6 + text.size() > static_cast<size_t>(MAX_PACKET) || pkt[countAt] == 255))
+					break;
 				put32(static_cast<std::uint32_t>(n));
 				pkt.push_back(static_cast<std::uint8_t>(text.size()));
 				pkt.push_back(static_cast<std::uint8_t>(text.size() >> 8));
 				pkt.insert(pkt.end(), text.begin(), text.end());
+				pkt[countAt]++;
 			}
 			SendRaw(pkt.data(), static_cast<int>(pkt.size()));
 			const double bytes = static_cast<double>(pkt.size() + UDP_OVERHEAD);
@@ -1106,8 +1271,52 @@ namespace Components
 			Command::Execute(Utils::String::VA("coopresync %s", own.tag.c_str()), false);
 		}
 
+		// SV_LinkEntity 0x5C8B80 (entity in EDI; ClientThink_real 0x4A38D0 calls it at 0x4A3ABB): the entity's world links from its
+		// r.currentOrigin (+0xE0), r.linked +0xA4
+		void LinkEntity(std::uint8_t* ent)
+		{
+			__asm
+			{
+				push edi
+				mov edi, ent
+				mov eax, 0x5C8B80
+				call eax
+				pop edi
+			}
+		}
+
+		// The other player's body where each player's own PC showed it. A PC predicts its player's commands against the other
+		// player's body as its cgame draws it (CG_ClipMoveToEntity collides with the drawn pose): his entity's trajectory of the
+		// last frame (G_PlayerStateToEntityStateExtrapolate: TR_LINEAR_STOP from his last command's time, its velocity for up to
+		// 50 ms) at that frame's time, which the drawing reaches as the next frame comes. The server ran the host's commands against
+		// the partner where his last command left him: the partner's commands lag the host's frames by the round trip, so the
+		// host's PC draws him 50 ms ahead of that, ~9 units at a run, and the host's player bumped into a body that was not there
+		// (the host's own prediction missed up to 8.5 units in killhouse, 11 December). For each player's commands the other's body
+		// goes to that drawn point, then back. Both PCs do it: the same moves. Each player keeps the other's collision (the owner's
+		// wish, 12 December: no walking through each other).
+		Game::dvar_s* coop_net_rewind = nullptr;
+
+		// a player's body on the trajectory of his entity state (es.lerp.pos +0xC: trType, trTime, trDuration, trBase, trDelta;
+		// BG_EvaluateTrajectory's TR_LINEAR_STOP) at `time`
+		void BodyAt(const std::uint8_t* ent, int time, float* out)
+		{
+			const int trType = *reinterpret_cast<const int*>(ent + 0xC);
+			const int trTime = *reinterpret_cast<const int*>(ent + 0x10);
+			const int trDuration = *reinterpret_cast<const int*>(ent + 0x14);
+			const float* base = reinterpret_cast<const float*>(ent + 0x18);
+			const float* delta = reinterpret_cast<const float*>(ent + 0x24);
+			float dt = 0.0f;
+			if (trType == 3) // TR_LINEAR_STOP
+				dt = static_cast<float>(std::max(0, std::min(time, trTime + trDuration) - trTime)) * 0.001f;
+			for (int i = 0; i < 3; i++)
+				out[i] = base[i] + dt * delta[i];
+		}
+
 		void ExecuteInputs(const Frame& f)
 		{
+			float shown[2][3];
+			for (int q = 0; q < 2; q++)
+				BodyAt(Coop::Entity(q), f.time - TICK, shown[q]);
 			for (int p = 0; p < 2; p++)
 			{
 				if (*reinterpret_cast<int*>(Coop::GameClient(p) + 0xB2D8) != 2)
@@ -1179,17 +1388,49 @@ namespace Components
 					if (p == CoopNet::LocalClient() && role == CoopNet::ROLE_PARTNER)
 						*reinterpret_cast<int*>(CL_RELACK) = std::max(*reinterpret_cast<int*>(CL_RELACK), seq);
 				}
+				std::uint8_t* other = Coop::Entity(1 - p);
+				float otherNow[3];
+				std::memcpy(otherNow, other + 0xE0, sizeof(otherNow));
+				const bool moveOther = !f.cmds[p].empty() && (!coop_net_rewind || coop_net_rewind->current.enabled) && other[0xA4]
+					&& *reinterpret_cast<int*>(Coop::GameClient(1 - p) + 0xB2D8) == 2 && std::memcmp(otherNow, shown[1 - p], sizeof(otherNow)) != 0;
+				if (moveOther)
+				{
+					std::memcpy(other + 0xE0, shown[1 - p], sizeof(otherNow));
+					LinkEntity(other);
+					rewinds++;
+				}
+				if (p == CoopNet::LocalClient() && !f.cmds[p].empty())
+				{
+					// test: the other's body where this PC's cgame last had it against where this PC's commands now meet it
+					const float* at = reinterpret_cast<float*>(other + 0xE0);
+					const float dx = at[0] - cgOtherPose[0], dy = at[1] - cgOtherPose[1], dz = at[2] - cgOtherPose[2];
+					const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+					poseFrames++;
+					poseDiffSum += d;
+					poseDiffMax = std::max(poseDiffMax, d);
+				}
 				for (const auto& c : f.cmds[p])
 				{
 					const int st = *reinterpret_cast<const int*>(c.data());
 					if (st > *reinterpret_cast<int*>(Coop::ServerClient(p) + 0x2410))
 					{
+						const bool own = role == CoopNet::ROLE_PARTNER && p == CoopNet::LocalClient();
+						if (own)
+							CheckOwnCmd(*reinterpret_cast<int*>(Coop::ServerClient(p) + 0x2410), c, f.time);
 						const bool down = (CmdButtons(c) & 1) != 0;
 						if (down && !execDown[p])
 							execPresses[p]++;
 						execDown[p] = down;
 						Coop::Think(p, c.data());
+						if (own)
+							CompareOwnRun(st, c, f.time);
 					}
+				}
+				// (back where it is, unless his commands moved it meanwhile: a script's setorigin of the other player stays)
+				if (moveOther && !std::memcmp(other + 0xE0, shown[1 - p], sizeof(otherNow)))
+				{
+					std::memcpy(other + 0xE0, otherNow, sizeof(otherNow));
+					LinkEntity(other);
 				}
 			}
 		}
@@ -1215,9 +1456,6 @@ namespace Components
 				f.hash = StateHash();
 				f.cmds[0] = TakeLocalCmds(0);
 				InjectPresses(f.cmds[0], 0, MadePresses().data(), f.cmds[0].size()); // its commands taken after a hold share one serverTime
-				f.rel[0] = TakeLocalReliable();
-				f.rel[1] = partnerRelQueue;
-				partnerRelQueue.clear();
 				std::sort(partnerQueue.begin(), partnerQueue.end(), [](const Cmd& a, const Cmd& b)
 				{
 					return *reinterpret_cast<const int*>(a.data()) < *reinterpret_cast<const int*>(b.data());
@@ -1230,6 +1468,35 @@ namespace Components
 				InjectPresses(partnerQueue, 1, partnerPresses, framed);
 				f.cmds[1].assign(partnerQueue.begin(), partnerQueue.begin() + framed);
 				partnerQueue.erase(partnerQueue.begin(), partnerQueue.begin() + framed);
+				{
+					// reliable commands in what the commands leave of one packet (FRAME_BYTES_MAX); the first player's next one goes
+					// even when it alone is longer, the host's on odd ticks, the partner's on even ones
+					std::vector<std::uint8_t> cmdBytes;
+					PutCmds(cmdBytes, f.cmds[0]);
+					PutCmds(cmdBytes, f.cmds[1]);
+					const size_t base = 8 + cmdBytes.size() + 2;
+					size_t room = base < FRAME_BYTES_MAX ? FRAME_BYTES_MAX - base : 0;
+					const int first = (t / TICK) & 1 ? 0 : 1;
+					for (int k = 0; k < 2; k++)
+					{
+						const bool force = k == 0;
+						if ((k == 0 ? first : 1 - first) == 0)
+						{
+							f.rel[0] = TakeLocalReliable(room, force);
+							continue;
+						}
+						size_t n = 0;
+						for (; n < partnerRelQueue.size(); n++)
+						{
+							const size_t need = 6 + partnerRelQueue[n].second.size();
+							if (need > room && !(force && n == 0))
+								break;
+							room -= (std::min)(need, room);
+						}
+						f.rel[1].assign(partnerRelQueue.begin(), partnerRelQueue.begin() + n);
+						partnerRelQueue.erase(partnerRelQueue.begin(), partnerRelQueue.begin() + n);
+					}
+				}
 				Serialize(f);
 				Execute(f);
 				lastTickTime = GetTickCount64();
@@ -2300,6 +2567,12 @@ namespace Components
 			sessionActive = 1;
 			levelEpoch = 0;
 			ResetSession();
+			// Dvars the game's scripts keep as state across reloads, which a save does not hold (killhouse.gsc's failures on the
+			// course, sniperescape_code.gsc's "spooked once"): each PC had its own from its own earlier play, and the same script
+			// took another branch on each. Both start a session from a fresh game's value; within it both change them alike.
+			for (const char* name : { "killhouse_too_slow", "player_hasnt_been_spooked" })
+				if (Dvars::Functions::Dvar_FindVar(name))
+					Dvars::Functions::Dvar_SetStringByName(name, "");
 			// the partner's view = player 2 from the very first snapshot (SV_SpawnServer's), else cg.clientNum stays 0 (run p2c)
 			snapshotOffset = role == CoopNet::ROLE_PARTNER ? 0xD728 : 0;
 			lastRecv = GetTickCount64();
@@ -2574,8 +2847,8 @@ namespace Components
 			{
 				std::string rest;
 				std::getline(in, rest);
-				if (rest.size() > 200)
-					rest.resize(200);
+				if (rest.size() > 300)
+					rest.resize(300);
 				Coop::LogQuiet("net: the other PC:%s", rest.c_str());
 				return;
 			}
@@ -2701,7 +2974,9 @@ namespace Components
 						at += 6;
 						if (tl > MAX_REL_TEXT || at + tl > len)
 							break;
-						if (seq > partnerRelQueued && static_cast<int>(partnerRelQueue.size()) < MAX_REL_PER_BLOCK)
+						// (one after the other: a gap would lose the one between for good)
+						if (seq > partnerRelQueued && (partnerRelQueued == INT_MIN || seq == partnerRelQueued + 1)
+							&& static_cast<int>(partnerRelQueue.size()) < MAX_REL_PER_BLOCK)
 						{
 							partnerRelQueue.emplace_back(seq, std::string(reinterpret_cast<const char*>(d + at), tl));
 							partnerRelQueued = seq;
@@ -2989,14 +3264,28 @@ namespace Components
 					localPresses, execPresses[0], execPresses[1], injected);
 				Coop::LogQuiet("net: own player: put elsewhere %d time(s), up to %.1f units, %.1f in all | shots shown %d",
 					predictionMisses, predictionMissMax, predictionMissSum, CoopSplit::ShotsShown());
+				// (and in the other PC's log: a friend's throw-backs show in the host's log too)
+				const std::string misses = Utils::String::VA(", own player put elsewhere %d time(s) up to %.1f units", predictionMisses,
+					predictionMissMax) + (role == CoopNet::ROLE_PARTNER ? Utils::String::VA(", own commands run %d, lost %d (%d ms), changed %d",
+						ownRun, ownLost, ownLostMs, ownChanged) : std::string());
+				if (role == CoopNet::ROLE_PARTNER)
+					Coop::LogQuiet("net: own commands: run %d, lost %d (%d ms of game time), changed %d | elsewhere than predicted %d (%d first after"
+						" a match)", ownRun, ownLost, ownLostMs, ownChanged, ownDiverged, ownDivergedFirst);
+				Coop::LogQuiet("net: the other player's body: moved where a player's PC showed it %d time(s); this PC's cgame had it %.1f units"
+					" from where its commands met it (most %.1f)", rewinds, poseFrames ? poseDiffSum / poseFrames : 0.0f, poseDiffMax);
+
+				ownRun = ownLost = ownLostMs = ownChanged = ownLogged = 0;
+				ownDiverged = ownDivergedFirst = divergeLogged = rewinds = poseFrames = 0;
+				poseDiffMax = poseDiffSum = 0;
 				predictionMisses = 0;
 				predictionMissMax = predictionMissSum = 0;
+				missDetails = 0;
 				if (role == CoopNet::ROLE_PARTNER)
 					Coop::LogQuiet("net: picture: stood %llu ms in %d wait(s), longest %llu ms, longest step %d ms, frames held %zu, cushion %d ms",
 						waitTotal, waits, waitMax, jumpMax, frames.size(), CUSHION + static_cast<int>(bufferMs));
 				waitTotal = 0;
 				waits = jumpMax = 0;
-				SendOOB("coopStat" + stat);
+				SendOOB("coopStat" + stat + misses);
 				pumpFrames = 0;
 				longestFrame = heldMs = waitMax = 0;
 				sentBytes = recvBytes = 0;
@@ -3550,8 +3839,45 @@ namespace Components
 	// its frame came (11 December). So one command covers CMD_MSEC of game time or more: until then a newer one replaces the last
 	// (its view and movement the newest, the buttons of both), the ring reaches back a second at any frame rate, and the host
 	// gets no more of them than it runs. IW4's ring holds 128 and its partner sends 3 to 32 of them a packet.
+	// One miss of this PC's prediction in the log: the error, the predicted player (type, flags, ground entity, speed), how many
+	// ms of commands the client ran again past the snapshot's (the window: round trip, the host's queue, the playout cushion),
+	// the newest command's moves and buttons, the other player's distance and the frames this PC holds.
+	void LogMiss(const float* e, float length)
+	{
+		const auto* pps = reinterpret_cast<const std::uint8_t*>(0x714BA8); // cg.predictedPlayerState
+		const auto* ps = reinterpret_cast<const Game::playerState_s*>(pps);
+		const auto* snapP = *reinterpret_cast<std::uint8_t**>(0x6FA5B4);   // cg.snap: serverTime +8, its playerState +0xC
+		const int snapTime = snapP ? *reinterpret_cast<const int*>(snapP + 4) : -1; // snapshot_s: snapFlags, serverTime, ps
+		const int snapCmd = snapP ? *reinterpret_cast<const int*>(snapP + 8) : -1;  // ps.commandTime
+		const int number = *reinterpret_cast<int*>(CL_CMDNUMBER);
+		const std::uint8_t* cmd = RingCmd(number);
+		const auto* uc = reinterpret_cast<const Game::usercmd_s*>(cmd);
+		const float* me = reinterpret_cast<float*>(Coop::Entity(CoopNet::LocalClient()) + 0xE0);
+		const float* other = reinterpret_cast<float*>(Coop::Entity(1 - CoopNet::LocalClient()) + 0xE0);
+		const float dx = me[0] - other[0], dy = me[1] - other[1], dz = me[2] - other[2];
+		const float speed = std::sqrt(ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1]);
+		Coop::LogQuiet("net: miss %.1f units (%.1f %.1f %.1f) at cmd %d | pm_type %d pm_flags 0x%x eFlags 0x%x ground %d speed %.0f"
+			" vz %.0f stance %s | window %d ms (snapshot %d, its cmd %d) | move f %d r %d u %d buttons 0x%x | other player %.0f"
+			" units | frames held %zu", length, e[0], e[1], e[2], ps->commandTime, ps->pm_type, ps->pm_flags, ps->eFlags,
+			ps->groundEntityNum, speed, ps->velocity[2], (ps->pm_flags & 1) ? "prone" : (ps->pm_flags & 2) ? "crouch" : "stand",
+			uc->serverTime - snapCmd, snapTime, snapCmd, uc->forwardmove, uc->rightmove, uc->upmove, uc->buttons,
+			std::sqrt(dx * dx + dy * dy + dz * dz), frames.size());
+	}
+
 	void CoopNet::NewCommand()
 	{
+		if (Active())
+		{
+			if (role == ROLE_PARTNER)
+			{
+				const auto* pps = reinterpret_cast<const Game::playerState_s*>(0x714BA8); // cg.predictedPlayerState
+				Predicted& pr = predicted[static_cast<unsigned>(pps->commandTime) % predicted.size()];
+				pr.time = pps->commandTime;
+				pr.ps = { { pps->origin[0], pps->origin[1], pps->origin[2] }, { pps->velocity[0], pps->velocity[1], pps->velocity[2] },
+					pps->pm_flags, pps->pm_time, pps->groundEntityNum, pps->speed, pps->viewangles[1] };
+			}
+			std::memcpy(cgOtherPose, reinterpret_cast<const std::uint8_t*>(0x72B6E8) + (1 - LocalClient()) * 0x180 + 0x14, sizeof(cgOtherPose));
+		}
 		static int errorTime = 0;
 		if (const int at = *reinterpret_cast<int*>(0x72005C); at != errorTime) // cg.predictedErrorTime; predictedError after it
 		{
@@ -3561,6 +3887,11 @@ namespace Components
 			predictionMisses++;
 			predictionMissSum += length;
 			predictionMissMax = std::max(predictionMissMax, length);
+			if (Active() && length >= MISS_DETAIL_UNITS && missDetails < MISS_DETAIL_MAX)
+			{
+				missDetails++;
+				LogMiss(e, length);
+			}
 		}
 		if (!Active() || (coop_net_merge && !coop_net_merge->current.enabled))
 		{
@@ -3654,6 +3985,8 @@ namespace Components
 			coop_localbotfire = Dvars::Register::Dvar_RegisterBool("coop_localbotfire", "Test: this PC's bot fires every 4 s", false, Game::none);
 			coop_net_smooth = Dvars::Register::Dvar_RegisterBool("coop_net_smooth",
 				"Co-op partner: catch up smoothly after a wait for the host, and keep a little behind it while the link is bad", true, Game::none);
+			coop_net_rewind = Dvars::Register::Dvar_RegisterBool("coop_net_rewind", "Co-op, test (the same on both PCs, else the moves "
+				"differ): each player's commands run against the other's body where that player's PC showed it", true, Game::none);
 			coop_net_merge = Dvars::Register::Dvar_RegisterBool("coop_net_merge",
 				"Co-op: one player command per 16 ms of game time at any frame rate, and every one of the partner's runs", true, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);

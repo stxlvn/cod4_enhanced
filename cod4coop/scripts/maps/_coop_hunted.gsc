@@ -728,7 +728,8 @@ players_maxflashed( seconds )
 		list[ i ].maxflashedseconds = seconds;
 }
 
-// dynamic_dog_threat: the allies shoot the dogs freely while a dog is on any player
+// dynamic_dog_threat: the allies shoot the dogs freely while a dog is on any player (a player the dog put down gets neither
+// "player_saved_from_dog" nor "death": _coop_dog.gsc says "coop_dog_attack_over", else the bias stayed 0 for good)
 dynamic_dog_threat()
 {
 	while ( true )
@@ -736,7 +737,8 @@ dynamic_dog_threat()
 		setthreatbias( "dogs", "allies", -4000 );
 		p = any_player_waittill( "dog_attacks_player" );
 		setthreatbias( "dogs", "allies", 0 );
-		p common_scripts\utility::waittill_any( "player_saved_from_dog", "death" );
+		p common_scripts\utility::waittill_any( "player_saved_from_dog", "death", "coop_dog_attack_over" );
+		setdvar( "coop_qa_dogthreat", getdvarint( "coop_qa_dogthreat" ) + 1 ); // (QA: attacks that ended)
 	}
 }
 

@@ -92,6 +92,39 @@ ridgeline_check_players( nodename )
 	common_scripts\utility::flag_set( "objective_player_at_vantage_point" );
 }
 
+// southern_hill_mortars_timing (@replace): the game's mortars on the southern hill, away from every player. A round where every
+// hit is near a player waits half a second: the game's loop had no wait then (with two players apart on the ridge it can
+// happen: the script stops with an infinite loop)
+southern_hill_mortars_timing( mortarMsg, endonMsg, safeDist )
+{
+	level endon( endonMsg );
+	aHits = getentarray( mortarMsg, "targetname" );
+	aHits = maps\_utility::array_randomize( aHits );
+	while ( !common_scripts\utility::flag( endonMsg ) )
+	{
+		fired = false;
+		for ( i = 0; i < aHits.size; i++ )
+		{
+			hit = aHits[ i ];
+			if ( nearest_player_dist( hit.origin ) > safeDist )
+			{
+				maps\village_defend::southern_hill_mortar_detonate( hit );
+				fired = true;
+				wait randomfloatrange( 0.7, 1.4 );
+			}
+		}
+		if ( !fired )
+		{
+			if ( !isdefined( level.coop_qa_mortar_idle ) )
+				level.coop_qa_mortar_idle = 0;
+			level.coop_qa_mortar_idle++;
+			setdvar( "coop_qa_mortaridle", level.coop_qa_mortar_idle ); // (QA)
+			wait 0.5;
+		}
+		aHits = maps\_utility::array_randomize( aHits );
+	}
+}
+
 // southern_hill_mortars_killplayer (@replace): the ridgeline under mortar fire kills whoever stays in it 2 s
 southern_hill_mortars_killplayer()
 {
@@ -685,10 +718,24 @@ air_watch()
 			wait 0.05;
 
 		level notify( "air_support_canceled" );
-		thread maps\village_defend::airstrike_support_deactive();
+		thread air_deactivate();
 		if ( isdefined( level.coop_air_caller ) && level.coop_air_caller == self )
 			level.coop_air_caller = undefined;
 	}
+}
+
+// airstrike_support_deactive for the arrow there is now: the game's deletes whatever arrow there is 50 ms later, and in that
+// time the other player could take the designator and make his own (the next frame of its loop: a script error on a removed
+// entity, and no arrow for him)
+air_deactivate()
+{
+	arrow = level.airstrikeAttackArrow;
+	wait 0.05;
+	if ( !isdefined( arrow ) )
+		return;
+	if ( isdefined( level.airstrikeAttackArrow ) && level.airstrikeAttackArrow == arrow )
+		level.airstrikeAttackArrow = undefined;
+	arrow delete();
 }
 
 // the game's give-back after a call, for this player
@@ -741,7 +788,7 @@ airstrike_support_paint_target()
 	thread maps\village_defend::airstrike_support_launch( coord );
 
 	level notify( "air_support_called" );
-	maps\village_defend::airstrike_support_deactive();
+	air_deactivate();
 
 	level.airstrikeSupportCallsRemaining--;
 

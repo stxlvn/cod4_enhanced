@@ -91,7 +91,7 @@ heat_board( index )
 	if ( isdefined( level.coop_boarded[ index ] ) )
 		return;
 	level.coop_boarded[ index ] = true;
-	setdvar( "coop_board" + index, "boarding" );
+	board_state( index, "boarding" );
 	if ( isdefined( self.coop_isdown ) )
 		self thread board_get_up();
 	if ( !common_scripts\utility::flag( "player_made_it" ) )
@@ -103,7 +103,17 @@ heat_board( index )
 		maps\village_defend::rescue_ride();
 	else
 		self board_seaknight( level.seaknight1, "player_carry", "village_player_getin", level.coop_board_side );
-	setdvar( "coop_board" + index, "aboard" );
+	board_state( index, "aboard" );
+}
+
+// a player's boarding state in the level (a checkpoint holds it; a dvar did not: after a reload, or on a PC that started the
+// level fresh, it was another), and in a dvar for QA
+board_state( index, state )
+{
+	if ( !isdefined( level.coop_board_state ) )
+		level.coop_board_state = [];
+	level.coop_board_state[ index ] = state;
+	setdvar( "coop_board" + index, state ); // (QA)
 }
 
 // a player's boarding on his own anchor beside tag_detach: the level's rescue_ride steps (rig in its first frame, view lerp
@@ -164,7 +174,9 @@ heat_all_aboard_linked()
 {
 	for ( i = 0; i < level.players.size; i++ )
 	{
-		if ( isalive( level.players[ i ] ) && getdvar( "coop_board" + i ) != "aboard" )
+		if ( !isalive( level.players[ i ] ) )
+			continue;
+		if ( !isdefined( level.coop_board_state ) || !isdefined( level.coop_board_state[ i ] ) || level.coop_board_state[ i ] != "aboard" )
 			return false;
 	}
 	return true;
