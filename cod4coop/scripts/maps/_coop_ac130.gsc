@@ -35,6 +35,11 @@ coop_init()
 		p takeallweapons();
 		p SetActionSlot( 3, "" );
 	}
+	// Both gunners sit at the gunship's tag, one inside the other: a 40 / 105 mm shell (or 25 mm round) of one started inside
+	// the other and hit him (12 December: players downed by the other's shells, "by rocket, from player 2"). Not solid here,
+	// they collide with nothing; nothing else in the level fires at them (ignoreme) and, linked to the plane, they do not walk.
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] setcontents( 0 );
 	coop_guns();
 }
 

@@ -803,6 +803,12 @@ coop_timed_shooting()
 	}
 	common_scripts\utility::flag_set( "spawn_sidearms" );
 	wait 1;
+	// the last round's targets still up go down, as after every other round (12 December, two PCs: "player 2's last target did
+	// not fall"). The level leaves station one's up, and its targetDummyThink still drops it at a hit; station two's, up when the
+	// time ran out, had nothing waiting for hits any more (lane2_timed ends at "times_up"), and one raised right then could not
+	// even take damage (lane2_raise cut off before its setcandamage)
+	maps\killhouse_code::lowerTargetDummies( "rifle" );
+	lane2_lower_all();
 	maps\killhouse_code::setObjectiveState( "obj_timed_rifle", "done" );
 	//Proper good job mate!
 	level.waters maps\killhouse_code::execDialog( "propergood" );
@@ -810,6 +816,26 @@ coop_timed_shooting()
 	wait 0.5;
 	common_scripts\utility::flag_clear( "aa_timed_shooting_training" );
 	thread coop_sidearm_training();
+}
+
+// (QA) the range's targets still up 2 s into the sidearm step -> coop_kh_upleft "<station one> <station two>"
+coop_kh_upleft()
+{
+	wait 2;
+	n1 = 0;
+	dummies = maps\killhouse_code::getTargetDummies( "rifle" );
+	for ( i = 0; i < dummies.size; i++ )
+	{
+		if ( dummies[ i ].raised )
+			n1++;
+	}
+	n2 = 0;
+	for ( i = 0; i < 3; i++ )
+	{
+		if ( level.coop_lane2[ i ].coop_raised )
+			n2++;
+	}
+	setdvar( "coop_kh_upleft", n1 + " " + n2 );
 }
 
 coop_needs_reload( player )
@@ -822,6 +848,7 @@ coop_needs_reload( player )
 coop_sidearm_training()
 {
 	setdvar( "coop_kh_step", "sidearm" );
+	thread coop_kh_upleft(); // (QA)
 	p0 = level.players[ 0 ];
 	p1 = level.players[ 1 ];
 	common_scripts\utility::flag_set( "aa_sidearm_melee" );

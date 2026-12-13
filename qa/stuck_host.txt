@@ -1,0 +1,27 @@
+# Stuck players (two PCs, 12 December: player 2 wedged in Crew Expendable's escape for 80 s; War Pig "places where player 2
+# gets stuck until he dies"), pair, host side (partner: stuck_partner.txt), bog_b from its start.
+# At level.time 7000 player 2 is put inside the Abrams (QA command tpin, its origin 16 up): the stuck watch must put him on a
+# free spot within 3 s (coop_qa_unstuck1 set; script line "player 2 stuck at ... moved to ..." on both PCs, no desync).
+# Player 1, standing in the open the whole run, is never moved (no coop_qa_unstuck0).
+# The check can fail: with "coopqaset coop_qa_cmd nounstick 0 1" before the tpin (run of 22:41) coop_qa_unstuck1 stays unset.
+# Inside the tank is not a lasting stuck: without the watch he drops out under it after some seconds.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+coop_host bog_b
+waitlevel 3000
+god
+waitlevel 6000
+coop_status
+waitlevel 7000
+coopqaset coop_qa_cmd tpin 1 abrams 16
+wait 3500
+logdvar coop_qa_unstuck1
+coop_status
+wait 6000
+logdvar coop_qa_unstuck0
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

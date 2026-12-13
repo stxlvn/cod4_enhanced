@@ -18,6 +18,7 @@ main()
 		level.players[ i ] thread fire_watch();
 		level.players[ i ] thread hit_watch();
 		level.players[ i ] thread qa_damage_watch();
+		level.players[ i ] thread stuck_watch();
 	}
 	for ( i = 1; i < level.players.size; i++ )
 	{
@@ -62,6 +63,80 @@ unstack_spawn()
 		p setorigin( spot );
 		setdvar( "coop_qa_unstack" + i, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
 	}
+}
+
+// A player stuck in something solid (12 December, two PCs: player 2 wedged 170 units down in Crew Expendable's escape for 80 s,
+// pressing jump, and a checkpoint saved him there; in War Pig "places where player 2 gets stuck and cannot walk until he
+// dies"). MW2 Enhanced's spot_stuck: he cannot take an 8-unit step in any of four directions. A standing player (not linked,
+// not down, not in a scene) who stays so for 2 s is put on the nearest free spot (coopspotnear), else beside the other player.
+// Crouched or prone players are left alone (under a truck on purpose). Simulation: both PCs run it alike.
+stuck_watch()
+{
+	self endon( "death" );
+	held = 0;
+	for ( ;; )
+	{
+		wait 0.5;
+		if ( isdefined( level.coop_qa_nounstick ) || !self coop_free_standing() || !spot_stuck( self.origin ) )
+		{
+			held = 0;
+			continue;
+		}
+		held++;
+		if ( held < 4 )
+			continue;
+		held = 0;
+		from = self.origin;
+		spot = coopspotnear( from, self getplayerangles()[ 1 ] );
+		how = "the nearest free spot";
+		if ( !isdefined( spot ) || spot_stuck( spot ) )
+		{
+			spot = undefined;
+			other = coop_other_player( self );
+			if ( isdefined( other ) && other coop_free_standing() && !spot_stuck( other.origin ) )
+			{
+				spot = coopspotnear( other.origin, other getplayerangles()[ 1 ], 1 );
+				how = "beside the other player";
+			}
+		}
+		if ( !isdefined( spot ) )
+		{
+			cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + ": no free spot found" );
+			continue;
+		}
+		self setorigin( spot );
+		cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + " for 2 s: moved to " + how + " " + spot );
+		setdvar( "coop_qa_unstuck" + self.coop_index, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
+	}
+}
+
+// True when a player standing at spot could not take an 8-unit step in any of four directions (MW2 Enhanced spot_stuck).
+spot_stuck( spot )
+{
+	for ( yaw = 0; yaw < 360; yaw += 90 )
+	{
+		to = spot + maps\_utility::vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), 8 ) + ( 0, 0, 2 );
+		if ( distance( playerphysicstrace( spot + ( 0, 0, 2 ), to ), to ) < 0.5 )
+			return false;
+	}
+	return true;
+}
+
+coop_free_standing()
+{
+	if ( !isalive( self ) || isdefined( self.coop_isdown ) || isdefined( self.coop_scene_hide ) || self cooplinked() )
+		return false;
+	return self getstance() == "stand";
+}
+
+coop_other_player( p )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( level.players[ i ] != p )
+			return level.players[ i ];
+	}
+	return undefined;
 }
 
 // ---- Phase 4: start of level ----
@@ -865,6 +940,7 @@ body_follow( index )
 		wait 1;
 	}
 
+	bind = body_bind_wrists( guy.model );
 	body = spawn( "script_model", self.origin );
 	body setmodel( guy.model );
 	// the anim tree before any attach (as the game's drones: setmodel, UseAnimTree, attach): attach rebuilds the model with the tree;
@@ -1022,12 +1098,93 @@ body_follow( index )
 			smooth = self body_velocity( body, vel );
 			self body_update( body, length( ( smooth[ 0 ], smooth[ 1 ], 0 ) ), smooth, view );
 		}
+		// the bind pose (the arms straight out, "T-pose"; 12 December, two PCs: "the second player sometimes stood in a T-pose"):
+		// a line in coop.log with what drives the body then, once each time it starts, and a count for QA (coop_qa_tpose<n>)
+		if ( !isdefined( body.coop_hidden ) && body body_in_bind_pose( bind ) )
+		{
+			if ( !isdefined( body.coop_tpose ) )
+			{
+				body.coop_tpose = true;
+				self body_tpose_log( body, index, speed );
+			}
+		}
+		else
+			body.coop_tpose = undefined;
 		// QA (coop_qa_feet 1): the body's place and its feet, one dvar set a server frame (in the console log): how much the feet
 		// slide while they stand on the ground
 		if ( getdvar( "coop_qa_feet" ) == "1" )
 			body_feet_log( self, body, index, speed );
 		wait 0.05;
 	}
+}
+
+// the two wrists of a model with no animation (its bind pose), in its own axes (x forward, y left, z up): measured on a model
+// without an animation tree
+body_bind_wrists( model )
+{
+	m = spawn( "script_model", ( 0, 0, 0 ) );
+	m setmodel( model );
+	w = [];
+	w[ 0 ] = m gettagorigin( "j_wrist_le" ) - m.origin;
+	w[ 1 ] = m gettagorigin( "j_wrist_ri" ) - m.origin;
+	m delete();
+	return w;
+}
+
+// are the body's wrists where the bind pose has them (within 2 units; no animation of the body comes that close to it)?
+body_in_bind_pose( bind )
+{
+	f = anglestoforward( self.angles );
+	r = anglestoright( self.angles );
+	tags = [];
+	tags[ 0 ] = "j_wrist_le";
+	tags[ 1 ] = "j_wrist_ri";
+	for ( i = 0; i < 2; i++ )
+	{
+		d = self gettagorigin( tags[ i ] ) - self.origin;
+		l = ( vectordot( d, f ), 0 - vectordot( d, r ), d[ 2 ] );
+		if ( distance( l, bind[ i ] ) > 2 )
+			return false;
+	}
+	return true;
+}
+
+// a stand-in of player <index>'s body (a helicopter seat's double): the same bind pose line and count
+tpose_watch( index, what )
+{
+	self endon( "death" );
+	bind = body_bind_wrists( self.model );
+	was = false;
+	for ( ;; )
+	{
+		wait 0.05;
+		now = self body_in_bind_pose( bind );
+		if ( now && !was )
+		{
+			cooplog( what + " of player " + ( index + 1 ) + " in its bind pose at " + self.origin );
+			setdvar( "coop_qa_tpose" + index, getdvarint( "coop_qa_tpose" + index ) + 1 );
+		}
+		was = now;
+	}
+}
+
+body_tpose_log( body, index, speed )
+{
+	what = "key " + body.coop_key;
+	if ( isdefined( body.coop_moveset ) && body.coop_moveset != "" )
+		what = what + ", move set " + body.coop_moveset;
+	if ( isdefined( body.coop_action ) && body.coop_action != "" )
+		what = what + ", action " + body.coop_action;
+	if ( isdefined( self.coop_scene_anim ) )
+		what = what + ", a scene's animation";
+	if ( isdefined( self.coop_isdown ) || isdefined( self.coop_scene_down ) )
+		what = what + ", down";
+	weapon = self getcurrentweapon();
+	if ( !isdefined( weapon ) )
+		weapon = "none";
+	cooplog( "body of player " + ( index + 1 ) + " in its bind pose at " + self.origin + ": " + what + ", stance " + self getstance() + ", speed " + int( speed ) + ", weapon " + weapon + ", weapon state " + self coopweaponstate() + ", flags " + self coopflags() + ", health " + self.health );
+	n = getdvarint( "coop_qa_tpose" + index );
+	setdvar( "coop_qa_tpose" + index, n + 1 );
 }
 
 body_feet_log( player, body, index, speed )
@@ -1416,9 +1573,12 @@ body_move( key, vel, yaw, speed )
 	return turn;
 }
 
+// (the crouch moves by name: "crouch_pistol", a still pose, also has "crouch_" in it. Taken for a move, it went into body_move at
+// speed 0 and divided by it: a script error that a game without developer mode skips, and the blend weights it left were all 0,
+// the bind pose. 12 December, two PCs: "the second player sometimes stood in a T-pose" = he crouched with his pistol out)
 body_is_move( key )
 {
-	return issubstr( key, "walk_" ) || issubstr( key, "run_" ) || issubstr( key, "crouch_" ) || key == "sprint" || key == "prone_move";
+	return issubstr( key, "walk_" ) || issubstr( key, "run_" ) || key == "crouch_F" || key == "crouch_B" || key == "crouch_L" || key == "crouch_R" || key == "sprint" || key == "prone_move";
 }
 
 // the animation's own ground speed (root motion over its length), cached per key
@@ -2008,6 +2168,35 @@ qa_commands()
 			}
 			continue;
 		}
+		if ( w[ 0 ] == "nounstick" && w.size >= 3 )
+		{
+			// nounstick <n> 1|0: stuck_watch off / on, on both PCs at the same tick (a local dvar would desync them)
+			level.coop_qa_nounstick = undefined;
+			if ( w[ 2 ] == "1" )
+				level.coop_qa_nounstick = true;
+			continue;
+		}
+		if ( w[ 0 ] == "bodyclear" && w.size >= 2 )
+		{
+			// bodyclear <n>: player n's body loses its animation (its bind pose until its pose changes): the bind pose check's own test
+			b = level.coop_bodies[ int( w[ 1 ] ) ];
+			if ( isdefined( b ) )
+				b clearanim( %root, 0 );
+			continue;
+		}
+		if ( w[ 0 ] == "flagget" && w.size >= 3 )
+		{
+			// a level flag -> coop_qa_flag_<name>: 1 set, 0 not, -1 no such flag
+			v = -1;
+			if ( isdefined( level.flag ) && isdefined( level.flag[ w[ 2 ] ] ) )
+			{
+				v = 0;
+				if ( level.flag[ w[ 2 ] ] )
+					v = 1;
+			}
+			setdvar( "coop_qa_flag_" + w[ 2 ], v );
+			continue;
+		}
 		if ( w[ 0 ] == "flagset" && w.size >= 3 )
 		{
 			common_scripts\utility::flag_set( w[ 2 ] ); // a level flag a test start point leaves unset
@@ -2145,6 +2334,21 @@ qa_commands()
 			if ( w.size >= 7 )
 				pitch = int( w[ 6 ] ); // "tp <n> x y z yaw [pitch]"
 			p setplayerangles( ( pitch, int( w[ 5 ] ), 0 ) );
+		}
+		else if ( w[ 0 ] == "ammo" && w.size >= 3 )
+			setdvar( "coop_qa_ammo" + w[ 1 ], p getweaponammoclip( w[ 2 ] ) + " " + p getweaponammostock( w[ 2 ] ) + " " + p getcurrentweapon() ); // ammo <n> <weapon>: clip, stock, in hands
+		else if ( w[ 0 ] == "tpin" && w.size >= 3 )
+		{
+			// tpin <n> <targetname> [height]: player n put at that entity's origin, inside it (stuck_watch tests: in the tank)
+			e = getent( w[ 2 ], "targetname" );
+			z = 0;
+			if ( w.size >= 4 )
+				z = int( w[ 3 ] );
+			if ( isdefined( e ) )
+			{
+				p unlink();
+				p setorigin( e.origin + ( 0, 0, z ) );
+			}
 		}
 		else if ( w[ 0 ] == "shock" && w.size >= 3 )
 			p shellshock( "default", int( w[ 2 ] ) );

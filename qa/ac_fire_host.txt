@@ -1,0 +1,191 @@
+# AC-130, both gunners fire for about a minute (host side; partner: ac_fire_partner.txt). Both sit at the gunship's tag:
+# a shell of one gunner must not hit the other. No keephealth and no god: any "player N down" in the log is a failure, its
+# "by" / "from" say what hit him.
+set sv_allowCheats 1
+coop_host ac130
+waitlevel 12000
+waitdvar coop_ac_clear 1 150000
+wait 500
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
++attack
+wait 120
+-attack
+wait 1400
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

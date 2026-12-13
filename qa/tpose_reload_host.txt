@@ -1,0 +1,16 @@
+# The bodies' bind pose check over a death reload (two PCs, 12 December: "the second player sometimes stood in a T-pose"), pair,
+# host side (partner: tpose_reload_partner.txt, the walking bot). Player 1 dies, both PCs load the last save, the bodies come
+# back from it; coop_qa_tpose0 / coop_qa_tpose1 must stay unset (no "body of player N in its bind pose" line).
+set sv_allowCheats 1
+coop_host killhouse
+waitlevel 6000
+kill
+wait 18000
+coop_status
+wait 8000
+logdvar coop_qa_tpose0
+logdvar coop_qa_tpose1
+coop_status
+coop_stop
+wait 2000
+quit

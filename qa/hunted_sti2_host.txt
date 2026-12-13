@@ -1,0 +1,99 @@
+# Hunted's Stinger shot by each player, pair, host side (partner: hunted_sti2_partner.txt), start "greenhouse".
+# Player 1 takes the endless Stinger, goes outside, locks on the helicopter and fires: his shot must put a rocket in the level
+# (coop_qa_stirockets0 1 or more; the game draws the first shot off with flares). Player 2 then takes the endless Stinger (back
+# after the shot), locks on and fires: a rocket again (coop_qa_stirockets1), and the helicopter comes down (flag helicopter_down).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set start greenhouse
+coop_host hunted
+waitlevel 3000
+god
+coopqaset coop_qa_cmd flagset 0 road_helicopter_cleared
+wait 4000
+coopqaset coop_qa_cmd tpent 0 infinite_stinger 30
+wait 500
++activate
+wait 400
+-activate
+wait 1500
+coop_status
+# outside under the open sky, where player 2 fired in hunted_stinger (80 units north of the start "greenhouse"; 80 units
+# further north is under the farm machine: no clearance, the game's "not enough room to fire")
+coopqaset coop_qa_cmd tp 0 6057 6538 42 90
+wait 1500
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
++speed_throw
+wait 600
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
+coopqaset coop_qa_cmd aimtarget 0
+wait 600
+waitdvar coop_qa_stilock0 locked 15000
+coop_status
+wait 300
+screenshotJPEG
++attack
+wait 300
+-attack
+wait 250
+coop_status
+coopqaset coop_qa_cmd ammo 0 stinger
+screenshotJPEG
+wait 1500
+-speed_throw
+logdvar coop_qa_ammo0
+logdvar coop_qa_stifired0
+logdvar coop_qa_stirockets0
+coop_status
+# player 2's turn
+coopqaset coop_qa_cmd tpent 1 infinite_stinger 30
+wait 500
+coopqaset coop_qa_step take
+wait 3000
+coopqaset coop_qa_cmd tpnear 1 0 80 270
+wait 1500
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_step aim
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+coopqaset coop_qa_cmd aimtarget 1
+wait 600
+waitdvar coop_qa_stilock1 locked 15000
+coop_status
+wait 1000
+coop_status
+coopqaset coop_qa_cmd ammo 1 stinger
+wait 300
+logdvar coop_qa_ammo1
+wait 3700
+logdvar coop_qa_stifired1
+logdvar coop_qa_stirockets1
+# the flag comes about 7 s after the helicopter dies (a line of Mark's, then 5 s)
+wait 12000
+logdvar coop_qa_stiheli0
+logdvar coop_qa_stiheli1
+wait 18000
+coopqaset coop_qa_cmd flagget 0 helicopter_down
+wait 500
+logdvar coop_qa_flag_helicopter_down
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

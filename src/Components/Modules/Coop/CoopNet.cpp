@@ -203,6 +203,7 @@ namespace Components
 		constexpr int MAX_PRESS_DEBT = 16; // presses still to add per button bit at most (more: dropped, not a burst of them)
 		// presses of the attack button (status line): made on this PC, and run by the frames for each player
 		int localPresses = 0, localCounted = 0, execPresses[2] = {};
+		int lockTrace[2] = {}; // commands still traced after a press with a lock-on weapon (the press loop)
 		bool localDown = false, execDown[2] = {};
 		std::vector<std::pair<int, std::string>> partnerRelQueue; // host: partner's reliable commands not yet in a frame
 		int partnerRelQueued = INT_MIN;
@@ -217,6 +218,8 @@ namespace Components
 		bool peerBriefDone = false;    // the other PC's
 		ULONGLONG lastBriefSend = 0;
 		ULONGLONG lastTickTime = 0;    // real time of the last executed tick (waiting text)
+		ULONGLONG waitTextSince = 0, waitTextMs = 0; // the waiting text on screen: since when, how long in this status period
+		int waitTextTimes = 0;
 		bool wasRunning = false;       // the session level was running (to notice a local disconnect)
 		char dropMessage[256] = {};    // set -> Com_Error(ERR_DROP) at the next stepper call
 		constexpr DWORD UI_PlayerStart_f = 0x565330;
@@ -793,6 +796,10 @@ namespace Components
 			int buttons = 0;
 			for (size_t i = 0; i < drop; i++)
 				buttons |= CmdButtons(cmds[i]);
+			if (buttons & 1)
+				Coop::LogQuiet("net: fire folded from %zu dropped command(s) (weapons %d..%d) into one with weapon %d", drop,
+					static_cast<int>(static_cast<std::uint8_t>(cmds[0][20])), static_cast<int>(static_cast<std::uint8_t>(cmds[drop - 1][20])),
+					static_cast<int>(static_cast<std::uint8_t>(cmds[drop][20])));
 			*reinterpret_cast<int*>(cmds[drop].data() + 4) |= buttons;
 			cmds.erase(cmds.begin(), cmds.begin() + drop);
 		}
@@ -869,6 +876,9 @@ namespace Components
 					if (!((prev | buttons(j) | next) & b))
 					{
 						*reinterpret_cast<int*>(cmds[run[j]].data() + 4) |= b;
+						if (bit == 0)
+							Coop::LogQuiet("net: fire press of player %d added to a command with weapon %d", p + 1,
+								static_cast<int>(static_cast<std::uint8_t>(cmds[run[j]][20])));
 						debt--;
 						injected++;
 					}
@@ -1418,10 +1428,29 @@ namespace Components
 						if (own)
 							CheckOwnCmd(*reinterpret_cast<int*>(Coop::ServerClient(p) + 0x2410), c, f.time);
 						const bool down = (CmdButtons(c) & 1) != 0;
-						if (down && !execDown[p])
+						const bool press = down && !execDown[p];
+						if (press)
 							execPresses[p]++;
 						execDown[p] = down;
+						// a press with a lock-on weapon (Stinger, Javelin; lock flags set): its weapon state here, before and over the next
+						// commands, to tell a refused shot (no lock, a friendly in the crosshair, in the air) from a lost one (12 December)
+						auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(p));
+						const int stateBefore = ps->weaponstate;
+						if (press && ps->weapLockFlags)
+						{
+							Coop::Log("net: player %d presses fire with a lock-on weapon at tick %d (the command's weapon %d): weapon %u weaponstate %d delay %d time %d lock %x"
+								" weapflags %x ground %d ads %.2f pmf %x", p + 1, f.time, static_cast<int>(static_cast<std::uint8_t>(c[20])), ps->weapon, ps->weaponstate, ps->weaponDelay, ps->weaponTime,
+								ps->weapLockFlags, ps->weapFlags, ps->groundEntityNum, ps->fWeaponPosFrac, ps->pm_flags);
+							lockTrace[p] = 16;
+						}
 						Coop::Think(p, c.data());
+						if (lockTrace[p] > 0)
+						{
+							lockTrace[p]--;
+							if (press || ps->weaponstate != stateBefore)
+								Coop::Log("net: player %d after a command (fire %d): weapon %u weaponstate %d delay %d time %d lock %x weapflags %x",
+									p + 1, down ? 1 : 0, ps->weapon, ps->weaponstate, ps->weaponDelay, ps->weaponTime, ps->weapLockFlags, ps->weapFlags);
+						}
 						if (own)
 							CompareOwnRun(st, c, f.time);
 					}
@@ -3258,8 +3287,16 @@ namespace Components
 					heldMs += now - holdSince;
 					holdSince = now;
 				}
-				const std::string stat = Utils::String::VA(" fps %.0f, longest frame %llu ms, held %llu ms, longest wait for a frame %llu ms, up %.1f kB/s, down %.1f kB/s, round trip %d ms",
-					pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs, recvBytes / 1024.0 / secs, rttMax);
+				if (waitTextSince)
+				{
+					waitTextMs += now - waitTextSince;
+					waitTextSince = now;
+				}
+				const std::string stat = Utils::String::VA(" fps %.0f, longest frame %llu ms, held %llu ms, longest wait for a frame %llu ms, up %.1f kB/s, down %.1f kB/s, round trip %d ms"
+					", waiting text %d time(s) %llu ms", pumpFrames / secs, longestFrame, heldMs, waitMax, sentBytes / 1024.0 / secs,
+					recvBytes / 1024.0 / secs, rttMax, waitTextTimes, waitTextMs);
+				waitTextTimes = 0;
+				waitTextMs = 0;
 				Coop::LogQuiet("net: this PC:%s | attack presses: made here %d, run p1 %d p2 %d | presses added %d", stat.c_str(),
 					localPresses, execPresses[0], execPresses[1], injected);
 				Coop::LogQuiet("net: own player: put elsewhere %d time(s), up to %.1f units, %.1f in all | shots shown %d",
@@ -3704,10 +3741,19 @@ namespace Components
 		}
 		CoopPing::Draw();
 		CoopChat::Draw();
-		if (!Active() || !localBriefDone || !LevelRunning())
+		const ULONGLONG now = GetTickCount64();
+		if (!Active() || !localBriefDone || !LevelRunning() || (lastTickTime && now - lastTickTime < 500))
+		{
+			if (waitTextSince)
+				waitTextMs += now - waitTextSince;
+			waitTextSince = 0;
 			return;
-		if (lastTickTime && GetTickCount64() - lastTickTime < 500)
-			return;
+		}
+		if (!waitTextSince)
+		{
+			waitTextSince = now;
+			waitTextTimes++;
+		}
 		const float color[4] = { 1.0f, 1.0f, 1.0f, 0.9f };
 		DrawCentered("Waiting for the other player...", 250.0f, 0.45f, color);
 	}
@@ -3918,13 +3964,19 @@ namespace Components
 		rawButtons = buttons;
 		for (int bit = 0; bit < 32; bit++)
 			rawPresses[bit] += down >> bit & 1;
-		if (openCmd && openCmd == number - 1 && time >= *reinterpret_cast<int*>(RingCmd(openCmd)))
+		// A command that asks for another weapon (or offhand) than the open one starts a command of its own. Merged, the open one's
+		// press went with the new weapon: the press of a one-shot weapon (the Stinger: his game drew the launch, ran out of it in
+		// its prediction and chose the pistol a frame later) ran as "fire + pistol", and the game changes weapons before it fires:
+		// no shot (12 December, two PCs: "the Stinger does not fire, only its effect"; QA hunted_sti2, at 300+ fps: the press's
+		// command asked for weapon 15, the Colt, while the Stinger was in his hands, 1 run of 3).
+		const std::uint8_t* open = openCmd ? RingCmd(openCmd) : nullptr;
+		if (open && openCmd == number - 1 && time >= *reinterpret_cast<const int*>(open) && cmd[20] == open[20] && cmd[21] == open[21])
 		{
 			*reinterpret_cast<int*>(cmd + 4) |= *reinterpret_cast<int*>(RingCmd(openCmd) + 4);
 			std::memcpy(RingCmd(openCmd), cmd, USERCMD);
 			number = openCmd;
 		}
-		else if (openCmd) // the ring or the game time started again (a load)
+		else if (openCmd) // the ring or the game time started again (a load), or another weapon
 			CloseCmd();
 		openCmd = number;
 		const int since = time - *reinterpret_cast<int*>(RingCmd(number - 1));

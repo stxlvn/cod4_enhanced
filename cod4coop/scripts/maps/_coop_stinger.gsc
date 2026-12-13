@@ -44,7 +44,32 @@ fired_notify()
 		self notify( "stinger_fired" );
 		level notify( "coop_stinger_fired", self );
 		setdvar( "coop_qa_stifired" + self getentitynumber(), gettime() ); // (QA)
+		self thread qa_rocket_probe(); // (QA)
 	}
+}
+
+// (QA) the most rockets in the level within 1 s after his Stinger shot -> coop_qa_stirockets<entity number>
+qa_rocket_probe()
+{
+	most = 0;
+	for ( i = 0; i < 20; i++ )
+	{
+		n = getentarray( "rocket", "classname" ).size;
+		if ( n > most )
+			most = n;
+		wait 0.05;
+	}
+	setdvar( "coop_qa_stirockets" + self getentitynumber(), most );
+	// and 10 s later the level's helicopter (Hunted): alive, dead or none -> coop_qa_stiheli<entity number>
+	wait 10;
+	heli = "none";
+	if ( isdefined( level.helicopter ) )
+	{
+		heli = "dead";
+		if ( isalive( level.helicopter ) )
+			heli = "alive";
+	}
+	setdvar( "coop_qa_stiheli" + self getentitynumber(), heli );
 }
 
 irt_toggle()

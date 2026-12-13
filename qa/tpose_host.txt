@@ -1,0 +1,31 @@
+# Player 2's body in every pose the test bot can make (two PCs, 12 December: "the second player sometimes stood in a T-pose"),
+# pair on bog_b, host side (partner: tpose_partner.txt, front bot + coop_botpose). The body's bind pose check (maps/_coop.gsc
+# body_in_bind_pose) counts each time a body comes into its bind pose in coop_qa_tpose<n> and logs "body of player N in its bind
+# pose ..." on both PCs: after the poses coop_qa_tpose1 must be unset. Then its own test: "bodyclear 1" takes player 2's
+# body's animation away while he stands: coop_qa_tpose1 must become 1 (the check can fail).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_testgod 1
+coop_host bog_b
+waitlevel 4000
+setviewpos 6008 1180 75 90
+waitlevel 91000
+coopqaset coop_qa_cmd switch 1 beretta
+waitlevel 96000
+screenshotJPEG
+waitlevel 110000
+logdvar coop_qa_tpose1
+logdvar coop_qa_tpose0
+coop_status
+waitlevel 111000
+coopqaset coop_qa_cmd bodyclear 1
+waitlevel 112000
+screenshotJPEG
+waitlevel 113000
+logdvar coop_qa_tpose1
+waitlevel 118000
+logdvar coop_qa_tpose1
+coop_status
+coop_stop
+wait 2000
+quit

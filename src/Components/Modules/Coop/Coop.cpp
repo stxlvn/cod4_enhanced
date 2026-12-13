@@ -251,7 +251,24 @@ namespace Components
 					if (keep)
 					{
 						SetDown(me, true);
-						Coop::Log("player %d down at tick %d (damage %d, means %d)", me + 1, LevelTime(), damage, mod);
+						// what hit him: the inflictor (a rocket, a grenade, an actor) and the attacker, as entity numbers and classnames
+						const auto describe = [](std::uint8_t* e, char* out, size_t n)
+						{
+							if (!e)
+							{
+								std::snprintf(out, n, "none");
+								return;
+							}
+							const auto* g = reinterpret_cast<const Game::gentity_s*>(e);
+							const char* cn = g->classname ? Game::SL_ConvertToString(g->classname) : nullptr;
+							std::snprintf(out, n, "%d %s", static_cast<int>((e - reinterpret_cast<std::uint8_t*>(G_ENTITIES)) / ENT_SIZE),
+								cn ? cn : "?");
+						};
+						char by[96], from[96];
+						describe(inflictor, by, sizeof(by));
+						describe(attacker, from, sizeof(from));
+						Coop::Log("player %d down at tick %d (damage %d, means %d, weapon %d, by %s, from %s)", me + 1, LevelTime(), damage,
+							mod, weapon, by, from);
 					}
 				}
 				if (keep)
@@ -2267,6 +2284,12 @@ namespace Components
 		// point unless overSpawners), or undefined. Scr_GetVector 0x558720 (index in EAX, out in ECX),
 		// Scr_AddVector 0x558E20 (vector in ESI), as playerphysicstrace 0x4CFAC0 calls them.
 		GSC::AddFunction("coopspotnear", GScr_SpotNear, false);
+		// cooplog( text ): a line of the co-op scripts in coop.log ("script: <text>"); both PCs run the scripts, so it shows in both logs
+		GSC::AddFunction("cooplog", []()
+		{
+			const char* text = Game::Scr_GetNumParam() > 0 ? Game::Scr_GetString(0) : nullptr;
+			Coop::Log("script: %s", text ? text : "");
+		}, false);
 		GSC::AddMethod("coopclonebrushmodel", GScr_CloneBrushModel, false);
 		GSC::AddFunction("coophidesmodel", GScr_HideStaticModel, false);
 
@@ -2450,7 +2473,11 @@ namespace Components
 				std::uint8_t* cl = GameClient(i);
 				std::uint8_t* ent = Entity(i);
 				const float* o = reinterpret_cast<float*>(cl + GC_ORIGIN);
-				Log("status: client %d weapons %08x %08x", i, *reinterpret_cast<std::uint32_t*>(cl + 0x534), *reinterpret_cast<std::uint32_t*>(cl + 0x538));
+				const auto* ps = reinterpret_cast<const Game::playerState_s*>(cl);
+				// weapon state, weapon flags (8: a friendly within g_friendlyfireDist in the crosshair, no shot; 0x80 weapons off) and
+				// the lock-on (2 locked, 0x10 too close, 0x20 no clearance; a lock-on weapon fires only with 2): PM_Weapon_ShouldBeFiring
+				Log("status: client %d weapons %08x %08x weaponstate %d weapflags %x lock %x on %d", i, *reinterpret_cast<std::uint32_t*>(cl + 0x534),
+					*reinterpret_cast<std::uint32_t*>(cl + 0x538), ps->weaponstate, ps->weapFlags, ps->weapLockFlags, ps->weapLockedEntnum);
 				Log("status: client %d downed %d pmf %x eye %d/%.1f connected %d clientNum %d pm %d weapon %d origin (%.0f %.0f %.0f) view yaw %.0f ads %.2f | ent inuse %d health %d client %p sentient %p",
 					i, IsDown(i) ? 1 : 0, *reinterpret_cast<std::uint32_t*>(cl + 0xC), *reinterpret_cast<int*>(cl + 0xF0), *reinterpret_cast<float*>(cl + 0xF4),
 					*reinterpret_cast<int*>(cl + GC_CONNECTED), *reinterpret_cast<int*>(cl + GC_CLIENTNUM), *reinterpret_cast<int*>(cl + GC_PMTYPE), *reinterpret_cast<int*>(cl + GC_WEAPON),

@@ -58,6 +58,7 @@ double_of( index, origin )
 	}
 	double notsolid();
 	double thread shown_to( 1 - index );
+	double thread maps\_coop::tpose_watch( index, "helicopter seat double" );
 	return double;
 }
 

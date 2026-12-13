@@ -27,7 +27,18 @@ wait 4000
 screenshotJPEG
 waitdvar coop_kh_step penetration 60000
 waitdvar coop_kh_step timed 60000
+# the round's last 2 s without player 2's hits: one of his targets is up when the time runs out (as a player's last target).
+# 12 December, two PCs: "player 2's last target did not fall". The range's targets still up 2 s into the sidearm step, with
+# both players hitting them again, in coop_kh_upleft "<station one> <station two>": must be "0 0" (before the fix "0 1")
+waitdvar coop_kh_round 1 60000
+wait 7500
+coopqaset coop_qa_kh autohit1 1
+wait 300
+coopqaset coop_qa_kh autohit 0
 waitdvar coop_kh_step sidearm 120000
+coopqaset coop_qa_kh autohit 1
+wait 2500
+logdvar coop_kh_upleft
 coopqaset coop_qa_kh autohit 0
 coopqaset coop_qa_cmd give 0 usp
 wait 500

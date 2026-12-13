@@ -1,0 +1,98 @@
+# Pair on bog_b, partner side (see tpose_host.txt): the front bot goes through the poses, 2.5 s each.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_testgod 1
+set coop_port 28961
+set coop_localbot front
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 10000
+set coop_botpose
+waitlevel 12500
+set coop_botpose forward slow
+waitlevel 15000
+set coop_botpose back slow
+waitlevel 17500
+set coop_botpose left slow
+waitlevel 20000
+set coop_botpose right slow
+waitlevel 22500
+set coop_botpose forward left slow
+waitlevel 25000
+set coop_botpose back right slow
+waitlevel 27500
+set coop_botpose forward
+waitlevel 30000
+set coop_botpose back
+waitlevel 32500
+set coop_botpose left
+waitlevel 35000
+set coop_botpose right
+waitlevel 37500
+set coop_botpose back left
+waitlevel 40000
+set coop_botpose forward right
+waitlevel 42500
+set coop_botpose sprint forward
+waitlevel 45000
+set coop_botpose crouch
+waitlevel 47500
+set coop_botpose crouch forward
+waitlevel 50000
+set coop_botpose crouch left
+waitlevel 52500
+set coop_botpose crouch right
+waitlevel 55000
+set coop_botpose crouch back
+waitlevel 57500
+set coop_botpose crouch back left
+waitlevel 60000
+set coop_botpose prone
+waitlevel 62500
+set coop_botpose prone forward
+waitlevel 65000
+set coop_botpose
+waitlevel 67500
+set coop_botpose fire ads
+waitlevel 70000
+set coop_botpose reload
+waitlevel 72500
+set coop_botpose melee
+waitlevel 75000
+set coop_botpose
+waitlevel 77500
+set coop_botpose jump
+waitlevel 80000
+set coop_botpose forward jump
+waitlevel 82500
+set coop_botpose crouch reload
+waitlevel 85000
+set coop_botpose
+waitlevel 87500
+set coop_botpose lookup
+waitlevel 90000
+set coop_botpose lookdown
+waitlevel 92500
+set coop_botpose
+waitlevel 95000
+set coop_botpose crouch
+waitlevel 97500
+set coop_botpose forward slow
+waitlevel 100000
+set coop_botpose forward
+waitlevel 102500
+set coop_botpose reload
+waitlevel 105000
+set coop_botpose fire
+waitlevel 107500
+set coop_botpose
+waitlevel 114000
+set coop_botpose forward
+waitlevel 116000
+set coop_botpose
+waitlevel 117000
+coop_status
+wait 6000
+quit

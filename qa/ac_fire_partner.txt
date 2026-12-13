@@ -1,0 +1,243 @@
+# AC-130, both gunners fire for about a minute, partner side (see ac_fire_host.txt).
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 12000
+waitdvar coop_ac_clear 1 160000
+wait 900
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++attack
+wait 120
+-attack
+wait 1000
++right
+wait 250
+-right
+coop_status
+wait 8000
+quit
