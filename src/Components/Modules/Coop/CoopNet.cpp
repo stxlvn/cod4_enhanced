@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
+#include "CoopTexts.hpp"
 #include "CoopScripts.hpp"
 #include "CoopPing.hpp"
 #include "CoopChat.hpp"
@@ -2437,9 +2438,7 @@ namespace Components
 			pendingCmd = std::string(restartCommands[command]) + "\n";
 			Coop::Log("net: the host's %s: both PCs at tick %d", restartCommands[command], reloadTick);
 			if (role == CoopNet::ROLE_PARTNER)
-				CoopChat::LocalLine(CoopNet::TextForGame(CoopNet::GameRussian() ?
-					(command == 0 ? "\xD0\xA5\xD0\xBE\xD1\x81\xD1\x82 \xD0\xB7\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB6\xD0\xB0\xD0\xB5\xD1\x82 \xD0\xBF\xD0\xBE\xD1\x81\xD0\xBB\xD0\xB5\xD0\xB4\xD0\xBD\xD1\x8E\xD1\x8E \xD0\xBA\xD0\xBE\xD0\xBD\xD1\x82\xD1\x80\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBD\xD1\x83\xD1\x8E \xD1\x82\xD0\xBE\xD1\x87\xD0\xBA\xD1\x83." : "\xD0\xA5\xD0\xBE\xD1\x81\xD1\x82 \xD0\xBD\xD0\xB0\xD1\x87\xD0\xB8\xD0\xBD\xD0\xB0\xD0\xB5\xD1\x82 \xD1\x83\xD1\x80\xD0\xBE\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C \xD0\xB7\xD0\xB0\xD0\xBD\xD0\xBE\xD0\xB2\xD0\xBE.") :
-					(command == 0 ? "The host loads the last checkpoint." : "The host restarts the level.")));
+				CoopChat::LocalLine(CoopTexts::Game(command == 0 ? "T_NET_HOST_LOADS_CHECKPOINT" : "T_NET_HOST_RESTARTS"));
 		}
 
 		template <int N>
@@ -2458,8 +2457,7 @@ namespace Components
 				return;
 			}
 			Coop::Log("net: %s from a menu on the partner's PC: not run (the host restarts the level)", restartCommands[N]);
-			CoopChat::LocalLine(CoopNet::TextForGame(CoopNet::GameRussian() ? "\xD0\x9F\xD0\xB5\xD1\x80\xD0\xB5\xD0\xB7\xD0\xB0\xD0\xBF\xD1\x83\xD1\x81\xD1\x82\xD0\xB8\xD1\x82\xD1\x8C \xD1\x83\xD1\x80\xD0\xBE\xD0\xB2\xD0\xB5\xD0\xBD\xD1\x8C \xD0\xB8\xD0\xBB\xD0\xB8 \xD0\xB7\xD0\xB0\xD0\xB3\xD1\x80\xD1\x83\xD0\xB7\xD0\xB8\xD1\x82\xD1\x8C \xD0\xBA\xD0\xBE\xD0\xBD\xD1\x82\xD1\x80\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBD\xD1\x83\xD1\x8E \xD1\x82\xD0\xBE\xD1\x87\xD0\xBA\xD1\x83 \xD0\xBC\xD0\xBE\xD0\xB6\xD0\xB5\xD1\x82 \xD1\x82\xD0\xBE\xD0\xBB\xD1\x8C\xD0\xBA\xD0\xBE \xD1\x85\xD0\xBE\xD1\x81\xD1\x82." :
-				"Only the host can restart the level or load a checkpoint."));
+			CoopChat::LocalLine(CoopTexts::Game("T_NET_HOST_ONLY_RESTART"));
 		}
 
 		// (registered by the engine after this module installs: from Pump, once all are in the list)
@@ -3377,19 +3375,11 @@ namespace Components
 		bool GameIsRussian();
 		std::string Utf8ToGame(const std::string& u8);
 
-		// a downed-HUD text in the game's language (the Russian game draws Windows-1251), converted once per language
+		// a downed-HUD text (T_DOWN_* of cod4coop.str) in the game's language and code page, taken once per language
 		const char* DownedText(int id)
 		{
-			struct Text { const char* en; const char* ru; };
-			static const Text texts[] = {
-				{ "Being revived...", "\xD0\x92\xD0\xB0\xD1\x81 \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD0\xB8\xD0\xBC\xD0\xB0\xD1\x8E\xD1\x82..." }, // Вас поднимают...
-				{ "Reviving partner...", "\xD0\x92\xD1\x8B \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD0\xB8\xD0\xBC\xD0\xB0\xD0\xB5\xD1\x82\xD0\xB5 \xD0\xBD\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA\xD0\xB0..." }, // Вы поднимаете напарника...
-				{ "Bleeding out", "\xD0\x92\xD1\x8B \xD0\xB8\xD1\x81\xD1\x82\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB5\xD1\x82\xD0\xB5 \xD0\xBA\xD1\x80\xD0\xBE\xD0\xB2\xD1\x8C\xD1\x8E" }, // Вы истекаете кровью
-				{ "Partner bleeding out", "\xD0\x9D\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA \xD0\xB8\xD1\x81\xD1\x82\xD0\xB5\xD0\xBA\xD0\xB0\xD0\xB5\xD1\x82 \xD0\xBA\xD1\x80\xD0\xBE\xD0\xB2\xD1\x8C\xD1\x8E" }, // Напарник истекает кровью
-				{ "Hold ", "\xD0\xA3\xD0\xB4\xD0\xB5\xD1\x80\xD0\xB6\xD0\xB8\xD0\xB2\xD0\xB0\xD0\xB9\xD1\x82\xD0\xB5 " }, // Удерживайте
-				{ " next to your partner to revive", " \xD1\x80\xD1\x8F\xD0\xB4\xD0\xBE\xD0\xBC \xD1\x81 \xD0\xBD\xD0\xB0\xD0\xBF\xD0\xB0\xD1\x80\xD0\xBD\xD0\xB8\xD0\xBA\xD0\xBE\xD0\xBC, \xD1\x87\xD1\x82\xD0\xBE\xD0\xB1\xD1\x8B \xD0\xBF\xD0\xBE\xD0\xB4\xD0\xBD\xD1\x8F\xD1\x82\xD1\x8C \xD0\xB5\xD0\xB3\xD0\xBE" }, // рядом с напарником, чтобы поднять его
-			};
-			constexpr int count = sizeof(texts) / sizeof(texts[0]);
+			static const char* const keys[] = { "T_DOWN_BEING_REVIVED", "T_DOWN_REVIVING", "T_DOWN_BLEEDING", "T_DOWN_PARTNER_BLEEDING" };
+			constexpr int count = sizeof(keys) / sizeof(keys[0]);
 			static std::string cache[count];
 			static int cachedRussian = -1;
 			const int russian = GameIsRussian() ? 1 : 0;
@@ -3397,7 +3387,7 @@ namespace Components
 			{
 				cachedRussian = russian;
 				for (int i = 0; i < count; ++i)
-					cache[i] = russian ? Utf8ToGame(texts[i].ru) : std::string(texts[i].en);
+					cache[i] = CoopTexts::Game(keys[i]);
 			}
 			return id >= 0 && id < count ? cache[id].c_str() : "";
 		}
@@ -3411,7 +3401,9 @@ namespace Components
 			if (!Game::UI_GetKeyBindingLocalizedString(0, "+activate", key, 1) && !Game::UI_GetKeyBindingLocalizedString(0, "+usereload", key, 1))
 				strncpy_s(key, Game::UI_SafeTranslateString("KEY_USE"), _TRUNCATE);
 			const std::string k = key[0] == '^' ? std::string(key) : "[" + std::string(key) + "]"; // a button picture stands alone
-			return std::string(DownedText(4)) + k + DownedText(5);
+			char buf[512];
+			snprintf(buf, sizeof(buf), CoopTexts::GameFormat("T_DOWN_HOLD_USE", "s").c_str(), k.c_str());
+			return buf;
 		}
 
 		// Downed and revive texts like IW4 Spec Ops (maps\_coop.gsc player_coop_downed_hud: "Bleeding out" / partner text and a timer
@@ -3510,7 +3502,12 @@ namespace Components
 
 		std::string DefaultNick(int player)
 		{
-			return std::string(GameIsRussian() ? "\xD0\x98\xD0\xB3\xD1\x80\xD0\xBE\xD0\xBA " : "Player ") + std::to_string(player + 1); // "Игрок N"
+			const char* f = CoopTexts::Utf8Format("T_PLAYER_N", GameIsRussian(), "d"); // "Player %d", UTF-8
+			if (!f)
+				return std::to_string(player + 1);
+			char buf[128];
+			snprintf(buf, sizeof(buf), f, player + 1);
+			return buf;
 		}
 
 		// UTF-8 to the game font's code page (its glyph tables are Windows-1251 in the Russian game, 1252 otherwise)
@@ -3721,9 +3718,12 @@ namespace Components
 		const int me = Active() ? LocalClient() : 0;
 		std::string u8;
 		if (CoopSplit::Active())
-			// the lobby's split screen: the console's call signs over the players (MW2 Enhanced: Alpha, Bravo; "Альфа", "Браво")
-			u8 = player == 0 ? (GameIsRussian() ? "\xD0\x90\xD0\xBB\xD1\x8C\xD1\x84\xD0\xB0" : "Alpha")
-				: (GameIsRussian() ? "\xD0\x91\xD1\x80\xD0\xB0\xD0\xB2\xD0\xBE" : "Bravo");
+		{
+			// the lobby's split screen: the console's call signs over the players (MW2 Enhanced: Alpha, Bravo; COOP_SPLIT_PLAYER1/2)
+			const char* key = player == 0 ? "COOP_SPLIT_PLAYER1" : "COOP_SPLIT_PLAYER2";
+			const char* t = CoopTexts::Utf8(key, GameIsRussian());
+			u8 = t ? t : key;
+		}
 		else if (player == me)
 			u8 = OwnNickUtf8();
 		else
@@ -3731,8 +3731,84 @@ namespace Components
 		return Utf8ToGame(u8);
 	}
 
+	// QA (coop_qa_viewlog 1): this PC's view while its player is down, for the shaking downed view (owner,
+	// 13 December: "the screen shakes up and down very fast"): the first 90 frames one line each, then a line a second with
+	// how often the eye over the feet (refdef vieworg z - origin z) and the pitch turned between rising and falling
+	Game::dvar_s* coop_qa_viewlog = nullptr;
+
+	void QaViewLog()
+	{
+		if (!coop_qa_viewlog || !coop_qa_viewlog->current.enabled || !Game::cgs)
+			return;
+		const auto* ps = reinterpret_cast<const Game::playerState_s*>(0x714BA8); // cg.predictedPlayerState
+		static bool wasDown = false;
+		static int frame = 0, turns = 0, pitchTurns = 0, viewFrames = 0;
+		static float lastEye = 0, lastStep = 0, lastPitch = 0, lastPitchStep = 0, eyeMin = 0, eyeMax = 0, pitchMin = 0, pitchMax = 0;
+		static ULONGLONG periodAt = 0;
+		const bool down = Coop::Downed(CoopNet::Active() ? CoopNet::LocalClient() : 0); // (the server's mark: the client's copy of pm_flags lacks bit 27)
+		const float eye = Game::cgs->refdef.vieworg[2] - ps->origin[2];
+		const float pitch = Game::cgs->refdefViewAngles[0];
+		const ULONGLONG now = GetTickCount64();
+		static ULONGLONG beatAt = 0;
+		if (now - beatAt >= 2000)
+		{
+			beatAt = now;
+			Coop::LogQuiet("viewlog: on, this PC's player: pm_flags 0x%x eye target %d current %.2f", ps->pm_flags, ps->viewHeightTarget,
+				ps->viewHeightCurrent);
+		}
+		if (down != wasDown)
+		{
+			Coop::Log("viewlog: player %s (eye %.2f target %d current %.2f pm_flags 0x%x)", down ? "down" : "up", eye, ps->viewHeightTarget,
+				ps->viewHeightCurrent, ps->pm_flags);
+			wasDown = down;
+			frame = turns = pitchTurns = viewFrames = 0;
+			lastStep = lastPitchStep = 0;
+			eyeMin = eyeMax = eye;
+			pitchMin = pitchMax = pitch;
+			periodAt = now;
+		}
+		else if (down)
+		{
+			const float step = eye - lastEye, pitchStep = pitch - lastPitch;
+			if (std::fabs(step) > 0.01f)
+			{
+				if (lastStep != 0 && (step > 0) != (lastStep > 0))
+					turns++;
+				lastStep = step;
+			}
+			if (std::fabs(pitchStep) > 0.01f)
+			{
+				if (lastPitchStep != 0 && (pitchStep > 0) != (lastPitchStep > 0))
+					pitchTurns++;
+				lastPitchStep = pitchStep;
+			}
+			viewFrames++;
+			eyeMin = (std::min)(eyeMin, eye);
+			eyeMax = (std::max)(eyeMax, eye);
+			pitchMin = (std::min)(pitchMin, pitch);
+			pitchMax = (std::max)(pitchMax, pitch);
+			if (++frame <= 90)
+				Coop::LogQuiet("viewlog: frame %d cg time %d eye %.2f (target %d current %.2f lerp %d) pitch %.2f (player %.2f, prone torso"
+					" %.2f, damage %.2f, kick %.2f) pm_flags 0x%x eFlags 0x%x bob %d", frame, ps->commandTime, eye, ps->viewHeightTarget,
+					ps->viewHeightCurrent, ps->viewHeightLerpTime, pitch, ps->viewangles[0], ps->proneTorsoPitch, Game::cgs->v_dmg_pitch,
+					Game::cgs->kickAngles[0], ps->pm_flags, ps->eFlags, ps->bobCycle);
+			if (now - periodAt >= 1000)
+			{
+				Coop::Log("viewlog: %d frames, eye %.2f..%.2f turned %d times, pitch %.2f..%.2f turned %d times (target %d current %.2f)",
+					viewFrames, eyeMin, eyeMax, turns, pitchMin, pitchMax, pitchTurns, ps->viewHeightTarget, ps->viewHeightCurrent);
+				periodAt = now;
+				turns = pitchTurns = viewFrames = 0;
+				eyeMin = eyeMax = eye;
+				pitchMin = pitchMax = pitch;
+			}
+		}
+		lastEye = eye;
+		lastPitch = pitch;
+	}
+
 	void CoopNet::DrawOverlay()
 	{
+		QaViewLog();
 		if (!CoopSplit::TwoViews())
 		{
 			const int me = Active() ? LocalClient() : 0;
@@ -4041,6 +4117,7 @@ namespace Components
 				"differ): each player's commands run against the other's body where that player's PC showed it", true, Game::none);
 			coop_net_merge = Dvars::Register::Dvar_RegisterBool("coop_net_merge",
 				"Co-op: one player command per 16 ms of game time at any frame rate, and every one of the partner's runs", true, Game::none);
+			coop_qa_viewlog = Dvars::Register::Dvar_RegisterBool("coop_qa_viewlog", "Test: log this PC's view while its player is down", false, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
 			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);
 			coop_linklimits = Dvars::Register::Dvar_RegisterBool("coop_linklimits", "Host, test: send limits on a link the link test finds slow (frame resend budget, the partner's input pacing); off: no gain in QA", false, Game::none);

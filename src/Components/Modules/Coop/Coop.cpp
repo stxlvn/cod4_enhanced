@@ -199,11 +199,13 @@ namespace Components
 		DWORD consoleThread = 0; // the thread that may print to the game's console (the main one, which marked it ready)
 
 		// Downed players = IW4 Spec Ops last stand (maps\_coop.gsc does the rest). The mark lives in the player state: pm_flags bit 27,
-		// so it is saved and loaded with the player, reaches the player's own client in the snapshot (SP copies the whole playerState)
-		// and the client's prediction runs the same last stand movement as the server. Not bit 24 (the first choice): the game's
-		// PlayerLinkToAbsolute 0x4CAD10 sets 0x1000000 (OR at 0x4CAE1B), so every first-person scene looked like both players down;
-		// bit 25 is the game's too (an OR / TEST / AND on +0xC in the exe); 26-31 have none.
+		// so it is saved and loaded with the player. Not bit 24 (the first choice): the game's PlayerLinkToAbsolute 0x4CAD10 sets
+		// 0x1000000 (OR at 0x4CAE1B), so every first-person scene looked like both players down; bit 25 is the game's too (an OR /
+		// TEST / AND on +0xC in the exe); 26-31 have none. The snapshot does not carry it (measured 13 December: the server's
+		// 0x85c0002 reached the client as 0x5c0002; KisakCOD's netfield table sends pm_flags in 26 bits), so the player's own client knows a downed player by
+		// his eye height target 22 (DOWN_EYE), as IW4 does (see the last stand movement below).
 		constexpr std::uint32_t PMF_COOP_DOWNED = 0x08000000;
+		constexpr int DOWN_EYE = 22;
 		int reviveUse[2] = { 0, 0 };
 		int botWeaponSelect = 0; // one-process bot: the last "sw" the server sent to player 2
 
@@ -220,6 +222,14 @@ namespace Components
 				return;
 			auto& flags = *reinterpret_cast<std::uint32_t*>(Coop::GameClient(n) + 0xC);
 			flags = down ? (flags | PMF_COOP_DOWNED) : (flags & ~PMF_COOP_DOWNED);
+			// up again: the eye height target 22 marks a downed player for the movement code too, so it goes now; prone's 11 (he
+			// lies) until his stance changes (get_up: setstance "stand")
+			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(n));
+			if (!down && ps->viewHeightTarget == DOWN_EYE)
+			{
+				ps->viewHeightTarget = 11;
+				ps->viewHeightLerpTime = 0;
+			}
 		}
 
 		// The player's die handler (entityHandlers[0x11].die = player_die 0x4ADF60, pointer at 0x6DEBF4, called by G_Damage 0x4AE5E0):
@@ -338,41 +348,95 @@ namespace Components
 			}
 		}
 
-		// Last stand movement (IW4 PM_LASTSTAND, pm_type 5 in IW4 SP ClientThink 0x14015be30): eye height 22 (IW4 and IW3 MP use 22,
-		// between crouch 40 and prone 11) and moves scaled by player_lastStandCrawlSpeedScale (IW4 default 0.2) instead of the stance's
-		// scale. IW3 SP has no last stand pm_type; its pmove code (shared by the server and the client's prediction) gets it here:
-		// - PM_CheckDuck 0x5B9E50 picks the stance's eye height (ps+0xF0) and calls PM_ViewHeightAdjust 0x5B99C0 at 0x5BA547 (ECX = pml,
-		//   [esp+4] = pm, caller pops): for a downed player the target is 22 for that call only (the adjust moves the eye there at 180/s,
-		//   the path IW3 MP last stand uses) and the crouch target (bounds, stance) is put back right after it;
+		// Last stand movement as IW4 (pm_type 5, PM_LASTSTAND, in IW4 SP ClientThink 0x14015be30): IW4's PM_CheckDuck (x64 rva 0x775b0)
+		// keeps the eye height target 22 in the player state (between crouch 40 and prone 11), moves the eye there at 180/s and gives
+		// the player prone's flags (he lies); its PM_CmdScaleForStance (rva 0x785d0) scales a target of 22 by
+		// player_lastStandCrawlSpeedScale (default 0.2). IW3 SP has no last stand pm_type; its pmove code, shared by the server and the
+		// client's prediction, gets it here. Downed = pm_flags bit 27 (the server's mark) or the target 22 (all the client gets of
+		// it). Before 13 December the target was 22 only inside the eye height call and the crouch target was put back, so the
+		// client, which never saw bit 27, moved the eye back up each frame from the 22 each snapshot brought: the view shook
+		// (owner: "the screen shakes up and down very fast"; measured: the eye between 13 and 22).
+		// - PM_CheckDuck 0x5B9E50 (EDI = pm, [esp+4] = pml, caller pops), called by PmoveSingle at 0x5BD09B, 0x5BD13A, 0x5BD1C5,
+		//   0x5BD231: CheckDuck_Stub. For a downed player the target is 11 going in (prone's: the stance code's choice of the eye height
+		//   keeps it and does not start a prone slowdown each frame) and 22 coming out (so the snapshot carries it);
+		// - its call of PM_ViewHeightAdjust 0x5B99C0 at 0x5BA547 (ECX = pml, [esp+4] = pm, caller pops): the target 22 for the call
+		//   (the adjust moves the eye there at 180/s, the path IW3 MP last stand uses), then 11, so the code after it gives the player
+		//   prone's bounds and flags;
 		// - PM_CmdScaleForStance 0x5B82A0 (EAX = pm, result in ST0), called at 0x5B8539 and 0x5BAB5E: the crawl scale instead.
 		Game::dvar_s* coop_crawlscale = nullptr;
+		int duckDowned = 0;  // the PM_CheckDuck that runs now is a downed player's (pmove does not nest)
+		int duckEyeDone = 0; // and it reached the eye height call (not the dead, vehicle or sprint paths)
 
 		float __cdecl CrawlScale()
 		{
 			return coop_crawlscale ? coop_crawlscale->current.value : 0.2f;
 		}
 
+		bool PlayerStateDown(const Game::playerState_s* ps)
+		{
+			return (static_cast<std::uint32_t>(ps->pm_flags) & PMF_COOP_DOWNED) != 0 || ps->viewHeightTarget == DOWN_EYE;
+		}
+
+		int __cdecl CheckDuckEnter(std::uint8_t* pm)
+		{
+			auto* ps = *reinterpret_cast<Game::playerState_s**>(pm);
+			duckDowned = PlayerStateDown(ps) ? 1 : 0;
+			duckEyeDone = 0;
+			if (duckDowned)
+			{
+				ps->viewHeightTarget = 11;
+				ps->viewHeightLerpTime = 0;
+			}
+			return duckDowned;
+		}
+
+		void __cdecl CheckDuckLeave(std::uint8_t* pm)
+		{
+			if (duckDowned && duckEyeDone)
+				(*reinterpret_cast<Game::playerState_s**>(pm))->viewHeightTarget = DOWN_EYE;
+			duckDowned = duckEyeDone = 0;
+		}
+
+		void __declspec(naked) CheckDuck_Stub()
+		{
+			__asm
+			{
+				push edi                    // pm, kept for after the call
+				push edi
+				call CheckDuckEnter
+				add esp, 4
+				push dword ptr [esp + 8]    // pml (pm, return address above it)
+				mov eax, 0x5B9E50
+				call eax                    // EDI = pm
+				add esp, 4
+				pop edi
+				push edi
+				call CheckDuckLeave
+				add esp, 4
+				ret
+			}
+		}
+
 		void __declspec(naked) ViewHeightAdjust_Stub()
 		{
 			__asm
 			{
-				mov eax, [esp + 4]       // pm
-				mov eax, [eax]           // ps
-				test dword ptr [eax + 0xC], 0x08000000
-				jnz down
+				cmp duckDowned, 0
+				jne down
 				mov eax, 0x5B99C0
 				jmp eax
 			down:
-				push esi
-				mov esi, eax
-				push dword ptr [esi + 0xF0] // the stance's eye height target
-				mov dword ptr [esi + 0xF0], 22
-				push dword ptr [esp + 0xC]  // pm (saved target, esi, return address above it)
+				mov eax, [esp + 4]          // pm
+				mov eax, [eax]              // ps
+				mov dword ptr [eax + 0xF0], 22
+				push dword ptr [esp + 4]    // pm
 				mov eax, 0x5B99C0
 				call eax                    // ECX (pml) untouched
 				add esp, 4
-				pop dword ptr [esi + 0xF0]
-				pop esi
+				mov eax, [esp + 4]
+				mov eax, [eax]
+				mov dword ptr [eax + 0xF0], 11 // prone's bounds and flags after this call (IW4: 22 lies)
+				mov duckEyeDone, 1
 				ret
 			}
 		}
@@ -781,6 +845,10 @@ namespace Components
 				mov ecx, [eax]           // pm->ps
 				test dword ptr [ecx + 0xC], 0x08000000
 				jnz down
+				cmp dword ptr [ecx + 0xF0], 22 // (the client's prediction: the target 22 is all it gets of the mark)
+				je down
+				cmp duckDowned, 0
+				jne down
 				mov ecx, 0x5B82A0
 				jmp ecx
 			down:
@@ -939,10 +1007,18 @@ namespace Components
 			for (const auto& dir : { game + L"cod4coop", EnvFolder(L"LOCALAPPDATA") + L"\\cod4coop" })
 			{
 				CreateDirectoryW(dir.c_str(), nullptr);
-				logFile = _wfsopen((dir + L"\\coop.log").c_str(), L"w", _SH_DENYNO);
+				// The log goes on across the game's starts, as MW2 Enhanced's (log.c): it began anew with each start, so a player who
+				// started the game again before sending it had lost the session (13 December, two PCs: "the friend's logs were never
+				// written"). Past 8 MB at a start (an evening's session writes about 7.5) it becomes coop.log.old, which replaces the
+				// one before, and a new coop.log begins: the session before stays in one of the two.
+				const std::wstring path = dir + L"\\coop.log";
+				WIN32_FILE_ATTRIBUTE_DATA info = {};
+				if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info) && (info.nFileSizeHigh || info.nFileSizeLow > 8u * 1024 * 1024))
+					MoveFileExW(path.c_str(), (path + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+				logFile = _wfsopen(path.c_str(), L"a", _SH_DENYNO);
 				if (logFile)
 				{
-					logPath = dir + L"\\coop.log";
+					logPath = path;
 					break;
 				}
 				if (!error)
@@ -950,6 +1026,13 @@ namespace Components
 			}
 			if (!logFile)
 				return;
+			// each start's first line, with the date (the lines themselves have the time only)
+			SYSTEMTIME st;
+			GetLocalTime(&st);
+			fseek(logFile, 0, SEEK_END); // (where an "a" file starts reading is up to the C library)
+			fprintf(logFile, "%s==== %04d-%02d-%02d %02d:%02d:%02d: the game starts (process %lu) ====\n", ftell(logFile) > 0 ? "\n" : "", st.wYear, st.wMonth,
+				st.wDay, st.wHour, st.wMinute, st.wSecond, GetCurrentProcessId());
+			fflush(logFile);
 			wchar_t real[1024] = {};
 			const DWORD n = GetFinalPathNameByHandleW(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(logFile))), real, 1024, 0);
 			if (n && n < 1024)
@@ -2167,6 +2250,8 @@ namespace Components
 		Utils::Hook(0x4A64D3, ClientSpawnInit_Stub, HOOK_CALL).install()->quick();  // ClientSpawn, after the memset
 		Utils::Hook(0x4A3D1B, DeathReload_Stub, HOOK_CALL).install()->quick();      // ClientThink_real: death reload only for player 1
 		Utils::Hook(0x4D30CB, MissionFailedReload_Stub, HOOK_CALL).install()->quick(); // GScr_MissionFailed: the same reload
+		for (const DWORD at : { 0x5BD09B, 0x5BD13A, 0x5BD1C5, 0x5BD231 })               // last stand: PM_CheckDuck (PmoveSingle)
+			Utils::Hook(at, CheckDuck_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x5BA547, ViewHeightAdjust_Stub, HOOK_CALL).install()->quick();    // last stand eye height 22 (PM_CheckDuck)
 		Utils::Hook(0x5B8539, CmdScaleForStance_Stub, HOOK_CALL).install()->quick();   // last stand crawl speed
 		Utils::Hook(0x5BAB5E, CmdScaleForStance_Stub, HOOK_CALL).install()->quick();

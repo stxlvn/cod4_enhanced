@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopLobby.hpp"
+#include "CoopTexts.hpp"
 #include "CoopUpdate.hpp"
 #include "CoopUpdateCore.hpp"
 
@@ -608,7 +609,7 @@ namespace Components
 
 		std::string Text(const char* key, const std::string& a = "", const std::string& b = "")
 		{
-			const std::string f = CoopLobby::Tr(key);
+			const std::string f = CoopTexts::GameFormat(key, "ss");
 			char buf[300];
 			snprintf(buf, sizeof(buf), f.c_str(), a.c_str(), b.c_str());
 			return buf;

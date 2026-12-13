@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopNet.hpp"
 #include "CoopLobby.hpp"
+#include "CoopTexts.hpp"
 #include "CoopPing.hpp"
 #include "CoopSplit.hpp"
 
@@ -178,7 +179,7 @@ namespace Components
 			return m;
 		}
 
-		// what was marked, in this game's language ("enemy!", "M4A1 here"; T_PING_<KIND> of CoopLobbyStrings.inc)
+		// what was marked, in this game's language ("enemy!", "M4A1 here"; T_PING_<KIND> of cod4coop.str)
 		std::string LineText(const std::string& kind, const std::string& title)
 		{
 			std::string key = "T_PING_" + Utils::String::ToUpper(kind);
@@ -364,7 +365,7 @@ namespace Components
 		void DrawDistance(const Spot& s, float iconSize, float alpha)
 		{
 			char dist[32];
-			snprintf(dist, sizeof(dist), CoopNet::GameRussian() ? "%d \xEC" : "%d m", s.metres); // ("м" in Windows-1251)
+			snprintf(dist, sizeof(dist), CoopTexts::GameFormat("T_PING_METRES", "d").c_str(), s.metres);
 			const float tc[4] = { 1.0f, 1.0f, 1.0f, alpha };
 			DrawText(dist, s.x, s.y + iconSize / 2.0f + 11.0f, 0.25f, tc, true);
 		}

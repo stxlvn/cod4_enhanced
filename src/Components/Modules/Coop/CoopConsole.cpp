@@ -4,6 +4,7 @@
 #include "CoopNet.hpp"
 #include "CoopSplit.hpp"
 #include "DevConsole.h"
+#include "CoopTexts.hpp"
 #include <deque>
 
 // The developer console: MW2 Enhanced's console (DevConsole.c), in this game's place of the engine's own. This file is the game's
@@ -15,7 +16,7 @@
 //     0x43A500; the channel in ESI); the same text goes to the panel, for the channels the engine's console would show.
 //   - the panel is drawn before the frame is presented (Coop.cpp's Present hook), so screenshots have it.
 //   - the mouse: while the panel is open the game leaves it alone (RawMouse.cpp), as with the engine's console.
-// Settings: cod4coop\console.ini. Texts: tools/console/console.str -> DevConsoleTexts.inc.
+// Settings: cod4coop\console.ini. Texts: cod4coop\localizedstrings\console.str (CoopTexts).
 
 namespace Components
 {
@@ -32,17 +33,6 @@ namespace Components
 		volatile LONG exclusive = 0;
 		int cursorCount = 0;
 		bool cursorSaved = false;
-
-		struct Text
-		{
-			const char* key;
-			const char* en;
-			const char* ru;
-		};
-		const Text texts[] =
-		{
-#include "DevConsoleTexts.inc"
-		};
 
 		// ---- the engine's output
 
@@ -352,17 +342,11 @@ void log_printf(_Printf_format_string_ const char* fmt, ...)
 		Coop::LogFileOnly(text);
 }
 
+// the console's texts: CON_* of cod4coop\localizedstrings\console.str (CoopTexts); the name itself when no file has it
 const char* ctexts_get(const char* name, int russian)
 {
-	static const auto* table = []
-	{
-		auto* t = new std::unordered_map<std::string_view, const Text*>;
-		for (const Text& x : texts)
-			t->emplace(x.key, &x);
-		return t;
-	}();
-	const auto it = table->find(name);
-	return it == table->end() ? name : russian ? it->second->ru : it->second->en;
+	const char* t = Components::CoopTexts::Utf8(name, russian != 0);
+	return t ? t : name;
 }
 
 int game_is_russian(void)

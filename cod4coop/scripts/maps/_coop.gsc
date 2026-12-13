@@ -615,7 +615,8 @@ player_invul( timer )
 // ---- Phase 4: downed and revive = IW4 Spec Ops last stand (MW2 maps\_coop.gsc) ----
 // Native side (Coop.cpp): a player whose partner is up does not die, he is marked down in his player state (coopdowned) and is
 // kept alive while down (death shield); the marked player moves like IW4 last stand: eye height 22, crawling at 0.2 of the speed
-// (coop_crawlscale), crouched bounds. Script side, as MW2 player_coop_set_down_attributes / _part1 / _part2:
+// (coop_crawlscale), prone's bounds and flags (he lies, as in IW4; the native movement keeps him so whatever his stance keys say).
+// Script side, as MW2 player_coop_set_down_attributes / _part1 / _part2:
 // down -> invulnerable, ignored by the AI, weapons off; 0.3 s later his pistol (when he has one), 0.25 s later vulnerable again,
 // the AI sees him again once he fires or after 4 s; the next hit puts the pistol away, shell shock, invulnerable and ignored.
 // The partner revives him by holding Use within 128 units for 1.5 s (both frozen, the bleed-out timer paused) -> full health.
@@ -676,12 +677,13 @@ downed()
 	self.ignoreme = true;
 	self.ignoreRandomBulletDamage = true;
 	self disableweapons();
+	// he lies (IW4's last stand: prone); no crouch or stand, so the game's own stance code takes him down to prone (and tells his
+	// client, EV_STANCE_FORCE_PRONE) and his stance keys change nothing while he is down
 	self allowstand( false );
-	self allowprone( false );
-	self allowcrouch( true );
+	self allowprone( true );
+	self allowcrouch( false );
 	self allowjump( false );
 	self allowsprint( false );
-	self setstance( "crouch" );
 	self thread down_part1();
 
 	seconds = bleedout_time();
@@ -896,6 +898,7 @@ get_up()
 	self.ignoreRandomBulletDamage = false;
 	self allowstand( true );
 	self allowprone( true );
+	self allowcrouch( true );
 	self allowjump( true );
 	self allowsprint( true );
 	self setstance( "stand" );

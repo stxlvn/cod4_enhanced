@@ -1,0 +1,20 @@
+# The downed view (owner, 13 December: "when a player is downed the screen shakes up and down very fast"): player 1 goes down
+# next to a standing bot, lies still for 4 s, crawls forward 2 s, lies still again; coop_qa_viewlog logs his view each frame
+# (the eye over the feet, the eye height target and current, the pitch) and how often it turned between rising and falling.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_qa_viewlog 1
+devmap killhouse
+waitlevel 6000
+coop_hurt 0 100000
+waitlevel 10000
+coop_status
+screenshotJPEG
++forward
+waitlevel 12000
+-forward
+waitlevel 15000
+coop_status
+screenshotJPEG
+quit

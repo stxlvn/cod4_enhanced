@@ -3,6 +3,7 @@
 #include "CoopNet.hpp"
 #include "CoopPads.hpp"
 #include "CoopLobby.hpp"
+#include "CoopTexts.hpp"
 #include "CoopRejoin.hpp"
 #include "CoopSaveShare.hpp"
 #include "CoopScripts.hpp"
@@ -104,16 +105,6 @@ namespace Components
 		constexpr DWORD CLIENT_STATE = 0x85BD7C;  // the client's connection state: 0 = none (no intro film, no level), 4 = in a level
 		const char* const LEVEL_MENUS[] = { "coop_act_pre", "coop_act_one", "coop_act_two", "coop_act_three", "coop_act_ep", "coop_levels" };
 
-		struct Text
-		{
-			const char* key;
-			const char* en;
-			const char* ru;
-		};
-		const Text TEXTS[] = {
-#include "CoopLobbyStrings.inc"
-		};
-
 		UINT GameCodePage()
 		{
 			return CoopNet::GameRussian() ? 1251 : 1252;
@@ -157,20 +148,15 @@ namespace Components
 			return out;
 		}
 
-		// a text of the table in this game's language and code page
+		// a text of cod4coop\localizedstrings (CoopTexts) in this game's language and code page
 		std::string T(const char* key)
 		{
-			for (const Text& t : TEXTS)
-			{
-				if (!std::strcmp(t.key, key))
-					return ToGame(CoopNet::GameRussian() ? t.ru : t.en);
-			}
-			return key;
+			return CoopTexts::Game(key);
 		}
 
 		std::string Format(const char* key, const std::string& arg)
 		{
-			const std::string f = T(key);
+			const std::string f = CoopTexts::GameFormat(key, "s");
 			char buf[512];
 			snprintf(buf, sizeof(buf), f.c_str(), arg.c_str());
 			return buf;
@@ -178,7 +164,7 @@ namespace Components
 
 		std::string FormatInt(const char* key, int arg)
 		{
-			const std::string f = T(key);
+			const std::string f = CoopTexts::GameFormat(key, "d");
 			char buf[512];
 			snprintf(buf, sizeof(buf), f.c_str(), arg);
 			return buf;
@@ -1645,7 +1631,7 @@ namespace Components
 			const int left = GO_ON_SECONDS - static_cast<int>((now - goOnSince) / 1000);
 			if (left > 0)
 			{
-				const std::string f = T("T_BACK_GO");
+				const std::string f = CoopTexts::GameFormat("T_BACK_GO", "sd");
 				char buf[256];
 				snprintf(buf, sizeof(buf), f.c_str(), ToGame(partner.nick).c_str(), left);
 				SetStatus(buf);
@@ -2586,15 +2572,12 @@ namespace Components
 
 	void CoopLobby::RegisterStrings()
 	{
-		for (const Text& t : TEXTS)
-		{
-			if (!std::strncmp(t.key, "COOP_", 5))
-				LocalizedStrings::Set(t.key, ToGame(CoopNet::GameRussian() ? t.ru : t.en));
-		}
+		CoopTexts::RegisterAll();
 	}
 
 	void CoopLobby::Install()
 	{
+		CoopTexts::Load();
 		Scheduler::Once([]
 		{
 			coop_friendlyfire = Dvars::Register::Dvar_RegisterBool("coop_friendlyfire", "Co-op: the players can hurt each other (the host's lobby "

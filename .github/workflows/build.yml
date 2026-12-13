@@ -40,6 +40,12 @@ jobs:
         if: matrix.configuration == 'Release'
         run: python -I tools/qa/check_patches.py
 
+      # the mod's texts (cod4coop/localizedstrings/*.str): every name the code, the menus and the scripts use is there, in both
+      # languages, with the same %-fields
+      - name: Check the texts
+        if: matrix.configuration == 'Release'
+        run: python -I tools/qa/check_texts.py
+
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
 

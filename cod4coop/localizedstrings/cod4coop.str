@@ -1,0 +1,1094 @@
+// CoD4 Enhanced: the mod's texts, English and Russian. This file is their only source: edit it, restart the game.
+// Every cod4coop\localizedstrings\*.str file is read at the game's start, in alphabetical order (console.str holds the
+// developer console's texts); a REFERENCE in a later file replaces only the languages it gives.
+//
+//   REFERENCE     the text's name: COOP_* for the menus ("@COOP_...") and the scripts (&"COOP_..."), T_* for lines the code
+//                 writes; another name replaces the game's own text of that name
+//   LANG_ENGLISH  the English text (the game in any language but Russian)
+//   LANG_RUSSIAN  the Russian text (the game in Russian); "#same" takes the English one
+//
+// A mod text given in one language only is used in both; a game text keeps its own wording in the language not given.
+// Write a line break as \n, a quote as \" and a backslash as \\. Keep key hints such as [{+activate}] as they are.
+// %s and %d are filled in by the code: keep the same ones in the same order in both languages (a text whose Russian
+// differs from its English there is shown in English, and one that does not fit the code's values shows its name).
+VERSION             "1"
+CONFIG              "cod4coop"
+FILENOTES           ""
+
+// the main menu's co-op rows and the lobby (CoopLobby.cpp, ui_raw/ui/coop_*.menu)
+
+REFERENCE           COOP_MENU_ONLINE
+LANG_ENGLISH        "Two-player online"
+LANG_RUSSIAN        "Сетевая игра вдвоем"
+
+REFERENCE           COOP_MENU_LOBBY_TITLE
+LANG_ENGLISH        "Online game"
+LANG_RUSSIAN        "Сетевая игра"
+
+REFERENCE           COOP_MENU_NEW_CAMPAIGN
+LANG_ENGLISH        "New campaign"
+LANG_RUSSIAN        "Новая кампания"
+
+REFERENCE           COOP_MENU_CANCEL
+LANG_ENGLISH        "Cancel"
+LANG_RUSSIAN        "Отмена"
+
+REFERENCE           COOP_MENU_LOBBIES
+LANG_ENGLISH        "Games on the network"
+LANG_RUSSIAN        "Игры в сети"
+
+REFERENCE           COOP_MENU_BY_ADDRESS
+LANG_ENGLISH        "Enter an address..."
+LANG_RUSSIAN        "Ввести адрес вручную..."
+
+REFERENCE           COOP_MENU_SEARCH_AGAIN
+LANG_ENGLISH        "Search again"
+LANG_RUSSIAN        "Искать снова"
+
+REFERENCE           COOP_MENU_ADDRESS_TITLE
+LANG_ENGLISH        "Host address"
+LANG_RUSSIAN        "Адрес хоста"
+
+REFERENCE           COOP_MENU_ADDRESS_LABEL
+LANG_ENGLISH        "Address:"
+LANG_RUSSIAN        "Адрес:"
+
+REFERENCE           COOP_MENU_CONNECT
+LANG_ENGLISH        "Connect"
+LANG_RUSSIAN        "Подключиться"
+
+REFERENCE           COOP_MENU_PASSWORD_TITLE
+LANG_ENGLISH        "Session password"
+LANG_RUSSIAN        "Пароль сессии"
+
+REFERENCE           COOP_MENU_PASSWORD_LABEL
+LANG_ENGLISH        "Password:"
+LANG_RUSSIAN        "Пароль:"
+
+REFERENCE           COOP_MENU_JOIN
+LANG_ENGLISH        "Join"
+LANG_RUSSIAN        "Войти"
+
+REFERENCE           COOP_MENU_SAVE
+LANG_ENGLISH        "Save"
+LANG_RUSSIAN        "Сохранить"
+
+REFERENCE           COOP_MENU_NICK_TITLE
+LANG_ENGLISH        "Your nickname"
+LANG_RUSSIAN        "Ваш ник"
+
+REFERENCE           COOP_MENU_NICK_LABEL
+LANG_ENGLISH        "Nickname:"
+LANG_RUSSIAN        "Ник:"
+
+REFERENCE           COOP_MENU_PLAYERS
+LANG_ENGLISH        "Players"
+LANG_RUSSIAN        "Игроки"
+
+REFERENCE           COOP_MENU_DIFFICULTY
+LANG_ENGLISH        "Difficulty:"
+LANG_RUSSIAN        "Сложность:"
+
+REFERENCE           COOP_MENU_FF
+LANG_ENGLISH        "Friendly fire:"
+LANG_RUSSIAN        "Огонь по своим:"
+
+REFERENCE           COOP_MENU_DOWN
+LANG_ENGLISH        "If not revived:"
+LANG_RUSSIAN        "Не подняли:"
+
+REFERENCE           COOP_MENU_ABOUT
+LANG_ENGLISH        "About the mod"
+LANG_RUSSIAN        "О моде"
+
+REFERENCE           COOP_ABOUT_TITLE
+LANG_ENGLISH        "About the mod"
+LANG_RUSSIAN        "О моде"
+
+REFERENCE           COOP_ABOUT_DEV
+LANG_ENGLISH        "DEVELOPER"
+LANG_RUSSIAN        "РАЗРАБОТЧИК"
+
+REFERENCE           COOP_ABOUT_BASE
+LANG_ENGLISH        "BUILT ON"
+LANG_RUSSIAN        "ОСНОВА"
+
+REFERENCE           COOP_ABOUT_THANKS
+LANG_ENGLISH        "SPECIAL THANKS"
+LANG_RUSSIAN        "ОСОБАЯ БЛАГОДАРНОСТЬ"
+
+REFERENCE           COOP_ABOUT_GITHUB
+LANG_ENGLISH        "Source code and builds on GitHub"
+LANG_RUSSIAN        "Исходный код и сборки на GitHub"
+
+REFERENCE           COOP_MENU_OK
+LANG_ENGLISH        "OK"
+LANG_RUSSIAN        "ОК"
+
+REFERENCE           COOP_MENU_YES
+LANG_ENGLISH        "Yes"
+LANG_RUSSIAN        "Да"
+
+REFERENCE           COOP_MENU_NO
+LANG_ENGLISH        "No"
+LANG_RUSSIAN        "Нет"
+
+// the pause menu's "Report a bug" row (CoopReport.cpp)
+
+REFERENCE           COOP_MENU_REPORT
+LANG_ENGLISH        "Report a Bug"
+LANG_RUSSIAN        "Сообщить об ошибке"
+
+// the host's Windows Firewall popup (CoopFirewall.cpp, coop_firewall)
+// the in-game updater (CoopUpdate.cpp; MW2 Enhanced's MW2COOP_UPDATE_*)
+
+REFERENCE           COOP_UPD_TITLE
+LANG_ENGLISH        "Mod update"
+LANG_RUSSIAN        "Обновление мода"
+
+REFERENCE           COOP_UPD_YES
+LANG_ENGLISH        "Update"
+LANG_RUSSIAN        "Обновить"
+
+REFERENCE           COOP_UPD_LATER
+LANG_ENGLISH        "Later"
+LANG_RUSSIAN        "Позже"
+
+REFERENCE           COOP_UPD_HIDE
+LANG_ENGLISH        "Hide"
+LANG_RUSSIAN        "Скрыть"
+
+REFERENCE           COOP_UPD_RESTART
+LANG_ENGLISH        "Restart"
+LANG_RUSSIAN        "Перезапустить"
+
+REFERENCE           COOP_UPD_CLOSE
+LANG_ENGLISH        "Close"
+LANG_RUSSIAN        "Закрыть"
+
+REFERENCE           COOP_ABOUT_UPDATE
+LANG_ENGLISH        "Check for updates"
+LANG_RUSSIAN        "Проверить обновления"
+
+REFERENCE           T_UPD_ASK1
+LANG_ENGLISH        "Version %s is out (you have %s)."
+LANG_RUSSIAN        "Вышла версия %s (у вас %s)."
+
+REFERENCE           T_UPD_ASK2
+LANG_ENGLISH        "Download and install it now?"
+LANG_RUSSIAN        "Скачать и установить её сейчас?"
+
+REFERENCE           T_UPD_ASK3
+LANG_ENGLISH        "Both players need the same version."
+LANG_RUSSIAN        "У обоих игроков должна быть одна версия."
+
+REFERENCE           T_UPD_LOADING
+LANG_ENGLISH        "Downloading %s: %s%%"
+LANG_RUSSIAN        "Загрузка %s: %s%%"
+
+REFERENCE           T_UPD_PLACING
+LANG_ENGLISH        "Installing the files..."
+LANG_RUSSIAN        "Установка файлов..."
+
+REFERENCE           T_UPD_DONE1
+LANG_ENGLISH        "Version %s is installed."
+LANG_RUSSIAN        "Версия %s установлена."
+
+REFERENCE           T_UPD_DONE2
+LANG_ENGLISH        "Restart the game now?"
+LANG_RUSSIAN        "Перезапустить игру сейчас?"
+
+REFERENCE           T_UPD_NEWEST
+LANG_ENGLISH        "You have the newest version (%s)."
+LANG_RUSSIAN        "У вас последняя версия (%s)."
+
+REFERENCE           T_UPD_DEV1
+LANG_ENGLISH        "This is a test build:"
+LANG_RUSSIAN        "Это тестовая сборка:"
+
+REFERENCE           T_UPD_DEV2
+LANG_ENGLISH        "no updates are offered for it."
+LANG_RUSSIAN        "обновления для неё не предлагаются."
+
+REFERENCE           T_UPD_NOANSWER1
+LANG_ENGLISH        "Could not check for updates:"
+LANG_RUSSIAN        "Не удалось проверить обновления:"
+
+REFERENCE           T_UPD_NOANSWER2
+LANG_ENGLISH        "no answer from GitHub."
+LANG_RUSSIAN        "нет ответа от GitHub."
+
+REFERENCE           T_UPD_FAIL1
+LANG_ENGLISH        "The update was not installed:"
+LANG_RUSSIAN        "Обновление не установлено:"
+
+REFERENCE           T_UPD_FAIL2
+LANG_ENGLISH        "The mod is as it was."
+LANG_RUSSIAN        "Мод остался прежним."
+
+REFERENCE           T_UPD_E_NET
+LANG_ENGLISH        "no connection to GitHub."
+LANG_RUSSIAN        "нет связи с GitHub."
+
+REFERENCE           T_UPD_E_HASH
+LANG_ENGLISH        "the download is damaged (checksum)."
+LANG_RUSSIAN        "файл скачан с ошибкой (контрольная сумма)."
+
+REFERENCE           T_UPD_E_ARCHIVE
+LANG_ENGLISH        "the archive is damaged."
+LANG_RUSSIAN        "архив повреждён."
+
+REFERENCE           T_UPD_E_WRITE
+LANG_ENGLISH        "the files could not be replaced."
+LANG_RUSSIAN        "не удалось заменить файлы."
+
+REFERENCE           T_UPD_E_ASSET
+LANG_ENGLISH        "the release has no archive."
+LANG_RUSSIAN        "в выпуске нет архива."
+
+REFERENCE           COOP_FIREWALL_TITLE
+LANG_ENGLISH        "Windows Firewall"
+LANG_RUSSIAN        "Брандмауэр Windows"
+
+REFERENCE           COOP_FIREWALL_TEXT1
+LANG_ENGLISH        "The other player cannot get in."
+LANG_RUSSIAN        "Второй игрок не сможет войти."
+
+REFERENCE           COOP_FIREWALL_TEXT2
+LANG_ENGLISH        "Allow access?"
+LANG_RUSSIAN        "Разрешить доступ?"
+
+// the host's saves: each playthrough (its own saves, the partners who played it), MW2 Enhanced's "Pick a save"
+
+REFERENCE           COOP_MENU_PICK_SAVE
+LANG_ENGLISH        "Pick a save..."
+LANG_RUSSIAN        "Выбрать сохранение..."
+
+REFERENCE           COOP_MENU_SAVES
+LANG_ENGLISH        "Saves"
+LANG_RUSSIAN        "Сохранения"
+
+// in-game hints (the scripts' &"COOP_HINT_..."): Shock and Awe's gunner swap (maps/_coop_airlift.gsc)
+
+REFERENCE           COOP_HINT_TAKE_MARK19
+LANG_ENGLISH        "Hold [{+activate}] to take the Mark 19"
+LANG_RUSSIAN        "Удерживайте [{+activate}], чтобы встать за Mark 19"
+
+REFERENCE           COOP_HINT_AIR_SUPPORT_BUSY
+LANG_ENGLISH        "Your partner is calling in the air support"
+LANG_RUSSIAN        "Авиаподдержку уже вызывает напарник"
+
+// Ultimatum's power tower, one leg per player (maps/_coop_icbm.gsc)
+
+REFERENCE           COOP_HINT_C4_OTHER_LEG
+LANG_ENGLISH        "Your partner plants the other leg"
+LANG_RUSSIAN        "Вторую опору минирует напарник"
+
+// Heat's minigun: a player is refused the gun while his partner stands in the gunner's place (maps/_coop_village_defend.gsc)
+
+REFERENCE           COOP_HINT_MG_TAKEN
+LANG_ENGLISH        "Your partner is in the gunner's place"
+LANG_RUSSIAN        "Место стрелка занято напарником"
+
+// One Shot, One Kill: who takes the Barrett, chosen at the level start (maps/_coop_sniperescape.gsc)
+
+REFERENCE           COOP_HINT_BARRETT_CHOOSE
+LANG_ENGLISH        "Who takes the Barrett?"
+LANG_RUSSIAN        "Кто будет за снайперкой?"
+
+REFERENCE           COOP_HINT_BARRETT_ME
+LANG_ENGLISH        "[{+activate}]  Me"
+LANG_RUSSIAN        "[{+activate}]  Я"
+
+REFERENCE           COOP_HINT_BARRETT_PARTNER
+LANG_ENGLISH        "[{+melee}]  My partner"
+LANG_RUSSIAN        "[{+melee}]  Напарник"
+
+REFERENCE           COOP_HINT_BARRETT_USE
+LANG_ENGLISH        "Press ^3[{+activate}]^7 to get behind the M82"
+LANG_RUSSIAN        "Нажмите ^3[{+activate}]^7, чтобы встать за M82"
+
+REFERENCE           COOP_HINT_PUT_MACMILLAN
+LANG_ENGLISH        "Press ^3[{+activate}]^7 to put MacMillan down"
+LANG_RUSSIAN        "Нажмите ^3[{+activate}]^7, чтобы опустить МакМиллана на землю"
+
+REFERENCE           COOP_HINT_BARRETT_DEFAULT
+LANG_ENGLISH        "No answer in 15 seconds: the host"
+LANG_RUSSIAN        "Без ответа через 15 секунд: хост"
+
+REFERENCE           COOP_HINT_BARRETT_YOU
+LANG_ENGLISH        "You take the Barrett"
+LANG_RUSSIAN        "За снайперкой вы"
+
+REFERENCE           COOP_HINT_BARRETT_WATCH
+LANG_ENGLISH        "Your partner takes the Barrett: watch through your scope"
+LANG_RUSSIAN        "За снайперкой напарник: смотрите в свой прицел"
+
+// lines CoopLobby.cpp writes (printf formats)
+
+REFERENCE           T_JOIN_IDLE
+LANG_ENGLISH        "Join a game"
+LANG_RUSSIAN        "Присоединиться к игре"
+
+REFERENCE           T_JOIN_SEARCHING
+LANG_ENGLISH        "Searching the network..."
+LANG_RUSSIAN        "Поиск игр в сети..."
+
+REFERENCE           T_JOIN_NONE
+LANG_ENGLISH        "No games found"
+LANG_RUSSIAN        "Игр в сети не найдено"
+
+REFERENCE           T_JOIN_CONNECTING
+LANG_ENGLISH        "Connecting..."
+LANG_RUSSIAN        "Подключение..."
+
+REFERENCE           T_CONTINUE
+LANG_ENGLISH        "Continue: %s"
+LANG_RUSSIAN        "Продолжить: %s"
+
+REFERENCE           T_RESUME
+LANG_ENGLISH        "From the checkpoint: %s"
+LANG_RUSSIAN        "С контрольной точки: %s"
+
+REFERENCE           T_MISSION_CHECKPOINT
+LANG_ENGLISH        "From the last co-op checkpoint"
+LANG_RUSSIAN        "С последней контрольной точки"
+
+REFERENCE           T_START_NO_CHECKPOINT
+LANG_ENGLISH        "Start: your partner has another checkpoint"
+LANG_RUSSIAN        "Старт: у напарника другая контрольная точка"
+
+// a checkpoint from another version of the mod's scripts: the game refuses to load it, so its mission starts from the beginning
+
+REFERENCE           T_RESUME_OLD
+LANG_ENGLISH        "Mission from the start: %s"
+LANG_RUSSIAN        "Миссия с начала: %s"
+
+REFERENCE           T_MISSION_CHECKPOINT_OLD
+LANG_ENGLISH        "The checkpoint is from another version of the mod: the mission starts from the beginning"
+LANG_RUSSIAN        "Контрольная точка от другой версии мода: миссия начнётся сначала"
+
+// a save's row in the list: "<mission> - <the partners who played it>"; a checkpoint from another version of the mod
+
+REFERENCE           T_SAVE_NOBODY
+LANG_ENGLISH        "no partner yet"
+LANG_RUSSIAN        "без напарника"
+
+REFERENCE           T_SAVE_OLD
+LANG_ENGLISH        " (from the start)"
+LANG_RUSSIAN        " (с начала)"
+
+REFERENCE           T_PLAYED_WITH
+LANG_ENGLISH        "Played with: %s"
+LANG_RUSSIAN        "Играли с: %s"
+
+REFERENCE           T_START_NOT_HELD
+LANG_ENGLISH        "Start: your partner does not have this save"
+LANG_RUSSIAN        "Старт: у напарника нет этого сохранения"
+
+// the host's checkpoint to a partner who has not it (CoopSaveShare.cpp)
+
+REFERENCE           T_START_YOU_LACK
+LANG_ENGLISH        "Start: you do not have this save"
+LANG_RUSSIAN        "Старт: у вас нет этого сохранения"
+
+REFERENCE           T_START_SENDING
+LANG_ENGLISH        "Sending the save: %d%%"
+LANG_RUSSIAN        "Передаём сохранение: %d%%"
+
+REFERENCE           T_START_GETTING
+LANG_ENGLISH        "Getting the save: %d%%"
+LANG_RUSSIAN        "Получаем сохранение: %d%%"
+
+REFERENCE           COOP_GETSAVE_TITLE
+LANG_ENGLISH        "The host's save"
+LANG_RUSSIAN        "Сохранение хоста"
+
+REFERENCE           COOP_GETSAVE_ROW
+LANG_ENGLISH        "Get the host's save"
+LANG_RUSSIAN        "Получить сохранение хоста"
+
+REFERENCE           T_GETSAVE1
+LANG_ENGLISH        "%s continues from a checkpoint"
+LANG_RUSSIAN        "%s продолжает с контрольной точки,"
+
+REFERENCE           T_GETSAVE2
+LANG_ENGLISH        "that you do not have. Get it?"
+LANG_RUSSIAN        "которой у вас нет. Получить её?"
+
+REFERENCE           T_GETSAVE2_OTHER
+LANG_ENGLISH        "other than yours. Get it?"
+LANG_RUSSIAN        "не той, что у вас. Получить её?"
+
+REFERENCE           COOP_GETSAVE_3
+LANG_ENGLISH        "Only take it from someone you know."
+LANG_RUSSIAN        "Принимайте только от знакомых."
+
+REFERENCE           T_GETSAVE_DONE
+LANG_ENGLISH        "The host's save is here"
+LANG_RUSSIAN        "Сохранение хоста получено"
+
+REFERENCE           T_GETSAVE_FAILED
+LANG_ENGLISH        "The host's save could not be had"
+LANG_RUSSIAN        "Не удалось получить сохранение хоста"
+
+REFERENCE           T_START_GO
+LANG_ENGLISH        "Start"
+LANG_RUSSIAN        "Старт"
+
+REFERENCE           T_START_NEED_PARTNER
+LANG_ENGLISH        "Start: a second player is needed"
+LANG_RUSSIAN        "Старт: нужен второй игрок"
+
+REFERENCE           T_START_WAIT_YOU
+LANG_ENGLISH        "Start: you are not ready"
+LANG_RUSSIAN        "Старт: вы не готовы"
+
+REFERENCE           T_START_WAIT_PARTNER
+LANG_ENGLISH        "Start: your partner is not ready"
+LANG_RUSSIAN        "Старт: напарник не готов"
+
+REFERENCE           T_START_WAIT_BOTH
+LANG_ENGLISH        "Start: waiting for both players"
+LANG_RUSSIAN        "Старт: ждём готовности"
+
+REFERENCE           T_START_NEED_PW
+LANG_ENGLISH        "Start: set the password"
+LANG_RUSSIAN        "Старт: задайте пароль"
+
+REFERENCE           T_START_HOST
+LANG_ENGLISH        "Waiting for the host to start"
+LANG_RUSSIAN        "Ждём старта от хоста"
+
+REFERENCE           T_READY_SET
+LANG_ENGLISH        "Ready"
+LANG_RUSSIAN        "Готов"
+
+REFERENCE           T_READY_UNSET
+LANG_ENGLISH        "Not ready"
+LANG_RUSSIAN        "Не готов"
+
+REFERENCE           T_SKILL
+LANG_ENGLISH        "Difficulty: %s"
+LANG_RUSSIAN        "Сложность: %s"
+
+REFERENCE           T_SKILL_P1
+LANG_ENGLISH        "Difficulty, Alpha: %s"
+LANG_RUSSIAN        "Сложность, Альфа: %s"
+
+REFERENCE           T_SKILL_P2
+LANG_ENGLISH        "Difficulty, Bravo: %s"
+LANG_RUSSIAN        "Сложность, Браво: %s"
+
+REFERENCE           T_FF_ON
+LANG_ENGLISH        "Friendly fire: on"
+LANG_RUSSIAN        "Огонь по своим: вкл"
+
+REFERENCE           T_FF_OFF
+LANG_ENGLISH        "Friendly fire: off"
+LANG_RUSSIAN        "Огонь по своим: выкл"
+
+// a player not revived in time (CoopNet::Respawn)
+
+REFERENCE           T_DOWN_FAIL
+LANG_ENGLISH        "If not revived: mission failed"
+LANG_RUSSIAN        "Не подняли: провал миссии"
+
+REFERENCE           T_DOWN_BACK
+LANG_ENGLISH        "If not revived: back in action"
+LANG_RUSSIAN        "Не подняли: вернётся в строй"
+
+REFERENCE           T_DOWN_FAIL_NAME
+LANG_ENGLISH        "mission failed"
+LANG_RUSSIAN        "провал миссии"
+
+REFERENCE           T_DOWN_BACK_NAME
+LANG_ENGLISH        "back in action"
+LANG_RUSSIAN        "вернётся в строй"
+
+REFERENCE           T_ON
+LANG_ENGLISH        "on"
+LANG_RUSSIAN        "вкл"
+
+REFERENCE           T_OFF
+LANG_ENGLISH        "off"
+LANG_RUSSIAN        "выкл"
+
+REFERENCE           T_VERSION
+LANG_ENGLISH        "Build %s"
+LANG_RUSSIAN        "Сборка %s"
+
+REFERENCE           T_NICK
+LANG_ENGLISH        "Nickname: %s"
+LANG_RUSSIAN        "Ник: %s"
+
+REFERENCE           T_ACCESS_OPEN
+LANG_ENGLISH        "Access: open"
+LANG_RUSSIAN        "Доступ: свободный"
+
+REFERENCE           T_ACCESS_PASSWORD
+LANG_ENGLISH        "Access: password"
+LANG_RUSSIAN        "Доступ: по паролю"
+
+REFERENCE           T_PW_UNSET
+LANG_ENGLISH        "Password: not set"
+LANG_RUSSIAN        "Пароль: не задан"
+
+REFERENCE           T_PW_SET
+LANG_ENGLISH        "Password: set"
+LANG_RUSSIAN        "Пароль: задан"
+
+REFERENCE           T_ROLE_HOST
+LANG_ENGLISH        "Host"
+LANG_RUSSIAN        "Хост"
+
+REFERENCE           T_ROLE_PARTNER
+LANG_ENGLISH        "Partner"
+LANG_RUSSIAN        "Напарник"
+
+REFERENCE           T_STATE_READY
+LANG_ENGLISH        "Ready"
+LANG_RUSSIAN        "Готов"
+
+REFERENCE           T_STATE_NOTREADY
+LANG_ENGLISH        "Not ready"
+LANG_RUSSIAN        "Не готов"
+
+REFERENCE           T_WAITING
+LANG_ENGLISH        "Waiting for a player..."
+LANG_RUSSIAN        "Ожидание игрока..."
+
+REFERENCE           T_LOCK
+LANG_ENGLISH        " (password)"
+LANG_RUSSIAN        " (пароль)"
+
+REFERENCE           T_FOUND
+LANG_ENGLISH        "Games found: %d"
+LANG_RUSSIAN        "Найдено игр: %d"
+
+REFERENCE           T_CONNECTING
+LANG_ENGLISH        "Connecting to %s..."
+LANG_RUSSIAN        "Подключение к %s..."
+
+REFERENCE           T_NOANSWER
+LANG_ENGLISH        "No answer from %s"
+LANG_RUSSIAN        "%s не отвечает"
+
+REFERENCE           T_BADPASS
+LANG_ENGLISH        "Wrong password"
+LANG_RUSSIAN        "Неверный пароль"
+
+REFERENCE           T_NEEDPASS
+LANG_ENGLISH        "This game has a password"
+LANG_RUSSIAN        "У этой игры есть пароль"
+
+REFERENCE           T_LOCKED
+LANG_ENGLISH        "The host has not set the password yet"
+LANG_RUSSIAN        "Хост ещё не задал пароль"
+
+REFERENCE           T_FULL
+LANG_ENGLISH        "This game is full"
+LANG_RUSSIAN        "Эта игра уже занята"
+
+REFERENCE           T_PROTO
+LANG_ENGLISH        "The other player has another version of the mod"
+LANG_RUSSIAN        "У другого игрока другая версия мода"
+
+REFERENCE           T_HOSTLEFT
+LANG_ENGLISH        "The host left the lobby"
+LANG_RUSSIAN        "Хост вышел из лобби"
+
+REFERENCE           T_PLAYERLEFT
+LANG_ENGLISH        "The other player left the lobby"
+LANG_RUSSIAN        "Второй игрок вышел из лобби"
+
+REFERENCE           T_JOINED
+LANG_ENGLISH        "%s joined"
+LANG_RUSSIAN        "%s подключился"
+
+REFERENCE           T_PORTBUSY
+LANG_ENGLISH        "Port %d is busy"
+LANG_RUSSIAN        "Порт %d занят"
+
+REFERENCE           T_STARTING
+LANG_ENGLISH        "Starting..."
+LANG_RUSSIAN        "Запуск..."
+
+REFERENCE           T_HOSTWAIT
+LANG_ENGLISH        "Waiting for a second player to join"
+LANG_RUSSIAN        "Ждём, когда подключится второй игрок"
+
+REFERENCE           T_BADADDR
+LANG_ENGLISH        "Not an address: %s"
+LANG_RUSSIAN        "Это не адрес: %s"
+
+// the note after a session (back to the lobby)
+
+REFERENCE           T_END_LOST
+LANG_ENGLISH        "The connection with the other player was lost"
+LANG_RUSSIAN        "Связь со вторым игроком потеряна"
+
+REFERENCE           T_END_PARTNER_LEFT
+LANG_ENGLISH        "The other player left the mission"
+LANG_RUSSIAN        "Второй игрок вышел из миссии"
+
+REFERENCE           T_END_PARTNER_QUIT
+LANG_ENGLISH        "The other player closed the game"
+LANG_RUSSIAN        "Второй игрок закрыл игру"
+
+REFERENCE           T_END_HOST_LOST
+LANG_ENGLISH        "The connection with the host was lost"
+LANG_RUSSIAN        "Связь с хостом потеряна"
+
+REFERENCE           T_END_HOST_LEFT
+LANG_ENGLISH        "The host went back to the lobby"
+LANG_RUSSIAN        "Хост вернулся в лобби"
+
+REFERENCE           T_END_HOST_QUIT
+LANG_ENGLISH        "The host closed the game"
+LANG_RUSSIAN        "Хост закрыл игру"
+
+REFERENCE           T_END_HOST_STOPPED
+LANG_ENGLISH        "The host ended the session"
+LANG_RUSSIAN        "Хост завершил сессию"
+
+REFERENCE           T_REJOINING
+LANG_ENGLISH        "Returning to the host's lobby..."
+LANG_RUSSIAN        "Возвращаемся в лобби хоста..."
+
+REFERENCE           T_REJOIN_FAILED
+LANG_ENGLISH        "The host does not answer"
+LANG_RUSSIAN        "Хост не отвечает"
+
+REFERENCE           T_END_ERROR
+LANG_ENGLISH        "A game error stopped the mission"
+LANG_RUSSIAN        "Миссия прервалась из-за ошибки игры"
+
+// a session that broke off goes on by itself (MW2's MW2COOP_REJOIN_* wording): the host's lobby, the partner's, the question
+// at the next start after a crash
+
+REFERENCE           T_BACK_WAIT
+LANG_ENGLISH        "Waiting for your partner: you go on from the last checkpoint"
+LANG_RUSSIAN        "Ждём напарника: продолжите с последней контрольной точки"
+
+REFERENCE           T_BACK_GO
+LANG_ENGLISH        "%s is back: going on in %d s"
+LANG_RUSSIAN        "%s снова в лобби: продолжаем через %d с"
+
+REFERENCE           T_BACK_OTHER
+LANG_ENGLISH        "Another player is in the lobby: your partner is not back yet"
+LANG_RUSSIAN        "В лобби другой игрок: напарник ещё не вернулся"
+
+REFERENCE           T_BACK_HERE
+LANG_ENGLISH        "Back in the lobby: the game goes on from the last checkpoint"
+LANG_RUSSIAN        "Снова в лобби: игра продолжится с последней контрольной точки"
+
+REFERENCE           COOP_MENU_REJOIN_TITLE
+LANG_ENGLISH        "The co-op game broke off"
+LANG_RUSSIAN        "Совместная игра прервалась"
+
+REFERENCE           T_REJOIN_WHO_PARTNER
+LANG_ENGLISH        "Partner: %s"
+LANG_RUSSIAN        "Напарник: %s"
+
+REFERENCE           T_REJOIN_WHO_HOST
+LANG_ENGLISH        "Host: %s"
+LANG_RUSSIAN        "Хост: %s"
+
+REFERENCE           T_REJOIN_ASK_HOST
+LANG_ENGLISH        "Open the lobby again and go on"
+LANG_RUSSIAN        "Открыть лобби снова и продолжить"
+
+REFERENCE           T_REJOIN_ASK_PARTNER
+LANG_ENGLISH        "Join the host again and go on"
+LANG_RUSSIAN        "Войти к хосту снова и продолжить"
+
+REFERENCE           COOP_MENU_REJOIN_FROM
+LANG_ENGLISH        "from the last checkpoint?"
+LANG_RUSSIAN        "с последней контрольной точки?"
+
+// markers for the partner (CoopPing.cpp; MW2 Enhanced's MW2COOP_PING_* wording): the line is "<nick>: <text>", %s a weapon's name
+
+REFERENCE           T_PING_PLACE
+LANG_ENGLISH        "here"
+LANG_RUSSIAN        "сюда"
+
+REFERENCE           T_PING_ENEMY
+LANG_ENGLISH        "enemy!"
+LANG_RUSSIAN        "враг!"
+
+REFERENCE           T_PING_ENEMY_VEHICLE
+LANG_ENGLISH        "enemy vehicle!"
+LANG_RUSSIAN        "вражеская техника!"
+
+REFERENCE           T_PING_VEHICLE
+LANG_ENGLISH        "vehicle"
+LANG_RUSSIAN        "техника"
+
+REFERENCE           T_PING_ENEMY_TURRET
+LANG_ENGLISH        "enemy gunner!"
+LANG_RUSSIAN        "пулемётчик!"
+
+REFERENCE           T_PING_TURRET
+LANG_ENGLISH        "turret here"
+LANG_RUSSIAN        "здесь пулемёт"
+
+REFERENCE           T_PING_GRENADE
+LANG_ENGLISH        "grenade!"
+LANG_RUSSIAN        "граната!"
+
+REFERENCE           T_PING_MINE
+LANG_ENGLISH        "mine!"
+LANG_RUSSIAN        "мина!"
+
+REFERENCE           T_PING_EXPLOSIVE
+LANG_ENGLISH        "explosive!"
+LANG_RUSSIAN        "взрывоопасно!"
+
+REFERENCE           T_PING_WEAPON
+LANG_ENGLISH        "%s here"
+LANG_RUSSIAN        "здесь %s"
+
+REFERENCE           T_PING_AMMO
+LANG_ENGLISH        "ammo here"
+LANG_RUSSIAN        "здесь патроны"
+
+REFERENCE           T_PING_DANGER
+LANG_ENGLISH        "danger!"
+LANG_RUSSIAN        "опасность!"
+
+REFERENCE           T_PING_ATTACK
+LANG_ENGLISH        "attacking!"
+LANG_RUSSIAN        "атакую!"
+
+REFERENCE           T_PING_GO
+LANG_ENGLISH        "going here"
+LANG_RUSSIAN        "иду сюда"
+
+REFERENCE           T_PING_WAIT
+LANG_ENGLISH        "wait here"
+LANG_RUSSIAN        "жди здесь"
+
+REFERENCE           T_PING_FALLBACK
+LANG_ENGLISH        "fall back!"
+LANG_RUSSIAN        "отступаем!"
+
+REFERENCE           T_PING_WATCH
+LANG_ENGLISH        "watching here"
+LANG_RUSSIAN        "смотрю сюда"
+
+REFERENCE           T_PING_COVER
+LANG_ENGLISH        "covering"
+LANG_RUSSIAN        "прикрываю"
+
+REFERENCE           T_PING_COME
+LANG_ENGLISH        "on me!"
+LANG_RUSSIAN        "ко мне!"
+
+REFERENCE           T_PING_COME_NO
+LANG_ENGLISH        "cannot come over now"
+LANG_RUSSIAN        "сейчас не может подойти"
+
+REFERENCE           T_PING_BACK
+LANG_ENGLISH        "back in action"
+LANG_RUSSIAN        "снова в строю"
+
+REFERENCE           T_PING_CANCEL
+LANG_ENGLISH        "never mind"
+LANG_RUSSIAN        "отбой"
+
+REFERENCE           T_PING_W_ENEMY
+LANG_ENGLISH        "Enemy"
+LANG_RUSSIAN        "Враг"
+
+REFERENCE           T_PING_W_ATTACK
+LANG_ENGLISH        "Attacking"
+LANG_RUSSIAN        "Атакую"
+
+REFERENCE           T_PING_W_GO
+LANG_ENGLISH        "Going here"
+LANG_RUSSIAN        "Иду сюда"
+
+REFERENCE           T_PING_W_WAIT
+LANG_ENGLISH        "Wait here"
+LANG_RUSSIAN        "Жди здесь"
+
+REFERENCE           T_PING_W_DANGER
+LANG_ENGLISH        "Danger"
+LANG_RUSSIAN        "Опасность"
+
+REFERENCE           T_PING_W_FALLBACK
+LANG_ENGLISH        "Fall back"
+LANG_RUSSIAN        "Отступаем"
+
+REFERENCE           T_PING_W_WATCH
+LANG_ENGLISH        "Watching"
+LANG_RUSSIAN        "Смотрю сюда"
+
+REFERENCE           T_PING_W_COVER
+LANG_ENGLISH        "Covering"
+LANG_RUSSIAN        "Прикрываю"
+
+REFERENCE           T_PING_W_COME
+LANG_ENGLISH        "On me"
+LANG_RUSSIAN        "Ко мне"
+
+REFERENCE           T_PING_W_HINT
+LANG_ENGLISH        "Let go to mark; in the middle: cancel"
+LANG_RUSSIAN        "Отпустите, чтобы поставить метку; в центре: отмена"
+
+// the co-op chat (CoopChat.cpp): the open line's prompt
+
+REFERENCE           T_CHAT_PROMPT
+LANG_ENGLISH        "Say:"
+LANG_RUSSIAN        "Сказать:"
+
+// the bug report (CoopReport.cpp): the chat area's line when the zip is written (%s: its path in the game's folder)
+
+REFERENCE           T_REPORT_DONE
+LANG_ENGLISH        "Bug report saved: %s"
+LANG_RUSSIAN        "Отчёт об ошибке сохранён: %s"
+
+// the voice (CoopVoice.cpp): the chat area's line when the other player starts talking (%s: the nickname)
+
+REFERENCE           T_VOICE_TALKS
+LANG_ENGLISH        "%s talks"
+LANG_RUSSIAN        "%s говорит"
+
+REFERENCE           T_VOICE_OTHER
+LANG_ENGLISH        "The other player"
+LANG_RUSSIAN        "Напарник"
+
+// the split screen lobby (CoopLobby.cpp, coop_split.menu): MW2 Enhanced's wording (mw2coop.str MW2COOP_SPLIT_*)
+
+REFERENCE           COOP_MENU_SPLIT
+LANG_ENGLISH        "Split screen"
+LANG_RUSSIAN        "Разделение экрана"
+
+REFERENCE           COOP_MENU_SPLIT_TITLE
+LANG_ENGLISH        "Split screen"
+LANG_RUSSIAN        "Разделение экрана"
+
+REFERENCE           T_START_NEED_DEVICES
+LANG_ENGLISH        "Start: the players choose their devices"
+LANG_RUSSIAN        "Старт: игроки выбирают устройства"
+
+REFERENCE           COOP_SPLIT_PLAYER1
+LANG_ENGLISH        "Alpha"
+LANG_RUSSIAN        "Альфа"
+
+REFERENCE           COOP_SPLIT_PLAYER2
+LANG_ENGLISH        "Bravo"
+LANG_RUSSIAN        "Браво"
+
+REFERENCE           T_SPLIT_PRESS
+LANG_ENGLISH        "Press a button: keyboard or gamepad"
+LANG_RUSSIAN        "Нажмите кнопку: клавиатура или геймпад"
+
+REFERENCE           T_SPLIT_PRESS_PAD
+LANG_ENGLISH        "Press a button: another keyboard or a gamepad"
+LANG_RUSSIAN        "Нажмите кнопку: другая клавиатура или геймпад"
+
+REFERENCE           T_SPLIT_KEYBOARD
+LANG_ENGLISH        "Keyboard and mouse"
+LANG_RUSSIAN        "Клавиатура и мышь"
+
+REFERENCE           T_SPLIT_PAD
+LANG_ENGLISH        "Gamepad %d"
+LANG_RUSSIAN        "Геймпад %d"
+
+REFERENCE           T_SPLIT_CANCEL_PAD
+LANG_ENGLISH        "Back: cancel"
+LANG_RUSSIAN        "Back: отменить"
+
+REFERENCE           T_SPLIT_CANCEL_KB
+LANG_ENGLISH        "Backspace: cancel"
+LANG_RUSSIAN        "Backspace: отменить"
+
+REFERENCE           COOP_SPLIT_TOP
+LANG_ENGLISH        "Top half"
+LANG_RUSSIAN        "Верхняя половина"
+
+REFERENCE           COOP_SPLIT_BOTTOM
+LANG_ENGLISH        "Bottom half"
+LANG_RUSSIAN        "Нижняя половина"
+
+REFERENCE           T_SPLIT_EV_KB
+LANG_ENGLISH        "Player 1 plays on the keyboard and mouse"
+LANG_RUSSIAN        "Игрок 1 играет на клавиатуре и мыши"
+
+REFERENCE           T_SPLIT_EV_PAD1
+LANG_ENGLISH        "Player 1 plays on gamepad %d"
+LANG_RUSSIAN        "Игрок 1 играет на геймпаде %d"
+
+REFERENCE           T_SPLIT_EV_PAD2
+LANG_ENGLISH        "Player 2 plays on gamepad %d"
+LANG_RUSSIAN        "Игрок 2 играет на геймпаде %d"
+
+REFERENCE           T_SPLIT_KEYBOARD2
+LANG_ENGLISH        "Keyboard and mouse 2"
+LANG_RUSSIAN        "Клавиатура и мышь 2"
+
+REFERENCE           T_SPLIT_CLICK_MOUSE
+LANG_ENGLISH        "Right-click with your mouse"
+LANG_RUSSIAN        "Нажмите правую кнопку своей мыши"
+
+REFERENCE           T_SPLIT_EV_KB2
+LANG_ENGLISH        "Player 2 plays on the second keyboard: now his mouse"
+LANG_RUSSIAN        "Игрок 2 играет на второй клавиатуре: теперь его мышь"
+
+REFERENCE           T_SPLIT_EV_KB2ALL
+LANG_ENGLISH        "Player 2 plays on the keyboard and mouse"
+LANG_RUSSIAN        "Игрок 2 играет на клавиатуре и мыши"
+
+REFERENCE           T_SPLIT_EV_MOUSE2
+LANG_ENGLISH        "Player 2's mouse is chosen"
+LANG_RUSSIAN        "Мышь игрока 2 выбрана"
+
+REFERENCE           T_SPLIT_EV_MOVED
+LANG_ENGLISH        "The keyboard and mouse play player 1: gamepad %d goes to player 2"
+LANG_RUSSIAN        "Клавиатура и мышь у игрока 1: геймпад %d переходит к игроку 2"
+
+REFERENCE           T_SPLIT_EV_BACK1
+LANG_ENGLISH        "Player 1 released the device"
+LANG_RUSSIAN        "Игрок 1 освободил устройство"
+
+REFERENCE           T_SPLIT_EV_BACK2
+LANG_ENGLISH        "Player 2 released the device"
+LANG_RUSSIAN        "Игрок 2 освободил устройство"
+
+REFERENCE           T_SPLIT_STARTING
+LANG_ENGLISH        "Starting: %s"
+LANG_RUSSIAN        "Запуск: %s"
+
+// the Enhanced rows on IW3SP-MOD's options page (ui/coop_options.menu; MW2 Enhanced's MW2COOP_ENH_*)
+
+REFERENCE           COOP_ENH_TITLE
+LANG_ENGLISH        "Enhanced"
+LANG_RUSSIAN        "Enhanced"
+
+REFERENCE           COOP_ENH_BORDERLESS
+LANG_ENGLISH        "Borderless full screen"
+LANG_RUSSIAN        "На весь экран без рамки"
+
+REFERENCE           COOP_ENH_SUBHUD
+LANG_ENGLISH        "Keep the HUD during subtitles"
+LANG_RUSSIAN        "Не скрывать HUD при субтитрах"
+
+REFERENCE           COOP_ENH_SPLITHUD
+LANG_ENGLISH        "Split screen HUD size"
+LANG_RUSSIAN        "Размер HUD при разделении"
+
+REFERENCE           COOP_ENH_DXWRAPPER
+LANG_ENGLISH        "dxwrapper*"
+LANG_RUSSIAN        "dxwrapper*"
+
+REFERENCE           COOP_ENH_GAMMA
+LANG_ENGLISH        "Brightness in a window*"
+LANG_RUSSIAN        "Яркость в окне*"
+
+REFERENCE           COOP_ENH_ANISO
+LANG_ENGLISH        "Anisotropic filtering*"
+LANG_RUSSIAN        "Анизотропная фильтрация*"
+
+REFERENCE           COOP_ENH_MAXFPS
+LANG_ENGLISH        "Frame rate limit*"
+LANG_RUSSIAN        "Ограничение частоты кадров*"
+
+REFERENCE           COOP_ENH_FPSCOUNTER
+LANG_ENGLISH        "Frame rate counter*"
+LANG_RUSSIAN        "Счётчик кадров*"
+
+REFERENCE           COOP_ENH_LOWLAT
+LANG_ENGLISH        "Lower frame latency*"
+LANG_RUSSIAN        "Меньше задержка кадра*"
+
+REFERENCE           COOP_ENH_RESTART_NOTE
+LANG_ENGLISH        "* after the game is restarted"
+LANG_RUSSIAN        "* после перезапуска игры"
+
+REFERENCE           COOP_ENH_PARTNER
+LANG_ENGLISH        "Partner marker"
+LANG_RUSSIAN        "Метка напарника"
+
+REFERENCE           COOP_ENH_RUMBLE
+LANG_ENGLISH        "Gamepad vibration"
+LANG_RUSSIAN        "Вибрация геймпада"
+
+REFERENCE           COOP_ENH_PAD2
+LANG_ENGLISH        "Split screen: player 2's gamepad"
+LANG_RUSSIAN        "Разделённый экран: геймпад игрока 2"
+
+REFERENCE           COOP_PAD2_TITLE
+LANG_ENGLISH        "Player 2's gamepad (split screen)"
+LANG_RUSSIAN        "Геймпад игрока 2 (разделённый экран)"
+
+REFERENCE           COOP_PAD2_SENS
+LANG_ENGLISH        "Look sensitivity"
+LANG_RUSSIAN        "Чувствительность обзора"
+
+REFERENCE           COOP_PAD2_INVERT
+LANG_ENGLISH        "Invert look"
+LANG_RUSSIAN        "Инверсия обзора"
+
+REFERENCE           COOP_PAD2_AIMASSIST
+LANG_ENGLISH        "Aim assist"
+LANG_RUSSIAN        "Помощь в прицеливании"
+
+REFERENCE           COOP_PAD2_RUMBLE
+LANG_ENGLISH        "Vibration"
+LANG_RUSSIAN        "Вибрация"
+
+// a picture or sound restart asked for in a network session waits for the main menu (CoopVideo.cpp, the chat area)
+
+REFERENCE           T_RESTART_LATER
+LANG_ENGLISH        "The new settings apply at the main menu: a restart now would end the mission for both"
+LANG_RUSSIAN        "Настройки применятся в главном меню: перезапуск сейчас прервал бы миссию обоим"
+
+// the downed and revive texts (CoopNet.cpp DrawDowned; IW4 Spec Ops wording); %s: the Use key as the game's hints show it
+
+REFERENCE           T_DOWN_BEING_REVIVED
+LANG_ENGLISH        "Being revived..."
+LANG_RUSSIAN        "Вас поднимают..."
+
+REFERENCE           T_DOWN_REVIVING
+LANG_ENGLISH        "Reviving partner..."
+LANG_RUSSIAN        "Вы поднимаете напарника..."
+
+REFERENCE           T_DOWN_BLEEDING
+LANG_ENGLISH        "Bleeding out"
+LANG_RUSSIAN        "Вы истекаете кровью"
+
+REFERENCE           T_DOWN_PARTNER_BLEEDING
+LANG_ENGLISH        "Partner bleeding out"
+LANG_RUSSIAN        "Напарник истекает кровью"
+
+REFERENCE           T_DOWN_HOLD_USE
+LANG_ENGLISH        "Hold %s next to your partner to revive"
+LANG_RUSSIAN        "Удерживайте %s рядом с напарником, чтобы поднять его"
+
+// the host restarts the level or loads the checkpoint (CoopNet.cpp, the partner's chat area)
+
+REFERENCE           T_NET_HOST_LOADS_CHECKPOINT
+LANG_ENGLISH        "The host loads the last checkpoint."
+LANG_RUSSIAN        "Хост загружает последнюю контрольную точку."
+
+REFERENCE           T_NET_HOST_RESTARTS
+LANG_ENGLISH        "The host restarts the level."
+LANG_RUSSIAN        "Хост начинает уровень заново."
+
+REFERENCE           T_NET_HOST_ONLY_RESTART
+LANG_ENGLISH        "Only the host can restart the level or load a checkpoint."
+LANG_RUSSIAN        "Перезапустить уровень или загрузить контрольную точку может только хост."
+
+// a player's name before he has one (CoopNet.cpp); %d: 1 or 2
+
+REFERENCE           T_PLAYER_N
+LANG_ENGLISH        "Player %d"
+LANG_RUSSIAN        "Игрок %d"
+
+// a marker's distance (CoopPing.cpp); %d: metres
+
+REFERENCE           T_PING_METRES
+LANG_ENGLISH        "%d m"
+LANG_RUSSIAN        "%d м"

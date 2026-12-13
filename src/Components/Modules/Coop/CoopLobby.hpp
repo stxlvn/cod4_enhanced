@@ -6,7 +6,7 @@ namespace Components
 	struct CoopLobby
 	{
 		static void Install();
-		// the menus' localized texts (COOP_MENU_*), set before the menus load
+		// the mod's texts (cod4coop\localizedstrings, CoopTexts) as the game's localized strings, set before the menus load
 		static void RegisterStrings();
 		// a network session ended (CoopNet's EndSession): reason COOP_LEFT (left the level) / COOP_QUIT (game closed) / COOP_STOPPED
 		// (console coop_stop) / COOP_TIMEOUT (other PC silent) / COOP_ERROR (a game error stopped the level), of this PC or of the
@@ -17,7 +17,7 @@ namespace Components
 			std::uint16_t peerPort);
 		// a session is set up from the console (coop_host / coop_connect): the lobby lets go of its socket and its waiting menus
 		static void OnSessionSetup();
-		// a text of the co-op table (CoopLobbyStrings.inc) in this game's language and code page; the key itself when unknown
+		// a text of cod4coop\localizedstrings (CoopTexts::Game) in this game's language and code page; the key itself when unknown
 		static std::string Tr(const char* key);
 		static bool AtMainMenu(); // the main menu is up: no level, no lobby, no session (CoopUpdate)
 		static bool Hosting(); // this PC holds a lobby as host (CoopFirewall)

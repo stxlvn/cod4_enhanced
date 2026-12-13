@@ -1,6 +1,7 @@
 // The developer console's texts (what the ` / ~ key opens), English and Russian, UTF-8: MW2 Enhanced's console.str.
-// tools/console/console_texts.py turns this file into src/Components/Modules/Coop/DevConsoleTexts.inc.
-// %s and %d are filled in by the console: the same ones in the same order in both languages.
+// The game reads this file at its start (CoopTexts.cpp), with the other *.str files of this folder: see cod4coop.str.
+// %s and %d are filled in by the console: the same ones in the same order in both languages (a Russian text that differs
+// there from its English one is shown in English).
 VERSION             "1"
 CONFIG              "cod4coop"
 FILENOTES           ""

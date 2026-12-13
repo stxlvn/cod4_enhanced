@@ -179,7 +179,7 @@ Open the console with `~`. A right click in it hides the mod's own messages, cha
 - **Error:** the game's own errors go to `coop.log` too ("error:" lines). A fatal one minimizes a full-screen game, so that you can read its message.
 - **Discord's overlay** does not show in the game: its hook froze or crashed it with an NVIDIA card when the screen settings changed. `coop_discord_overlay 1` lets it in again, with that risk.
 
-`coop.log` starts anew with the game: copy it before you start again. Not in the `cod4coop` folder? Windows keeps the files of a game in a protected folder (Program Files, for one) elsewhere: type `coop_log` in the console (`~`), and Explorer opens on it.
+`coop.log` keeps the earlier starts too (each begins with a "==== <date>: the game starts ====" line); at a start past 8 MB it becomes `coop.log.old` and a new one begins, so the last session is in one of the two. Not in the `cod4coop` folder? Windows keeps the files of a game in a protected folder (Program Files, for one) elsewhere: type `coop_log` in the console (`~`), and Explorer opens on it.
 
 </details>
 

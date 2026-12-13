@@ -4,6 +4,7 @@
 # the partner's bot revives him. The state hash must stay equal.
 set sv_allowCheats 1
 set coop_localbot follow
+set coop_qa_viewlog 1
 coop_host killhouse
 waitlevel 4500
 setviewpos 3151 -1456 62 90
