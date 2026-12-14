@@ -1882,9 +1882,29 @@ namespace Components
 		int soundLoops[2] = {};
 		const char* soundNames[24] = {};
 		int soundNameCount = 0;
+		Game::dvar_s* coop_qa_soundlog = nullptr;
 
-		void __cdecl CountSound(const Game::snd_alias_t* alias)
+		// QA (coop_qa_soundlog 1): each ambient sound (the levels' random ambient events, aliases elm_*) this PC starts, where it
+		// plays and how far from this PC's own player (cg.predictedPlayerState 0x714BA8)
+		void LogAmbientSound(const Game::snd_alias_t* alias, unsigned int sndEnt, const float* org)
 		{
+			if (!coop_qa_soundlog || !coop_qa_soundlog->current.enabled || !alias || !alias->aliasName
+				|| std::strncmp(alias->aliasName, "elm_", 4))
+				return;
+			const auto* ps = reinterpret_cast<const Game::playerState_s*>(0x714BA8);
+			if (!org)
+			{
+				Coop::Log("sound: QA: ambient %s (entity %u) without a place, this PC's player %d", alias->aliasName, sndEnt, ps->clientNum);
+				return;
+			}
+			const float dx = org[0] - ps->origin[0], dy = org[1] - ps->origin[1], dz = org[2] - ps->origin[2];
+			Coop::Log("sound: QA: ambient %s (entity %u) at (%.0f %.0f %.0f), %.0f from this PC's player %d", alias->aliasName, sndEnt,
+				org[0], org[1], org[2], std::sqrt(dx * dx + dy * dy + dz * dz), ps->clientNum);
+		}
+
+		void __cdecl CountSound(const Game::snd_alias_t* alias, unsigned int sndEnt, const float* org)
+		{
+			LogAmbientSound(alias, sndEnt, org);
 			soundStarts[context & 1]++;
 			const bool loop = alias && (alias->flags & 1);
 			if (loop)
@@ -1911,9 +1931,11 @@ namespace Components
 			__asm
 			{
 				pushad
-				push dword ptr [esp + 36] // alias0
+				push dword ptr [esp + 56] // org
+				push dword ptr [esp + 56] // sndEnt
+				push dword ptr [esp + 44] // alias0
 				call CountSound
-				add esp, 4
+				add esp, 12
 				popad
 				cmp dword ptr [eventSource], 1
 				je mute
@@ -3477,6 +3499,10 @@ namespace Components
 
 	void CoopSplit::ServerCommand(int player, const char* text)
 	{
+		// QA (coop_qa_soundlog 1): the ambience's reverb and EQ commands this PC sends its own client
+		if (text && coop_qa_soundlog && coop_qa_soundlog->current.enabled && (!std::strncmp(text, "reverb ", 7)
+			|| !std::strncmp(text, "deactivatereverb", 16) || !std::strncmp(text, "eq", 2) || !std::strncmp(text, "deactivateeq", 12)))
+			Coop::Log("sound: QA: to this PC's client: %.90s", text);
 		if (!text || !context1Valid || !SplitOn() || !Player2Ready())
 			return;
 		std::size_t n = 0;
@@ -3656,6 +3682,8 @@ namespace Components
 				"frame waits until both players have their snapshot (0: as before)", true, Game::none);
 			coop_qa_fxlog = Dvars::Register::Dvar_RegisterBool("coop_qa_fxlog", "QA: the effects started, to the log every 5 s", false,
 				Game::none);
+			coop_qa_soundlog = Dvars::Register::Dvar_RegisterBool("coop_qa_soundlog", "QA: each ambient sound this PC starts, with "
+				"its distance from this PC's player, to the log", false, Game::none);
 			coop_qa_jitlog = Dvars::Register::Dvar_RegisterBool("coop_qa_jitlog", "QA: each view's camera and characters per frame "
 				"into cod4coop\\jitlog.csv", false, Game::none);
 			coop_split_skelfresh = Dvars::Register::Dvar_RegisterBool("coop_split_skelfresh", "Split screen: bones worked out "

@@ -1,0 +1,36 @@
+# Charlie Don't Surf ride for two over a slow network, partner side (see arm_ridenet_host.txt): through the relay on 28970: frames at the same level times.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_qa_ridelog 1
+set coop_port 28961
+coop_connect 127.0.0.1:28970
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitlevel 10000
+screenshotJPEG
+waitlevel 16000
+screenshotJPEG
+waitlevel 22000
+screenshotJPEG
+waitlevel 28000
+screenshotJPEG
+waitlevel 34000
+screenshotJPEG
+waitlevel 40000
+screenshotJPEG
+waitlevel 53000
+screenshotJPEG
+waitlevel 56500
+screenshotJPEG
+waitlevel 59000
+screenshotJPEG
+waitlevel 61000
+screenshotJPEG
+waitlevel 64000
+screenshotJPEG
+wait 8000
+quit

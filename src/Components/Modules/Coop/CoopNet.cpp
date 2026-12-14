@@ -3745,6 +3745,9 @@ namespace Components
 		static int frame = 0, turns = 0, pitchTurns = 0, viewFrames = 0;
 		static float lastEye = 0, lastStep = 0, lastPitch = 0, lastPitchStep = 0, eyeMin = 0, eyeMax = 0, pitchMin = 0, pitchMax = 0;
 		static ULONGLONG periodAt = 0;
+		static int upFrame = 0, upDownSteps = 0; // getting up: frames since, and how many of them took the eye down
+		static float upFrom = 0, upLowest = 0;
+		static ULONGLONG upAt = 0;
 		const bool down = Coop::Downed(CoopNet::Active() ? CoopNet::LocalClient() : 0); // (the server's mark: the client's copy of pm_flags lacks bit 27)
 		const float eye = Game::cgs->refdef.vieworg[2] - ps->origin[2];
 		const float pitch = Game::cgs->refdefViewAngles[0];
@@ -3761,6 +3764,10 @@ namespace Components
 			Coop::Log("viewlog: player %s (eye %.2f target %d current %.2f pm_flags 0x%x)", down ? "down" : "up", eye, ps->viewHeightTarget,
 				ps->viewHeightCurrent, ps->pm_flags);
 			wasDown = down;
+			upFrame = down ? 0 : 1;
+			upDownSteps = 0;
+			upFrom = upLowest = eye;
+			upAt = now;
 			frame = turns = pitchTurns = viewFrames = 0;
 			lastStep = lastPitchStep = 0;
 			eyeMin = eyeMax = eye;
@@ -3802,13 +3809,134 @@ namespace Components
 				pitchMin = pitchMax = pitch;
 			}
 		}
+		else if (upFrame > 0)
+		{
+			// getting up: the eye from the downed 22 to the new stance's height; where it went down on the way (13 December: 22, ~12, 60)
+			if (eye < lastEye - 0.01f)
+				upDownSteps++;
+			upLowest = (std::min)(upLowest, eye);
+			if (upFrame <= 60)
+			{
+				const auto* sn = Game::cgs->snap; // the snapshot this prediction starts from
+				Coop::LogQuiet("viewlog: up frame %d eye %.2f (target %d current %.2f lerp %d) pm_flags 0x%x cmd %d | snapshot %d: target %d"
+					" current %.2f pm_flags 0x%x cmd %d", upFrame, eye, ps->viewHeightTarget, ps->viewHeightCurrent, ps->viewHeightLerpTime,
+					ps->pm_flags, ps->commandTime, sn ? sn->serverTime : 0, sn ? sn->ps.viewHeightTarget : 0, sn ? sn->ps.viewHeightCurrent : 0.0f,
+					sn ? sn->ps.pm_flags : 0, sn ? sn->ps.commandTime : 0);
+			}
+			upFrame++;
+			if (now - upAt >= 1500)
+			{
+				Coop::Log("viewlog: getting up: eye %.2f, lowest %.2f, %.2f after 1.5 s; %d of %d frames took it down (target %d)", upFrom,
+					upLowest, eye, upDownSteps, upFrame - 1, ps->viewHeightTarget);
+				upFrame = 0;
+			}
+		}
 		lastEye = eye;
 		lastPitch = pitch;
+	}
+
+	// QA (coop_qa_ridelog 1): how smoothly this PC's view moves while its player rides (pm_type 1, linked to a vehicle), for the
+	// partner "thrown back" in rides (12 December: his prediction misses came in runs during the helicopter rides). A line a
+	// second: the view's mean speed, the frames whose step was under a third of the mean one (stalls), over twice it (jumps) or
+	// against the travel (back), the snapshots that came and the spread of their spacing in cg time, and how often the client
+	// drew past the newest snapshot (frameInterpolation 1: it waits for the next one, the view stands).
+	Game::dvar_s* coop_qa_ridelog = nullptr;
+
+	void QaRideLog()
+	{
+		if (!coop_qa_ridelog || !coop_qa_ridelog->current.enabled || !Game::cgs || !Game::cgs->nextSnap)
+			return;
+		const auto* ps = reinterpret_cast<const Game::playerState_s*>(0x714BA8); // cg.predictedPlayerState
+		static bool riding = false;
+		static LARGE_INTEGER last{}, periodStart{}, freq{};
+		static float lastOrg[3]{}, vel[3]{};
+		static std::vector<std::pair<float, float>> steps; // (step along the travel, frame seconds)
+		static int snaps = 0, lastSnapTime = 0, gapMin = 0, gapMax = 0, atEnd = 0;
+		if (!freq.QuadPart)
+			QueryPerformanceFrequency(&freq);
+		LARGE_INTEGER now;
+		QueryPerformanceCounter(&now);
+		const float* org = Game::cgs->refdef.vieworg;
+		const bool ride = ps->pm_type == 1;
+		if (ride != riding)
+		{
+			riding = ride;
+			Coop::Log("ridelog: %s at (%.0f %.0f %.0f)", ride ? "riding" : "not riding", org[0], org[1], org[2]);
+			steps.clear();
+			snaps = atEnd = 0;
+			lastSnapTime = Game::cgs->nextSnap->serverTime;
+			gapMin = gapMax = 0;
+			periodStart = now;
+			vel[0] = vel[1] = vel[2] = 0;
+		}
+		else if (ride)
+		{
+			const float dt = static_cast<float>(now.QuadPart - last.QuadPart) / static_cast<float>(freq.QuadPart);
+			const float d[3] = { org[0] - lastOrg[0], org[1] - lastOrg[1], org[2] - lastOrg[2] };
+			if (dt > 0.0f && dt < 0.2f)
+			{
+				const float speed = std::sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]);
+				const float along = speed > 1.0f ? (d[0] * vel[0] + d[1] * vel[1] + d[2] * vel[2]) / speed
+					: std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+				steps.emplace_back(along, dt);
+				const float k = (std::min)(1.0f, dt / 0.25f); // the travel: the view's velocity over about a quarter second
+				for (int i = 0; i < 3; i++)
+					vel[i] += (d[i] / dt - vel[i]) * k;
+			}
+			const int st = Game::cgs->nextSnap->serverTime;
+			if (st != lastSnapTime)
+			{
+				const int gap = st - lastSnapTime;
+				gapMin = snaps ? (std::min)(gapMin, gap) : gap;
+				gapMax = snaps ? (std::max)(gapMax, gap) : gap;
+				snaps++;
+				lastSnapTime = st;
+			}
+			if (Game::cgs->frameInterpolation >= 1.0f)
+				atEnd++;
+			const float period = static_cast<float>(now.QuadPart - periodStart.QuadPart) / static_cast<float>(freq.QuadPart);
+			if (period >= 1.0f && !steps.empty())
+			{
+				float path = 0, time = 0;
+				for (const auto& [a, t] : steps)
+				{
+					path += a;
+					time += t;
+				}
+				const float mean = time > 0 ? path / time : 0;
+				int stalls = 0, jumps = 0, back = 0;
+				float worstBack = 0;
+				for (const auto& [a, t] : steps)
+				{
+					const float expected = mean * t;
+					if (a < 0)
+					{
+						back++;
+						worstBack = (std::min)(worstBack, a);
+					}
+					if (expected > 0.5f)
+					{
+						if (a < expected / 3)
+							stalls++;
+						else if (a > expected * 2)
+							jumps++;
+					}
+				}
+				Coop::Log("ridelog: %zu frames, speed %.0f u/s, stalls %d, jumps %d, back %d (worst %.1f units), snapshots %d (gap %d..%d ms),"
+					" past the newest %d", steps.size(), mean, stalls, jumps, back, worstBack, snaps, gapMin, gapMax, atEnd);
+				steps.clear();
+				snaps = atEnd = 0;
+				periodStart = now;
+			}
+		}
+		last = now;
+		std::memcpy(lastOrg, org, sizeof(lastOrg));
 	}
 
 	void CoopNet::DrawOverlay()
 	{
 		QaViewLog();
+		QaRideLog();
 		if (!CoopSplit::TwoViews())
 		{
 			const int me = Active() ? LocalClient() : 0;
@@ -4000,19 +4128,27 @@ namespace Components
 			}
 			std::memcpy(cgOtherPose, reinterpret_cast<const std::uint8_t*>(0x72B6E8) + (1 - LocalClient()) * 0x180 + 0x14, sizeof(cgOtherPose));
 		}
+		// A player linked to a vehicle (pm_type 1, dead 6) is not predicted: CG_PredictPlayerState interpolates his snapshots, so the
+		// game's miss check finds the ride's own motion of each frame, and CG_CalcViewValues leaves the error out of his view. Those
+		// are not counted (14 December: 224 of 226 "misses" in an Armada helicopter ride over a 150-200 ms link were pm_type 1, while
+		// the view moved on evenly: coop_qa_ridelog, no step back, a snapshot every 50 ms).
 		static int errorTime = 0;
+		const int pmType = reinterpret_cast<const Game::playerState_s*>(0x714BA8)->pm_type; // cg.predictedPlayerState
 		if (const int at = *reinterpret_cast<int*>(0x72005C); at != errorTime) // cg.predictedErrorTime; predictedError after it
 		{
 			errorTime = at;
-			const float* e = reinterpret_cast<float*>(0x720060);
-			const float length = std::sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
-			predictionMisses++;
-			predictionMissSum += length;
-			predictionMissMax = std::max(predictionMissMax, length);
-			if (Active() && length >= MISS_DETAIL_UNITS && missDetails < MISS_DETAIL_MAX)
+			if (pmType != 1 && pmType != 6)
 			{
-				missDetails++;
-				LogMiss(e, length);
+				const float* e = reinterpret_cast<float*>(0x720060);
+				const float length = std::sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
+				predictionMisses++;
+				predictionMissSum += length;
+				predictionMissMax = std::max(predictionMissMax, length);
+				if (Active() && length >= MISS_DETAIL_UNITS && missDetails < MISS_DETAIL_MAX)
+				{
+					missDetails++;
+					LogMiss(e, length);
+				}
 			}
 		}
 		if (!Active() || (coop_net_merge && !coop_net_merge->current.enabled))
@@ -4117,6 +4253,7 @@ namespace Components
 				"differ): each player's commands run against the other's body where that player's PC showed it", true, Game::none);
 			coop_net_merge = Dvars::Register::Dvar_RegisterBool("coop_net_merge",
 				"Co-op: one player command per 16 ms of game time at any frame rate, and every one of the partner's runs", true, Game::none);
+			coop_qa_ridelog = Dvars::Register::Dvar_RegisterBool("coop_qa_ridelog", "Test: log how smoothly this PC's view moves in rides", false, Game::none);
 			coop_qa_viewlog = Dvars::Register::Dvar_RegisterBool("coop_qa_viewlog", "Test: log this PC's view while its player is down", false, Game::none);
 			coop_droptest = Dvars::Register::Dvar_RegisterInt("coop_droptest", "Test: percent of outgoing game packets to drop", 0, 0, 90, Game::none);
 			coop_linktest = Dvars::Register::Dvar_RegisterBool("coop_linktest", "Host: a 0.5 s link speed test before a session's level, its counts in coop.log (0 = no test)", true, Game::none);

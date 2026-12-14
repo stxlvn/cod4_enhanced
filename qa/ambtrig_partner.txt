@@ -1,0 +1,17 @@
+# Ambient sound triggers for two, pair, partner side (see ambtrig_host.txt).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_port 28961
+set coop_localbot stand
+set coop_qa_soundlog 1
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+waitlevel 36000
+coop_status
+wait 8000
+quit

@@ -704,6 +704,13 @@ downed()
 			gotup = true;
 			break;
 		}
+		// QA (coop_qa_cmd "revive <player>"): revived as by his partner's 1.5 s of use, wherever the partner is
+		if ( isdefined( self.coop_qa_revive ) )
+		{
+			self.coop_qa_revive = undefined;
+			revived = true;
+			break;
+		}
 		if ( isdefined( partner.coop_isdown ) || partner.health <= 0 )
 		{
 			quote = "Both players went down.";
@@ -2121,6 +2128,32 @@ qa_commands()
 				mover teleport( target.origin + maps\_utility::vector_multiply( anglestoright( target.angles ), 40 ), target.angles );
 			continue;
 		}
+		if ( w[ 0 ] == "revive" )
+		{
+			if ( int( w[ 1 ] ) < level.players.size )
+				level.players[ int( w[ 1 ] ) ].coop_qa_revive = true;
+			continue;
+		}
+		if ( w[ 0 ] == "ambzone" && w.size >= 3 )
+		{
+			// player w[ 1 ]'s ambience to zone w[ 2 ], as an ambient trigger of that zone does
+			if ( int( w[ 1 ] ) < level.players.size )
+				maps\_coop_ambient::single_for( level.players[ int( w[ 1 ] ) ], w[ 2 ] );
+			continue;
+		}
+		if ( w[ 0 ] == "ambtrig" && w.size >= 3 )
+		{
+			// player w[ 1 ] put in the w[ 2 ]-th ambient sound trigger (qa_ambient_trigger)
+			thread qa_ambient_trigger( int( w[ 1 ] ), int( w[ 2 ] ) );
+			continue;
+		}
+		if ( w[ 0 ] == "downspot" && w.size >= 3 )
+		{
+			// player w[ 1 ] put on a tight spot near him to go down there: front, back, side (a wall) or slope (qa_down_spot)
+			if ( int( w[ 1 ] ) < level.players.size )
+				thread qa_down_spot( level.players[ int( w[ 1 ] ) ], w[ 2 ] );
+			continue;
+		}
 		if ( w[ 0 ] == "touchwatch" && w.size >= 3 )
 		{
 			// who touches the trigger w[ 2 ] (targetname): dvar coop_touch "p0 1 p1 0 price 1 ..." every 0.5 s
@@ -2974,6 +3007,107 @@ qa_anim_probe( key, frac )
 			break;
 	}
 	setdvar( "coop_qa_notes", key + " len " + getanimlength( a ) + ": " + notes );
+}
+
+// QA (coop_qa_cmd "ambtrig <player> <k>"): player n put at the middle of the k-th trigger with an ambience ("ambient": _load
+// gives it maps\_ambient::ambient_trigger); its zones, place and whether he touches it to the dvar coop_qa_ambtrig
+qa_ambient_trigger( n, k )
+{
+	all = getentarray( "trigger_multiple", "classname" );
+	radius = getentarray( "trigger_radius", "classname" );
+	for ( i = 0; i < radius.size; i++ )
+		all[ all.size ] = radius[ i ];
+	trigs = [];
+	for ( i = 0; i < all.size; i++ )
+	{
+		if ( isdefined( all[ i ].ambient ) )
+			trigs[ trigs.size ] = all[ i ];
+	}
+	if ( n >= level.players.size || k >= trigs.size )
+	{
+		setdvar( "coop_qa_ambtrig", "none: " + trigs.size + " ambient triggers" );
+		return;
+	}
+	t = trigs[ k ];
+	p = level.players[ n ];
+	p setorigin( t.origin );
+	wait 0.1;
+	touching = 0;
+	if ( p istouching( t ) )
+		touching = 1;
+	setdvar( "coop_qa_ambtrig", trigs.size + " ambient triggers; " + k + " \"" + t.ambient + "\" at " + t.origin + ", player " + n
+		+ " touching " + touching );
+}
+
+// QA (coop_qa_cmd "downspot <player> <kind>"): the player put where going down is tight, near where he stands. front: a wall 20 units
+// ahead, he faces it; back: the wall at his heels; side: the wall at his left; slope: ground 25..45 degrees steep, he faces uphill.
+// dvar coop_qa_spot says what was found ("none" when nothing).
+qa_down_spot( p, kind )
+{
+	setdvar( "coop_qa_spot", "searching" );
+	best = undefined;
+	bestd = 0;
+	yaw = 0;
+	if ( kind == "slope" )
+	{
+		n = undefined;
+		for ( x = -1500; x <= 1500; x += 40 )
+		{
+			for ( y = -1500; y <= 1500; y += 40 )
+			{
+				d = x * x + y * y;
+				if ( isdefined( best ) && d >= bestd )
+					continue;
+				top = p.origin + ( x, y, 150 );
+				t = bullettrace( top, top - ( 0, 0, 500 ), false, p );
+				if ( t[ "fraction" ] >= 1 || t[ "normal" ][ 2 ] < 0.7 || t[ "normal" ][ 2 ] > 0.9 )
+					continue;
+				spot = t[ "position" ] + ( 0, 0, 1 );
+				if ( distance( playerphysicstrace( spot + ( 0, 0, 40 ), spot ), spot ) > 1 )
+					continue;
+				best = spot;
+				bestd = d;
+				n = t[ "normal" ];
+			}
+			wait 0.05;
+		}
+		if ( isdefined( best ) )
+			yaw = vectortoangles( ( 0 - n[ 0 ], 0 - n[ 1 ], 0 ) )[ 1 ];
+	}
+	else
+	{
+		eye = p.origin + ( 0, 0, 30 );
+		wall = 0;
+		for ( a = 0; a < 360; a += 10 )
+		{
+			dir = anglestoforward( ( 0, a, 0 ) );
+			t = bullettrace( eye, eye + maps\_utility::vector_multiply( dir, 800 ), false, p );
+			if ( t[ "fraction" ] >= 1 || vectordot( t[ "normal" ], dir ) > -0.9 )
+				continue;
+			d = t[ "fraction" ] * 800;
+			if ( d < 60 || ( isdefined( best ) && d >= bestd ) )
+				continue;
+			spot = t[ "position" ] - maps\_utility::vector_multiply( dir, 20 ) - ( 0, 0, 30 );
+			spot = playerphysicstrace( spot + ( 0, 0, 20 ), spot - ( 0, 0, 60 ) );
+			best = spot;
+			bestd = d;
+			wall = a;
+		}
+		if ( kind == "front" )
+			yaw = wall;
+		else if ( kind == "back" )
+			yaw = wall + 180;
+		else
+			yaw = wall - 90;
+	}
+	if ( !isdefined( best ) )
+	{
+		setdvar( "coop_qa_spot", "none" );
+		return;
+	}
+	p setorigin( best );
+	p setplayerangles( ( 0, yaw, 0 ) );
+	setdvar( "coop_qa_spot", kind + " at " + best + " yaw " + int( yaw ) );
 }
 
 qa_touch_watch( name )

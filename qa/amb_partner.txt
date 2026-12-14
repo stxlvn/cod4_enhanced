@@ -1,0 +1,17 @@
+# Ambient sounds pair, partner side (see amb_host.txt).
+set sv_allowCheats 1
+set coop_port 28961
+set coop_localbot stand
+set coop_qa_soundlog 1
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 4500
+setviewpos 460 -2660 100 180
+waitlevel 10000
+coop_status
+waitlevel 75000
+coop_status
+wait 8000
+quit

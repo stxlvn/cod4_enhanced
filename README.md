@@ -131,7 +131,7 @@ Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report`
 - Not tried for real yet: a PlayStation pad, two keyboards and mice in split screen, voice, the Windows Firewall fix, UPnP port forwarding, an update from the game.
 - Split screen: both players use the same key bindings.
 - Arcade mode is off in co-op.
-- Ambient sounds follow player 1 on both PCs.
+- Split screen: the ambient sounds (wind, distant fire, room echo) are player 1's.
 - On a very bad connection your partner sees the world up to a third of a second late (`coop_net_smooth 0` brings the old, jumpy picture back).
 
 ## 🧪 How it's tested

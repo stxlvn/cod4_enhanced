@@ -1,0 +1,35 @@
+# Ambient sound triggers for two, pair, host side (partner: ambtrig_partner.txt), bog_a: each player's own zone
+# (maps\_coop_ambient.gsc ambient_trigger). Player 2 is put in an ambient trigger while player 1 is outside (before: a script
+# error, then each trigger followed player 1 alone), then player 1 in another, then player 2 in a third; at 32 s player 2's zone becomes exterior1 (its reverb to his PC only). coop_qa_soundlog 1
+# logs each player's ambience zone and trigger in / out ("script: ambient: ..."); no script error, the hash stays equal.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_localbot stand
+set coop_qa_soundlog 1
+coop_host bog_a
+waitlevel 4000
+god
+coopqaset coop_qa_cmd ambtrig 1 0
+wait 1500
+logdvar coop_qa_ambtrig
+waitlevel 12000
+coopqaset coop_qa_cmd ambtrig 0 1
+wait 1500
+logdvar coop_qa_ambtrig
+waitlevel 20000
+coopqaset coop_qa_cmd ambtrig 1 2
+wait 1500
+logdvar coop_qa_ambtrig
+waitlevel 28000
+coopqaset coop_qa_cmd ambtrig 0 3
+wait 1500
+logdvar coop_qa_ambtrig
+waitlevel 32000
+coopqaset coop_qa_cmd ambzone 1 exterior1
+waitlevel 36000
+coop_status
+waitlevel 37000
+coop_stop
+wait 2000
+quit

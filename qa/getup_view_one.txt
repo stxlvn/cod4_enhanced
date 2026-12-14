@@ -1,0 +1,15 @@
+# Getting up after a revive (the eye went 22 -> ~12 -> 60, 13 December): player 1 goes down in killhouse, the follow bot revives
+# him; coop_qa_viewlog logs his eye each frame for 60 frames after he is up and how many frames took it down.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot follow
+set coop_botkit 1
+set coop_qa_viewlog 1
+devmap killhouse
+waitlevel 6000
+coop_hurt 0 100000
+waitlevel 15000
+coop_status
+screenshotJPEG
+waitlevel 17000
+quit

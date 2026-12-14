@@ -1,0 +1,17 @@
+# Ambient sounds pair, host side: each PC hears its own player's ambient sounds (maps\_coop_ambient.gsc). Both players stand
+# far apart (host near the range, partner ~2600 units away); coop_qa_soundlog logs every ambient sound (elm_*) each PC starts,
+# with its distance from that PC's own player. Before: the partner's PC played player 1's, ~2600 away. The hash must stay equal.
+set sv_allowCheats 1
+set coop_localbot stand
+set coop_qa_soundlog 1
+coop_host killhouse
+waitlevel 4500
+setviewpos 3290 -1820 60 -90
+waitlevel 10000
+coop_status
+waitlevel 75000
+coop_status
+waitlevel 76000
+coop_stop
+wait 2000
+quit

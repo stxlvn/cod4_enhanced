@@ -1,0 +1,95 @@
+# Downed in tight spots (the downed player lies prone, 13 December): player 1 is put beside a wall (facing it, his heels to it, his
+# side to it) and on a slope, goes down, crawls forward 1.5 s, turns, crawls again, and is revived (coop_qa_cmd revive: the bot stands). coop_status after each step
+# (pmf: 1 prone, 2 crouch; eye target/current; origin), a frame of each, viewlog for his eye.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_qa_viewlog 1
+devmap killhouse
+waitlevel 6000
+set coop_qa_cmd downspot 0 front
+wait 1000
+logdvar coop_qa_spot
+coop_hurt 0 100000
+wait 1500
+coop_status
+screenshotJPEG
++forward
+wait 1500
+-forward
++right
+wait 800
+-right
++forward
+wait 1000
+-forward
+coop_status
+screenshotJPEG
+set coop_qa_cmd revive 0
+wait 2500
+coop_status
+set coop_qa_cmd downspot 0 back
+wait 1000
+logdvar coop_qa_spot
+coop_hurt 0 100000
+wait 1500
+coop_status
+screenshotJPEG
++forward
+wait 1500
+-forward
++right
+wait 800
+-right
++forward
+wait 1000
+-forward
+coop_status
+screenshotJPEG
+set coop_qa_cmd revive 0
+wait 2500
+coop_status
+set coop_qa_cmd downspot 0 side
+wait 1000
+logdvar coop_qa_spot
+coop_hurt 0 100000
+wait 1500
+coop_status
+screenshotJPEG
++forward
+wait 1500
+-forward
++right
+wait 800
+-right
++forward
+wait 1000
+-forward
+coop_status
+screenshotJPEG
+set coop_qa_cmd revive 0
+wait 2500
+coop_status
+set coop_qa_cmd downspot 0 slope
+wait 5000
+logdvar coop_qa_spot
+coop_hurt 0 100000
+wait 1500
+coop_status
+screenshotJPEG
++forward
+wait 1500
+-forward
++right
+wait 800
+-right
++forward
+wait 1000
+-forward
+coop_status
+screenshotJPEG
+set coop_qa_cmd revive 0
+wait 2500
+coop_status
+screenshotJPEG
+quit

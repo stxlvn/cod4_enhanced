@@ -206,6 +206,14 @@ namespace Components
 		// his eye height target 22 (DOWN_EYE), as IW4 does (see the last stand movement below).
 		constexpr std::uint32_t PMF_COOP_DOWNED = 0x08000000;
 		constexpr int DOWN_EYE = 22;
+		// Up again: the stance is the client's (usercmd BUTTON_PRONE 0x100 / BUTTON_CROUCH 0x200, set from his stance events), so after
+		// get_up's setstance "stand" his commands still say prone until his PC has that event: a frame or two alone, over the network
+		// every command made before (the partner's run ahead of the level by the round trip and the cushion), and with them the eye
+		// went down towards prone's 11 and he lay down again (14 December: on a slope 22 -> 13.9; the partner 43 -> 27 -> 60). So the
+		// stance buttons of a revived player's commands are left out for RISE_MS of command time from his revive. riseUntil is set by
+		// the level on both PCs at the same tick from his player state, and this PC's prediction reads the same value (one process).
+		constexpr int RISE_MS = 1000;
+		int riseUntil[2] = { 0, 0 };
 		int reviveUse[2] = { 0, 0 };
 		int botWeaponSelect = 0; // one-process bot: the last "sw" the server sent to player 2
 
@@ -222,14 +230,17 @@ namespace Components
 				return;
 			auto& flags = *reinterpret_cast<std::uint32_t*>(Coop::GameClient(n) + 0xC);
 			flags = down ? (flags | PMF_COOP_DOWNED) : (flags & ~PMF_COOP_DOWNED);
-			// up again: the eye height target 22 marks a downed player for the movement code too, so it goes now; prone's 11 (he
-			// lies) until his stance changes (get_up: setstance "stand")
+			// up again: the eye height target 22 marks a downed player for the movement code too, so it goes now (stand: get_up's
+			// setstance "stand"); his commands' stance is left out for RISE_MS
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(n));
 			if (!down && ps->viewHeightTarget == DOWN_EYE)
 			{
-				ps->viewHeightTarget = 11;
+				ps->viewHeightTarget = 60;
 				ps->viewHeightLerpTime = 0;
+				riseUntil[n] = ps->commandTime + RISE_MS;
 			}
+			if (down)
+				riseUntil[n] = 0;
 		}
 
 		// The player's die handler (entityHandlers[0x11].die = player_die 0x4ADF60, pointer at 0x6DEBF4, called by G_Damage 0x4AE5E0):
@@ -387,6 +398,13 @@ namespace Components
 				ps->viewHeightTarget = 11;
 				ps->viewHeightLerpTime = 0;
 			}
+			else if (ps->clientNum >= 0 && ps->clientNum < 2 && riseUntil[ps->clientNum])
+			{
+				// pm->cmd.serverTime in the window (a value left from another level or a load lies outside it)
+				const int t = *reinterpret_cast<int*>(pm + 4);
+				if (t < riseUntil[ps->clientNum] && t >= riseUntil[ps->clientNum] - RISE_MS)
+					*reinterpret_cast<int*>(pm + 8) &= ~0x300; // pm->cmd.buttons: stand
+			}
 			return duckDowned;
 		}
 
@@ -417,14 +435,62 @@ namespace Components
 			}
 		}
 
+		// Getting up (13 December: the eye went 22 -> ~12 -> 60). PM_ViewHeightAdjust lerps to a stance's height (11, 40, 60) along
+		// fixed tables that start at a stance's height: rising from under 40 starts the prone-to-crouch one at 11, so an eye at the
+		// downed 22 first dropped to 11. An eye at no stance's height with no lerp going (only the downed eye: the game's own lerps
+		// end on a stance's height) now goes straight at the game's 180 units a second (its path for other targets) to the next
+		// stance height on the way, and the table goes on from there: 22 -> 40 in 0.1 s, then crouch to stand as always.
+		int eyeTarget = 0; // the stance's target, kept while the eye goes straight
+		int eyeLevel = 0;  // the stance height it goes to
+
+		int __cdecl EyeStraightEnter(std::uint8_t* pm)
+		{
+			auto* ps = *reinterpret_cast<Game::playerState_s**>(pm);
+			const int target = ps->viewHeightTarget;
+			const float eye = ps->viewHeightCurrent;
+			if (ps->viewHeightLerpTime || eye == 0.0f || (target != 11 && target != 40 && target != 60) || eye == 11.0f || eye == 40.0f
+				|| eye == 60.0f || eye == static_cast<float>(target))
+				return 0;
+			const bool up = eye < static_cast<float>(target);
+			eyeTarget = target;
+			eyeLevel = up ? (eye < 40.0f ? 40 : 60) : (eye > 40.0f ? 40 : 11);
+			ps->viewHeightTarget = up ? eyeLevel + 1 : eyeLevel - 1; // no stance's height: straight
+			return 1;
+		}
+
+		void __cdecl EyeStraightLeave(std::uint8_t* pm)
+		{
+			auto* ps = *reinterpret_cast<Game::playerState_s**>(pm);
+			const float level = static_cast<float>(eyeLevel);
+			if ((ps->viewHeightTarget > eyeLevel && ps->viewHeightCurrent >= level) || (ps->viewHeightTarget < eyeLevel && ps->viewHeightCurrent <= level))
+				ps->viewHeightCurrent = level;
+			ps->viewHeightTarget = eyeTarget;
+		}
+
 		void __declspec(naked) ViewHeightAdjust_Stub()
 		{
 			__asm
 			{
 				cmp duckDowned, 0
 				jne down
+				push ecx                    // pml
+				push dword ptr [esp + 8]    // pm (the return address and pml above it)
+				call EyeStraightEnter
+				add esp, 4
+				pop ecx
+				test eax, eax
+				jnz straight
 				mov eax, 0x5B99C0
 				jmp eax
+			straight:
+				push dword ptr [esp + 4]    // pm
+				mov eax, 0x5B99C0
+				call eax                    // ECX = pml
+				add esp, 4
+				push dword ptr [esp + 4]
+				call EyeStraightLeave
+				add esp, 4
+				ret
 			down:
 				mov eax, [esp + 4]          // pm
 				mov eax, [eax]              // ps
@@ -799,6 +865,18 @@ namespace Components
 		bool IsLocalPlayer(unsigned int entnum)
 		{
 			return static_cast<int>(entnum) == (CoopNet::Active() ? CoopNet::LocalClient() : 0);
+		}
+
+		// player coopsetreverb / coopdeactivatereverb / coopseteq / coopdeactivateeq / coopseteqlerp( the game's parameters ): the
+		// game's setReverb, deactivateReverb, setEq, deactivateEq, setEqLerp (PlayerCmd_* 0x4A9C50, 0x4A9E30, 0x4A9890, 0x4A9AE0,
+		// 0x4A9720, player method table from 0x6819A4) on this player's PC only, called as for player 1 (entity 0: these commands
+		// go to client 0's buffer, the one each PC's client reads; only a server command, nothing of the level changes). For each
+		// player's own ambience (maps/_coop_ambient.gsc); the game's own calls stay level-wide.
+		template <DWORD Fn>
+		void __cdecl LocalAudio(Game::scr_entref_t entref)
+		{
+			if (!entref.classnum && IsLocalPlayer(entref.entnum))
+				Utils::Hook::Call<void(unsigned int)>(Fn)(0u);
 		}
 
 		// a naked vision set lerped on this PC only, as CG_VisionSetConfigString_Naked 0x430260 does for the configstring:
@@ -2496,6 +2574,11 @@ namespace Components
 			if (name && *name)
 				VisionSetLocal(name, ms);
 		}, false);
+		GSC::AddMethod("coopsetreverb", LocalAudio<0x4A9C50>, false);
+		GSC::AddMethod("coopdeactivatereverb", LocalAudio<0x4A9E30>, false);
+		GSC::AddMethod("coopseteq", LocalAudio<0x4A9890>, false);
+		GSC::AddMethod("coopdeactivateeq", LocalAudio<0x4A9AE0>, false);
+		GSC::AddMethod("coopseteqlerp", LocalAudio<0x4A9720>, false);
 		Utils::Hook::Set<void*>(0x6DEBF4, reinterpret_cast<void*>(PlayerDie_Hook)); // entityHandlers[0x11].die
 		Utils::Hook(0x4AE5E0, G_Damage_Stub, HOOK_JUMP).install()->quick();
 
