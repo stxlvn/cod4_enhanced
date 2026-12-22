@@ -594,6 +594,38 @@ REFERENCE           T_PROTO
 LANG_ENGLISH        "The other player has another version of the mod"
 LANG_RUSSIAN        "У другого игрока другая версия мода"
 
+// the host's version at a join (CoopLobby's RefusalTexts; MW2 Enhanced's MW2COOP_VER_FMT / MW2COOP_VER_FILES_FMT)
+
+REFERENCE           T_VER_JOIN_FMT
+LANG_ENGLISH        "The host runs version %s of the mod"
+LANG_RUSSIAN        "У хоста версия мода %s"
+
+REFERENCE           T_VER_JOIN2_FMT
+LANG_ENGLISH        "You run %s: both players need the same"
+LANG_RUSSIAN        "У вас %s: обоим нужна одна и та же"
+
+REFERENCE           T_VER_SAME
+LANG_ENGLISH        "Both players need the same version"
+LANG_RUSSIAN        "Обоим нужна одна и та же версия"
+
+REFERENCE           T_FILES_JOIN
+LANG_ENGLISH        "Your mod's files are not the host's"
+LANG_RUSSIAN        "Файлы мода у вас не такие, как у хоста"
+
+REFERENCE           T_FILES_JOIN2
+LANG_ENGLISH        "Install the same version again, in full"
+LANG_RUSSIAN        "Установите ту же версию заново, целиком"
+
+// a session that takes its lobby's player only (CoopNet's sessionKey)
+
+REFERENCE           T_NOTINVITED
+LANG_ENGLISH        "This game takes only the player from its lobby"
+LANG_RUSSIAN        "Эта игра принимает только игрока из своего лобби"
+
+REFERENCE           T_NOTINVITED2
+LANG_ENGLISH        "Join the host's lobby first"
+LANG_RUSSIAN        "Сначала войдите в лобби хоста"
+
 REFERENCE           T_HOSTLEFT
 LANG_ENGLISH        "The host left the lobby"
 LANG_RUSSIAN        "Хост вышел из лобби"
@@ -617,6 +649,10 @@ LANG_RUSSIAN        "Запуск..."
 REFERENCE           T_HOSTWAIT
 LANG_ENGLISH        "Waiting for a second player to join"
 LANG_RUSSIAN        "Ждём, когда подключится второй игрок"
+
+REFERENCE           T_HOSTWAIT_STEAM
+LANG_ENGLISH        "Waiting for a player (Steam friends can join)"
+LANG_RUSSIAN        "Ждём второго игрока (можно и через Steam)"
 
 REFERENCE           T_BADADDR
 LANG_ENGLISH        "Not an address: %s"

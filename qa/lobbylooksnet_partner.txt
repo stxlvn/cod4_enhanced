@@ -1,0 +1,21 @@
+# The host's Change of looks row in the partner's lobby, partner side (see lobbylooksnet_host.txt): this copy's own row is off.
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+set coop_looks_mode 0
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 4000
+coop_lobby join 0
+wait 2500
+logdvar ui_coop_looks_host
+logdvar ui_coop_looks_line
+screenshotJPEG
+wait 7000
+logdvar ui_coop_looks_line
+screenshotJPEG
+set coop_looks_mode 2
+wait 2000
+quit

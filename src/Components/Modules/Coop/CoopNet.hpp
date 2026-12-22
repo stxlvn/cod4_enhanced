@@ -29,6 +29,13 @@ namespace Components
 		static std::string PeerNickUtf8();
 		// player n's nickname in the game's code page (1251 in the Russian game, else 1252), for drawing
 		static std::string NickForDraw(int player);
+		// this build's version as a join compares it (a word of [A-Za-z0-9._-]: git describe's, "dev" without one), and the host's
+		// check of a joining player's: the same version, or the host's coop_version_check is 0
+		static std::string Version();
+		static bool VersionAllowed(const std::string& theirs);
+		// the lobby's Start, on both PCs: the key of the session about to be set up here (hex digits; "" = none). The next coop_host
+		// within 10 s takes only a partner who sends it; the next coop_connect sends it.
+		static void SetSessionKey(const std::string& key);
 		// the other PC's session address (network order); false without one
 		static bool PeerAddress(std::uint32_t& ip, std::uint16_t& port);
 		// any UTF-8 text in the game's code page (for menus and HUD text); whether the game runs in Russian

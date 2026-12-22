@@ -1,0 +1,12 @@
+# The mod's version at the session's connect (coopConnect's 4th field), pair, host side (partner: ver_connect_partner.txt): a
+# session set up from the console, the partner's copy says it is another version. Checks: the host's "coopConnect from ... with
+# version v9.9.9-test of the mod (here ...): refused" and no level; the partner's "coopReject COOP_WRONGVERSION", "session over"
+# with both versions, and the note (ui_coop_notice: the host's version, ui_coop_status: its own) instead of "The host went back
+# to the lobby". ver_off is the same pair with the host's check off: the session starts.
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+wait 3000
+coop_host killhouse
+wait 25000
+coop_status
+quit

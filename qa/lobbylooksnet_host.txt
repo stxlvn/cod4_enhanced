@@ -1,0 +1,21 @@
+# The host's Change of looks row in the partner's lobby (coopLobby's 10th field), pair, host side (partner:
+# lobbylooksnet_partner.txt); both copies with the looks add-on. This copy's row is "once a session", the partner's own dvar is
+# "off". 5 s after the partner joined the row is pressed once (-> each mission, the default it is left at). Checks: the partner's
+# line under its Nickname row says the host's mode both times (its frames and ui_coop_looks_line), never its own "off".
+set coop_qa_skipmenu 1
+set coop_looks_mode 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+waitdvar ui_coop_p2_here 1 60000
+wait 5000
+coop_lobby looks
+wait 9000
+logdvar coop_looks_mode
+screenshotJPEG
+coop_lobby leave
+wait 1000
+quit

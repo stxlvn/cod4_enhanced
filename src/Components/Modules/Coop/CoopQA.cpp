@@ -164,6 +164,19 @@ namespace Components
 				}
 			Coop::Log("qa: coop_qa_key: unknown key \"%s\" (esc, up, down, enter)", name);
 		});
+		// coop_qa_toast <n>: IW3SP-MOD's "achievement earned" box for achievement n, as it is shown when one is earned, without
+		// giving it (nothing is written to achievements.bin): for a frame of its text's size
+		Command::Add("coop_qa_toast", [](Command::Params* params)
+		{
+			const int id = params->size() > 1 ? std::max(0, std::min(37, std::atoi(params->get(1)))) : 1;
+			Game::Material* material = Game::DB_FindXAssetHeader(Game::ASSET_TYPE_MATERIAL, Utils::String::VA("trophy_%d", id)).material;
+			const std::string title = Game::UI_SafeTranslateString("ACHIEVEMENT_EARNED");
+			const std::string name = Game::UI_SafeTranslateString(Utils::String::VA("ACHIEVEMENT_NAME_%i", id)); // (Achievements::GetAchievementName)
+			Toast::Show(material, title, name, 4000, true);
+			Coop::Log("qa: toast %d: \"%s\" / \"%s\"; objectiveFont %d unit(s) per pixel, height %d; bigFont %d, height %d", id, title.c_str(),
+				name.c_str(), Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.objectiveFont), Game::sharedUiInfo->assets.objectiveFont->pixelHeight,
+				Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.bigFont), Game::sharedUiInfo->assets.bigFont->pixelHeight);
+		});
 		Scheduler::Loop([]
 		{
 			if (!started)

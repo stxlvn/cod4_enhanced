@@ -5,6 +5,7 @@
 #include "CoopLobby.hpp"
 #include "CoopTexts.hpp"
 #include "CoopRejoin.hpp"
+#include "CoopSteam.hpp"
 #include "CoopSaveShare.hpp"
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
@@ -13,6 +14,7 @@
 #include "CoopVideo.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
+#include <random>
 
 #ifndef SIO_UDP_CONNRESET
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12) // (mstcpip.h)
@@ -50,11 +52,15 @@
 // SO_BROADCAST. Messages (text after 0xFFFFFFFF, like CoopNet's):
 //   coopQuery <proto>                               searcher -> broadcast (every adapter) and 127.0.0.1, ports 28960 / coop_port
 //   coopInfo <proto> <nonce> <map> <skill> <players> <pass> <nickhex>       host -> searcher
-//   coopJoin <proto> <hash> <nickhex> <looks>       joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password;
-//                                                   looks: the looks add-on's fingerprint, "-" without it)
-//   coopJoinReply ok|full|proto|locked|badpass <nonce>|looks <the host's fingerprint>   host -> joiner
-//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <key>:<tag>|-   host -> joined player every 500 ms
-//                                                   (from that playthrough's checkpoint; key "root" = save\coop itself)
+//   coopJoin <proto> <hash> <nickhex> <looks> <version> <files>   joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0
+//                                                   without password; looks: the looks add-on's fingerprint, "-" without it;
+//                                                   version: the mod's, CoopNet::Version; files: CoopScripts::FilesHash)
+//   coopJoinReply ok|full|proto|locked|badpass <nonce>|looks <the host's fingerprint>|version <the host's version>|
+//                 files <the host's version>        host -> joiner
+//   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <key>:<tag>|- <ff> <respawn> <looks mode>
+//                                                   host -> joined player every 500 ms (from that playthrough's checkpoint; key
+//                                                   "root" = save\coop itself; then the host's rows: friendly fire, If not
+//                                                   revived, Change of looks)
 //   coopPing <ready> <nickhex> <key>:<tag>,...|- <key>:<tag>|-   joined player -> host every second (ready flag, nickname, the
 //                                                   playthroughs that PC holds with a checkpoint of this version of the mod: its
 //                                                   newest 8, and the one the host's lobby is on when it holds that, however old;
@@ -62,9 +68,13 @@
 //                                                   playthrough waits for a list made for the lobby's current one)
 //   coopSave...                                     the host's checkpoint to the partner, see CoopSaveShare.cpp
 //   coopLeave                                       either way
-//   coopGo <map> <skill>                            host -> joined player for 1.5 s after Start
+//   coopGo <map> <skill> <key>                      host -> joined player for 1.5 s after Start (key: the session's, made at
+//                                                   Start; the host's session takes only the player who sends it)
 // Start: the host sets the chosen difficulty, closes the lobby socket and runs coop_host <map>; the joined player closes his and
 // runs coop_connect <host>; CoopNet's handshake does the rest (coopConnect / coopAccept / coopLaunch).
+// Who gets in (MW2 Enhanced's modver.c and access.c): a player with the same version of the mod and the same co-op files (the
+// host's reply names its version; coop_version_check 0 on the host lets other versions with the same files in), with the
+// password in password mode; the session then takes that player only (CoopNet's sessionKey).
 //
 // Back to the lobby (LOBBY-PLAN "Back to the lobby"; MW2 Spec Ops: a mission that ends puts the party back in the lobby): when a
 // session ends, CoopNet calls OnSessionEnd. The host's PC hosts the lobby again on the mission of the session (a note says why,
@@ -85,7 +95,10 @@ namespace Components
 	namespace
 	{
 		constexpr int LOBBY_PROTO = 4; // 2: coopPing / coopLobby carry the co-op checkpoint tags; 3: with their playthroughs;
-		                               // 4: coopJoin carries the looks add-on's fingerprint (CoopLooks::Fingerprint)
+		                               // 4: coopJoin carries the looks add-on's fingerprint (CoopLooks::Fingerprint).
+		                               // Not raised for coopJoin's version and files hash, coopGo's key and coopLobby's looks
+		                               // mode: a game of another number is not listed at all (HandleFind), and the version in
+		                               // coopJoin now says what differs.
 		constexpr size_t MAX_SAVES = 8;    // playthroughs read for the lobby and sent in coopPing
 		constexpr int SAVE_ROWS = 4;       // rows of the save list popup (MW2's had four)
 		constexpr int DEFAULT_PORT = 28960;
@@ -101,6 +114,9 @@ namespace Components
 		const char* const SKILL_COMMANDS[] = { "difficultyEasy", "difficultyMedium", "difficultyHard", "difficultyFu" };
 		const char* const MENUS_TO_CLOSE_ON_JOIN[] = { "coop_lobbies", "coop_address", "coop_password", "coop_notice" };
 		constexpr int JOIN_TRIES = 10;     // 5 s (a join request every 500 ms)
+		constexpr int STEAM_JOIN_TRIES = 90; // 45 s for a host reached through Steam (MW2's JOIN_WAIT_S): two Steam clients look
+		                                     // for a way past both routers first and fall back to Valve's relays after that
+		constexpr ULONGLONG STEAM_FIND_MS = 8000; // the list waits this long for a Steam friend whose game says it hosts
 		constexpr int REJOIN_TRIES = 120;  // 60 s: the partner's way back into the host's lobby after a session
 		constexpr int BROKE_TRIES = 1200;  // 10 min: after one that broke off (the host's PC may have to start the game again)
 		constexpr int GO_ON_SECONDS = 5;   // both back after a break: the host's lobby starts
@@ -265,6 +281,7 @@ namespace Components
 		bool remoteFriendlyFire = true;            // partner: the host's row, from coopLobby
 		Game::dvar_s* coop_respawn = nullptr;      // the host's If not revived row (saved; CoopNet::Respawn)
 		bool remoteRespawn = false;                // partner: the host's row, from coopLobby
+		int remoteLooksMode = -1;                  // partner: the host's Change of looks row, from coopLobby (-1: not heard)
 		struct Partner
 		{
 			bool joined = false;
@@ -298,6 +315,7 @@ namespace Components
 		bool going = false;
 		ULONGLONG goUntil = 0;
 		ULONGLONG lastGoSend = 0;
+		std::string goKey;           // host: the key of the session Start sets up (coopGo; CoopNet::SetSessionKey)
 
 		// joining player
 		sockaddr_in hostAddr{};
@@ -326,6 +344,7 @@ namespace Components
 		std::vector<Found> found;
 		ULONGLONG findStart = 0;
 		int queriesSent = 0;
+		int steamHosts = 0; // Steam friends whose games say they host (asked through Steam by this search)
 		bool listShown = false;
 		int pendingJoin = -1;
 
@@ -491,6 +510,13 @@ namespace Components
 			if (sock == INVALID_SOCKET || CoopNet::LinkCut())
 				return;
 			const std::string p = "\xff\xff\xff\xff" + text;
+			if (CoopSteam::IsVirtual(to)) // (a Steam friend's address: through Steam, CoopSteam.cpp)
+			{
+				CoopSteam::Send(CoopSteam::LOBBY, to, p.data(), static_cast<int>(p.size()));
+				return;
+			}
+			if (CoopSteam::NoDirect())
+				return;
 			sendto(sock, p.data(), static_cast<int>(p.size()), 0, reinterpret_cast<const sockaddr*>(&to), sizeof(to));
 		}
 
@@ -533,17 +559,32 @@ namespace Components
 			std::vector<int> ports = { DEFAULT_PORT };
 			if (CoopPort() != DEFAULT_PORT)
 				ports.push_back(CoopPort());
-			for (const in_addr& a : QueryTargets())
+			if (queriesSent < 4) // (the LAN is asked for 2 s; Steam friends for longer, see Tick)
 			{
-				for (int port : ports)
+				for (const in_addr& a : QueryTargets())
 				{
-					sockaddr_in to{};
-					to.sin_family = AF_INET;
-					to.sin_addr = a;
-					to.sin_port = htons(static_cast<u_short>(port));
-					SendTo(to, "coopQuery " + std::to_string(LOBBY_PROTO));
+					for (int port : ports)
+					{
+						sockaddr_in to{};
+						to.sin_family = AF_INET;
+						to.sin_addr = a;
+						to.sin_port = htons(static_cast<u_short>(port));
+						SendTo(to, "coopQuery " + std::to_string(LOBBY_PROTO));
+					}
 				}
 			}
+			// the Steam friends who play with the mod's Steam app now get the same question through Steam (its first packet also
+			// begins the Steam session, MW2's HELLO, so a join after it does not wait for one)
+			const std::vector<CoopSteam::Friend> friends = CoopSteam::PlayingFriends();
+			steamHosts = 0;
+			for (const CoopSteam::Friend& f : friends)
+			{
+				steamHosts += f.hosting ? 1 : 0;
+				SendTo(CoopSteam::AddrOf(f.id), "coopQuery " + std::to_string(LOBBY_PROTO));
+			}
+			if (!queriesSent && CoopSteam::Up())
+				Coop::Log("lobby: %d Steam friend(s) in the mod's Steam app asked through Steam, %d of them hosting", static_cast<int>(friends.size()),
+					steamHosts);
 			queriesSent++;
 		}
 
@@ -559,11 +600,12 @@ namespace Components
 		}
 
 		// the looks add-on's Change of looks row (the host's online lobby and the split screen's; ui_coop_looks_here "1" shows it:
-		// the add-on is there)
-		void LooksRow(const char* lineDvar)
+		// the add-on is there). hostMode: on the partner's PC, the host's row as coopLobby gave it (a line the partner reads, as
+		// the mission panel's friendly fire: the session plays with the host's); -1: this PC's own.
+		void LooksRow(const char* lineDvar, int hostMode = -1)
 		{
 			static const char* const KEYS[] = { "T_LOOKS_MODE_OFF", "T_LOOKS_MODE_ONCE", "T_LOOKS_MODE_EACH" };
-			SetDvar(lineDvar, T(KEYS[CoopLooks::Mode()]));
+			SetDvar(lineDvar, T(KEYS[hostMode >= 0 && hostMode <= 2 ? hostMode : CoopLooks::Mode()]));
 			SetDvar("ui_coop_looks_here", CoopLooks::Active() ? "1" : "0");
 		}
 
@@ -724,7 +766,9 @@ namespace Components
 			const bool back = isHost ? coop_respawn && coop_respawn->current.enabled : remoteRespawn;
 			SetDvar("ui_coop_down_line", T(back ? "T_DOWN_BACK" : "T_DOWN_FAIL"));
 			SetDvar("ui_coop_down_name", T(back ? "T_DOWN_BACK_NAME" : "T_DOWN_FAIL_NAME"));
-			LooksRow("ui_coop_looks_line");
+			LooksRow("ui_coop_looks_line", isHost ? -1 : remoteLooksMode);
+			// (the partner's lobby shows the host's row once it heard it)
+			SetDvar("ui_coop_looks_host", !isHost && mode == Mode::Client && joined && remoteLooksMode >= 0 ? "1" : "0");
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
 
 			// the left column
@@ -788,7 +832,8 @@ namespace Components
 				if (i < static_cast<int>(found.size()))
 				{
 					const Found& f = found[i];
-					line = ToGame(f.nick) + " - " + Translate(MissionKey(f.map).c_str()) + (f.pass ? T("T_LOCK") : "");
+					line = ToGame(f.nick) + " - " + Translate(MissionKey(f.map).c_str()) + (f.pass ? T("T_LOCK") : "") +
+						(CoopSteam::IsVirtual(f.addr) ? " [Steam]" : "");
 				}
 				SetDvar(Utils::String::VA("ui_coop_found%d", i), line);
 			}
@@ -826,10 +871,12 @@ namespace Components
 		{
 			if (!partner.joined)
 				return;
-			// (the last fields, the host's friendly fire and If not revived rows, are newer: an older partner does not read them)
-			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s %d %d", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
+			// (the last fields, the host's friendly fire, If not revived and Change of looks rows, are newer: an older partner does
+			// not read them)
+			SendTo(partner.addr, Utils::String::VA("coopLobby %d %d %d %d %s %s %s %d %d %d", mapIndex, skill, hostReady ? 1 : 0, partner.ready ? 1 : 0,
 				Hex(CoopNet::OwnNickUtf8()).c_str(), Hex(partner.nick).c_str(), resume && haveProgress && progress.current ? Token(progress).c_str() : "-",
-				!coop_friendlyfire || coop_friendlyfire->current.enabled ? 1 : 0, coop_respawn && coop_respawn->current.enabled ? 1 : 0));
+				!coop_friendlyfire || coop_friendlyfire->current.enabled ? 1 : 0, coop_respawn && coop_respawn->current.enabled ? 1 : 0,
+				CoopLooks::Mode()));
 		}
 
 		void SendPing()
@@ -923,11 +970,19 @@ namespace Components
 			Coop::Log("lobby: the partner holds none of this PC's playthroughs");
 		}
 
+		// an address in a text the player reads: a Steam friend's is "Steam: <name>" (the 240.x address says nothing)
+		std::string Shown(const sockaddr_in& a)
+		{
+			return CoopSteam::IsVirtual(a) ? ToGame(CoopSteam::Label(a)) : std::string(Addr(a));
+		}
+
 		void Join(const sockaddr_in& addr, std::uint32_t n, const std::string& pass)
 		{
 			ForgetLookup(); // (this join, not a name looked up before it)
 			if (!OpenSocket(0))
 				return;
+			if (CoopSteam::IsVirtual(addr) && !CoopSteam::Start())
+				Coop::Log("lobby: the host's address is a Steam friend's and Steam is not there for this game");
 			mode = Mode::Client;
 			hostAddr = addr;
 			hostNonce = n;
@@ -936,8 +991,9 @@ namespace Components
 			joinTries = 0;
 			lastJoinSend = 0;
 			myReady = false;
+			remoteLooksMode = -1;
 			SetJoinLine("T_JOIN_CONNECTING");
-			SetStatus(Format("T_CONNECTING", Addr(addr)));
+			SetStatus(Format("T_CONNECTING", Shown(addr)));
 		}
 
 		void SendReady()
@@ -966,7 +1022,49 @@ namespace Components
 			goUntil = now + 1500;
 			lastGoSend = 0;
 			goOnStarted = false;
+			// the session's key (CoopNet's sessionKey): 64 random bits, for this lobby's player only
+			std::random_device rd;
+			goKey = Utils::String::VA("%08x%08x", static_cast<unsigned>(rd()), static_cast<unsigned>(rd()));
 			SetStatus(T("T_STARTING"));
+		}
+
+		// What a refusal's note says, the host's lobby's at a join or its session's at the connect (CoopNet's coopReject): the
+		// note's line and the line under it. detail: the host's version (version, files, protocol) or its looks add-on's
+		// fingerprint (looks).
+		void RefusalTexts(const std::string& reason, const std::string& detail, std::string& line, std::string& under)
+		{
+			const std::string own = CoopNet::Version();
+			if (reason == "COOP_WRONGLOOKS")
+			{
+				const bool hostOnly = CoopLooks::Fingerprint() == "-", hereOnly = detail == "-";
+				line = T(hostOnly ? "T_LOOKS_JOIN_HOST" : hereOnly ? "T_LOOKS_JOIN_HERE" : "T_LOOKS_JOIN_OTHER");
+				under = T(hostOnly ? "T_LOOKS_JOIN_HOST2" : hereOnly ? "T_LOOKS_JOIN_HERE2" : "T_LOOKS_JOIN_OTHER2");
+			}
+			else if (reason == "COOP_WRONGFILES")
+			{
+				line = T("T_FILES_JOIN");
+				under = T("T_FILES_JOIN2");
+			}
+			else if (reason == "COOP_NOTINVITED")
+			{
+				line = T("T_NOTINVITED");
+				under = T("T_NOTINVITED2");
+			}
+			else if (reason == "COOP_FULL")
+			{
+				line = T("T_FULL");
+				under.clear();
+			}
+			else if (!detail.empty() && detail != own)
+			{
+				line = Format("T_VER_JOIN_FMT", detail);
+				under = Format("T_VER_JOIN2_FMT", own);
+			}
+			else
+			{
+				line = T("T_PROTO");
+				under = T("T_VER_SAME");
+			}
 		}
 
 		// right after a session the menus wait until this PC is out of the level (Tick opens them), else the main menu that the
@@ -1021,11 +1119,31 @@ namespace Components
 			{
 				int proto = 0;
 				std::uint32_t hash = 0;
-				std::string nickHex, looks;
-				in >> proto >> hash >> nickHex >> looks;
+				std::string nickHex, looks, version, files;
+				in >> proto >> hash >> nickHex >> looks >> version >> files;
 				if (proto != LOBBY_PROTO)
 				{
 					SendTo(from, "coopJoinReply proto");
+					return;
+				}
+				// the same version of the mod and the same co-op files (MW2 Enhanced's join check; CoopNet's coopConnect checks them
+				// again): the reply names the host's version. A request is sent every 500 ms: one log line per player and reason.
+				if (!CoopNet::VersionAllowed(version) || files != CoopScripts::FilesHash())
+				{
+					const bool otherVersion = !CoopNet::VersionAllowed(version);
+					static std::string logged;
+					const std::string what = std::string(Addr(from)) + (otherVersion ? " v " + version.substr(0, 47) : " f " + files.substr(0, 32));
+					if (what != logged)
+					{
+						logged = what;
+						if (otherVersion)
+							Coop::Log("lobby: a player with version %s of the mod (here %s) refused", version.empty() ? "unknown" : version.substr(0, 47).c_str(),
+								CoopNet::Version().c_str());
+						else
+							Coop::Log("lobby: a player with other co-op files (hash %s, here %s) refused", files.substr(0, 32).c_str(),
+								CoopScripts::FilesHash().c_str());
+					}
+					SendTo(from, Utils::String::VA("coopJoinReply %s %s", otherVersion ? "version" : "files", CoopNet::Version().c_str()));
 					return;
 				}
 				// the looks add-on on both PCs or on neither, with the same catalog (MW2 Enhanced's join check: the level scripts and
@@ -1177,10 +1295,30 @@ namespace Components
 					Coop::Log("lobby: the host refused: the looks add-on there %s, here %s", hostLooks.substr(0, 16).c_str(), own.c_str());
 					CoopRejoin::End("the looks add-on differs");
 					// (the note's popup: what differs on its line, what to do on the status line under it; the address popup has one line)
-					const std::string key = own == "-" ? "T_LOOKS_JOIN_HOST" : hostLooks == "-" ? "T_LOOKS_JOIN_HERE" : "T_LOOKS_JOIN_OTHER";
-					JoinFailed(T((key + "2").c_str()));
+					std::string line, under;
+					RefusalTexts("COOP_WRONGLOOKS", hostLooks, line, under);
+					JoinFailed(under);
 					CloseMenu("coop_address");
-					ShowNotice(T(key.c_str()));
+					ShowNotice(line);
+				}
+				else if (what == "version" || what == "files")
+				{
+					// (the host's version, a word of the characters CoopNet::Version has: it goes into a menu line)
+					std::string hostVersion, word;
+					in >> hostVersion;
+					for (const char c : hostVersion)
+					{
+						if (word.size() < 47 && (std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '_' || c == '-'))
+							word += c;
+					}
+					Coop::Log("lobby: the host refused: %s (the host's mod is %s, this one %s)", what == "files" ? "other co-op files here" :
+						"another version of the mod", word.empty() ? "unknown" : word.c_str(), CoopNet::Version().c_str());
+					CoopRejoin::End(what == "files" ? "the co-op files differ" : "the mod's version differs");
+					std::string line, under;
+					RefusalTexts(what == "files" ? "COOP_WRONGFILES" : "COOP_WRONGVERSION", word, line, under);
+					JoinFailed(under);
+					CloseMenu("coop_address");
+					ShowNotice(line);
 				}
 				else if (CoopRejoin::Now() != CoopRejoin::CLIENT_JOIN || what == "proto")
 				{
@@ -1194,11 +1332,12 @@ namespace Components
 			lastLobbyRecv = GetTickCount64();
 			if (cmd == "coopLobby")
 			{
-				int r1 = 0, r2 = 0, ff = 1, back = 0;
+				int r1 = 0, r2 = 0, ff = 1, back = 0, looksMode = -1;
 				std::string h1, h2, tag;
-				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag >> ff >> back;
+				in >> mapIndex >> skill >> r1 >> r2 >> h1 >> h2 >> tag >> ff >> back >> looksMode;
 				remoteFriendlyFire = ff != 0;
 				remoteRespawn = back != 0;
+				remoteLooksMode = looksMode >= 0 && looksMode <= 2 ? looksMode : -1;
 				remoteHostReady = r1 != 0;
 				hostResumeToken = tag == "-" || tag.find(':') == std::string::npos ? "" : tag;
 				hostNick = CoopNet::CleanNick(Unhex(h1));
@@ -1214,13 +1353,24 @@ namespace Components
 			else if (cmd == "coopGo")
 			{
 				int m = 0, s = 1;
-				in >> m >> s;
+				std::string key;
+				in >> m >> s >> key;
 				SetStatus(T("T_STARTING"));
 				SetDvar("ui_coop_start_line", T("T_STARTING"));
 				launching = true;
 				const std::string target = Addr(hostAddr);
 				Stop();
 				Coop::Log("lobby: start: connecting to %s for %s", target.c_str(), MISSIONS[(m % MISSION_COUNT + MISSION_COUNT) % MISSION_COUNT]);
+				// the session's key from the host's lobby (CoopNet's sessionKey). QA (a test run, coop_qa_nokey 1): connect without
+				// it, as a player who is not this lobby's would
+				char qa[8];
+				const auto* noKey = Dvars::Functions::Dvar_FindVar("coop_qa_nokey");
+				if (noKey && noKey->current.enabled && GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+				{
+					Coop::Log("lobby: QA: connecting without the session's key");
+					key.clear();
+				}
+				CoopNet::SetSessionKey(key);
 				Command::Execute(Utils::String::VA("coop_connect %s", target.c_str()), false);
 			}
 		}
@@ -1280,9 +1430,17 @@ namespace Components
 			f.nick = CoopNet::CleanNick(Unhex(nickHex));
 			for (Found& g : found)
 			{
-				// the same host through two adapters (or broadcast and loopback): keep one row
+				// the same host through two adapters (or broadcast and loopback): keep one row. Through Steam and by its address:
+				// the address is kept (MW2: the direct way first, Steam for a host that cannot be reached)
 				if (g.nonce == f.nonce)
+				{
+					if (CoopSteam::IsVirtual(g.addr) && !CoopSteam::IsVirtual(f.addr))
+					{
+						Coop::Log("lobby: a game found through Steam answers by its address too: the address is used");
+						g.addr = f.addr;
+					}
 					return;
+				}
 			}
 			if (static_cast<int>(found.size()) < MAX_FOUND)
 				found.push_back(f);
@@ -1299,6 +1457,22 @@ namespace Components
 		void Tick()
 		{
 			const ULONGLONG now = GetTickCount64();
+			CoopSteam::SetHosting(mode == Mode::Host);
+			{
+				// "Join Game" on a hosting friend in Steam's friends list: that lobby is joined, from the main menu only
+				sockaddr_in steamHost{};
+				if (CoopSteam::TakeJoinRequest(steamHost))
+				{
+					if (mode == Mode::Off && !CoopNet::Active() && !LevelRunning() && !Split::open)
+					{
+						Coop::Log("lobby: joining the Steam friend's lobby");
+						pendingJoin = -1;
+						Join(steamHost, 0, "");
+					}
+					else
+						Coop::Log("lobby: Steam's \"Join Game\" left alone: a lobby, a session or a level is open here");
+				}
+			}
 			{
 				// a name looked up for the address field: join it, unless another join began meanwhile
 				std::unique_lock<std::mutex> hold(lookup->lock);
@@ -1333,13 +1507,32 @@ namespace Components
 			if (sock != INVALID_SOCKET)
 			{
 				char buf[2048];
+				bool steam = false; // the socket's packets first, then the lobby's from Steam friends (their addresses are 240.x)
 				for (;;)
 				{
+					if (sock == INVALID_SOCKET) // (a packet closed the lobby)
+						break;
 					sockaddr_in from{};
 					int fl = sizeof(from);
-					const int len = recvfrom(sock, buf, sizeof(buf) - 1, 0, reinterpret_cast<sockaddr*>(&from), &fl);
-					if (len <= 0)
-						break;
+					int len = 0;
+					if (!steam)
+					{
+						len = recvfrom(sock, buf, sizeof(buf) - 1, 0, reinterpret_cast<sockaddr*>(&from), &fl);
+						if (len <= 0)
+						{
+							steam = true;
+							continue;
+						}
+						// (an address of the Steam range never comes from a real network: nobody passes for a Steam friend)
+						if (CoopSteam::NoDirect() || CoopSteam::IsVirtual(from))
+							continue;
+					}
+					else
+					{
+						len = CoopSteam::Receive(CoopSteam::LOBBY, buf, sizeof(buf) - 1, from);
+						if (len <= 0)
+							break;
+					}
 					if (len < 5 || *reinterpret_cast<std::uint32_t*>(buf) != 0xFFFFFFFF || CoopNet::LinkCut())
 						continue;
 					buf[len] = 0;
@@ -1381,7 +1574,7 @@ namespace Components
 					if (now - lastGoSend > 200)
 					{
 						lastGoSend = now;
-						SendTo(partner.addr, Utils::String::VA("coopGo %d %d", mapIndex, skill));
+						SendTo(partner.addr, Utils::String::VA("coopGo %d %d %s", mapIndex, skill, goKey.c_str()));
 					}
 					if (now >= goUntil)
 					{
@@ -1399,6 +1592,8 @@ namespace Components
 						if (key.empty())
 							key = "-";
 						Command::Execute(SKILL_COMMANDS[s], true);
+						CoopNet::SetSessionKey(goKey); // (the session takes this lobby's player only)
+						goKey.clear();
 						if (fromCheckpoint)
 							Command::Execute(Utils::String::VA("coop_host %s %s %s %s", progress.map.c_str(), progress.LoadPath().c_str(), progress.tag.c_str(),
 								key.c_str()), true);
@@ -1413,20 +1608,22 @@ namespace Components
 				{
 					if (now - lastJoinSend > 500)
 					{
-						const int tries = !rejoining ? JOIN_TRIES : CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN ? BROKE_TRIES : REJOIN_TRIES;
+						const int tries = !rejoining ? (CoopSteam::IsVirtual(hostAddr) ? STEAM_JOIN_TRIES : JOIN_TRIES) :
+							CoopRejoin::Now() == CoopRejoin::CLIENT_JOIN ? BROKE_TRIES : REJOIN_TRIES;
 						if (joinTries >= tries)
 						{
 							if (rejoining)
 								Coop::Log("lobby: the host's lobby did not answer for %d s", tries / 2);
 							CoopRejoin::End("no answer from the host's lobby");
-							JoinFailed(rejoining ? T("T_REJOIN_FAILED") : Format("T_NOANSWER", Addr(hostAddr)));
+							JoinFailed(rejoining ? T("T_REJOIN_FAILED") : Format("T_NOANSWER", Shown(hostAddr)));
 						}
 						else
 						{
 							lastJoinSend = now;
 							joinTries++;
-							SendTo(hostAddr, Utils::String::VA("coopJoin %d %u %s %s", LOBBY_PROTO, PassHash(hostNonce, joinPass),
-								Hex(CoopNet::OwnNickUtf8()).c_str(), CoopLooks::Fingerprint().c_str()));
+							SendTo(hostAddr, Utils::String::VA("coopJoin %d %u %s %s %s %s", LOBBY_PROTO, PassHash(hostNonce, joinPass),
+								Hex(CoopNet::OwnNickUtf8()).c_str(), CoopLooks::Fingerprint().c_str(), CoopNet::Version().c_str(),
+								CoopScripts::FilesHash().c_str()));
 						}
 					}
 				}
@@ -1455,9 +1652,12 @@ namespace Components
 			}
 			else if (mode == Mode::Find)
 			{
-				if (queriesSent < 4 && now - findStart >= static_cast<ULONGLONG>(queriesSent) * 500)
+				// a Steam friend's game is asked through Steam, where a session takes seconds to begin: the friends are asked for
+				// 12 s, and while a friend's game says it hosts and nothing is found yet, the list waits for it (8 s at most)
+				const bool steamUp = CoopSteam::Up();
+				if (queriesSent < (steamUp ? 24 : 4) && now - findStart >= static_cast<ULONGLONG>(queriesSent) * 500)
 					SendQueries();
-				if (now - findStart > FIND_MS && !listShown)
+				if (now - findStart > (steamHosts > 0 && found.empty() ? STEAM_FIND_MS : FIND_MS) && !listShown)
 				{
 					// MW2: the list opens even when nothing answered; its rows below the games enter an address or search again
 					listShown = true;
@@ -1467,7 +1667,7 @@ namespace Components
 					OpenMenu("coop_lobbies");
 				}
 				// keep the socket a little longer for late answers; the list stays
-				if (now - findStart > 6000)
+				if (now - findStart > (steamUp ? 14000u : 6000u))
 				{
 					if (listShown && !found.empty())
 						SetStatus(FormatInt("T_FOUND", static_cast<int>(found.size())));
@@ -1530,6 +1730,7 @@ namespace Components
 				return false;
 			}
 			mode = Mode::Host;
+			CoopSteam::Start(); // (Steam friends reach this lobby through Steam, when Steam is there)
 			splitMenu = false;
 			nonce = static_cast<std::uint32_t>(timeGetTime()) * 2654435761u | 1;
 			const auto* gs = Dvars::Functions::Dvar_FindVar("g_gameskill");
@@ -1541,7 +1742,7 @@ namespace Components
 			savePicked = false;
 			autoMoved = false;
 			FindLobbySave();
-			SetStatus(T("T_HOSTWAIT"));
+			SetStatus(T(CoopSteam::Up() ? "T_HOSTWAIT_STEAM" : "T_HOSTWAIT"));
 			return true;
 		}
 
@@ -1761,7 +1962,8 @@ namespace Components
 		}
 
 		// a network session ended (see the top of the file and CoopLobby.hpp)
-		bool SessionEnded(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp, std::uint16_t peerPort)
+		bool SessionEnded(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp, std::uint16_t peerPort,
+			const std::string& detail)
 		{
 			const bool host = role == CoopNet::ROLE_HOST;
 			Coop::Log("lobby: session over: %s, %s by %s, map %s", host ? "host" : "partner", reason.c_str(), remote ? "the other PC" : "this PC",
@@ -1780,6 +1982,19 @@ namespace Components
 			outOfLevelSince = 0;
 			pendingMenus.clear();
 			notice.clear();
+			// The host refused this PC's connect (another version or other files, the looks add-on, not its lobby's player, a game
+			// that is full): a note says why, and nothing is joined again. (It was "The host went back to the lobby" and a minute
+			// of requests to a lobby that is not there.)
+			if (!host && remote && (reason.rfind("COOP_WRONG", 0) == 0 || reason == "COOP_NOTINVITED" || reason == "COOP_FULL"))
+			{
+				std::string line, under;
+				RefusalTexts(reason, detail, line, under);
+				Stop();
+				CloseMenu("coop_lobby");
+				SetStatus(under);
+				ShowNotice(line);
+				return true;
+			}
 			if (host)
 			{
 				// the lobby again, on the mission of the session; the partner may come back (or another player join)
@@ -2479,7 +2694,9 @@ namespace Components
 				if (!OpenSocket(0))
 					return;
 				mode = Mode::Find;
+				CoopSteam::Start(); // (Steam friends' games are asked too, when Steam is there)
 				found.clear();
+				steamHosts = 0;
 				findStart = GetTickCount64();
 				queriesSent = 0;
 				listShown = false;
@@ -2580,9 +2797,9 @@ namespace Components
 	}
 
 	bool CoopLobby::OnSessionEnd(int role, const std::string& reason, bool remote, const std::string& map, std::uint32_t peerIp,
-		std::uint16_t peerPort)
+		std::uint16_t peerPort, const std::string& detail)
 	{
-		return SessionEnded(role, reason, remote, map, peerIp, peerPort);
+		return SessionEnded(role, reason, remote, map, peerIp, peerPort, detail);
 	}
 
 	void CoopLobby::OnSessionSetup()
@@ -2635,6 +2852,7 @@ namespace Components
 			ui_coop_address = Dvars::Register::Dvar_RegisterString("ui_coop_address", "Co-op lobby: the address typed to join (ip[:port])", "", Game::none);
 			ui_coop_nick = Dvars::Register::Dvar_RegisterString("ui_coop_nick", "Co-op lobby: the nickname popup's field", "", Game::none);
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
+			Dvars::Register::Dvar_RegisterBool("coop_qa_nokey", "Test: this PC connects to the host's session without the lobby's key", false, Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
 		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "down", "looks", "access", "pwedit",

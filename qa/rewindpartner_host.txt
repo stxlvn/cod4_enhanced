@@ -1,0 +1,17 @@
+# coop_net_rewind is the host's for both PCs, the mirror of rewindhost (host side; partner: rewindpartner_partner.txt): this
+# copy has it on (the default), the partner's off. Checks: the partner's "...: on (the host's coop_net_rewind; this PC's is
+# off)", both logs' "the other player's body: moved where a player's PC showed it N time(s)" with N above 0 while the partner
+# walks, the state hash equal.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 21000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

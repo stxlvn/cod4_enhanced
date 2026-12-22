@@ -104,6 +104,11 @@ jobs:
         shell: bash
         run: sh tools/sdl3.sh
 
+      - name: Download steam_api.dll (pinned)
+        if: steps.moved.outputs.build == 'true'
+        shell: bash
+        run: sh tools/steam_api.sh
+
       - name: Build the two archives
         if: steps.moved.outputs.build == 'true'
         run: |

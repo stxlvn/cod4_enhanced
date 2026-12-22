@@ -1,0 +1,14 @@
+# The rebind pair without the fix (host side; partner: rebind_off_partner.txt): coop_qa_nofollow 1 (a test run only) makes
+# this PC take the other PC's packets from the first port only, as before FollowPort. The partner's socket moves at 10 s. The
+# session must break: "no packet from the partner for N s while the level runs" and "session over (COOP_TIMEOUT)" in this log.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_qa_nofollow 1
+coop_host killhouse
+waitlevel 3000
+god
+wait 40000
+coop_status
+quit

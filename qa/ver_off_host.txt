@@ -1,0 +1,19 @@
+# The host's coop_version_check 0 (MW2 Enhanced's [network] version_check), pair, host side (partner: ver_off_partner.txt): the
+# pair of ver_connect, but the host lets another version in when the protocol and the co-op files match. Checks: the host's "the
+# partner's mod is v9.9.9-test, this one ...: let in, coop_version_check is 0", the level runs on both PCs, the state hash stays
+# equal. The saved dvar goes back to 1 before the game quits.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_version_check 0
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 12000
+coop_status
+set coop_version_check 1
+wait 2000
+coop_stop
+wait 2000
+quit

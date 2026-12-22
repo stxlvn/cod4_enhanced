@@ -79,6 +79,25 @@ too: run any test with `COD4COOP_DUMP=1` set (the survey loads every level), the
 `HOOK_CALL` over a function's tail jump: the stub would return into the bytes after the jump and run them on the caller's
 frame (Aftermath crashed that way on 12 December). Run it after adding a call hook.
 
+## Co-op through Steam without Steam
+
+A test run never loads `steam_api.dll` and never touches the Steam account of the PC. The Steam link
+(`src/Components/Modules/Coop/CoopSteam.cpp`) has a stand-in for it, set by the environment of both test copies:
+
+| Variable | What it does |
+|---|---|
+| `COD4COOP_FAKESTEAM=41970,41971` | the two copies swap their "Steam" packets over 127.0.0.1 on these ports; each has a made-up account and the other copy as its only Steam friend, who is "hosting" |
+| `COD4COOP_QA_UNREACHABLE=1` | packets to and from real addresses are dropped, as with a router that lets nothing in: what works then works through the stand-in |
+| `COD4COOP_QA_STEAMDELAY=4000` | a session takes this many ms from the first packet of the copy that writes first (what it sends until then is lost) |
+| `COD4COOP_QA_STEAMSTRANGER=1` | the other copy is no Steam friend: its packets are left unanswered (the mutant of "friends only") |
+
+Pairs: `steam` (the Join search finds the host through the stand-in, lobby, session) and `steamjoin` ("Join Game" in Steam's
+friends list, by the QA command `coop_qa_steamjoin`). With `COD4COOP_FAKESTEAM` alone the host answers both ways and the
+address must win. `COD4COOP_QA_UNREACHABLE=1` without the stand-in, and the stranger run, must find no game.
+
+`python -I tools/qa/check_steam.py` checks the names the mod asks the real DLL for against its export table, without loading it
+(`sh tools/steam_api.sh` fetches the pinned DLL into `build/`). The calls themselves need two PCs with two Steam accounts.
+
 ## Step files
 
 | Step | Meaning |

@@ -55,7 +55,22 @@ namespace Components
 			float fontSize = 0.0f;
 			float descSize = 0.0f;
 
-			if (Language::GetCurrentLanguage() == "russian")
+			// (the description's font, as it is drawn below)
+			Game::Font_s* titleFont = Game::sharedUiInfo->assets.objectiveFont;
+			Game::Font_s* descFont = Dvars::console_menu_style->current.enabled ? Game::sharedUiInfo->assets.smallFont : Game::sharedUiInfo->assets.bigFont;
+
+			// The sizes are raw scales: the text's height on the screen is the scale times the font table's pixelHeight. 0.55 and 0.75 are
+			// for the English tables (objectiveFont 35, bigFont 24), 1.05 for IW3SP-MOD's Russian ones (20 and 24, small letters).
+			// The mod's own fonts (Fonts.cpp, the Russian game) write the table's height as 4 times the game's and the letters as large
+			// in it as the English ones are: at 1.05 an achievement's two lines were several times too large and ran out of the box
+			// (a player's report, 22 December). With them the lines get the English game's size, whatever the table's height is.
+			// (MW2 Enhanced's iw4xtext.c: the same for the IW4x client's own text.)
+			if (titleFont && descFont && (Fonts::UnitsPerPixel(titleFont) > 1 || Fonts::UnitsPerPixel(descFont) > 1))
+			{
+				fontSize = 0.55f * 35.0f / static_cast<float>(titleFont->pixelHeight) * scale;
+				descSize = 0.75f * 24.0f / static_cast<float>(descFont->pixelHeight) * scale;
+			}
+			else if (Language::GetCurrentLanguage() == "russian")
 			{
 				fontSize = 1.05f * scale;
 				descSize = 1.05f * scale;
@@ -104,8 +119,8 @@ namespace Components
 			// Calculate width data
 			int iOffset = (bHeight - imgDim) / 2;
 			int iOffsetLeft = iOffset * 2;
-			float titleSize = Game::R_TextWidth(toast->title.data(), std::numeric_limits<int>::max(), Game::sharedUiInfo->assets.objectiveFont) * fontSize;
-			float descrSize = Game::R_TextWidth(toast->desc.data(), std::numeric_limits<int>::max(), Game::sharedUiInfo->assets.bigFont) * descSize;
+			float titleSize = Game::R_TextWidth(toast->title.data(), std::numeric_limits<int>::max(), titleFont) * fontSize;
+			float descrSize = Game::R_TextWidth(toast->desc.data(), std::numeric_limits<int>::max(), descFont) * descSize;
 
 			float bWidth = iOffsetLeft * 3 + imgDim + std::max(titleSize, descrSize);
 
@@ -129,9 +144,8 @@ namespace Components
 			float title = xPos + 80.0f * scale;
 			float desc = xPos + 80.0f * scale;
 
-			Game::R_AddCmdDrawTextASM(toast->title.data(), std::numeric_limits<int>::max(), Game::sharedUiInfo->assets.objectiveFont, static_cast<float>(title), static_cast<float>(height - bHeight / 2 + cornerSize * 2 + 7 * scale), fontSize, fontSize, 0, wColor, 6); // Title
-			Game::Font_s* fontHandle = Dvars::console_menu_style->current.enabled ? Game::sharedUiInfo->assets.smallFont : Game::sharedUiInfo->assets.bigFont;
-			Game::R_AddCmdDrawTextASM(toast->desc.data(), std::numeric_limits<int>::max(), fontHandle, static_cast<float>(desc), static_cast<float>(height - bHeight / 2 + cornerSize * 2 + 33 * scale), descSize, descSize, 0, wColor, 6); // Description
+			Game::R_AddCmdDrawTextASM(toast->title.data(), std::numeric_limits<int>::max(), titleFont, static_cast<float>(title), static_cast<float>(height - bHeight / 2 + cornerSize * 2 + 7 * scale), fontSize, fontSize, 0, wColor, 6); // Title
+			Game::R_AddCmdDrawTextASM(toast->desc.data(), std::numeric_limits<int>::max(), descFont, static_cast<float>(desc), static_cast<float>(height - bHeight / 2 + cornerSize * 2 + 33 * scale), descSize, descSize, 0, wColor, 6); // Description
 		}
 		else
 		{
@@ -146,8 +160,9 @@ namespace Components
 
 			int imgDim = 60;
 
-			float fontSize = 0.9f;
-			float descSize = 0.9f;
+			// (raw scales: with the mod's fonts on the table, see above)
+			float fontSize = 0.9f / static_cast<float>(Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.objectiveFont));
+			float descSize = 0.9f / static_cast<float>(Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.bigFont));
 
 			Game::vec4_t wColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 			Game::vec4_t bgColor = { 0.0f, 0.0f, 0.0f, 0.8f };

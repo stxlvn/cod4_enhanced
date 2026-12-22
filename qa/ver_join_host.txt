@@ -1,0 +1,15 @@
+# The mod's version at a join (MW2 Enhanced's modver.c), pair, host side (partner: ver_join_partner.txt): the partner's copy
+# says it is another version (coop_qa_version, a test run only). The host opens its lobby; the partner joins by address and is
+# refused. Checks: the host's "lobby: a player with version v9.9.9-test of the mod (here ...) refused" (one line, not one per
+# request) and ui_coop_p2_here 0; the partner's note: the host's version in ui_coop_notice, its own in ui_coop_status; no session.
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 20000
+logdvar ui_coop_p2_here
+screenshotJPEG
+quit

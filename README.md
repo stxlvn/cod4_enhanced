@@ -120,7 +120,9 @@ The mod follows [Modern Warfare 2 Enhanced](https://github.com/stxlvn/mw2_enhanc
 
 The host needs UDP port **28960** reachable from outside. While you host, the mod asks your router to open it (UPnP; `coop_upnp 0` in the console turns that off) and checks the Windows Firewall. If the router does not do UPnP, forward the port by hand.
 
-No way to forward the port? Use a shared VPN such as Radmin VPN: the host's game shows up in the partner's list, or the partner types the host's VPN address.
+No way to forward the port? Play **through Steam**: with the Steam client running on both PCs, the lobby of a Steam friend shows up in the partner's "Join a game" list with `[Steam]` after it, and joining it needs no port and no address. The two players must be Steam friends. For Steam the mod runs as Spacewar (Valve's free test app), so that is what your Steam status shows from the first co-op menu on. `coop_steam 0` in the console turns it off.
+
+Or use a shared VPN such as Radmin VPN: the host's game shows up in the partner's list, or the partner types the host's VPN address.
 
 Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report` in the console) and attach the zip to an [issue](https://github.com/stxlvn/cod4_enhanced/issues). User names and folders are taken out of it, but the logs hold the IP addresses you connected by: remove those before you post it in public.
 
@@ -129,6 +131,7 @@ Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report`
 
 - **This is a beta.** Bots test it with two copies of the game on one PC. Between two real PCs only older builds and a few missions have been played, and nobody is known to have finished the campaign with it. Tell us how far you got.
 - Not tried for real yet: a PlayStation pad, two keyboards and mice in split screen, voice, the Windows Firewall fix, UPnP port forwarding, an update from the game.
+- Co-op through Steam has not been played by two players yet: it was checked with one Steam account and a stand-in for the other.
 - Split screen: both players use the same key bindings.
 - Arcade mode is off in co-op.
 - Split screen: the ambient sounds (wind, distant fire, room echo) are player 1's.
@@ -146,10 +149,11 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 - The mod is a fork of [IW3SP-MOD](docs/IW3SP-MOD.md): `iw3sp_mod.exe` loads `game.dll`, which patches the running game in memory.
 - **Lockstep**, the way Modern Warfare 2's Spec Ops does it: both PCs run the whole level from the same inputs and only the inputs cross the network. The host and the partner exchange a hash of the game's state; when the two differ, both load the last common checkpoint.
 - **Split screen** runs two client contexts in one process and draws each player into their own half.
-- `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), the lobby (`CoopLobby`), the save sent to a partner (`CoopSaveShare`), updates (`CoopUpdate`), players, bodies and engine hooks (`Coop`), split screen (`CoopSplit`), the text patches of the game's scripts (`CoopScripts`), the test runner (`CoopQA`).
+- `src/Components/Modules/Coop/`: the session and lockstep (`CoopNet`), the lobby (`CoopLobby`), the save sent to a partner (`CoopSaveShare`), updates (`CoopUpdate`), players, bodies and engine hooks (`Coop`), split screen (`CoopSplit`), the text patches of the game's scripts (`CoopScripts`), the link through Steam for two Steam friends (`CoopSteam`, through `cod4coop\steam_api.dll`), the test runner (`CoopQA`).
 - `cod4coop/scripts/maps/_coop*.gsc`: the co-op scripts, one module per reworked mission or system.
 - `cod4coop/patches/<script>.patch`: what a session changes in the game's own scripts: anchors with one-line hooks into the co-op scripts, and `@replace` lines for functions that run a co-op version ([format](cod4coop/patches/README.md)). They apply in memory as the scripts load, in a co-op session only. No script of the game is in this repository.
 - `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/make_objective.py` and `make_menu.py` make the files of `cod4coop/fonts`).
+- `cod4coop/splash.bmp`: the picture in the window shown while the game starts, drawn by `tools/splash/make_splash.py` (no picture of the game is in it).
 
 </details>
 
@@ -167,6 +171,9 @@ Open the console with `~`. A right click in it hides the mod's own messages, cha
 | `coop_name <nickname>` | your nickname (empty: your Steam name) |
 | `coop_port <port>` | the UDP port, 28960 by default |
 | `coop_fall_damage`, `coop_jump_height`, `coop_gravity` | the host's session options, for both PCs |
+| `coop_version_check 0` | the host lets in a player with another version of the mod, if the co-op files are the same |
+| `coop_steam 0` | no Steam: co-op by address only |
+| `coop_steam_status` | writes what the mod sees of Steam into `cod4coop\coop.log` (no names, no account numbers) |
 | `coop_report` | make a bug report |
 
 </details>
@@ -214,6 +221,7 @@ Call of Duty 4: Modern Warfare Enhanced stands on other people's work:
 - **[h1-mod](https://github.com/auroramod/h1-mod)**: the fonts of the Russian game's new look, SIL Open Font License ([details](cod4coop/fonts/FONTS.txt)).
 - **[dxwrapper](https://github.com/elishacloud/dxwrapper)** by Elisha Riedlinger (zlib license for its own code): the picture options. Shipped unchanged (v1.9.8700.25), its `License.txt` next to it.
 - **[SDL](https://libsdl.org)** 3 by Sam Lantinga and contributors (zlib license): the gamepads that are not Xbox pads. Shipped unchanged (3.4.20), its license next to it.
+- **[Steamworks](https://partner.steamgames.com/doc/sdk)** by Valve: `steam_api.dll`, the way to a Steam friend's game without an open port. Shipped unchanged. Steam is a trademark of Valve Corporation.
 - **Infinity Ward**: the Spec Ops co-op of Modern Warfare 2, the model for this one.
 - **[Co-op Anything](https://github.com/cranebeaker/coop-anything)**: the playbook and test tools this mod was built with.
 - Tools: [Ghidra](https://github.com/NationalSecurityAgency/ghidra) (NSA), [shields.io](https://shields.io) badges.

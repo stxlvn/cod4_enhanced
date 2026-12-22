@@ -14,6 +14,7 @@
 #include "CoopMapCheck.hpp"
 #include "CoopLooks.hpp"
 #include "CoopLooksRoom.hpp"
+#include "CoopSteam.hpp"
 
 #include <unordered_set>
 
@@ -41,7 +42,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x2B; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x2C; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -56,7 +57,9 @@ namespace Components
 		                               // 0x2A: coopDesync carries the frames that agreed before it, coopresync the desync's tick,
 		                               // coopMapFiles (CoopMapCheck) and coopNetNote (ShowNote); 0x2B: coopConnect's 3rd field, the
 		                               // looks add-on's fingerprint; coopLaunch's 16th..22nd, the host's Change of looks and the
-		                               // choice the session starts with (CoopLooks::SessionStart: six models)
+		                               // choice the session starts with (CoopLooks::SessionStart: six models); 0x2C: coopConnect's
+		                               // 4th and 5th fields, the mod's version (CoopNet::Version) and the lobby's key (sessionKey);
+		                               // coopLaunch's 23rd, the host's coop_net_rewind; coopHb names the session (FollowPort)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -141,6 +144,47 @@ namespace Components
 		std::string loadTag;
 		ULONGLONG roleSince = 0;    // coop_host / coop_connect: before the level, the wait for the other PC ends after PRELAUNCH_*
 		ULONGLONG lastRecv = 0, lastConnectSend = 0, lastLaunchSend = 0, lastInputSend = 0, lastResend = 0, lastStatus = 0;
+
+		// The mod's version at a join (MW2 Enhanced's modver.c: "players with different versions of the mod joined each other
+		// without a word, and their games went apart from the first frame or later"). PROTOCOL is changed by hand and the files'
+		// hash covers the scripts and patches only: two builds with the same number and files but other code joined. The joining
+		// PC sends its build's version in coopConnect (and in the lobby's coopJoin); the host takes the same version only and
+		// answers another one with its own, so the joining PC can say which version the host has. The host's coop_version_check 0
+		// lets in every version whose protocol and files match (MW2's [network] version_check).
+		Game::dvar_s* coop_version_check = nullptr;
+		Game::dvar_s* coop_qa_version = nullptr;
+
+		// a version as a word of [A-Za-z0-9._-], at most 47 characters (what goes into a packet and a menu line)
+		std::string VersionWord(const std::string& v)
+		{
+			std::string out;
+			for (const char c : v)
+			{
+				if (out.size() < 47 && ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
+					out += c;
+			}
+			return out;
+		}
+
+		// The session of a lobby takes the lobby's player only (MW2 Enhanced's access.c checks the password and the friend on the
+		// connect itself). The lobby asked for the password, but the session then took the first coopConnect that passed the file
+		// checks, from any address: a third PC with the same mod got in before the partner, who was then told the game is full.
+		// The host's lobby makes a key at Start (64 random bits) and gives it to its player in coopGo; the partner's coopConnect
+		// carries it, and the host refuses a connect without it (coopReject COOP_NOTINVITED). A session set up from the console
+		// (coop_host without a lobby) has no key and takes any player, as before.
+		std::string pendingKey;      // CoopNet::SetSessionKey: for the next coop_host / coop_connect
+		ULONGLONG pendingKeyAt = 0;
+		std::string sessionKey;      // this session's ("" = none: the host takes any player)
+		int refusedConnects = 0;     // host: connects refused for the key (logged up to 10 a session)
+
+		std::string TakeSessionKey()
+		{
+			std::string key;
+			if (GetTickCount64() - pendingKeyAt < 10000)
+				key = pendingKey;
+			pendingKey.clear();
+			return key;
+		}
 
 		std::map<int, Frame> frames;  // host: sent, unacked; partner: received, not executed
 		int partnerAck = 0;           // host: newest contiguous frame time the partner holds
@@ -368,7 +412,10 @@ namespace Components
 					return;
 				}
 			}
-			sendto(sock, static_cast<const char*>(data), len, 0, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer));
+			if (CoopSteam::IsVirtual(peer)) // (a Steam friend's address: through Steam's session channel, CoopSteam.cpp)
+				CoopSteam::Send(CoopSteam::SESSION, peer, data, len);
+			else if (!CoopSteam::NoDirect())
+				sendto(sock, static_cast<const char*>(data), len, 0, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer));
 			sentBytes += static_cast<unsigned>(len);
 		}
 
@@ -1433,6 +1480,9 @@ namespace Components
 		// goes to that drawn point, then back. Both PCs do it: the same moves. Each player keeps the other's collision (the owner's
 		// wish, 12 December: no walking through each other).
 		Game::dvar_s* coop_net_rewind = nullptr;
+		// Both PCs must do it or neither, else the moves differ: the session's value is the host's dvar at the launch (coopLaunch's
+		// 23rd field), as the host's other session options are. Each PC read its own dvar before: one PC with it off desynced.
+		bool sessionRewind = true;
 
 		// a player's body on the trajectory of his entity state (es.lerp.pos +0xC: trType, trTime, trDuration, trBase, trDelta;
 		// BG_EvaluateTrajectory's TR_LINEAR_STOP) at `time`
@@ -1529,7 +1579,7 @@ namespace Components
 				std::uint8_t* other = Coop::Entity(1 - p);
 				float otherNow[3];
 				std::memcpy(otherNow, other + 0xE0, sizeof(otherNow));
-				const bool moveOther = !f.cmds[p].empty() && (!coop_net_rewind || coop_net_rewind->current.enabled) && other[0xA4]
+				const bool moveOther = !f.cmds[p].empty() && sessionRewind && other[0xA4]
 					&& *reinterpret_cast<int*>(Coop::GameClient(1 - p) + 0xB2D8) == 2 && std::memcmp(otherNow, shown[1 - p], sizeof(otherNow)) != 0;
 				if (moveOther)
 				{
@@ -2667,7 +2717,8 @@ namespace Components
 		// (remoteReason: the reason of its coopDis). The lobby decides what follows (CoopLobby::OnSessionEnd, LOBBY-PLAN "Back to the
 		// lobby"): when it takes over, a level still running here is left with "disconnect" (the game's own Quit, no error box) and
 		// the lobby or its note opens on the main menu; otherwise message is shown as an ERR_DROP error (back to the main menu).
-		void EndSession(const char* reason, const char* message, const std::string& remoteReason = "")
+		// (detail: what a refusal's note names, the host's version or its looks add-on's fingerprint)
+		void EndSession(const char* reason, const char* message, const std::string& remoteReason = "", const std::string& detail = "")
 		{
 			if (reason && havePeer)
 				SendOOB(Utils::String::VA("coopDis %s", reason));
@@ -2687,6 +2738,9 @@ namespace Components
 			sessionRespawn = false;
 			sessionLooksMode = 2;
 			sessionLooksChoice = "- - - - - -";
+			sessionRewind = true;
+			sessionKey.clear();
+			refusedConnects = 0;
 			CoopLooks::SessionEnd();
 			Coop::SetFriendlyFire(true);
 			hostLanguage = -1;
@@ -2696,7 +2750,7 @@ namespace Components
 			ResetLinkTest();
 			Close();
 			const bool lobby = CoopLobby::OnSessionEnd(endedRole, reason ? reason : remoteReason, !reason, map, endedPeer.sin_addr.s_addr,
-				endedPeer.sin_port);
+				endedPeer.sin_port, detail);
 			if (LevelRunning())
 			{
 				if (lobby)
@@ -2735,14 +2789,16 @@ namespace Components
 				sessionOptions.gravity = OptionValue(coop_gravity ? coop_gravity->current.value : 800.0f);
 				sessionLooksMode = CoopLooks::StartMode();
 				sessionLooksChoice = CoopLooks::StartChoice(true);
+				sessionRewind = !coop_net_rewind || coop_net_rewind->current.enabled;
 			}
 			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire;
 			// the session options: fall damage 1 / 0, jump height, gravity; a bleed-out: 1 = back beside the partner; the looks add-on's
-			// mode and the six models of its choice, each player's body, head and first-person hands, "-" each without one)
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f %d %d %s", mapName.c_str(), serverId, seed, HostSkill(),
+			// mode and the six models of its choice, each player's body, head and first-person hands, "-" each without one; the
+			// host's coop_net_rewind 1 / 0)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f %d %d %s %d", mapName.c_str(), serverId, seed, HostSkill(),
 				OwnLanguage(), loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(),
 				bwDown, linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0, sessionOptions.fallDamage, sessionOptions.jumpHeight, sessionOptions.gravity,
-				sessionRespawn ? 1 : 0, sessionLooksMode, sessionLooksChoice.c_str());
+				sessionRespawn ? 1 : 0, sessionLooksMode, sessionLooksChoice.c_str(), sessionRewind ? 1 : 0);
 		}
 
 		void Launch()
@@ -2767,6 +2823,9 @@ namespace Components
 			Coop::Log("net: a player not revived in time: %s (the host's choice)", sessionRespawn ? "comes back beside the other" : "the mission fails");
 			Coop::Log("net: session options (the host's): fall damage %s, jump height %.1f, gravity %.1f", sessionOptions.fallDamage ? "on" : "off",
 				sessionOptions.jumpHeight, sessionOptions.gravity);
+			if (!sessionRewind || (coop_net_rewind && !coop_net_rewind->current.enabled))
+				Coop::Log("net: each player's commands against the other's body as that PC showed it: %s (the host's coop_net_rewind; this PC's is %s)",
+					sessionRewind ? "on" : "off", !coop_net_rewind || coop_net_rewind->current.enabled ? "on" : "off");
 			// (before the first level's zones: the bundles and the room follow from them on both PCs alike)
 			CoopLooks::SessionStart(sessionLooksMode, sessionLooksChoice);
 			if (!loadSave.empty())
@@ -2788,11 +2847,50 @@ namespace Components
 			Command::Execute(Utils::String::VA("devmap %s", mapName.c_str()), false);
 		}
 
+		// a refusal to the address a coopConnect came from (a running session's partner stays: a stray coopConnect from a third PC
+		// or another build of the mod ended it)
+		void Refuse(const sockaddr_in& from, const std::string& text)
+		{
+			const sockaddr_in keepPeer = peer;
+			const bool keepHave = havePeer;
+			peer = from;
+			havePeer = true;
+			SendOOB(text);
+			peer = keepPeer;
+			havePeer = keepHave;
+		}
+
+		// The other PC's packets come from another port in mid-session: its router gave the connection a new one (the old mapping
+		// ran out while that PC sent nothing over a long load, or the router started again). Every packet from there was "not the
+		// other player's address" then, and the session ended at the timeout though the link worked. (MW2 Enhanced takes its
+		// packets by the other PC's IP alone: "the port a NAT gives may differ".) The heartbeat names the session's id, which only
+		// its two PCs know: one with the right id from the other PC's IP and another port moves the session to that port.
+		int portMoves = 0;
+		Game::dvar_s* coop_qa_nofollow = nullptr;
+		void FollowPort(const sockaddr_in& from, std::istringstream& in)
+		{
+			std::uint32_t id = 0;
+			in >> id;
+			if (!id || id != serverId)
+				return;
+			// QA (a test run only, pair rebind_off): as before this function, so that the rebind test is seen to fail without it
+			char qa[8];
+			if (coop_qa_nofollow && coop_qa_nofollow->current.enabled && GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+				return;
+			portMoves++;
+			if (portMoves <= 10)
+				Coop::Log("net: the other PC's packets now come from port %d (were from %d): this PC sends there from now on%s", ntohs(from.sin_port),
+					ntohs(peer.sin_port), portMoves == 10 ? " (not logged again in this session)" : "");
+			peer.sin_port = from.sin_port;
+		}
+
 		void HandleOOB(const sockaddr_in& from, const std::string& text)
 		{
 			std::istringstream in(text);
 			std::string cmd;
 			in >> cmd;
+			if (cmd == "coopHb" && havePeer && launched && from.sin_addr.s_addr == peer.sin_addr.s_addr && from.sin_port != peer.sin_port)
+				FollowPort(from, in);
 			// (MW2 Enhanced's netguard) Co-op messages come from the other PC only: the partner knows the host's address from the start,
 			// the host learns the partner's from its coopConnect. Any address could send coopDis (the session ends), coopLaunch or
 			// coopMap (a level loads), coopDesync (a checkpoint reloads) and the rest; the game's packets already came from it only.
@@ -2806,20 +2904,29 @@ namespace Components
 			if (role == CoopNet::ROLE_HOST && cmd == "coopConnect")
 			{
 				int proto = 0;
-				std::string files, looks;
-				in >> proto >> files >> looks;
+				std::string files, looks, version, key;
+				in >> proto >> files >> looks >> version >> key;
+				// (each answer goes to the address the connect came from: Refuse. The refusals of another version name this one.)
+				const std::string own = CoopNet::Version();
 				if (proto != PROTOCOL)
 				{
 					Coop::Log("net: coopConnect from %s with protocol %d (here %d): refused", Addr(from), proto, PROTOCOL);
-					// (the answer goes to that address; a running session's partner stays: a stray coopConnect from a third PC or
-					// another build of the mod ended it)
-					const sockaddr_in keepPeer = peer;
-					const bool keepHave = havePeer;
-					peer = from;
-					havePeer = true;
-					SendOOB("coopReject COOP_WRONGPROTOCOL");
-					peer = keepPeer;
-					havePeer = keepHave;
+					Refuse(from, "coopReject COOP_WRONGPROTOCOL " + own);
+					return;
+				}
+				// a lobby's session: its player only (sessionKey)
+				if (!sessionKey.empty() && key != sessionKey)
+				{
+					if (refusedConnects++ < 10)
+						Coop::Log("net: coopConnect from %s without this session's key (not the lobby's player): refused", Addr(from));
+					Refuse(from, "coopReject COOP_NOTINVITED");
+					return;
+				}
+				if (!CoopNet::VersionAllowed(version))
+				{
+					Coop::Log("net: coopConnect from %s with version %s of the mod (here %s): refused", Addr(from),
+						VersionWord(version).empty() ? "unknown" : VersionWord(version).c_str(), own.c_str());
+					Refuse(from, "coopReject COOP_WRONGVERSION " + own);
 					return;
 				}
 				// both PCs run the level's scripts with the same patches, or they desync
@@ -2827,15 +2934,7 @@ namespace Components
 				{
 					Coop::Log("net: coopConnect from %s with other co-op files (hash %s, here %s): refused", Addr(from), files.c_str(),
 						CoopScripts::FilesHash().c_str());
-					// (the answer goes to that address; a running session's partner stays: a stray coopConnect from a third PC or
-					// another build of the mod ended it)
-					const sockaddr_in keepPeer = peer;
-					const bool keepHave = havePeer;
-					peer = from;
-					havePeer = true;
-					SendOOB("coopReject COOP_WRONGFILES");
-					peer = keepPeer;
-					havePeer = keepHave;
+					Refuse(from, "coopReject COOP_WRONGFILES " + own);
 					return;
 				}
 				// the looks add-on on both PCs or on neither (the lobby refuses such a player first: CoopLobby's coopJoin)
@@ -2843,13 +2942,7 @@ namespace Components
 				{
 					Coop::Log("net: coopConnect from %s with the looks add-on %s (here %s): refused", Addr(from), looks.substr(0, 16).c_str(),
 						CoopLooks::Fingerprint().c_str());
-					const sockaddr_in keepPeer = peer;
-					const bool keepHave = havePeer;
-					peer = from;
-					havePeer = true;
-					SendOOB(Utils::String::VA("coopReject COOP_WRONGLOOKS %s", CoopLooks::Fingerprint().c_str()));
-					peer = keepPeer;
-					havePeer = keepHave;
+					Refuse(from, Utils::String::VA("coopReject COOP_WRONGLOOKS %s", CoopLooks::Fingerprint().c_str()));
 					return;
 				}
 				if (havePeer && (peer.sin_addr.s_addr != from.sin_addr.s_addr || peer.sin_port != from.sin_port) && (launched || bwPhase == 1))
@@ -2860,6 +2953,8 @@ namespace Components
 					peer = keep;
 					return;
 				}
+				if (!havePeer && VersionWord(version) != own)
+					Coop::Log("net: the partner's mod is %s, this one %s: let in, coop_version_check is 0", VersionWord(version).c_str(), own.c_str());
 				peer = from;
 				havePeer = true;
 				Coop::Log("net: coopConnect from %s", Addr(from));
@@ -2971,8 +3066,9 @@ namespace Components
 				GameOptions opts;
 				int looksMode = 0;
 				std::string looks[6]; // each player's body, head and first-person hands
+				int rewind = 1;
 				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff >> opts.fallDamage >> opts.jumpHeight >> opts.gravity >>
-					back >> looksMode >> looks[0] >> looks[1] >> looks[2] >> looks[3] >> looks[4] >> looks[5];
+					back >> looksMode >> looks[0] >> looks[1] >> looks[2] >> looks[3] >> looks[4] >> looks[5] >> rewind;
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -2991,6 +3087,7 @@ namespace Components
 					sessionLooksChoice = looks[0];
 					for (int i = 1; i < 6; ++i)
 						sessionLooksChoice += " " + looks[i];
+					sessionRewind = rewind != 0;
 				}
 				// (the engine's limits: jump height 0..1000, gravity at least 1)
 				if (!launched)
@@ -3138,19 +3235,30 @@ namespace Components
 					EndSession(nullptr, "The other player left the co-op game.", reason.empty() ? "COOP_LEFT" : reason);
 				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted && reason == "COOP_FULL")
 					EndSession(nullptr, "The host already plays with another partner.", reason);
-				// another version of the mod on the host: stop asking (it refuses every time) and say why
+				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted && reason == "COOP_NOTINVITED")
+					EndSession(nullptr, "The host's game takes only the player from its lobby: join the lobby first.", reason);
+				// another version of the mod on the host: stop asking (it refuses every time) and say why, with the host's version
+				// when it names it (since protocol 0x2C)
 				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted &&
-					(reason == "COOP_WRONGFILES" || reason == "COOP_WRONGPROTOCOL"))
-					EndSession(nullptr, reason == "COOP_WRONGFILES" ?
-						"The host has other co-op script files: both players need the same version of the mod." :
-						"The host has another version of the mod: both players need the same version.", reason);
+					(reason == "COOP_WRONGFILES" || reason == "COOP_WRONGPROTOCOL" || reason == "COOP_WRONGVERSION"))
+				{
+					std::string hostVersion;
+					in >> hostVersion;
+					hostVersion = VersionWord(hostVersion);
+					const std::string own = CoopNet::Version();
+					const std::string message = reason == "COOP_WRONGFILES" ?
+						"The host has other co-op script files: both players need the same version of the mod, installed in full." :
+						hostVersion.empty() || hostVersion == own ? "The host has another version of the mod: both players need the same version." :
+						"The host has version " + hostVersion + " of the mod, this PC has " + own + ": both players need the same version.";
+					EndSession(nullptr, message.c_str(), reason, hostVersion);
+				}
 				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted && reason == "COOP_WRONGLOOKS")
 				{
 					std::string hostLooks;
 					in >> hostLooks;
 					EndSession(nullptr, CoopLooks::Fingerprint() == "-" ? "The host plays with the looks add-on: both players need it." :
 						hostLooks == "-" ? "This PC has the looks add-on and the host does not: both players need it, or neither." :
-						"The looks add-on differs between the two PCs: both players need the same.", reason);
+						"The looks add-on differs between the two PCs: both players need the same.", reason, hostLooks.substr(0, 32));
 				}
 				return;
 			}
@@ -3270,13 +3378,32 @@ namespace Components
 				pumpFrames++;
 			}
 			std::uint8_t buf[65536];
+			bool steam = false; // the socket's packets first, then the session's from a Steam friend (whose address is 240.x)
 			for (;;)
 			{
+				if (sock == INVALID_SOCKET) // (a packet ended the session)
+					break;
 				sockaddr_in from{};
 				int fl = sizeof(from);
-				const int len = recvfrom(sock, reinterpret_cast<char*>(buf), sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fl);
-				if (len <= 0)
-					break;
+				int len = 0;
+				if (!steam)
+				{
+					len = recvfrom(sock, reinterpret_cast<char*>(buf), sizeof(buf), 0, reinterpret_cast<sockaddr*>(&from), &fl);
+					if (len <= 0)
+					{
+						steam = true;
+						continue;
+					}
+					// (an address of the Steam range never comes from a real network: nobody passes for a Steam friend)
+					if (CoopSteam::NoDirect() || CoopSteam::IsVirtual(from))
+						continue;
+				}
+				else
+				{
+					len = CoopSteam::Receive(CoopSteam::SESSION, buf, sizeof(buf), from);
+					if (len <= 0)
+						break;
+				}
 				if (CoopNet::LinkCut())
 					continue;
 				if (CoopVoice::IsPacket(buf, len)) // (before the link watch: the other PC's voice comes from a thread of its own)
@@ -3382,7 +3509,7 @@ namespace Components
 				if (now - lastHb >= 500)
 				{
 					lastHb = now;
-					SendOOB("coopHb");
+					SendOOB(Utils::String::VA("coopHb %u", serverId)); // (the session's id: FollowPort)
 					SendOOB(Utils::String::VA("coopRtt %llu", now));
 					SendOOB(std::string("coopNick ") + CoopNet::OwnNickUtf8());
 					// this PC's files of the mission (CoopMapCheck): every 2 s from the level's start, after 15 times every 30 s
@@ -3457,7 +3584,8 @@ namespace Components
 				if (!accepted && now - lastConnectSend > 500)
 				{
 					lastConnectSend = now;
-					SendOOB(Utils::String::VA("coopConnect %d %s %s", PROTOCOL, CoopScripts::FilesHash().c_str(), CoopLooks::Fingerprint().c_str()));
+					SendOOB(Utils::String::VA("coopConnect %d %s %s %s %s", PROTOCOL, CoopScripts::FilesHash().c_str(), CoopLooks::Fingerprint().c_str(),
+						CoopNet::Version().c_str(), sessionKey.empty() ? "-" : sessionKey.c_str()));
 				}
 				// loaded = the session's level runs here with both players spawned
 				const bool loaded = launched && LevelRunning() && Coop::Players() == 2 && Coop::Entity(1)[0xA8];
@@ -3979,6 +4107,33 @@ namespace Components
 	std::string CoopNet::PeerNickUtf8()
 	{
 		return peerNick;
+	}
+
+	std::string CoopNet::Version()
+	{
+		// QA (a test run only): this copy's version by the dvar coop_qa_version, so that the two copies of one build can differ
+		char qa[8];
+		if (coop_qa_version && coop_qa_version->current.string && *coop_qa_version->current.string &&
+			GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+		{
+			const std::string word = VersionWord(coop_qa_version->current.string);
+			if (!word.empty())
+				return word;
+		}
+		static const std::string own = VersionWord(GIT_DESCRIBE).empty() ? std::string("dev") : VersionWord(GIT_DESCRIBE);
+		return own;
+	}
+
+	bool CoopNet::VersionAllowed(const std::string& theirs)
+	{
+		return VersionWord(theirs) == Version() || (coop_version_check && !coop_version_check->current.enabled);
+	}
+
+	void CoopNet::SetSessionKey(const std::string& key)
+	{
+		// (a word of hex digits, as the lobby makes it: it goes into a packet's text)
+		pendingKey = key.size() <= 32 && key.find_first_not_of("0123456789abcdef") == std::string::npos ? key : "";
+		pendingKeyAt = GetTickCount64();
 	}
 
 	bool CoopNet::PeerAddress(std::uint32_t& ip, std::uint16_t& port)
@@ -4557,6 +4712,10 @@ namespace Components
 				"(the game's: 800)", 800.0f, 1.0f, 10000.0f, Game::saved);
 			coop_testgod = Dvars::Register::Dvar_RegisterBool("coop_testgod", "Test, set on both PCs: both players keep full health", false, Game::none);
 			coop_name = Dvars::Register::Dvar_RegisterString("coop_name", "Your nickname in co-op (empty: your Steam name, else Player 1 / Player 2)", "", Game::saved);
+			coop_version_check = Dvars::Register::Dvar_RegisterBool("coop_version_check", "Co-op host: only a player with the same version of the mod "
+				"joins (0: any version with the same protocol and co-op files)", true, Game::saved);
+			coop_qa_version = Dvars::Register::Dvar_RegisterString("coop_qa_version", "Test: this copy's version of the mod for the join check", "", Game::none);
+			coop_qa_nofollow = Dvars::Register::Dvar_RegisterBool("coop_qa_nofollow", "Test: this PC does not follow the other PC's packets to another port", false, Game::none);
 		});
 
 		Command::Add("coop_host", [](Command::Params* params)
@@ -4566,9 +4725,13 @@ namespace Components
 				Coop::Log("usage: coop_host <map> [<checkpoint save>|- <tag>|- [<playthrough>]]");
 				return;
 			}
+			const std::string key = TakeSessionKey();
 			CoopLobby::OnSessionSetup(); // (a lobby left open would hold coop_port)
 			if (!Open(coop_port ? coop_port->current.integer : 28960))
 				return;
+			sessionKey = key;
+			refusedConnects = 0;
+			portMoves = 0;
 			role = ROLE_HOST;
 			roleSince = GetTickCount64();
 			lastRecv = 0;
@@ -4583,7 +4746,7 @@ namespace Components
 			launched = false;
 			havePeer = false;
 			ResetLinkTest();
-			Coop::Log("net: hosting %s, waiting for a partner (seed %d)", mapName.c_str(), seed);
+			Coop::Log("net: hosting %s, waiting for %s (seed %d)", mapName.c_str(), sessionKey.empty() ? "a partner" : "the lobby's player", seed);
 		});
 
 		// QA (cheats only): coop_qa_desync <player> [always]: this PC alone takes 10 health off that player, outside the frames: a desync on
@@ -4670,6 +4833,7 @@ namespace Components
 
 		Command::Add("coop_connect", [](Command::Params* params)
 		{
+			const std::string key = TakeSessionKey();
 			if (params->size() < 2 || !ParseAddr(params->get(1), peer))
 			{
 				Coop::Log("usage: coop_connect <ip>[:port]");
@@ -4678,6 +4842,10 @@ namespace Components
 			CoopLobby::OnSessionSetup();
 			if (!Open(coop_port ? coop_port->current.integer : 0))
 				return;
+			if (CoopSteam::IsVirtual(peer) && !CoopSteam::Start())
+				Coop::Log("net: the host's address is a Steam friend's and Steam is not there for this game");
+			sessionKey = key;
+			portMoves = 0;
 			role = ROLE_PARTNER;
 			roleSince = GetTickCount64();
 			lastRecv = 0;
@@ -4702,6 +4870,17 @@ namespace Components
 		Command::Add("coop_stop", []
 		{
 			EndSession("COOP_STOPPED", nullptr);
+		});
+
+		// QA: this PC's session socket moves to another port, as when its router gives the connection a new one in mid-session
+		// (the other PC follows it: FollowPort)
+		Command::Add("coop_qa_rebind", []
+		{
+			if (role == ROLE_OFF || sock == INVALID_SOCKET)
+				return;
+			Close();
+			Coop::Log("net: QA: this PC's session socket moves to another port");
+			Open(0);
 		});
 
 		// QA: a pulled cable on this PC for <ms> (session and lobby packets lost both ways), e.g. for the drop back to the lobby

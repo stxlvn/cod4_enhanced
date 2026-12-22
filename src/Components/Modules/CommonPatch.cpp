@@ -566,8 +566,11 @@ namespace Components
 		if (Utils::IO::FileExists("iw3sp_data/assets/console_logo.bmp"))
 			Utils::Hook::Set<const char*>(0x59647A, "iw3sp_data/assets/console_logo.bmp");
 
-		// splash logo
-		if (Utils::IO::FileExists("iw3sp_data/assets/splash_logo.bmp"))
+		// splash logo: the mod's own picture (cod4coop/splash.bmp, drawn by tools/splash/make_splash.py: a map with two players'
+		// markers, no picture of the game), else IW3SP-MOD's, else the game's cod.bmp
+		if (Utils::IO::FileExists("cod4coop/splash.bmp"))
+			Utils::Hook::Set<const char*>(0x595EC4, "cod4coop/splash.bmp");
+		else if (Utils::IO::FileExists("iw3sp_data/assets/splash_logo.bmp"))
 			Utils::Hook::Set<const char*>(0x595EC4, "iw3sp_data/assets/splash_logo.bmp");
 
 		// g_mem limit expansion. Thanks to Nikolai for offsets.

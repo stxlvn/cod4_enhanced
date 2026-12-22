@@ -1,0 +1,21 @@
+# The other PC's packets come from another port in mid-session (its router gave the connection a new one; CoopNet's FollowPort;
+# MW2 Enhanced takes its packets by the other PC's IP alone), pair, host side (partner: rebind_partner.txt). At 10 s of the level
+# the partner's session socket moves to another port (coop_qa_rebind), at 20 s the host's does. Checks: each PC logs "the other
+# PC's packets now come from port N (were from M): this PC sends there from now on" once, the level runs on to the status
+# lines at 32 s (no "session over (COOP_TIMEOUT", no "no packet from the partner"), the state hash stays equal.
+# rebind_off is the same with coop_qa_nofollow 1 on the host: the session must end at the timeout (the test can fail).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 20000
+coop_qa_rebind
+waitlevel 32000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

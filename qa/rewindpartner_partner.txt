@@ -1,0 +1,42 @@
+# coop_net_rewind is the host's for both PCs, the mirror, partner side (see rewindpartner_host.txt): this copy's is off.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_port 28961
+set coop_net_rewind 0
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3500
+god
+waitlevel 7000
++forward
+wait 1200
+-forward
++back
+wait 1200
+-back
++forward
+wait 1200
+-forward
++back
+wait 1200
+-back
++forward
+wait 1200
+-forward
++back
+wait 1200
+-back
++forward
+wait 1200
+-forward
++back
+wait 1200
+-back
+wait 2500
+coop_status
+wait 6000
+quit

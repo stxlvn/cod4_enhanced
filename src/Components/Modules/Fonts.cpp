@@ -2276,6 +2276,11 @@ namespace Components
 	// db_registry.cpp), which hung the game at a level load when this ran from the main loop.
 	std::vector<std::pair<std::string, void*>> Fonts::Loaded;
 
+	int Fonts::UnitsPerPixel(const Game::Font_s* font)
+	{
+		return fonts_units_per_pixel(font);
+	}
+
 	void Fonts::Collect(Game::XAssetHeader header, void*)
 	{
 		const auto* font = static_cast<const Game::Font_s*>(header.data);

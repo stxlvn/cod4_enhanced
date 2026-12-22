@@ -1,0 +1,23 @@
+# IW3SP-MOD's "achievement earned" box, one process, the Russian game with the mod's fonts (coop_qa_toast: the box without
+# giving the achievement, nothing written to achievements.bin). Its two lines were drawn at a raw scale of the font table: with
+# the mod's fonts (table height 4 times the game's) they were 4 times too large and ran out of the box. Checks: in the frames
+# of the menu and of the level both lines are inside the box, about the size of the English game's; the log's "qa: toast ..."
+# line gives the fonts' units per pixel (4 with the mod's fonts). Mutant: fonts_enable 1 with the old Toast.cpp.
+set coop_qa_skipmenu 1
+wait 6000
+coop_qa_toast 19
+wait 1500
+screenshotJPEG
+wait 3500
+coop_qa_toast 1
+wait 1500
+screenshotJPEG
+wait 3500
+devmap killhouse
+waitlevel 15000
+wait 12000
+coop_qa_toast 21
+wait 1500
+screenshotJPEG
+wait 3000
+quit

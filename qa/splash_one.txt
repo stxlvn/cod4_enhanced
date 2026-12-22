@@ -1,0 +1,6 @@
+# The picture shown while the game starts (cod4coop/splash.bmp, the mod's own, in place of IW3SP-MOD's), one process.
+# The window is not the game's: local/cod4/tools/shot_splash.ps1, started beside this run, saves it with PrintWindow.
+# Checks: the saved picture is the mod's map with two players' markers, 768 x 480; the game then starts as usual.
+set coop_qa_skipmenu 1
+wait 5000
+quit

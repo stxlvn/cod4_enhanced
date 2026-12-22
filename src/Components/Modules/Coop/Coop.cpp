@@ -30,6 +30,7 @@
 #include "CoopDxWrapper.hpp"
 #include "CoopHud.hpp"
 #include "CoopUpnp.hpp"
+#include "CoopSteam.hpp"
 #include "CoopShaderStats.hpp"
 #include "CoopSplit.hpp"
 
@@ -2695,6 +2696,7 @@ namespace Components
 		}, Scheduler::Pipeline::MAIN);
 		CoopHud::Install();
 		CoopUpnp::Install();
+		CoopSteam::Install();
 		CoopShaderStats::Install();
 		CoopSplit::Install();
 		CoopFlash::Install();

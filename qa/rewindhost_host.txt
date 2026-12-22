@@ -1,0 +1,19 @@
+# coop_net_rewind is the host's for both PCs (coopLaunch's 23rd field), pair, host side (partner: rewindhost_partner.txt): this
+# copy has it off, the partner's on; the partner walks to and fro beside the host. Each PC read its own dvar before, and the two
+# then moved the players differently. Checks: the partner's "each player's commands against the other's body as that PC showed
+# it: off (the host's coop_net_rewind; this PC's is on)", both logs' "the other player's body: moved where a player's PC showed
+# it 0 time(s)" in every status line, the state hash equal. rewindpartner is the mirror: the host's on, the partner's off.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_qa_skipreload 1
+set coop_net_rewind 0
+coop_host killhouse
+waitlevel 3000
+god
+waitlevel 21000
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

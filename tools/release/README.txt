@@ -22,6 +22,10 @@ Start iw3sp_mod.exe on both PCs.
 - At its start the mod asks GitHub whether a newer release is out (Options, IW3SP-MOD, "Enable autoupdate" turns it off);
   nothing is installed without your yes.
 - While you host, the router is asked over UPnP to forward UDP port 28960 to your PC; coop_upnp 0 in the console turns it off.
+- Through Steam (new): with the Steam client running, the lobby of a Steam friend shows up in "Join a game" with [Steam] after
+  it, and joining it needs no open port and no address: the game's packets go through Steam. The two players must be Steam
+  friends. For Steam the mod runs as Spacewar (Valve's free test app), so that is what your Steam status shows from the first
+  co-op menu on. coop_steam 0 in the console turns it off; coop_steam_status writes what the mod sees of Steam into the log.
 - Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
   top half (a keyboard or a gamepad), the next one the bottom half: a gamepad, a second keyboard (then a right click
   on his mouse), or the keyboard and mouse when player 1 is on a gamepad. Player 2's options: Options, IW3SP-MOD,
@@ -51,6 +55,7 @@ anisotropic filtering, frame limit and counter.
 === Known issues ===
 - This build has not been played between two real PCs, and nobody is known to have played the whole campaign with the mod.
 - Voice, the Windows Firewall fix and the UPnP port forward have not been tried for real yet.
+- Co-op through Steam has not been played by two players yet: it was checked with one Steam account and a stand-in for the other.
 - Arcade mode is off in co-op (One Shot, One Kill needs the room).
 - Ambient sounds follow player 1 on both PCs.
 - Split screen: two keyboards and mice were tested with simulated devices only; both players use the same key bindings.
@@ -59,6 +64,7 @@ anisotropic filtering, frame limit and counter.
 GPL-3.0 (LICENSE), as IW3SP-MOD. Fonts: h1-mod's, SIL Open Font License (cod4coop\fonts\FONTS.txt).
 dxwrapper by Elisha Riedlinger (https://github.com/elishacloud/dxwrapper), its own licence: cod4coop\dxwrapper\License.txt.
 SDL 3 (https://libsdl.org), zlib licence: cod4coop\SDL3-LICENSE.txt.
+cod4coop\steam_api.dll is Valve's (Steamworks SDK), unchanged; Steam is a trademark of Valve Corporation.
 Call of Duty and Modern Warfare are trademarks of Activision; fan project, you need your own copy of the game.
 
 
@@ -87,6 +93,10 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 - При запуске мод спрашивает у GitHub, не вышла ли новая версия («Настройки», «IW3SP-MOD», «Автоматическое обновление» это
   выключает); без вашего согласия ничего не ставится.
 - Пока вы хост, игра просит роутер по UPnP пробросить порт UDP 28960 на ваш ПК; coop_upnp 0 в консоли выключает это.
+- Через Steam (новое): когда запущен клиент Steam, лобби друга по Steam появляется в «Присоединиться к игре» с пометкой [Steam],
+  и для входа не нужны ни открытый порт, ни адрес: пакеты игры идут через Steam. Игроки должны быть друзьями в Steam. Для Steam
+  мод работает как Spacewar (бесплатное тестовое приложение Valve), поэтому с первого кооперативного меню ваш статус в Steam
+  показывает его. coop_steam 0 в консоли выключает это; coop_steam_status пишет в лог, что мод видит от Steam.
 - Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
   верхнюю половину (клавиатура или геймпад), следующее — нижнюю: второй геймпад, вторая клавиатура (потом правая кнопка его
   мыши) или клавиатура и мышь, если первый игрок на геймпаде. Настройки второго игрока: «Настройки», «IW3SP-MOD»,
@@ -116,6 +126,7 @@ Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), De
 === Известные проблемы ===
 - На двух настоящих ПК эту сборку ещё не проверяли, и о полном прохождении кампании с модом пока ничего не известно.
 - Голос, исправление брандмауэра Windows и проброс порта по UPnP по-настоящему ещё не пробовали.
+- Кооператив через Steam вдвоём ещё не пробовали: он проверен с одним аккаунтом Steam и с программной заменой второго.
 - Аркадный режим в кооперативе выключен (One Shot, One Kill не хватает места).
 - Звуки окружения на обоих ПК следуют за первым игроком.
 - Разделённый экран: две клавиатуры и мыши проверены только на имитации устройств; раскладка клавиш у обоих игроков одна.
@@ -123,5 +134,6 @@ Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), De
 === Лицензия ===
 GPL-3.0 (LICENSE), как у IW3SP-MOD. Шрифты из h1-mod, SIL Open Font License. dxwrapper — Elisha Riedlinger
 (https://github.com/elishacloud/dxwrapper), своя лицензия: cod4coop\dxwrapper\License.txt. SDL 3 (https://libsdl.org), лицензия zlib:
-cod4coop\SDL3-LICENSE.txt. Call of Duty и Modern Warfare —
+cod4coop\SDL3-LICENSE.txt. cod4coop\steam_api.dll — файл Valve (Steamworks SDK), без изменений; Steam — товарный знак
+Valve Corporation. Call of Duty и Modern Warfare —
 товарные знаки Activision; фанатский проект, нужна своя копия игры.

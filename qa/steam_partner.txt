@@ -1,0 +1,30 @@
+# Co-op through Steam, pair, partner side (see steam_host.txt): "Join a game" asks the Steam friend's game through Steam, the
+# list shows the host's row (marked [Steam] when it was found through Steam only) -> the first game -> the lobby -> Ready; the
+# host's Start connects this PC and the session loads. Frames: the list, the lobby, the level.
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+coop_lobby find
+wait 9500
+logdvar ui_coop_found0
+logdvar ui_coop_found1
+screenshotJPEG
+coop_lobby join 0
+wait 2500
+logdvar ui_coop_status
+screenshotJPEG
+coop_lobby ready
+wait 1500
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 4000
+wait 4000
+screenshotJPEG
+coop_status
+wait 6000
+quit

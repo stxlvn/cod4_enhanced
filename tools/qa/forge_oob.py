@@ -24,6 +24,12 @@ FROM_THIRD = [
     (PARTNER_PORT, 'coopReject COOP_WRONGFILES'),
     (PARTNER_PORT, 'coopDis FORGED'),
     (HOST_PORT, 'coopDis FORGED'),
+    # a heartbeat from the other PC's IP and another port moves the session there only with the session's id (FollowPort):
+    # a made-up id must not ("ignored "coopHb" ...", never "now come from port")
+    (PARTNER_PORT, 'coopHb 12345'),
+    (HOST_PORT, 'coopHb 12345'),
+    # a third PC's connect to a running session (another version of the mod): refused, the session's partner stays
+    (HOST_PORT, 'coopConnect 44 0 - forged -'),
 ]
 # From the host's address: only the map names (a forged coopDis from there would end the session: an address can be forged)
 AS_PEER = [

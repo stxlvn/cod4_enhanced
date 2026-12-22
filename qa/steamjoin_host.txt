@@ -1,0 +1,24 @@
+# Co-op through Steam, "Join Game" in Steam's friends list, host side: the steps of steam_host.txt (partner:
+# steamjoin_partner.txt). Run with COD4COOP_FAKESTEAM=41970,41971 and COD4COOP_QA_UNREACHABLE=1.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+logdvar ui_coop_p2_here
+coop_lobby start
+waitlevel 4000
+coop_status
+wait 10000
+coop_status
+coop_stop
+wait 2000
+quit

@@ -1,0 +1,17 @@
+# The co-op files at a join (coopJoin's 6th field, CoopScripts::FilesHash), pair, host side (partner: files_join_partner.txt).
+# Before the run one patch file of the partner's copy is changed (a comment line added; restored after), as for wrong_files.
+# The host opens its lobby; the partner joins by address and is refused at the join (it was let into the lobby and refused at
+# Start, with "The host went back to the lobby" on its screen). Checks: the host's "lobby: a player with other co-op files
+# (hash ..., here ...) refused" and ui_coop_p2_here 0; the partner's note "Your mod's files are not the host's" /
+# "Install the same version again, in full"; no session.
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 20000
+logdvar ui_coop_p2_here
+screenshotJPEG
+quit

@@ -1,0 +1,23 @@
+# A lobby's session takes the lobby's player only (CoopNet's sessionKey; MW2 Enhanced's access.c checks the connect itself), pair,
+# host side (partner: nokey_partner.txt): the lobby pair, but the partner's copy connects without the key the host's lobby gave
+# it in coopGo (coop_qa_nokey, a test run only), as a third PC with the same mod would with coop_connect. Checks: the host's
+# "hosting ..., waiting for the lobby's player" and "coopConnect from ... without this session's key (not the lobby's player):
+# refused", no level; the partner's "coopReject COOP_NOTINVITED" and its note. The pair lobby is the same with the key: it starts.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 500
+coop_lobby ready
+waitdvar ui_coop_canstart 1 60000
+wait 800
+coop_lobby start
+wait 12000
+coop_status
+screenshotJPEG
+quit
