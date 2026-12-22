@@ -13,9 +13,10 @@
 // Tapped again within 0.4 s: his place marker becomes "danger" (red, 10 s). Tapped while looking at his own place or danger marker:
 // it goes away ("never mind"). Each player keeps one place marker, up to 3 enemy markers, 2 item markers and 2 danger markers (the
 // oldest goes); 5 presses in 3 s at most.
-// The wheel (the key held): enemy, attacking, going here, wait here, danger, fall back, watching, covering, on me; "enemy",
-// "attacking" and "danger" take what is under the cross hair as a tap does, else the spot. "On me" also brings the partner beside
-// the caller (come_to).
+// The wheel (the key held): enemy, attacking, going here, wait here, danger, fall back, watching, covering, need ammo, on me;
+// "enemy", "attacking" and "danger" take what is under the cross hair as a tap does, else the spot. "On me" also brings the partner
+// beside the caller (come_to); "need ammo" puts a marker over the caller that only his partner sees, who can then give him a
+// magazine (ammo_offer).
 //
 // The native side gets coopmarkset( slot, kind, owner, entnum, offset_or_pos [, title] ) / coopmarkclear( slot ) /
 // coopmarkline( owner, kind [, title] ). Player n's markers use slots n * 8 .. n * 8 + 7.
@@ -36,7 +37,11 @@ init()
 		p.coop_pings = [];
 		p.coop_ping_times = [];
 		p thread listen();
+		setdvar( "coop_ammohint" + i, "0" );
+		setdvar( "coop_ammo_need" + i, "0" );
+		p thread ammo_offer();
 	}
+	setdvar( "coop_ammo_given", "" );
 }
 
 listen()
@@ -381,7 +386,7 @@ group_of( kind, ent )
 	}
 	if ( kind == "enemy" || kind == "enemy_vehicle" || kind == "enemy_turret" || kind == "attack" )
 		return "enemy";
-	if ( kind == "weapon" || kind == "vehicle" || kind == "turret" )
+	if ( kind == "weapon" || kind == "vehicle" || kind == "turret" || kind == "needammo" )
 		return "item";
 	return "danger";
 }
@@ -519,6 +524,8 @@ life()
 				break; // picked up, exploded, deleted
 			if ( self.ai && !isalive( e ) )
 				break;
+			if ( k == "needammo" && ( !isdefined( e.coop_ammo_asked ) || isdefined( e.coop_isdown ) ) )
+				break; // he got ammo (give_ammo), or went down
 			if ( ( k == "enemy_vehicle" || k == "vehicle" ) && !is_vehicle( e ) )
 				break;
 			if ( ( k == "explosive_barrel" || k == "explosive_car" ) && isdefined( e.exploded ) )
@@ -569,6 +576,14 @@ wheel_ping( kind )
 {
 	if ( !self spam_ok() || !isalive( self ) )
 		return;
+	// "need ammo": a marker over himself that follows him; his partner, looking at him close by with a magazine to spare, then
+	// sees "Press [Use] to give ammo" (ammo_offer)
+	if ( kind == "needammo" )
+	{
+		self.coop_ammo_asked = gettime();
+		self make( "needammo", self, self.origin, undefined );
+		return;
+	}
 	// "on me": a marker where he stands, and the partner is brought beside him where the game lets
 	if ( kind == "come" )
 	{
@@ -725,4 +740,193 @@ voice_country()
 		}
 	setdvar( "coop_ping_country", level.coop_voice_country );
 	return level.coop_voice_country;
+}
+
+// ---- "Need ammo" and giving ammo (MW2 Enhanced's maps\_mw2coop_partner ammo_offer / give_ammo). A player who asked from the wheel
+// in the last 30 s, or who has less than a magazine of his weapon in reserve, can be given ammo: his partner, with the cross hair
+// on him within 128 units and a clear line, a magazine of his own weapon to spare and no weapon lying in view (the game's own
+// pickup takes that Use), sees "Press [Use] to give ammo" (drawn natively from coop_ammohint<n>: CoopNet DrawAmmoHint) and his
+// Use gives what fits in the reserve, up to a magazine; the giver pays that share of one of his own magazines. Both PCs run this
+// alike: the frames carry the Use button. QA: coop_ammo_need<n> 0/1, coop_ammo_given "<giver>_<cost>_<got>_<taker's stock>".
+
+// a weapon that takes magazines: a rifle, sniper rifle, machine gun, SMG, shotgun or pistol, in a primary slot
+ammo_weapon( w )
+{
+	if ( !isdefined( w ) || w == "none" || weaponinventorytype( w ) != "primary" )
+		return false;
+	c = weaponclass( w );
+	return c == "rifle" || c == "sniper" || c == "mg" || c == "smg" || c == "spread" || c == "pistol";
+}
+
+// self: a player who can be given ammo (a full reserve takes nothing, asked or not)
+ammo_needed()
+{
+	w = self getcurrentweapon();
+	if ( !ammo_weapon( w ) || isdefined( self.coop_isdown ) || self cooplinked() )
+		return false;
+	stock = self getweaponammostock( w );
+	if ( stock >= weaponmaxammo( w ) )
+		return false;
+	if ( isdefined( self.coop_ammo_asked ) && gettime() - self.coop_ammo_asked < 30000 )
+		return true;
+	clip = weaponclipsize( w );
+	return clip > 0 && stock < clip;
+}
+
+// self: a player who could give; he has a magazine of his current weapon's reserve to spare
+ammo_can_give()
+{
+	if ( !isalive( self ) || isdefined( self.coop_isdown ) || self cooplinked() )
+		return false;
+	w = self getcurrentweapon();
+	if ( !ammo_weapon( w ) )
+		return false;
+	clip = weaponclipsize( w );
+	return clip > 0 && self getweaponammostock( w ) >= clip;
+}
+
+// self: the giver; his cross hair is on the other player's body (a line from his feet to his eyes, 16 units round it) within 128
+// units, with a clear line
+ammo_looks_at( other )
+{
+	eye = self geteye();
+	dir = anglestoforward( self getplayerangles() );
+	foot = other.origin + ( 0, 0, 8 );
+	top = other geteye();
+	for ( i = 0; i <= 6; i++ )
+	{
+		p = foot + maps\_utility::vector_multiply( top - foot, i / 6.0 );
+		v = p - eye;
+		along = vectordot( v, dir );
+		if ( along <= 0 || along > 128 )
+			continue;
+		if ( length( v - maps\_utility::vector_multiply( dir, along ) ) < 16 )
+			return sighttracepassed( eye, p, false, self );
+	}
+	return false;
+}
+
+// self: the giver; a weapon lies within 128 units of his eyes and 30 degrees of his cross hair, so the game's own pickup hint is up
+// and his Use is the pickup's
+ammo_item_in_view()
+{
+	eye = self geteye();
+	dir = anglestoforward( self getplayerangles() );
+	list = getentarray();
+	for ( i = 0; i < list.size; i++ )
+	{
+		e = list[ i ];
+		if ( !isdefined( e ) || !isdefined( e.classname ) || e.classname.size <= 7 || getsubstr( e.classname, 0, 7 ) != "weapon_" )
+			continue;
+		v = e.origin - eye;
+		d = length( v );
+		if ( d < 128 && vectordot( v, dir ) > 0.866 * d )
+			return true;
+	}
+	return false;
+}
+
+// the hint on this player's screen only (a dvar each PC reads for its own view; written only when it changes, and again after a
+// checkpoint load brings back an older script state)
+ammo_hint( on )
+{
+	name = "coop_ammohint" + player_n( self );
+	want = "0";
+	if ( on )
+		want = "1";
+	if ( getdvar( name ) != want )
+		setdvar( name, want );
+}
+
+// self: a player who may give his partner ammo; the hint and his Use press
+ammo_offer()
+{
+	self endon( "death" );
+	n = player_n( self );
+	other = level.players[ 1 - n ];
+	needy = false;
+	held = true; // (a Use held from before the hint gives nothing)
+	item_at = -1000;
+	item = false;
+	for ( ;; )
+	{
+		wait 0.05;
+		if ( !isdefined( other ) )
+		{
+			self ammo_hint( false );
+			continue;
+		}
+		need = isalive( other ) && other ammo_needed();
+		if ( need != needy )
+		{
+			needy = need;
+			setdvar( "coop_ammo_need" + ( 1 - n ), "" + need );
+			ow = other getcurrentweapon();
+			if ( !isdefined( ow ) )
+				ow = "undefined";
+			stock = "";
+			if ( ow != "none" && ow != "undefined" )
+				stock = ", reserve " + other getweaponammostock( ow ) + ", clip size " + weaponclipsize( ow ) + ", class " + weaponclass( ow );
+			cooplog( "ammo: player " + ( 2 - n ) + " can be given ammo: " + need + " (" + ow + stock + "), level time " + gettime() );
+		}
+		show = need && self ammo_can_give() && self ammo_looks_at( other );
+		if ( show )
+		{
+			if ( gettime() - item_at >= 250 ) // (the entity list four times a second, and only while the rest holds)
+			{
+				item_at = gettime();
+				item = self ammo_item_in_view();
+			}
+			show = !item;
+		}
+		pressed = self usebuttonpressed();
+		if ( show && pressed && !held )
+		{
+			self ammo_hint( false );
+			give_ammo( self, other );
+			wait 1;
+			held = true;
+			continue;
+		}
+		self ammo_hint( show );
+		held = pressed;
+	}
+}
+
+// the giver gives the taker what fits in his reserve, up to one magazine, and pays that share of one of his own (rounded up)
+give_ammo( giver, taker )
+{
+	if ( !isdefined( giver ) || !isdefined( taker ) || giver == taker || isdefined( giver.coop_isdown ) || giver cooplinked() )
+		return false;
+	gw = giver getcurrentweapon();
+	tw = taker getcurrentweapon();
+	if ( !ammo_weapon( gw ) || !ammo_weapon( tw ) )
+		return false;
+	gclip = weaponclipsize( gw );
+	tclip = weaponclipsize( tw );
+	have = giver getweaponammostock( gw );
+	if ( gclip <= 0 || tclip <= 0 || have < gclip )
+		return false;
+	room = weaponmaxammo( tw ) - taker getweaponammostock( tw );
+	if ( room <= 0 )
+		return false;
+	got = tclip;
+	if ( got > room )
+		got = room;
+	cost = gclip;
+	if ( got < tclip )
+		cost = int( ( gclip * got + tclip - 1 ) / tclip );
+	giver setweaponammostock( gw, have - cost );
+	taker setweaponammostock( tw, taker getweaponammostock( tw ) + got );
+	taker.coop_ammo_asked = undefined;
+	n = player_n( giver );
+	coopmarkline( n, "ammogiven" );
+	if ( soundexists( "weap_pickup" ) )
+	{
+		giver playlocalsound( "weap_pickup" );
+		taker playlocalsound( "weap_pickup" );
+	}
+	setdvar( "coop_ammo_given", ( n + 1 ) + "_" + cost + "_" + got + "_" + taker getweaponammostock( tw ) );
+	cooplog( "ammo: player " + ( n + 1 ) + " gave " + cost + " of " + gw + " (" + have + " before), player " + ( 2 - n ) + " got " + got + " of " + tw + " (now " + taker getweaponammostock( tw ) + ")" );
+	return true;
 }

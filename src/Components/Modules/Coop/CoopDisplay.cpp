@@ -171,6 +171,47 @@ namespace Components
 				ret
 			}
 		}
+
+		// The intro films at start (MW2 Enhanced's enhopts "skip the intro at start", on by default). Com_Init (0x534AC0) plays
+		// "cinematic IW_logo" and sets nextmap to "cinematic atvi; set nextmap cinematic cod_intro" while com_introPlayed (the dvar
+		// at 0xF8DFFC, saved in the profile's config, which runs before) is 0, and then sets it to 1: the game plays them once, at a
+		// profile's first start. coop_skipintro 1 (the Enhanced row; also when the profile has no config yet) skips that block,
+		// 0x535142..0x5351C4, every time; 0: the game's own rule. The value is read as the config's seta left it: the dvar may not be
+		// registered yet.
+		bool SkipIntro()
+		{
+			const auto* d = Dvars::Functions::Dvar_FindVar("coop_skipintro");
+			bool skip = true;
+			if (d && d->type == Game::dvar_type::boolean)
+				skip = d->current.enabled;
+			else if (d && d->type == Game::dvar_type::string && d->current.string && *d->current.string)
+				skip = std::atoi(d->current.string) != 0;
+			const auto* played = Dvars::Functions::Dvar_FindVar("com_introPlayed");
+			if (played && !played->current.enabled)
+				Coop::Log("display: the intro films %s (coop_skipintro %d, com_introPlayed 0)", skip ? "are skipped" : "play", skip ? 1 : 0);
+			return skip;
+		}
+
+		__declspec(naked) void IntroCheck_Stub()
+		{
+			__asm
+			{
+				pushad
+				call SkipIntro
+				mov[esp + 0x1C], eax // (popad gives it back in EAX)
+				popad
+				test al, al
+				jnz skip
+				mov ecx, dword ptr ds : [0xF8DFFC]
+				cmp byte ptr[ecx + 0xC], 0
+				jnz skip
+				push 0x53514E
+				retn
+			skip:
+				push 0x5351C4
+				retn
+			}
+		}
 	}
 
 	void CoopDisplay::Install()
@@ -182,7 +223,13 @@ namespace Components
 			coop_window_fit = Dvars::Register::Dvar_RegisterBool("coop_window_fit", "A window that does not fit in the screen's work area is made "
 				"smaller (the same shape; at the next vid_restart)", true, Game::saved);
 			Dvars::Register::Dvar_RegisterBool("coop_qa_borderless_any", "QA: a full screen of any size made borderless", false, Game::none);
+			Dvars::Register::Dvar_RegisterBool("coop_safearea_auto", "On a screen wider than 16:9 the menus and the HUD keep to a strip "
+				"as wide as on 16:9 (the safe area's share lowered by 16:9 / the screen's ratio)", true, Game::saved);
+			Dvars::Register::Dvar_RegisterBool("coop_skipintro", "Skip the intro films at start (the Infinity Ward and Activision logos, "
+				"the game's intro); 0: the game plays them at a profile's first start (at the next start)", true, Game::saved);
 		});
+
+		Utils::Hook(0x535142, IntroCheck_Stub, HOOK_JUMP).install()->quick();
 
 		Utils::Hook(0x5D99A6, SetWndParms_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x5D9463, SetPresentParams_Stub, HOOK_CALL).install()->quick();

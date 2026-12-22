@@ -1,0 +1,27 @@
+# The fitting room's weapon rows in the split screen (CoopSplit.cpp's two views), one copy with the test bot as player 2,
+# blackout: each half has its player's menu with all five rows. Player 1 on the primary weapon's row with the RPD (13), player 2
+# on the secondary's with the M9 (4): each half shows its player's character with that weapon. Then both are ready: a frame in
+# the mission, each half its own weapon in hand.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+set coop_qa_split 1
+wait 2500
+set coop_looks_qa_room "1 0 0 0 0 3 13 0"
+wait 300
+set coop_looks_qa_room "2 0 0 0 0 4 0 4"
+wait 2500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 1 0 3 13 0"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 4 0 4"
+waitdvar coop_looks_hold 0 30000
+wait 3500
+screenshotJPEG
+set coop_qa_split 0
+wait 1500
+quit

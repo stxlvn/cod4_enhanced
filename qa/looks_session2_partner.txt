@@ -1,0 +1,19 @@
+# The looks add-on's next session, partner side (see looks_session2_host.txt).
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1500
+screenshotJPEG
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2000
+logdvar coop_looks_session
+coop_status
+wait 8000
+quit

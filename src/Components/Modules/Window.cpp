@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/Coop.hpp"
 #include "Coop/CoopChat.hpp"
 #include "Coop/CoopConsole.hpp"
 #include "Coop/CoopInput.hpp"
@@ -352,6 +353,39 @@ namespace Components
 		virtualViewableMax[1] = 480.0 / v19 * realViewableMax[1];
 	}
 
+	// Co-op (MW2 Enhanced's window.c "ultrawide safe area", [display] safearea_auto): the menus and the HUD sit in a safe area that
+	// is a share of the screen's width (safeArea_horizontal), so on a screen wider than 16:9 the same share is a wider strip and they
+	// sit further out, up to the corners of a 32:9 screen. With coop_safearea_auto 1 (the default) the share is lowered by 16:9 /
+	// the screen's ratio (to half at most): the strip is as wide as on a 16:9 screen. The dvar is not changed (MW2 had to: its game
+	// reads the dvar itself), so the player's value stays the one for 16:9. The ratio is the one the game places by (the viewport's
+	// pixels times the pixel's own ratio). Only the whole screen's placements come here (the hooked calls of CL_InitRenderer);
+	// the split screen's halves are placed by CoopSplit.
+	float Window::SafeAreaWideFactor(float aspect)
+	{
+		static const Game::dvar_s* autoDvar = nullptr;
+		if (!autoDvar)
+			autoDvar = Dvars::Functions::Dvar_FindVar("coop_safearea_auto");
+		if (autoDvar && autoDvar->type == Game::dvar_type::boolean && !autoDvar->current.enabled)
+			return 1.0f;
+		// QA: COD4COOP_QA_ASPECT=<ratio> stands for the screen's ratio (a 16:9 monitor has no 21:9 mode to test with)
+		static const float qaAspect = []
+		{
+			char v[32] = {};
+			return GetEnvironmentVariableA("COD4COOP_QA_ASPECT", v, sizeof(v)) ? static_cast<float>(std::atof(v)) : 0.0f;
+		}();
+		if (qaAspect > 0.5f)
+			aspect = qaAspect;
+		const float wide = 16.0f / 9.0f;
+		float f = aspect > wide + 0.02f ? wide / aspect : 1.0f;
+		if (f < 0.5f)
+			f = 0.5f;
+		static float logged = 1.0f;
+		if (std::fabs(f - logged) > 0.001f)
+			Components::Coop::Log("window: the menus' and HUD's safe area x %.3f (screen ratio %.3f)", f, aspect);
+		logged = f;
+		return f;
+	}
+
 	void Window::ScrPlace_SetupViewport(Game::ScreenPlacement* scrPlace, float viewportX, float viewportY, float viewportWidth, float viewportHeight)
 	{
 		float vidConfig_aspectRatioScenePixel = *(float*)0x85BCBC;
@@ -375,6 +409,19 @@ namespace Components
 		{
 			safeAreaRatioHorz = Dvars::console_menu_style->current.enabled ? 0.85f : Dvars::safeArea_horizontal->current.value;
 			safeAreaRatioVert = Dvars::console_menu_style->current.enabled ? 0.85f : Dvars::safeArea_horizontal->current.value;
+		}
+		if (viewportHeight > 0.0f)
+		{
+			// (the pixel's own ratio, 1 for square pixels; read as 1 when it is not set yet)
+			const float pixel = vidConfig_aspectRatioScenePixel > 0.1f && vidConfig_aspectRatioScenePixel < 10.0f ? vidConfig_aspectRatioScenePixel : 1.0f;
+			static float loggedSize[2] = {};
+			if (viewportWidth != loggedSize[0] || viewportHeight != loggedSize[1])
+			{
+				loggedSize[0] = viewportWidth;
+				loggedSize[1] = viewportHeight;
+				Components::Coop::Log("window: placement %.0f x %.0f, pixel ratio %.3f", viewportWidth, viewportHeight, vidConfig_aspectRatioScenePixel);
+			}
+			safeAreaRatioHorz *= Window::SafeAreaWideFactor(viewportWidth * pixel / viewportHeight);
 		}
 
 		Window::ScrPlace_CalcSafeAreaOffsets(

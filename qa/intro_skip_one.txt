@@ -1,0 +1,7 @@
+# The intro films at start (CoopDisplay IntroCheck_Stub, MW2 Enhanced's "skip the intro"), one copy. Run with +set com_introPlayed
+# 0 (as at a profile's first start): with coop_skipintro 1 (the default) coop.log says "the intro films are skipped" and the main
+# menu is up at once (frame); with +set coop_skipintro 0, "the intro films play" and console.log has "cinematic IW_logo".
+wait 7000
+screenshotJPEG
+wait 1000
+quit

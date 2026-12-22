@@ -1,0 +1,23 @@
+# The looks add-on's fitting room slots (CoopLooks.cpp Dress, Register; _coop_looks.gsc wear_slots, wear_final), one copy with the
+# test bot as player 2: killhouse with the room's zones (coop_looks_room: every bundle, built first where missing, and the slots),
+# then player 2's character changed while the level runs: Spetsnaz Boris (slots a), Price in woodland (slots b, a complete body: no
+# head), Zach (slots a again), and Zach registered for good. A frame after each.
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap killhouse
+waitlevel 12000
+screenshotJPEG
+set coop_looks_try "1 body_sp_spetsnaz_boris head_sp_spetsnaz_boris_borisbody"
+waitlevel 13000
+screenshotJPEG
+set coop_looks_try "1 body_complete_sp_sas_woodland_price"
+waitlevel 14000
+screenshotJPEG
+set coop_looks_try "1 body_sp_usmc_zach head_sp_usmc_zach_zach_body"
+waitlevel 15000
+screenshotJPEG
+set coop_looks_final "1 body_sp_usmc_zach head_sp_usmc_zach_zach_body"
+waitlevel 16000
+screenshotJPEG
+quit

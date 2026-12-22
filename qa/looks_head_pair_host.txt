@@ -1,0 +1,59 @@
+# A body with no head in it and no head chosen, on a mission whose own men are one model (Blackout), network pair, host side
+# (partner: looks_head_pair_partner.txt). Before the run the test's runner writes the host's kept choice (cache\choice_net.txt):
+# player 1 "body_sp_usmc_force_b - -", player 2 "body_sp_arab_regular_coup_b - -" (his body's zone has no head at all: the head
+# that goes with it comes from another bundle). The row is "once a session" (coop_looks_mode 1). Checks, on both PCs alike:
+# the level starts (it ended with "tag 'j_head' does not exist" before, QA lpsp2), each body wears the head that goes with it
+# ("has no head in it and none is chosen: ... goes with it"), the room opens and both press Use at once and leave with the
+# same; then Crew Expendable (spdevmap cargoship; its men are one model too): no room, only the chosen models' bundles and
+# the heads' are loaded (coop_looks_wear_spare<n>), the bodies have their heads again. Frames: the room, each player facing
+# the other in both levels. coop_status: hash bad 0.
+# (Not Blackout a second time: after "spdevmap blackout" on Blackout the partner follows with a restart of its own and the
+# two PCs then wait for each other for good, lhp1 2026-12-22. Not the looks add-on's: a known gap of that console command.)
+set sv_allowCheats 1
+set coop_looks_mode 1
+coop_host blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
+logdvar coop_looks_wear_spare0
+logdvar coop_looks_wear_spare1
+screenshotJPEG
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2500
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_head0
+logdvar coop_looks_body1
+logdvar coop_looks_head1
+god
+notarget
+coopqaset coop_qa_cmd faceother 0
+wait 1500
+screenshotJPEG
+coop_status
+spdevmap cargoship
+wait 12000
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+waitdvar coop_looks_hold 1 6000
+logdvar coop_looks_session
+logdvar coop_looks_wear_body0
+logdvar coop_looks_wear_spare0
+logdvar coop_looks_wear_body1
+logdvar coop_looks_wear_spare1
+god
+notarget
+wait 2000
+coopqaset coop_qa_cmd faceother 0
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+coop_status
+coop_stop
+wait 2000
+quit

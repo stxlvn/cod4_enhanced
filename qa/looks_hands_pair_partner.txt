@@ -1,0 +1,36 @@
+# The looks add-on's first-person hands row in a network pair, partner side (see looks_hands_pair_host.txt): player 2 goes down to
+# the hands row, steps once to the left and presses Use after player 1 has chosen.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_looks_room 1
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1200
++back
+wait 150
+-back
+wait 1500
++moveleft
+wait 150
+-moveleft
+wait 2000
+screenshotJPEG
+wait 3000
++activate
+wait 150
+-activate
+wait 800
+waitdvar coop_looks_hold 0 30000
+wait 3000
+notarget
+coop_status
+wait 2500
+screenshotJPEG
+logdvar coop_looks_hands0
+logdvar coop_looks_hands1
+coop_status
+wait 9000
+quit

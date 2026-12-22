@@ -1,0 +1,24 @@
+# The fitting room for a player whose config keeps cg_draw2D ("seta cg_draw2D 1": the dvar is written to the config), one copy
+# with the bot as player 2, blackout: the room leaves the dvar as it is (a game closed in the room would keep it off for good),
+# so cg_draw2D stays "1" in the room ("looks: room: the game's own 2D is left as it is") and after it; the room works as ever.
+# (The runner's caller takes the line out of the test copy's config after the run.)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+seta cg_draw2D 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 2500
+logdvar cg_draw2D
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 3000
+logdvar cg_draw2D
+screenshotJPEG
+wait 500
+quit

@@ -1,0 +1,59 @@
+# The fitting room left for later in a network pair, host side (partner: looks_late_pair_partner.txt), Hunted: the players
+# start linked in the helicopter, the room opens at the first checkpoint with both on foot (the test asks for checkpoints on
+# both PCs at one tick). Each player chooses with his own keys: player 1 goes up to the head's row (his view glides to the
+# head), steps twice to the right and presses Use; player 2 steps his body once to the right. Both logs must have the room
+# opened at the same script time, the same camera frames, the same choice; coop_status: hash bad 0.
+set sv_allowCheats 1
+set coop_looks_room 1
+coop_host hunted
+waitdvar coop_looks_decided hunted 150000
+logdvar coop_looks_late
+wait 5000
+coopqaset coop_qa_cmd autosave 0 qa0
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa1
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa2
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa3
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa4
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa5
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa6
+waitdvar coop_looks_hold 1 15000
+coopqaset coop_qa_cmd autosave 0 qa7
+waitdvar coop_looks_hold 1 15000
+wait 1500
++forward
+wait 150
+-forward
+wait 1800
+screenshotJPEG
++moveright
+wait 150
+-moveright
+wait 600
++moveright
+wait 150
+-moveright
+wait 1500
+screenshotJPEG
+wait 3000
++activate
+wait 150
+-activate
+wait 1000
+waitdvar coop_looks_hold 0 30000
+wait 3000
+coop_status
+logdvar coop_looks_late
+logdvar coop_looks_m1
+logdvar coop_looks_m2
+screenshotJPEG
+wait 4000
+coop_status
+coop_stop
+wait 2000
+quit

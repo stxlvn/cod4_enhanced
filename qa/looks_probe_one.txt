@@ -1,0 +1,18 @@
+# The looks add-on's stage 1 probe (CoopLooks.cpp), one copy: in killhouse, another level's zone (aftermath, then icbm) is loaded
+# with nothing of it registered, its heads and bodies logged, unloaded; the level goes on (frames before, during and after).
+wait 6000
+map killhouse
+waitlevel 4000
+screenshotJPEG
+coop_looks_probe aftermath
+wait 15000
+screenshotJPEG
+coop_looks_probe_unload
+wait 3000
+coop_looks_probe icbm
+wait 20000
+screenshotJPEG
+coop_looks_probe_unload
+wait 3000
+screenshotJPEG
+quit

@@ -6,14 +6,15 @@
 
 #define LOBBY_HOST			( dvarInt( ui_coop_ishost ) == 1 )
 #define LOBBY_PARTNER		( dvarInt( ui_coop_ishost ) != 1 )
+#define LOOKS_HERE			( dvarInt( ui_coop_looks_here ) == 1 )
 
-// the mission panel under the rows (left aligned like the rows: x 40..300). The host has nine rows at most (Password is the
-// last one and ends at y 248); the panel and its description end above the Back bar (y 448).
+// the mission panel under the rows (left aligned like the rows: x 40..300). The host has ten rows at most (with the looks
+// add-on's row; Password is the last one and ends at y 268); the panel and its description end above the Back bar (y 448).
 #define MISSION_X			40
-#define MISSION_Y			256
+#define MISSION_Y			276
 #define MISSION_W			260
-#define PIC_W				100
-#define PIC_H				96
+#define PIC_W				88
+#define PIC_H				84
 #define PANEL_ALIGN			HORIZONTAL_ALIGN_LEFT VERTICAL_ALIGN_TOP
 
 // the players on the right (right aligned: x -300..-20 from the right edge)
@@ -66,9 +67,14 @@
 		CHOICE_BUTTON_VIS( 4, dvarString( ui_coop_skill_line ), uiScript coop_lobby_skill;, when( LOBBY_HOST ) )
 		CHOICE_BUTTON_VIS( 5, dvarString( ui_coop_ff_line ), uiScript coop_lobby_ff;, when( LOBBY_HOST ) )
 		CHOICE_BUTTON_VIS( 6, dvarString( ui_coop_down_line ), uiScript coop_lobby_down;, when( LOBBY_HOST ) )
-		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_HOST ) )
-		CHOICE_BUTTON_VIS( 8, dvarString( ui_coop_access_line ), uiScript coop_lobby_access;, when( LOBBY_HOST ) )
-		CHOICE_BUTTON_VIS( 9, dvarString( ui_coop_pw_line ), open coop_setpass;, when( LOBBY_HOST && dvarInt( ui_coop_pwmode ) == 1 ) )
+		// (the looks add-on's Change of looks row, MW2 Enhanced's: with the add-on the rows under it are one lower)
+		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_looks_line ), uiScript coop_lobby_looks;, when( LOBBY_HOST && LOOKS_HERE ) )
+		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_HOST && !LOOKS_HERE ) )
+		CHOICE_BUTTON_VIS( 8, dvarString( ui_coop_access_line ), uiScript coop_lobby_access;, when( LOBBY_HOST && !LOOKS_HERE ) )
+		CHOICE_BUTTON_VIS( 9, dvarString( ui_coop_pw_line ), open coop_setpass;, when( LOBBY_HOST && !LOOKS_HERE && dvarInt( ui_coop_pwmode ) == 1 ) )
+		CHOICE_BUTTON_VIS( 8, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_HOST && LOOKS_HERE ) )
+		CHOICE_BUTTON_VIS( 9, dvarString( ui_coop_access_line ), uiScript coop_lobby_access;, when( LOBBY_HOST && LOOKS_HERE ) )
+		CHOICE_BUTTON_VIS( 10, dvarString( ui_coop_pw_line ), open coop_setpass;, when( LOBBY_HOST && LOOKS_HERE && dvarInt( ui_coop_pwmode ) == 1 ) )
 
 		CHOICE_BUTTON_VIS( 3, dvarString( ui_coop_nick_line ), open coop_nick;, when( LOBBY_PARTNER ) )
 		// (the host's lobby is on a checkpoint this PC has not: CoopSaveShare.cpp)
@@ -91,22 +97,22 @@
 			visible			1
 			decoration
 		}
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+25) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+24) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( locString( "@COOP_MENU_DIFFICULTY" ) ); visible 1
 			decoration }
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+39) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+37) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_skill_name ) ); visible 1
 			decoration }
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+58) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+53) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( locString( "@COOP_MENU_FF" ) ); visible 1
 			decoration }
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+72) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+66) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_ff_name ) ); visible 1
 			decoration }
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+91) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+82) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_TITLE exp text( locString( "@COOP_MENU_DOWN" ) ); visible 1
 			decoration }
-		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+105) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
+		itemDef { rect (MISSION_X+PIC_W+12) (MISSION_Y+95) (MISSION_W-PIC_W-16) 16 PANEL_ALIGN textalign ITEM_ALIGN_MIDDLE_LEFT
 			textscale TEXTSIZE_SMALL textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( dvarString( ui_coop_down_name ) ); visible 1
 			decoration }
 		itemDef { rect MISSION_X (MISSION_Y+PIC_H+34) MISSION_W 60 PANEL_ALIGN origin 4 0 textalign ITEM_ALIGN_LEFT textaligny 12

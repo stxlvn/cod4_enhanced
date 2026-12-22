@@ -1,0 +1,28 @@
+# The looks add-on in a network pair, host side (partner: looks_pair_partner.txt), killhouse. Both PCs choose the same: player 1
+# wears Price (woodland, a whole body), player 2 Spetsnaz Boris (body and head); all three from icbm in the catalog. A copy
+# without their own zones builds them as the level starts (the partner's, on its first run), so the two PCs load the level at
+# different speeds. The host's frame shows player 2 as Boris, the partner's player 1 as Price; coop_status: hash bad 0.
+set sv_allowCheats 1
+# (the choice worn without the fitting room: coopLaunch gives the partner the host's choice and mode 3)
+set coop_looks_room 0
+set coop_looks_body0 body_complete_sp_sas_woodland_price
+set coop_looks_body1 body_sp_spetsnaz_boris
+set coop_looks_head1 head_sp_spetsnaz_boris_borisbody
+# (and first-person hands: the Ultranationalists' for player 1, the Marines' for player 2; both logs name them)
+set coop_looks_hands0 viewhands_op_force
+set coop_looks_hands1 viewmodel_base_viewhands
+coop_host killhouse
+waitlevel 5000
+god
+notarget
+waitlevel 12000
+coopqaset coop_qa_cmd faceother 0
+waitlevel 13000
+screenshotJPEG
+coop_status
+waitlevel 16000
+coop_status
+waitlevel 17000
+coop_stop
+wait 2000
+quit

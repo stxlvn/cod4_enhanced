@@ -1,0 +1,14 @@
+# The looks add-on's join check, pair, host side (partner: looks_join_partner.txt): the host has the add-on, the partner's copy
+# runs without it (its catalog.txt put aside for this run). The host opens its lobby; the partner joins by address and is
+# refused. Checks: the host's "lobby: a player with the looks add-on - (here ...) refused", the partner's status
+# T_LOOKS_JOIN_HOST in its frame, no session.
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 20000
+screenshotJPEG
+quit

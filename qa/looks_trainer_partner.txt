@@ -1,0 +1,36 @@
+# A "once a session" game that starts at F.N.G., partner side (see looks_trainer_host.txt): nothing of the add-on set here.
+# Player 2 steps his body once to the right in Blackout's room and presses Use.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 6000
+logdvar coop_looks_session
+logdvar coop_looks_slots
+waitdvar coop_looks_hold 1 200000
+wait 1200
++moveright
+wait 150
+-moveright
+wait 2500
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2000
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_body1
+coop_status
+waitdvar coop_looks_session 3 1000
+wait 45000
+logdvar coop_looks_session
+logdvar coop_looks_slots
+logdvar coop_looks_wear_body0
+logdvar coop_looks_wear_body1
+screenshotJPEG
+coop_status
+wait 9000
+quit

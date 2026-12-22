@@ -1,0 +1,14 @@
+# The looks add-on's own zones (CoopLooks.cpp, CoopLooksZone.cpp), one copy: in killhouse, a head and a body of aftermath are
+# written into zones of their own, then each own zone is loaded as a source zone and written again (looks2_*) and the two files
+# compared (the writer's round trip); the level goes on through all of it.
+wait 6000
+map killhouse
+waitlevel 4000
+coop_looks_build aftermath body_sp_usmc_zach head_sp_usmc_zach_zach_body
+wait 12000
+coop_looks_rebuild body_sp_usmc_zach
+wait 8000
+coop_looks_rebuild head_sp_usmc_zach_zach_body
+wait 8000
+screenshotJPEG
+quit

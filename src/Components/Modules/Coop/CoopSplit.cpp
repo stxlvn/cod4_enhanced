@@ -3402,9 +3402,11 @@ namespace Components
 	{
 		if (!SplitOn() || !context1Valid || !Player2Ready())
 			return false;
-		// level scripts give the view hands (setViewModel: ps.viewmodelIndex +0xE0) only to level.player: player 2 wears the same
-		// (as CoopNet's Execute does over the network)
-		*reinterpret_cast<int*>(Coop::GameClient(1) + 0xE0) = *reinterpret_cast<int*>(Coop::GameClient(0) + 0xE0);
+		// level scripts give the view hands (setViewModel: ps.viewmodelIndex +0xE0) only to level.player: while player 2 has none he
+		// gets the same (as CoopNet's Execute does over the network); the level script keeps each player's from then on
+		// (maps\_coop_looks.gsc hands_watch)
+		if (!*reinterpret_cast<int*>(Coop::GameClient(1) + 0xE0))
+			*reinterpret_cast<int*>(Coop::GameClient(1) + 0xE0) = *reinterpret_cast<int*>(Coop::GameClient(0) + 0xE0);
 		if (context != 0 || p2Thinking) // his ring is in the buffer only while player 1's context is live; no nested think
 		{
 			p2RunSkipped++;

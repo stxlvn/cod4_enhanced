@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "CoopScripts.hpp"
+#include "CoopMapCheck.hpp"
 #include <map>
 #include <set>
 
@@ -572,6 +573,11 @@ namespace Components
 			Game::XAssetHeader header = Game::DB_FindXAssetHeader(type, name);
 			if (!header.data || !name)
 				return header;
+			{
+				// the game's own text of a mission's script, for the two PCs' check of the mission's files (CoopMapCheck)
+				const auto* game = static_cast<const RawFile*>(header.data);
+				CoopMapCheck::Script(name, game->buffer, game->len);
+			}
 			// QA bisection: COD4COOP_NOPATCH=<part>[,<part>...]: the scripts whose names contain a part get only the getent(player)
 			// patch (without it two players stop every level at the first getent)
 			bool onlyGetEnt = false;

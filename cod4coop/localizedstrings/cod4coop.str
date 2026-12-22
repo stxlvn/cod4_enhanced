@@ -785,6 +785,14 @@ REFERENCE           T_PING_COME
 LANG_ENGLISH        "on me!"
 LANG_RUSSIAN        "ко мне!"
 
+REFERENCE           T_PING_NEEDAMMO
+LANG_ENGLISH        "need ammo!"
+LANG_RUSSIAN        "нужны патроны!"
+
+REFERENCE           T_PING_AMMOGIVEN
+LANG_ENGLISH        "here, take some ammo"
+LANG_RUSSIAN        "держи патроны"
+
 REFERENCE           T_PING_COME_NO
 LANG_ENGLISH        "cannot come over now"
 LANG_RUSSIAN        "сейчас не может подойти"
@@ -828,6 +836,10 @@ LANG_RUSSIAN        "Смотрю сюда"
 REFERENCE           T_PING_W_COVER
 LANG_ENGLISH        "Covering"
 LANG_RUSSIAN        "Прикрываю"
+
+REFERENCE           T_PING_W_NEEDAMMO
+LANG_ENGLISH        "Need ammo"
+LANG_RUSSIAN        "Нужны патроны"
 
 REFERENCE           T_PING_W_COME
 LANG_ENGLISH        "On me"
@@ -964,8 +976,8 @@ LANG_RUSSIAN        "Запуск: %s"
 // the Enhanced rows on IW3SP-MOD's options page (ui/coop_options.menu; MW2 Enhanced's MW2COOP_ENH_*)
 
 REFERENCE           COOP_ENH_TITLE
-LANG_ENGLISH        "Enhanced"
-LANG_RUSSIAN        "Enhanced"
+LANG_ENGLISH        "Enhanced (* after a restart)"
+LANG_RUSSIAN        "Enhanced (* после перезапуска)"
 
 REFERENCE           COOP_ENH_BORDERLESS
 LANG_ENGLISH        "Borderless full screen"
@@ -1003,9 +1015,9 @@ REFERENCE           COOP_ENH_LOWLAT
 LANG_ENGLISH        "Lower frame latency*"
 LANG_RUSSIAN        "Меньше задержка кадра*"
 
-REFERENCE           COOP_ENH_RESTART_NOTE
-LANG_ENGLISH        "* after the game is restarted"
-LANG_RUSSIAN        "* после перезапуска игры"
+REFERENCE           COOP_ENH_SKIPINTRO
+LANG_ENGLISH        "Skip the intro films*"
+LANG_RUSSIAN        "Пропускать вступительные ролики*"
 
 REFERENCE           COOP_ENH_PARTNER
 LANG_ENGLISH        "Partner marker"
@@ -1063,9 +1075,56 @@ REFERENCE           T_DOWN_PARTNER_BLEEDING
 LANG_ENGLISH        "Partner bleeding out"
 LANG_RUSSIAN        "Напарник истекает кровью"
 
+REFERENCE           T_AMMO_GIVE_HINT
+LANG_ENGLISH        "Press %s to give ammo"
+LANG_RUSSIAN        "Нажмите %s, чтобы дать патроны"
+
 REFERENCE           T_DOWN_HOLD_USE
 LANG_ENGLISH        "Hold %s next to your partner to revive"
 LANG_RUSSIAN        "Удерживайте %s рядом с напарником, чтобы поднять его"
+
+// no packets from the partner, %d: seconds (CoopNet Pump); the two games went apart (CoopNet.cpp ShowNote), %d: the level's
+// second it began at (MW2 Enhanced's netwatch notices)
+
+REFERENCE           T_NET_SILENT_FMT
+LANG_ENGLISH        "^3No sign of your partner for %d s"
+LANG_RUSSIAN        "^3Напарник не отвечает %d с"
+
+REFERENCE           T_NET_BACK_FMT
+LANG_ENGLISH        "^2Your partner is back (a %d s gap)"
+LANG_RUSSIAN        "^2Напарник снова на связи (пауза %d с)"
+
+REFERENCE           T_NET_DESYNC_FMT
+LANG_ENGLISH        "^1Out of sync since %d s"
+LANG_RUSSIAN        "^1Рассинхронизация с %d с"
+
+REFERENCE           T_NET_RESYNC_FMT
+LANG_ENGLISH        "^3Out of sync since %d s: both PCs load the common checkpoint"
+LANG_RUSSIAN        "^3Рассинхронизация с %d с: оба ПК загружают общую контрольную точку"
+
+REFERENCE           T_NET_RESYNCFAIL_FMT
+LANG_ENGLISH        "^1Out of sync since %d s and no common checkpoint: restart the level"
+LANG_RUSSIAN        "^1Рассинхронизация с %d с: общей контрольной точки нет, перезапустите уровень"
+
+REFERENCE           T_NET_RESYNCED
+LANG_ENGLISH        "^2Back in sync: the game goes on from the common checkpoint"
+LANG_RUSSIAN        "^2Синхронизация восстановлена: игра продолжается с общей контрольной точки"
+
+REFERENCE           T_NET_FILES
+LANG_ENGLISH        "^3You and your partner have different files of this mission"
+LANG_RUSSIAN        "^3У вас с напарником разные файлы этой миссии"
+
+REFERENCE           T_NET_FILES2
+LANG_ENGLISH        "^3Your games drift apart in it: verify the game files on both PCs"
+LANG_RUSSIAN        "^3Игры в ней расходятся: проверьте файлы игры на обоих ПК"
+
+REFERENCE           T_NET_USELESS
+LANG_ENGLISH        "^3Out of sync from the very start of this mission, every time"
+LANG_RUSSIAN        "^3Рассинхронизация с самого начала миссии, каждый раз"
+
+REFERENCE           T_NET_USELESS2
+LANG_ENGLISH        "^3Loading the checkpoint doesn't help: verify the game files on both PCs"
+LANG_RUSSIAN        "^3Загрузка контрольной точки не помогает: проверьте файлы игры на обоих ПК"
 
 // the host restarts the level or loads the checkpoint (CoopNet.cpp, the partner's chat area)
 
@@ -1076,6 +1135,11 @@ LANG_RUSSIAN        "Хост загружает последнюю контро
 REFERENCE           T_NET_HOST_RESTARTS
 LANG_ENGLISH        "The host restarts the level."
 LANG_RUSSIAN        "Хост начинает уровень заново."
+
+// over the game while this PC waits for the other PC's step (CoopNet.cpp DrawOverlay)
+REFERENCE           T_NET_WAITING
+LANG_ENGLISH        "Waiting for the other player..."
+LANG_RUSSIAN        "Ждём другого игрока..."
 
 REFERENCE           T_NET_HOST_ONLY_RESTART
 LANG_ENGLISH        "Only the host can restart the level or load a checkpoint."
@@ -1092,3 +1156,121 @@ LANG_RUSSIAN        "Игрок %d"
 REFERENCE           T_PING_METRES
 LANG_ENGLISH        "%d m"
 LANG_RUSSIAN        "%d м"
+
+// the looks add-on's fitting room (CoopLooksRoom.cpp): its menu at a mission's start
+
+REFERENCE           T_LOOKS_TITLE
+LANG_ENGLISH        "Fitting room"
+LANG_RUSSIAN        "Примерочная"
+
+REFERENCE           T_LOOKS_HEAD
+LANG_ENGLISH        "Head"
+LANG_RUSSIAN        "Голова"
+
+REFERENCE           T_LOOKS_BODY
+LANG_ENGLISH        "Body"
+LANG_RUSSIAN        "Тело"
+
+REFERENCE           T_LOOKS_HANDS
+LANG_ENGLISH        "First-person hands"
+LANG_RUSSIAN        "Руки (от первого лица)"
+
+REFERENCE           T_LOOKS_PRIMARY
+LANG_ENGLISH        "Primary weapon"
+LANG_RUSSIAN        "Основное оружие"
+
+REFERENCE           T_LOOKS_SECONDARY
+LANG_ENGLISH        "Secondary weapon"
+LANG_RUSSIAN        "Второе оружие"
+
+REFERENCE           T_LOOKS_CAMO_WOODLAND
+LANG_ENGLISH        "woodland camo"
+LANG_RUSSIAN        "лесной камуфляж"
+
+REFERENCE           T_LOOKS_W_SILENCER
+LANG_ENGLISH        "silencer"
+LANG_RUSSIAN        "глушитель"
+
+REFERENCE           T_LOOKS_W_REFLEX
+LANG_ENGLISH        "red dot sight"
+LANG_RUSSIAN        "коллиматор"
+
+REFERENCE           T_LOOKS_W_GRENADIER
+LANG_ENGLISH        "grenade launcher"
+LANG_RUSSIAN        "подствольный гранатомёт"
+
+REFERENCE           T_LOOKS_W_PLAYER
+LANG_ENGLISH        "player's"
+LANG_RUSSIAN        "игрока"
+
+REFERENCE           T_LOOKS_OWN
+LANG_ENGLISH        "the mission's own"
+LANG_RUSSIAN        "как в миссии"
+
+REFERENCE           T_LOOKS_HEAD_WHOLE
+LANG_ENGLISH        "comes with this body"
+LANG_RUSSIAN        "у этого тела своя"
+
+REFERENCE           T_LOOKS_READY
+LANG_ENGLISH        "Ready"
+LANG_RUSSIAN        "Готов"
+
+REFERENCE           T_LOOKS_WAITING
+LANG_ENGLISH        "waiting for your partner"
+LANG_RUSSIAN        "ждём напарника"
+
+REFERENCE           T_LOOKS_PARTNER_CHOOSING
+LANG_ENGLISH        "Your partner is choosing"
+LANG_RUSSIAN        "Напарник выбирает"
+
+REFERENCE           T_LOOKS_PARTNER_READY
+LANG_ENGLISH        "Your partner is ready"
+LANG_RUSSIAN        "Напарник готов"
+
+REFERENCE           T_LOOKS_KEY_ROW
+LANG_ENGLISH        "Row"
+LANG_RUSSIAN        "Строка"
+
+REFERENCE           T_LOOKS_KEY_CHANGE
+LANG_ENGLISH        "Change"
+LANG_RUSSIAN        "Сменить"
+
+REFERENCE           T_LOOKS_KEY_READY
+LANG_ENGLISH        "Done"
+LANG_RUSSIAN        "Готово"
+
+REFERENCE           T_LOOKS_MODE_OFF
+LANG_ENGLISH        "Change of looks: off"
+LANG_RUSSIAN        "Смена внешности: выкл"
+
+REFERENCE           T_LOOKS_MODE_ONCE
+LANG_ENGLISH        "Change of looks: once a session"
+LANG_RUSSIAN        "Смена внешности: раз за сессию"
+
+REFERENCE           T_LOOKS_MODE_EACH
+LANG_ENGLISH        "Change of looks: each mission"
+LANG_RUSSIAN        "Смена внешности: каждая миссия"
+
+REFERENCE           T_LOOKS_JOIN_HOST
+LANG_ENGLISH        "The host plays with the looks add-on"
+LANG_RUSSIAN        "Хост играет с дополнением внешности"
+
+REFERENCE           T_LOOKS_JOIN_HOST2
+LANG_ENGLISH        "Both need it: install it too, or the host takes it out"
+LANG_RUSSIAN        "Оно нужно обоим: поставьте его, или пусть хост его уберёт"
+
+REFERENCE           T_LOOKS_JOIN_HERE
+LANG_ENGLISH        "You have the looks add-on and the host does not"
+LANG_RUSSIAN        "У вас есть дополнение внешности, а у хоста нет"
+
+REFERENCE           T_LOOKS_JOIN_HERE2
+LANG_ENGLISH        "Both need it: the host installs it, or you take it out"
+LANG_RUSSIAN        "Оно нужно обоим: пусть хост поставит его, или уберите его"
+
+REFERENCE           T_LOOKS_JOIN_OTHER
+LANG_ENGLISH        "Your looks add-on is not the host's"
+LANG_RUSSIAN        "Дополнение внешности у вас не такое, как у хоста"
+
+REFERENCE           T_LOOKS_JOIN_OTHER2
+LANG_ENGLISH        "Both players need the same version of it"
+LANG_RUSSIAN        "Обоим нужна одна и та же его версия"

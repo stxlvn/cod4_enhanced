@@ -1,0 +1,37 @@
+# "Need ammo" and giving ammo, pair, partner side (see ammo_host.txt): asks from the wheel at 12 s and at 17.5 s.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 5000
+notarget
+waitlevel 9000
+logdvar coop_ammo_need1
+logdvar coop_ammohint0
+waitlevel 11000
+logdvar coop_ammo_given
+waitlevel 12000
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 100
+-coop_ping
+wait 1000
+logdvar coop_ping_last
+screenshotJPEG
+waitlevel 15500
+logdvar coop_ammo_given
+waitlevel 17500
++coop_ping
+wait 600
+coop_ping_qa_cursor 8
+wait 100
+-coop_ping
+waitlevel 19000
+logdvar coop_ammo_need1
+logdvar coop_ammohint0
+coop_status
+wait 8000
+quit

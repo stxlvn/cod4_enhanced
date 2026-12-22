@@ -1,0 +1,59 @@
+# "Need ammo" and giving ammo (maps\_coop_ping.gsc ammo_offer / give_ammo, MW2 Enhanced's maps\_mw2coop_partner), pair, host side
+# (partner: ammo_partner.txt), bog_a. Player 2's reserve is set to 5 (under a magazine): coop_ammo_need1 1; player 1 is put 60
+# units from him and turned to him (faceother, after the stuck check may have moved him): coop_ammohint0 1 (the hint "Press [Use]
+# to give ammo" on the host's screen); his Use gives a magazine: coop_ammo_given 1_<cost>_<got>_<stock>. Then player 2 asks from
+# the wheel (sector 8, "need ammo"): coop_ping_last ..._2_needammo_<his entnum>, need again although his reserve is over a
+# magazine, and the next Use gives again. With player 1's own reserve under a magazine there is no hint. The same dvars on both
+# PCs; hash bad 0.
+set sv_allowCheats 1
+coop_host bog_a
+waitlevel 5000
+god
+notarget
+waitlevel 5500
+coopqaset coop_qa_cmd stock 1 5
+wait 200
+coopqaset coop_qa_cmd tpnear 0 1 60 90
+waitlevel 8500
+coopqaset coop_qa_cmd faceother 0
+waitlevel 9000
+logdvar coop_ammo_need1
+logdvar coop_ammohint0
+screenshotJPEG
+waitlevel 9500
++activate
+wait 300
+-activate
+waitlevel 11000
+logdvar coop_ammo_given
+logdvar coop_ammo_need1
+coopqaset coop_qa_cmd inv
+wait 300
+logdvar coop_qa_inv
+waitlevel 13000
+coopqaset coop_qa_cmd faceother 0
+waitlevel 13500
+logdvar coop_ammo_need1
+logdvar coop_ammohint0
+logdvar coop_ping_last
+screenshotJPEG
+waitlevel 14000
++activate
+wait 300
+-activate
+waitlevel 15500
+logdvar coop_ammo_given
+coopqaset coop_qa_cmd inv
+wait 300
+logdvar coop_qa_inv
+coop_status
+waitlevel 16500
+coopqaset coop_qa_cmd stock 0 10
+waitlevel 19000
+logdvar coop_ammo_need1
+logdvar coop_ammohint0
+coop_status
+waitlevel 20000
+coop_stop
+wait 2000
+quit

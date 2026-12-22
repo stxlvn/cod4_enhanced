@@ -146,7 +146,10 @@ loadout_mirror()
 {
 	wait 0.05; // after _load's give_loadout
 	if ( isdefined( level.coop_no_kit_mirror ) )
+	{
+		level.coop_kit_done = true;
 		return; // a level module gives player 2 his own kit (ac130: the gunship's other gun)
+	}
 	p1 = level.player;
 	list = p1 getweaponslist();
 	// the weapon in player 1's hands: _loadout's switchToWeapon has only been sent to his client yet ("none" for a few frames)
@@ -194,6 +197,7 @@ loadout_mirror()
 	setdvar( "coop_qa_kit", list.size + " weapons, " + bad + " differ (" + detail + "), in hand " + current );
 	// a mission the weapons are carried into (sniperescape, launchfacility_a / _b): the others get their own back
 	maps\_coop_loadout::restore_partners();
+	level.coop_kit_done = true; // (maps\_coop_looks: the fitting room waits for it)
 }
 
 // ---- Phase 4: a weapon in the other players' hands ----
@@ -950,9 +954,15 @@ body_follow( index )
 		wait 1;
 	}
 
-	bind = body_bind_wrists( guy.model );
+	// the looks add-on (maps\_coop_looks): the body and head the player chose instead of the soldier's (whose own look the
+	// fitting room keeps as its first choice)
+	maps\_coop_looks::own_look( index, guy );
+	look = guy.model;
+	if ( maps\_coop_looks::body( index ) != "" )
+		look = maps\_coop_looks::body( index );
+	bind = body_bind_wrists( look );
 	body = spawn( "script_model", self.origin );
-	body setmodel( guy.model );
+	body setmodel( look );
 	// the anim tree before any attach (as the game's drones: setmodel, UseAnimTree, attach): attach rebuilds the model with the tree;
 	// with the tree set after the attachments the body stayed in its bind pose
 	body useAnimTree( #animtree );
@@ -963,25 +973,46 @@ body_follow( index )
 		model = guy getattachmodelname( k );
 		if ( tag == "tag_weapon_right" || tag == "tag_weapon_left" || tag == "tag_inhand" )
 			continue; // the AI's weapon: the body carries its player's weapon instead
+		if ( maps\_coop_looks::replaces( index, model ) )
+			continue;
 		body attach( model, tag );
 	}
+	// (the chosen head; or, for a chosen body with no head in it on a mission whose own men have none to keep, the head that
+	// goes with the body: maps\_coop_looks head_spare)
+	head_model = maps\_coop_looks::head( index );
+	if ( head_model == "" )
+		head_model = maps\_coop_looks::head_spare( index );
+	if ( head_model != "" && !maps\_coop_looks::complete( look ) && maps\_coop_looks::bones_fit( body, head_model ) )
+		body attach( head_model, "", true );
 	if ( isdefined( guy.coop_standin ) )
 		guy delete();
 	body notsolid();
 	level.coop_bodies[ index ] = body;
+	if ( maps\_coop_looks::body( index ) != "" || maps\_coop_looks::head( index ) != "" )
+	{
+		t = "looks: player " + ( index + 1 ) + "'s body " + body.model;
+		count = body getattachsize();
+		for ( k = 0; k < count; k++ )
+			t = t + ", " + body getattachmodelname( k ) + " on " + body getattachtagname( k );
+		setdvar( "coop_qa_log", "-" ); // (the console logs each set of a dvar but a new one's first)
+		setdvar( "coop_qa_log", t );
+	}
 	setdvar( "coop_body" + index, body getentitynumber() );
 	setdvar( "coop_tag" + index, 1 ); // the nickname over his head (CoopNet DrawNameTags) while his body is shown
 	// the nickname's point (as IW3 MP / IW4 overhead names: j_head, then 10 up): an invisible model on his body's head, read by the other
 	// PC's cgame (coop_tagent<n>); whether the other player sees that head: a trace every server frame (coop_tagvis<n>)
 	anchor = spawn( "script_model", body.origin );
 	anchor setmodel( "tag_origin" );
-	anchor linkto( body, "j_head", ( 0, 0, 0 ), ( 0, 0, 0 ) ); // on the bone (an offset here is in the bone's axes: sideways on j_head)
+	// (on the head's bone; put there again whenever the body's models change, and over a body with no head on it:
+	// maps\_coop_looks head_point)
 	body.coop_anchor = anchor;
+	maps\_coop_looks::head_point( body );
 	setdvar( "coop_tagent" + index, anchor getentitynumber() );
 	setdvar( "coop_tagvis" + index, 0 );
 
 	key = "";
 	gun = "";
+	gun_big = ""; // (a weapon model the body cannot take: over the game's bone limit with it)
 	fall_end = undefined;
 	fired = 0;
 	last = self.origin;
@@ -1046,10 +1077,21 @@ body_follow( index )
 		// (self.coop_scene_nogun: a scene leaves his hands empty, e.g. at the Sea Knight's mounted gun)
 		if ( isdefined( weapon ) && weapon != "none" && self.health > 0 && self hasweapon( weapon ) && !isdefined( self.coop_scene_nogun ) )
 			want_gun = getweaponmodel( weapon );
+		// (a weapon whose model would take the body over the game's 128 bones stays out of its hand: the game ends the level
+		// with an error there, maps\_coop_looks bones_of)
+		if ( want_gun != "" && gun_big == want_gun )
+			want_gun = "";
 		if ( want_gun != gun )
 		{
 			if ( gun != "" )
 				body detach( gun, "tag_weapon_right" );
+			gun = "";
+			if ( want_gun != "" && !maps\_coop_looks::bones_fit( body, want_gun ) )
+			{
+				gun_big = want_gun;
+				cooplog( "looks: player " + ( index + 1 ) + "'s body does not hold " + want_gun + ": more than 128 bones with it" );
+				want_gun = "";
+			}
 			if ( want_gun != "" )
 				body attach( want_gun, "tag_weapon_right" );
 			gun = want_gun;
@@ -2373,6 +2415,8 @@ qa_commands()
 		}
 		else if ( w[ 0 ] == "ammo" && w.size >= 3 )
 			setdvar( "coop_qa_ammo" + w[ 1 ], p getweaponammoclip( w[ 2 ] ) + " " + p getweaponammostock( w[ 2 ] ) + " " + p getcurrentweapon() ); // ammo <n> <weapon>: clip, stock, in hands
+		else if ( w[ 0 ] == "stock" && w.size >= 3 )
+			p setweaponammostock( p getcurrentweapon(), int( w[ 2 ] ) ); // stock <n> <count>: the reserve of player n's weapon in hand
 		else if ( w[ 0 ] == "tpin" && w.size >= 3 )
 		{
 			// tpin <n> <targetname> [height]: player n put at that entity's origin, inside it (stuck_watch tests: in the tank)
@@ -2438,6 +2482,19 @@ qa_commands()
 					line = line + " " + list[ j ] + " " + level.players[ k ] getweaponammoclip( list[ j ] ) + "/" + level.players[ k ] getweaponammostock( list[ j ] );
 				setdvar( "coop_qa_inv", line );
 			}
+		}
+		else if ( w[ 0 ] == "hands" )
+		{
+			// hands <n> [<model>]: with a model, the level's script gives player 1 these first-person hands as a scene of its
+			// own does (ambush's setViewmodel; registered first where the level did not precache them); then, a few frames
+			// later, what each player wears (dvar coop_qa_hands)
+			if ( w.size >= 3 && cooplooksregister( w[ 2 ] ) )
+				level.player setviewmodel( w[ 2 ] );
+			wait 0.25;
+			line = "";
+			for ( k = 0; k < level.players.size; k++ )
+				line = line + "player " + ( k + 1 ) + " " + cooplookshands( k ) + " ";
+			setdvar( "coop_qa_hands", line );
 		}
 		else if ( w[ 0 ] == "ammobox" && w.size >= 3 )
 		{
@@ -3177,7 +3234,10 @@ players_init()
 	}
 	setdvar( "coop_script_players", level.players.size );
 	if ( level.players.size > 1 )
+	{
+		maps\_coop_looks::precache(); // (the level's precache time: before _load waits)
 		thread main();
+	}
 }
 
 // The game's own death quotes (maps\_quotes::setDeadQuote's table; it waits for level.player's death, and a co-op player bleeds

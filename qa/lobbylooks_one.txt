@@ -1,0 +1,44 @@
+# The looks add-on's Change of looks row, one copy (as lobbydown_one.txt): the host's lobby in password mode (its ten rows with
+# the add-on), the row pressed three times (each -> off -> once a session -> each mission), the split screen lobby's row.
+# Checks: the rows and the mission panel in the frames (nothing over anything), coop_looks_mode 2, 0, 1, 2.
+set coop_qa_skipmenu 1
+set coop_looks_mode 2
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 1200
+coop_lobby pick bog_b
+wait 800
+coop_lobby access
+wait 800
+screenshotJPEG
+logdvar coop_looks_mode
+logdvar ui_coop_looks_here
+coop_qa_menuitem coop_lobby coop_lobby_looks
+wait 800
+screenshotJPEG
+logdvar coop_looks_mode
+coop_lobby looks
+wait 300
+logdvar coop_looks_mode
+coop_lobby looks
+wait 300
+logdvar coop_looks_mode
+coop_lobby leave
+wait 1000
+coop_split open
+wait 600
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_looks
+wait 600
+logdvar coop_looks_mode
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_looks
+wait 300
+coop_qa_menuitem coop_split coop_split_looks
+wait 300
+logdvar coop_looks_mode
+coop_split leave
+wait 1000
+quit

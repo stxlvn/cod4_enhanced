@@ -1,0 +1,19 @@
+# Games that differ from every start, pair, partner side (see useless_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 1000
+coop_qa_desync 1 always
+wait 18000
+coop_skipbriefing
+wait 20000
+coop_skipbriefing
+wait 10000
+coop_status
+screenshotJPEG
+wait 10000
+quit

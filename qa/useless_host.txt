@@ -1,0 +1,23 @@
+# Games that differ from every start (CoopNet HostDesync, MW2 Enhanced's netwatch "useless"), pair, host side (partner:
+# useless_partner.txt), killhouse. The partner's PC makes its state hash differ from 1 s on, through every load (coop_qa_desync 1
+# always: as files that differ in a way the files check does not see). Each level life's desync is early (under 100 frames agreed);
+# the first two: no checkpoint to load (T_NET_RESYNCFAIL_FMT); the host restarts the level twice; the third: "the games differ from
+# its start each time" and T_NET_USELESS on both PCs, no load.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 8000
+coop_status
+fast_restart
+wait 12000
+coop_skipbriefing
+wait 8000
+coop_status
+fast_restart
+wait 12000
+coop_skipbriefing
+wait 10000
+coop_status
+screenshotJPEG
+wait 2000
+quit

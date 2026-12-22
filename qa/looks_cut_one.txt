@@ -1,0 +1,15 @@
+# The looks add-on's bundles written from source zones read only as far as the last wanted model (the default); the files are
+# compared with the ones a whole read gives (looks_depth_one.txt before it, the cache's lists deleted between the two runs).
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 500
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 3000
+screenshotJPEG
+quit

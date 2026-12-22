@@ -9,6 +9,7 @@
 #include "CoopScripts.hpp"
 #include "CoopSplit.hpp"
 #include "CoopInput.hpp"
+#include "CoopLooks.hpp"
 #include "CoopVideo.hpp"
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
@@ -49,8 +50,9 @@
 // SO_BROADCAST. Messages (text after 0xFFFFFFFF, like CoopNet's):
 //   coopQuery <proto>                               searcher -> broadcast (every adapter) and 127.0.0.1, ports 28960 / coop_port
 //   coopInfo <proto> <nonce> <map> <skill> <players> <pass> <nickhex>       host -> searcher
-//   coopJoin <proto> <hash> <nickhex>               joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password)
-//   coopJoinReply ok|full|proto|locked|badpass <nonce>   host -> joiner
+//   coopJoin <proto> <hash> <nickhex> <looks>       joiner -> host (hash = FNV-1a of "<nonce>:<password>", 0 without password;
+//                                                   looks: the looks add-on's fingerprint, "-" without it)
+//   coopJoinReply ok|full|proto|locked|badpass <nonce>|looks <the host's fingerprint>   host -> joiner
 //   coopLobby <map> <skill> <hostready> <ready> <hostnickhex> <nickhex> <key>:<tag>|-   host -> joined player every 500 ms
 //                                                   (from that playthrough's checkpoint; key "root" = save\coop itself)
 //   coopPing <ready> <nickhex> <key>:<tag>,...|- <key>:<tag>|-   joined player -> host every second (ready flag, nickname, the
@@ -82,7 +84,8 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int LOBBY_PROTO = 3; // 2: coopPing / coopLobby carry the co-op checkpoint tags; 3: with their playthroughs
+		constexpr int LOBBY_PROTO = 4; // 2: coopPing / coopLobby carry the co-op checkpoint tags; 3: with their playthroughs;
+		                               // 4: coopJoin carries the looks add-on's fingerprint (CoopLooks::Fingerprint)
 		constexpr size_t MAX_SAVES = 8;    // playthroughs read for the lobby and sent in coopPing
 		constexpr int SAVE_ROWS = 4;       // rows of the save list popup (MW2's had four)
 		constexpr int DEFAULT_PORT = 28960;
@@ -555,6 +558,15 @@ namespace Components
 			Dvars::Functions::Dvar_SetStringByName(name, value.c_str());
 		}
 
+		// the looks add-on's Change of looks row (the host's online lobby and the split screen's; ui_coop_looks_here "1" shows it:
+		// the add-on is there)
+		void LooksRow(const char* lineDvar)
+		{
+			static const char* const KEYS[] = { "T_LOOKS_MODE_OFF", "T_LOOKS_MODE_ONCE", "T_LOOKS_MODE_EACH" };
+			SetDvar(lineDvar, T(KEYS[CoopLooks::Mode()]));
+			SetDvar("ui_coop_looks_here", CoopLooks::Active() ? "1" : "0");
+		}
+
 		// Start was pressed (host) or arrived (partner): the lobby keeps showing what was agreed until the level replaces it
 		bool launching = false;
 
@@ -712,6 +724,7 @@ namespace Components
 			const bool back = isHost ? coop_respawn && coop_respawn->current.enabled : remoteRespawn;
 			SetDvar("ui_coop_down_line", T(back ? "T_DOWN_BACK" : "T_DOWN_FAIL"));
 			SetDvar("ui_coop_down_name", T(back ? "T_DOWN_BACK_NAME" : "T_DOWN_FAIL_NAME"));
+			LooksRow("ui_coop_looks_line");
 			SetDvar("ui_coop_ishost", isHost ? "1" : "0");
 
 			// the left column
@@ -1008,11 +1021,19 @@ namespace Components
 			{
 				int proto = 0;
 				std::uint32_t hash = 0;
-				std::string nickHex;
-				in >> proto >> hash >> nickHex;
+				std::string nickHex, looks;
+				in >> proto >> hash >> nickHex >> looks;
 				if (proto != LOBBY_PROTO)
 				{
 					SendTo(from, "coopJoinReply proto");
+					return;
+				}
+				// the looks add-on on both PCs or on neither, with the same catalog (MW2 Enhanced's join check: the level scripts and
+				// the models each PC loads would differ); the player is told which PC has it
+				if (looks != CoopLooks::Fingerprint())
+				{
+					Coop::Log("lobby: a player with the looks add-on %s (here %s) refused", looks.substr(0, 16).c_str(), CoopLooks::Fingerprint().c_str());
+					SendTo(from, Utils::String::VA("coopJoinReply looks %s", CoopLooks::Fingerprint().c_str()));
 					return;
 				}
 				if (partner.joined && !SameAddr(partner.addr, from))
@@ -1147,6 +1168,19 @@ namespace Components
 					SetJoinLine("T_JOIN_IDLE");
 					SetStatus(T(hadPass ? "T_BADPASS" : "T_NEEDPASS"));
 					OpenMenu("coop_password");
+				}
+				else if (what == "looks")
+				{
+					std::string hostLooks;
+					in >> hostLooks;
+					const std::string own = CoopLooks::Fingerprint();
+					Coop::Log("lobby: the host refused: the looks add-on there %s, here %s", hostLooks.substr(0, 16).c_str(), own.c_str());
+					CoopRejoin::End("the looks add-on differs");
+					// (the note's popup: what differs on its line, what to do on the status line under it; the address popup has one line)
+					const std::string key = own == "-" ? "T_LOOKS_JOIN_HOST" : hostLooks == "-" ? "T_LOOKS_JOIN_HERE" : "T_LOOKS_JOIN_OTHER";
+					JoinFailed(T((key + "2").c_str()));
+					CloseMenu("coop_address");
+					ShowNotice(T(key.c_str()));
 				}
 				else if (CoopRejoin::Now() != CoopRejoin::CLIENT_JOIN || what == "proto")
 				{
@@ -1391,8 +1425,8 @@ namespace Components
 						{
 							lastJoinSend = now;
 							joinTries++;
-							SendTo(hostAddr, Utils::String::VA("coopJoin %d %u %s", LOBBY_PROTO, PassHash(hostNonce, joinPass),
-								Hex(CoopNet::OwnNickUtf8()).c_str()));
+							SendTo(hostAddr, Utils::String::VA("coopJoin %d %u %s %s", LOBBY_PROTO, PassHash(hostNonce, joinPass),
+								Hex(CoopNet::OwnNickUtf8()).c_str(), CoopLooks::Fingerprint().c_str()));
 						}
 					}
 				}
@@ -2071,6 +2105,7 @@ namespace Components
 				SetDvar("ui_coop_split_skill_name", skill[0] == skill[1] ? level[0] : level[0] + " / " + level[1]);
 				SetDvar("ui_coop_split_ff_line", T(!coop_friendlyfire || coop_friendlyfire->current.enabled ? "T_FF_ON" : "T_FF_OFF"));
 				SetDvar("ui_coop_split_down_line", T(coop_respawn && coop_respawn->current.enabled ? "T_DOWN_BACK" : "T_DOWN_FAIL"));
+				LooksRow("ui_coop_split_looks_line");
 				SetDvar("ui_coop_split_map", MISSIONS[map]);
 				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
 				SetDvar("ui_coop_split_mission_desc", fromSave ? T(played.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
@@ -2160,6 +2195,7 @@ namespace Components
 				Coop::SetPlaythrough(key);
 				Coop::SetSaveFolder(true); // (before a load puts the co-op save's name into sv_lastSaveGame: single player's is kept)
 				Coop::SetFriendlyFire(ff);
+				CoopLooks::SessionStart(CoopLooks::StartMode(), CoopLooks::StartChoice(false));
 				CoopInput::SetPlayer2(device[1] == KBM2 ? p2Keyboard : nullptr, device[1] == KBM2 ? p2Mouse : nullptr);
 				CoopSplit::Begin(device[0] == KEYBOARD ? -1 : device[0], device[1] == KBM2 ? -1 : device[1]);
 				Command::Execute(SKILL_COMMANDS[(std::max)(skill[0], skill[1]) & 3], true);
@@ -2198,6 +2234,7 @@ namespace Components
 						menuSince = 0;
 						starting = false;
 						CoopSplit::End();
+						CoopLooks::SessionEnd();
 					}
 				}
 			}
@@ -2231,6 +2268,8 @@ namespace Components
 				}
 				else if (name == "down")
 					Command::Execute(coop_respawn && coop_respawn->current.enabled ? "set coop_respawn 0" : "set coop_respawn 1", true);
+				else if (name == "looks")
+					CoopLooks::SetMode((CoopLooks::Mode() + 1) % 3); // (the online lobby's saved choice)
 				else if (name == "start")
 					Start();
 				else if (name == "press" || name == "back")
@@ -2374,6 +2413,12 @@ namespace Components
 			{
 				// a player not revived in time: the mission fails (the default, as MW2's Spec Ops) / he comes back beside his partner
 				Command::Execute(coop_respawn && coop_respawn->current.enabled ? "set coop_respawn 0" : "set coop_respawn 1", true);
+			}
+			else if (name == "looks" && mode == Mode::Host)
+			{
+				// MW2 Enhanced's Change of looks row (the looks add-on only): before each mission (the default) -> off -> once a
+				// session -> ...; the session takes it at launch (CoopNet's coopLaunch gives the partner the host's)
+				CoopLooks::SetMode((CoopLooks::Mode() + 1) % 3);
 			}
 			else if (name == "access" && mode == Mode::Host)
 			{
@@ -2592,7 +2637,7 @@ namespace Components
 			ui_coop_pick = Dvars::Register::Dvar_RegisterString("ui_coop_pick", "Co-op lobby: the mission an act page picked", "", Game::none);
 		}, Scheduler::Pipeline::MAIN);
 
-		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "down", "access", "pwedit",
+		static const char* const actions[] = { "hostmenu", "splitmenu", "host", "continue", "resume", "savesmenu", "save", "new", "pick", "mission", "map", "skill", "ff", "down", "looks", "access", "pwedit",
 			"pwsave", "nickedit", "nicksave", "ready", "start", "leave", "find", "findstop", "join", "joinpass", "address", "noticeclose",
 			"getsave", "rejoinyes", "rejoinno" };
 		for (const char* a : actions)
@@ -2606,7 +2651,7 @@ namespace Components
 				Action(name, arg);
 			});
 		}
-		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "skill2", "ff", "down", "start", "press", "back" };
+		static const char* const splitActions[] = { "open", "leave", "pick", "mission", "skill", "skill2", "ff", "down", "looks", "start", "press", "back" };
 		for (const char* a : splitActions)
 		{
 			const std::string name = a;
@@ -2622,7 +2667,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|skill2|ff|down|start|press|back> [arg]");
+				Coop::Log("usage: coop_split <open|leave|pick|mission|skill|skill2|ff|down|looks|start|press|back> [arg]");
 				return;
 			}
 			Split::Action(params->get(1), params->size() > 2 ? params->get(2) : "");
@@ -2631,7 +2676,7 @@ namespace Components
 		{
 			if (params->size() < 2)
 			{
-				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|savesmenu|save|new|pick|mission|map|skill|ff|down|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
+				Coop::Log("usage: coop_lobby <hostmenu|host|continue|resume|savesmenu|save|new|pick|mission|map|skill|ff|down|looks|access|pwedit|pwsave|nickedit|nicksave|ready|start|"
 					"leave|find|findstop|join|joinpass|address|noticeclose> [arg]");
 				return;
 			}

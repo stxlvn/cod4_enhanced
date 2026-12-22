@@ -48,3 +48,13 @@ if ( level.player isMeleeing() && doPickyChecks )
 if ( maps\_coop_saves::coop_split() ) return maps\_coop_saves::all_players1( ::autoSavePlayerCheck, doPickyChecks, "player" );
 	if ( level.player isMeleeing() && doPickyChecks )
 @end
+
+# the looks add-on (maps/_coop_looks.gsc late_room, MW2 Enhanced's): a fitting room left for later (a player linked at the
+# mission's start: a helicopter, a scene) opens at the level's first checkpoint with both on foot, once tryAutoSave's checks
+# have passed and before the checkpoint is taken: a load of it does not open the room again
+@find
+saveId = saveGameNoCommit( filename, descriptionString, image );
+@with
+maps\_coop_looks::late_room();
+			saveId = saveGameNoCommit( filename, descriptionString, image );
+@end

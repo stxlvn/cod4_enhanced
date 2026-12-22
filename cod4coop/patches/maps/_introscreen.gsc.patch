@@ -22,3 +22,16 @@ sort = 1.0078125; // force to draw after the background (co-op: the split screen
 @with
 	introtime.sort = 1.0078125;
 @end
+
+# the looks add-on's fitting room (maps/_coop_looks.gsc room): the mission's title, and its intro with it, waits for the room,
+# which opens at the mission's start (MW2 Enhanced's intro_wait)
+@find
+	//and this needs to wait for handle_starts to finish so that the level.start_point gets set.
+	waittillframeend; 
+	waittillframeend; 
+@with
+	//and this needs to wait for handle_starts to finish so that the level.start_point gets set.
+	waittillframeend; 
+	waittillframeend; 
+	maps\_coop_looks::intro_wait();
+@end

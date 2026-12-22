@@ -1,0 +1,26 @@
+# The looks add-on's session in a network pair, partner side (see looks_session_host.txt): nothing of the add-on set here.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1200
++moveright
+wait 150
+-moveright
+wait 2500
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2000
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_head0
+logdvar coop_looks_body1
+logdvar coop_looks_head1
+coop_status
+wait 8000
+quit

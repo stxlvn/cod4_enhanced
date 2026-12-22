@@ -1,0 +1,33 @@
+# The looks add-on's fitting room in a network pair, partner side (see looks_room_pair_host.txt): player 2 steps his body once to
+# the left and presses Use after player 1 has chosen.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_looks_room 1
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1200
++moveleft
+wait 150
+-moveleft
+wait 1500
+screenshotJPEG
+wait 2500
++activate
+wait 150
+-activate
+wait 800
+screenshotJPEG
+waitdvar coop_looks_hold 0 30000
+wait 3000
+notarget
+coop_status
+wait 2500
+coopqaset coop_qa_cmd faceother 1
+wait 1500
+screenshotJPEG
+coop_status
+wait 8000
+quit

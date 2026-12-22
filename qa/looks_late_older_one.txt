@@ -1,0 +1,104 @@
+# A checkpoint from before the fitting room left for later, loaded after it (the room's own checkpoint was not kept and the
+# players died: the game loads the one before), one copy with the bot as player 2, Hunted. The test asks for a checkpoint in
+# the helicopter (the players linked: no room) and keeps its name (coop_qa_keep); the room opens at the first checkpoint on
+# foot, player 1 chooses a body, a primary and a secondary weapon; then the test names the kept checkpoint as the last one
+# and loads it: the level is in the helicopter again, with the mission's own looks and kits. At the first checkpoint on foot
+# the room must not open again (coop_looks_hold stays 0, no second "the fitting room opens" line): the choice is put on
+# again, the weapons too (coop_looks_reworn; "looks: a checkpoint from before the room", "player 1 takes ak47 ak74u").
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+set coop_qa_keep none
+devmap hunted
+waitdvar coop_looks_decided hunted 90000
+logdvar coop_looks_late
+wait 5000
+set coop_qa_cmd autosave 0 qa0
+wait 6000
+logdvar coop_qa_lastsave
+setfromdvar coop_qa_keep sv_lastSaveGame
+logdvar coop_qa_keep
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa1
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa2
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa3
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa4
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa5
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa6
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa7
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa8
+waitdvar coop_looks_hold 1 15000
+wait 1500
+set coop_looks_qa_room "1 0 3 0 0 3 1 2"
+wait 1200
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 3 1 0 3 1 2"
+waitdvar coop_looks_hold 0 30000
+wait 6000
+logdvar coop_qa_lastsave
+logdvar sv_lastSaveGame
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+setfromdvar sv_lastSaveGame coop_qa_keep
+logdvar sv_lastSaveGame
+loadgame_continue
+wait 12000
+coop_skipbriefing
+wait 2000
+logdvar coop_looks_hold
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb9
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb10
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb11
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb12
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb13
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb14
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb15
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb16
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb17
+waitdvar coop_looks_reworn hunted 15000
+logdvar coop_looks_hold
+set coop_qa_cmd autosave 0 qb18
+waitdvar coop_looks_reworn hunted 15000
+wait 3000
+logdvar coop_looks_hold
+logdvar coop_looks_reworn
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+wait 1000
+quit

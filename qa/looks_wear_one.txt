@@ -1,0 +1,18 @@
+# The looks add-on worn (CoopLooks.cpp, _coop_looks.gsc), one copy with the test bot as player 2: his body wears the head and
+# body of aftermath's Zach from the mod's own zones (written by looks_build_one.txt), loaded with killhouse; frames of him in front
+# of player 1 (at 9 s an SAS soldier of the intro stands between them; at 12 s player 2 is in sight). Then the level again without them (the own zones go with the level): the soldier's own look.
+set coop_players 2
+set coop_bot front
+set coop_looks_body1 body_sp_usmc_zach
+set coop_looks_head1 head_sp_usmc_zach_zach_body
+devmap killhouse
+waitlevel 9000
+screenshotJPEG
+waitlevel 12000
+screenshotJPEG
+set coop_looks_body1 ""
+set coop_looks_head1 ""
+devmap killhouse
+waitlevel 12000
+screenshotJPEG
+quit

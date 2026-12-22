@@ -1,0 +1,12 @@
+# The looks add-on's build at a level's start (CoopLooks.cpp LevelZones, BuildNow), one copy with the test bot as player 2:
+# he wears Spetsnaz Boris (body and head, both from icbm in the catalog) with no own zone for them yet: icbm is loaded before
+# killhouse's zones, the catalog's icbm models written, icbm unloaded, then the level loads with the two own zones. A frame
+# of him at 12 s (at 9 s an SAS soldier of the intro stands between the players).
+set coop_players 2
+set coop_bot front
+set coop_looks_body1 body_sp_spetsnaz_boris
+set coop_looks_head1 head_sp_spetsnaz_boris_borisbody
+devmap killhouse
+waitlevel 12000
+screenshotJPEG
+quit

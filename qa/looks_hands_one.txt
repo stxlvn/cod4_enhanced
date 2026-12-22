@@ -1,0 +1,33 @@
+# The looks add-on's first-person hands row (CoopLooksRoom.cpp, _coop_looks.gsc hands_watch), one copy with the test bot as
+# player 2: blackout (the players start with their weapons; the loadout's hands are the SAS woodland ones). QA choices
+# (coop_looks_qa_room "<player> <head> <body> <ready> <hands> <row>") stand in for the keys: player 1 goes to the hands row (his
+# weapon comes up: the mission's own hands), picks the Ultranationalists' hands (5), then the Marines' (1); player 2 picks the
+# ghillie suit's (3) and is ready, player 1 is ready with the Marines'. A frame at each step and one in the mission after.
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 2"
+wait 2500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 5 2"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 1 2"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1 3"
+wait 500
+set coop_looks_qa_room "1 0 0 1 1 2"
+waitdvar coop_looks_hold 0 30000
+wait 4000
+screenshotJPEG
+logdvar coop_looks_hands0
+logdvar coop_looks_hands1
+logdvar coop_looks_p1
+logdvar coop_looks_m1
+wait 1000
+quit

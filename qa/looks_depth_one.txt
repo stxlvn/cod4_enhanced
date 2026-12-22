@@ -1,0 +1,101 @@
+# (QA measuring) the looks add-on's source zones read whole (coop_looks_qa_fullread: the control for the early end of a read),
+# with the log of how deep each head, body and pair of hands lies in its zone's file (coop_looks_qa_depth); then every mission's
+# zone is loaded as a source zone and unloaded, for the same log of the zones the catalog does not use.
+set coop_looks_qa_depth 1
+set coop_looks_qa_fullread 1
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 500
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 2000
+coop_looks_probe ac130
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe aftermath
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe airlift
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe airplane
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe ambush
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe armada
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe blackout
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe bog_a
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe bog_b
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe cargoship
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe coup
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe hunted
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe icbm
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe jeepride
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe killhouse
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe launchfacility_a
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe launchfacility_b
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe scoutsniper
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe sniperescape
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe village_assault
+wait 2500
+coop_looks_probe_unload
+wait 800
+coop_looks_probe village_defend
+wait 2500
+coop_looks_probe_unload
+wait 800
+quit

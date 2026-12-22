@@ -1,0 +1,53 @@
+# A "once a session" game that starts at F.N.G. (MW2's lookshop scenario), network pair, host side (partner:
+# looks_trainer_partner.txt). The host's lobby row is "once a session" (coop_looks_mode 1; no test's coop_looks_room on either
+# PC). F.N.G. has no fitting room and the session's state stays "1" (the first waitdvar must time out). The host goes on to
+# Blackout (spdevmap): the session's room opens there on both PCs, with no weapon rows (once a session), each player chooses a
+# body with his own keys; after it the state is "3". Then The Bog (spdevmap bog_a): no room (the next waitdvar must time
+# out), both PCs name the same worn models. coop_status: hash bad 0.
+set sv_allowCheats 1
+set coop_looks_mode 1
+coop_host killhouse
+waitlevel 6000
+waitdvar coop_looks_hold 1 8000
+logdvar coop_looks_session
+logdvar coop_looks_slots
+spdevmap blackout
+wait 12000
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1500
+logdvar coop_looks_weapons_row
++moveleft
+wait 150
+-moveleft
+wait 1200
+screenshotJPEG
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2500
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_body1
+coop_status
+spdevmap bog_a
+wait 12000
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+waitdvar coop_looks_hold 1 6000
+logdvar coop_looks_session
+logdvar coop_looks_slots
+logdvar coop_looks_wear_body0
+logdvar coop_looks_wear_body1
+screenshotJPEG
+coop_status
+wait 3000
+coop_status
+coop_stop
+wait 2000
+quit

@@ -1,0 +1,29 @@
+# The fitting room's hands row in a level the players start unarmed in (killhouse), one copy with the test bot as player 2.
+# With no weapon there would be nothing in the view: the room lends one of the level's weapons while it is open (the script's
+# hands_weapon), hidden as on every hands row, and takes it back as the player leaves; no weapon rows there. Player 1 takes
+# the Ultranationalists' hands (5) on the hands row (the frame: his empty hands), both ready; then a weapon is given to him:
+# the frame shows it held by the chosen hands. The log: "lent", "taken back ... 0 weapons again", no script error.
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap killhouse
+waitdvar coop_looks_hold 1 120000
+wait 1000
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 0 5 2"
+wait 2500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 2"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1 3"
+wait 300
+set coop_looks_qa_room "1 0 0 1 5 2"
+waitdvar coop_looks_hold 0 30000
+wait 2000
+screenshotJPEG
+set coop_qa_cmd give 0 mp5
+wait 3000
+screenshotJPEG
+logdvar coop_looks_hands0
+quit

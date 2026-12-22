@@ -1,0 +1,18 @@
+# The two PCs' files of a mission (CoopMapCheck, MW2 Enhanced's mapcheck.c), pair, host side (partner: mapfiles_partner.txt),
+# killhouse. Run it with COD4COOP_QA_DROPENT=sw_truck_trigger@cod4-b: the partner's copy spawns the map without one trigger, so
+# every later entity has another number and the games differ from the first frame. Both logs must say the files DIFFER (the
+# map's objects) and list the objects; the host must answer the partner's desync report with "no checkpoint is loaded for it:
+# the two PCs' files of this mission differ", and both PCs show T_NET_FILES (again 15 s later). Without the variable: "the
+# partner's files of this mission are the same". With COD4COOP_QA_DROPQUIET=1 as well: the files look the same, the games
+# still differ from the start.
+set sv_allowCheats 1
+set coop_localbot stand
+coop_host killhouse
+waitlevel 10000
+coop_status
+waitlevel 40000
+coop_status
+waitlevel 41000
+coop_stop
+wait 2000
+quit

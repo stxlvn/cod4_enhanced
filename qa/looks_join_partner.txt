@@ -1,0 +1,14 @@
+# The looks add-on's join check, partner side (see looks_join_host.txt): no add-on here.
+set coop_qa_skipmenu 1
+set coop_port 28961
+set coop_name Tester
+wait 10000
+openmenu main_text
+wait 300
+openmenu coop_address
+coop_lobby address 127.0.0.1:28960
+wait 3000
+screenshotJPEG
+logdvar ui_coop_status
+wait 2000
+quit

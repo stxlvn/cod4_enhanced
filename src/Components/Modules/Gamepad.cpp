@@ -2046,6 +2046,27 @@ namespace Components
 		IN_GamePadsMove();
 	}
 
+	const char* Gamepad::MoveStickPicture(bool side)
+	{
+		const auto physicalAxis = gamePadGlobals[0].axes.virtualAxes[side ? Game::GPAD_VIRTAXIS_SIDE : Game::GPAD_VIRTAXIS_FORWARD].physicalAxis;
+		int key = 0;
+		if (physicalAxis == Game::GPAD_PHYSAXIS_LSTICK_X || physicalAxis == Game::GPAD_PHYSAXIS_LSTICK_Y)
+			key = Game::K_BUTTON_LSTICK;
+		else if (physicalAxis == Game::GPAD_PHYSAXIS_RSTICK_X || physicalAxis == Game::GPAD_PHYSAXIS_RSTICK_Y)
+			key = Game::K_BUTTON_RSTICK;
+		else
+			return nullptr;
+		const bool sony = Dvars::gpad_style && Dvars::gpad_style->current.enabled;
+		const Game::keyname_t* names = sony ? extendedLocalizedKeyNamesPs3 : extendedLocalizedKeyNamesXenon;
+		const std::size_t count = sony ? std::extent_v<decltype(extendedLocalizedKeyNamesPs3)> : std::extent_v<decltype(extendedLocalizedKeyNamesXenon)>;
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			if (names[i].keynum == key)
+				return names[i].name;
+		}
+		return nullptr;
+	}
+
 	void Gamepad::IN_Frame_Hk()
 	{
 		RawMouse::IN_MouseMove();

@@ -1,0 +1,56 @@
+# The fitting room's weapon rows in a network pair, partner side (see looks_weapons_pair_host.txt): player 2 goes down to the
+# secondary weapon's row, steps four times to the right (the M9) and presses Use.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_looks_room 1
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1200
++back
+wait 150
+-back
+wait 500
++back
+wait 150
+-back
+wait 500
++back
+wait 150
+-back
+wait 500
++moveright
+wait 150
+-moveright
+wait 400
++moveright
+wait 150
+-moveright
+wait 400
++moveright
+wait 150
+-moveright
+wait 400
++moveright
+wait 150
+-moveright
+wait 1200
+screenshotJPEG
+wait 4000
++activate
+wait 150
+-activate
+wait 800
+waitdvar coop_looks_hold 0 30000
+wait 3000
+notarget
+coop_status
+wait 2500
+screenshotJPEG
+logdvar coop_looks_m1
+logdvar coop_looks_m2
+coop_status
+wait 9000
+quit

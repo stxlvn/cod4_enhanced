@@ -1,0 +1,21 @@
+# The looks add-on's next session (after looks_session_*), host side (partner: looks_session2_partner.txt): the row "each
+# mission" (coop_looks_mode 2). The session starts from the host's kept choice (cache\choice_net.txt): the room opens on both PCs
+# with the choice of the last session, both press Use at once. Checks: "the session starts with" from choice_net.txt here, the
+# partner's "session:" line with the same models, both leave with them; coop_looks_session "2" on both; hash bad 0.
+set sv_allowCheats 1
+set coop_looks_mode 2
+coop_host blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
+screenshotJPEG
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2500
+logdvar coop_looks_session
+coop_status
+wait 3000
+coop_stop
+wait 2000
+quit

@@ -11,6 +11,9 @@
 #include "CoopVoice.hpp"
 #include "CoopSplit.hpp"
 #include "CoopWatchdog.hpp"
+#include "CoopMapCheck.hpp"
+#include "CoopLooks.hpp"
+#include "CoopLooksRoom.hpp"
 
 #include <unordered_set>
 
@@ -38,7 +41,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x29; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x2B; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -49,7 +52,11 @@ namespace Components
 		                               // 0x26: 15th, what a bleed-out does (CoopNet::Respawn); 0x27: the host's restart goes through
 		                               // the frames (cooprestart), the seed grows with each level life, 10 bodies on both PCs;
 		                               // 0x28: the host's sv_cheats goes through the frames (coopcheats); 0x29: each player's
-		                               // commands meet the other's body where that player's PC drew it (ExecuteInputs, coop_net_rewind)
+		                               // commands meet the other's body where that player's PC drew it (ExecuteInputs, coop_net_rewind);
+		                               // 0x2A: coopDesync carries the frames that agreed before it, coopresync the desync's tick,
+		                               // coopMapFiles (CoopMapCheck) and coopNetNote (ShowNote); 0x2B: coopConnect's 3rd field, the
+		                               // looks add-on's fingerprint; coopLaunch's 16th..22nd, the host's Change of looks and the
+		                               // choice the session starts with (CoopLooks::SessionStart: six models)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -211,6 +218,10 @@ namespace Components
 		int execRelSeq[2] = { INT_MIN, INT_MIN }; // newest reliable command executed per player
 		int lastExecuted = 0;          // partner: newest executed frame time
 		int hashOk = 0, hashBad = 0, firstBad = -1, missing = 0;
+		int lifeOk = 0;                // partner: frames whose hashes agreed in this level life
+		int firstAgreed = -1;          // ... before its first difference (coopDesync)
+		ULONGLONG lastDesyncSend = 0;  // partner: the report goes again every 15 s while the games differ
+		bool resyncWatch = false;      // a resync was armed: the partner says when the hashes agree again after the load
 		int snapshotOffset = 0;        // added to ECX for SV_BuildAndSendClientSnapshot (0 or one client_t)
 		int snapshotCalls = 0, snapshotShifted = 0;
 
@@ -334,6 +345,10 @@ namespace Components
 		                                         // late packet makes the game slow for a moment rather than stand
 		float bufferMs = 0, catchUpCarry = 0;
 		ULONGLONG lastWaitEnd = 0, bufferAt = 0;
+		bool silentSaid = false;       // "no sign of your partner for N s" is up (MW2 Enhanced's netwatch NOTE_SILENT)
+		int silentSecs = 0;
+		ULONGLONG silentNext = 0;
+		ULONGLONG silentFrom = 0;      // the last packet before the silence
 		ULONGLONG cutUntil = 0; // QA coop_qa_cut: all co-op traffic of this PC (session and lobby, both ways) is lost until then
 
 		void SendRaw(const void* data, int len)
@@ -515,6 +530,12 @@ namespace Components
 			lastExecuted = 0;
 			hashOk = hashBad = missing = 0;
 			firstBad = -1;
+			lifeOk = 0;
+			firstAgreed = -1;
+			lastDesyncSend = 0;
+			resyncWatch = false;
+			silentSaid = false;
+			CoopMapCheck::Reset();
 			lastLocalCmd = *reinterpret_cast<int*>(CL_CMDNUMBER);
 			lastSentCmd = localCounted = lastLocalCmd;
 			localPresses = execPresses[0] = execPresses[1] = 0;
@@ -547,9 +568,11 @@ namespace Components
 		}
 
 		// FNV-1a over the simulation state that must be equal on both PCs: tick, game RNG, every entity in use (number, origin, health).
+		std::uint32_t qaHashSalt = 0; // QA (coop_qa_desync <n> always): this PC's hash differs from now on, as with files that differ unseen
+
 		std::uint32_t StateHash()
 		{
-			std::uint32_t h = 2166136261u;
+			std::uint32_t h = 2166136261u ^ qaHashSalt;
 			auto mix = [&h](const void* p, size_t n)
 			{
 				const auto* b = static_cast<const std::uint8_t*>(p);
@@ -1217,11 +1240,12 @@ namespace Components
 						*reinterpret_cast<int*>(Coop::Entity(p) + 0x144) = 100;
 			// level scripts give the view hands only to level.player (setViewModel -> ps.viewmodelIndex +0xE0); without them player 2's
 			// cgame gets no viewmodel DObj (CG_RegisterWeapon 0x430FF0) and crashes at 0x430A28 when he holds a weapon (run p2l).
-			// Same hands for player 2, set at the same point of the tick on both PCs. (Campaign scripts will do it per level later.)
+			// While player 2 has none he gets player 1's, at the same point of the tick on both PCs; from then on the level script
+			// keeps each player's (maps\_coop_looks.gsc hands_watch: the mission's, or his own choice of the looks add-on).
 			{
-				int& hands1 = *reinterpret_cast<int*>(Coop::GameClient(0) + 0xE0);
+				const int hands1 = *reinterpret_cast<int*>(Coop::GameClient(0) + 0xE0);
 				int& hands2 = *reinterpret_cast<int*>(Coop::GameClient(1) + 0xE0);
-				if (hands2 != hands1)
+				if (!hands2 && hands1)
 					hands2 = hands1;
 			}
 			ExecuteInputs(f);
@@ -1235,14 +1259,61 @@ namespace Components
 		ULONGLONG lastResync = 0;
 		std::map<std::string, int> resyncCount;
 
+		// What this PC's player is told of the lockstep's health (MW2 Enhanced's netwatch notices), as a line where the chat's are.
+		enum Note { NOTE_DESYNC, NOTE_RESYNC, NOTE_RESYNCFAIL, NOTE_RESYNCED, NOTE_FILES, NOTE_USELESS, NOTE_COUNT };
+		const char* const NOTE_NAMES[NOTE_COUNT] = { "T_NET_DESYNC_FMT", "T_NET_RESYNC_FMT", "T_NET_RESYNCFAIL_FMT", "T_NET_RESYNCED",
+			"T_NET_FILES", "T_NET_USELESS" };
+		const char* const NOTE_WORDS[NOTE_COUNT] = { "desync", "resync", "fail", "resynced", "files", "useless" };
+
+		void ShowNote(int kind, int secs)
+		{
+			if (kind < 0 || kind >= NOTE_COUNT)
+				return;
+			const char* name = NOTE_NAMES[kind];
+			if (kind <= NOTE_RESYNCFAIL)
+				CoopChat::LocalLine(Utils::String::VA(CoopTexts::GameFormat(name, "d").c_str(), secs));
+			else
+				CoopChat::LocalLine(CoopTexts::Game(name));
+			if (kind == NOTE_FILES || kind == NOTE_USELESS)
+				CoopChat::LocalLine(CoopTexts::Game(kind == NOTE_FILES ? "T_NET_FILES2" : "T_NET_USELESS2"));
+			Coop::Log("net: shown: %s", name);
+		}
+
+		// the host: this PC's player and the partner's are told (the partner by coopNetNote)
+		void NoteBoth(int kind, int secs)
+		{
+			ShowNote(kind, secs);
+			SendOOB(Utils::String::VA("coopNetNote %u %s %d", LifeId(), NOTE_WORDS[kind], secs));
+		}
+
+		// Games that went apart within 100 frames (5 s) of a level's start or a load differed from its start: a checkpoint cannot
+		// help when the two PCs' files of the mission differ (CoopMapCheck), and is loaded twice at most on one map when they do not.
+		constexpr int EARLY_FRAMES = 100;
+		constexpr int EARLY_LOADS = 2;
+		std::string earlyMap;
+		int earlyCount = 0;
+		std::uint32_t earlyLife = 0;
+		int stopKind = -1, stopTimes = 0; // the notice given in place of a checkpoint, and how often (shown again 15 s later three
+		ULONGLONG stopAt = 0;             // times, then every 2 minutes, as the partner's report comes again)
+		struct HeldDesync
+		{
+			int tick = 0, agreed = -1;
+			std::string tag;
+			ULONGLONG since = 0;
+		} heldDesync; // the host waits up to 4 s for the partner's files of the mission when the games differed early
+
 		int TagTime(const std::string& tag)
 		{
 			const size_t us = tag.rfind('_');
 			return us == std::string::npos ? -1 : std::atoi(tag.c_str() + us + 1);
 		}
 
-		void ArmResync(const std::string& tag, int tick)
+		void ArmResync(const std::string& args, int tick)
 		{
+			std::istringstream in(args);
+			std::string tag;
+			int desyncTick = 0;
+			in >> tag >> desyncTick;
 			Coop::Progress own;
 			if (!Coop::ReadProgress(own) || own.tag != tag)
 			{
@@ -1251,15 +1322,68 @@ namespace Components
 			}
 			if (reloadTick || reloadPending)
 				return;
+			ShowNote(NOTE_RESYNC, desyncTick / 1000);
+			resyncWatch = true;
 			reloadTick = tick + 1000;
 			pendingCmd = std::string("loadgame coop/") + own.LoadPath() + "\n";
 			Coop::Log("net: resync: both PCs load the checkpoint %s (save\\coop\\%s) at tick %d", tag.c_str(), own.LoadPath().c_str(), reloadTick);
 		}
 
-		void HostDesync(int tick, const std::string& partnerTag)
+		// a notice in place of a checkpoint, both PCs (again 15 s later three times, then every 2 minutes)
+		std::uint32_t stopLife = 0;
+
+		void StopNote(int kind, int secs, ULONGLONG now)
+		{
+			// (a new level life, a restart or a load, shows it at once and counts the repeats anew, as MW2 Enhanced's told_gen)
+			if (kind != stopKind || stopLife != LifeId())
+				stopTimes = 0;
+			else if (now - stopAt < (stopTimes >= 3 ? 119000ull : 14000ull)) // (the partner's report comes every 15 s)
+				return;
+			stopKind = kind;
+			stopLife = LifeId();
+			stopTimes++;
+			stopAt = now;
+			NoteBoth(kind, secs);
+		}
+
+		void HostDesync(int tick, const std::string& partnerTag, int agreed)
 		{
 			Coop::Progress own;
 			const ULONGLONG now = GetTickCount64();
+			const bool early = agreed >= 0 && agreed < EARLY_FRAMES;
+			const int differs = CoopMapCheck::Differs();
+			if (early && differs < 0)
+			{
+				// the partner's files of the mission are not known yet: his packet is waited for (Pump calls this again)
+				if (!heldDesync.since)
+				{
+					heldDesync = HeldDesync{ tick, agreed, partnerTag, now };
+					Coop::Log("net: desync at tick %d, %d frames after the start: waiting for the partner's files of the mission", tick, agreed);
+				}
+				if (now - heldDesync.since < 4000)
+					return;
+			}
+			heldDesync = HeldDesync{};
+			const std::string map = CoopMapCheck::Map();
+			if (map != earlyMap)
+			{
+				earlyMap = map;
+				earlyCount = 0;
+			}
+			if (early && earlyLife != LifeId())
+			{
+				earlyLife = LifeId();
+				earlyCount++;
+			}
+			const int stop = !early ? -1 : differs > 0 ? NOTE_FILES : earlyCount > EARLY_LOADS ? NOTE_USELESS : -1;
+			if (stop >= 0)
+			{
+				Coop::Log("net: desync at tick %d: no checkpoint is loaded for it: %s (%d frames agreed before, %d. time on this map)", tick,
+					stop == NOTE_FILES ? "the two PCs' files of this mission differ" : "the games differ from its start each time", agreed,
+					earlyCount);
+				StopNote(stop, tick / 1000, now);
+				return;
+			}
 			const char* why = nullptr;
 			if (!Coop::ReadProgress(own))
 				why = "no checkpoint on the host";
@@ -1274,12 +1398,15 @@ namespace Components
 			if (why)
 			{
 				Coop::Log("net: desync at tick %d (partner's checkpoint %s): no resync, %s", tick, partnerTag.c_str(), why);
+				// (a resync less than 15 s ago: the partner's report comes again in 15 s)
+				if (!(lastResync && now - lastResync < 15000))
+					StopNote(differs > 0 ? NOTE_FILES : NOTE_RESYNCFAIL, tick / 1000, now);
 				return;
 			}
 			lastResync = now;
 			resyncCount[own.tag]++;
 			Coop::Log("net: desync at tick %d: resync from the checkpoint %s (%d. time)", tick, own.tag.c_str(), resyncCount[own.tag]);
-			Command::Execute(Utils::String::VA("coopresync %s", own.tag.c_str()), false);
+			Command::Execute(Utils::String::VA("coopresync %s %d", own.tag.c_str(), tick), false);
 		}
 
 		// SV_LinkEntity 0x5C8B80 (entity in EDI; ClientThink_real 0x4A38D0 calls it at 0x4A3ABB): the entity's world links from its
@@ -1549,19 +1676,39 @@ namespace Components
 			}
 			const std::uint32_t mine = StateHash();
 			if (mine == it->second.hash)
+			{
 				hashOk++;
+				if (firstBad < 0 && ++lifeOk == EARLY_FRAMES)
+					Coop::Log("net: %d frames agreed in this level life (after a resync: %s)", lifeOk, resyncWatch ? "yes" : "no");
+				if (firstBad < 0 && lifeOk == EARLY_FRAMES && resyncWatch)
+				{
+					// the games agree again after the resync's load: both players are told
+					resyncWatch = false;
+					ShowNote(NOTE_RESYNCED, 0);
+					SendOOB(Utils::String::VA("coopNetNote %u resynced 0", LifeId()));
+				}
+			}
 			else
 			{
 				hashBad++;
+				const ULONGLONG now = GetTickCount64();
 				if (firstBad < 0)
 				{
 					firstBad = t;
-					Coop::Log("net: STATE HASH DIFFERS first at tick %d (host %08x, partner %08x)", t, it->second.hash, mine);
-					// resync (MW2 Enhanced's saves_resync): the host decides whether both PCs load the last common checkpoint
+					firstAgreed = lifeOk;
+					Coop::Log("net: STATE HASH DIFFERS first at tick %d (host %08x, partner %08x), %d frames agreed before in this level life", t,
+						it->second.hash, mine, lifeOk);
+					ShowNote(NOTE_DESYNC, t / 1000);
+				}
+				if (!lastDesyncSend || now - lastDesyncSend >= 15000)
+				{
+					// resync (MW2 Enhanced's saves_resync): the host decides whether both PCs load the last common checkpoint; the report
+					// comes again every 15 s while the games differ
+					lastDesyncSend = now;
 					Coop::Progress own;
 					const std::string tag = Coop::ReadProgress(own) ? own.tag : "-";
 					for (int k = 0; k < 3; k++)
-						SendOOB(Utils::String::VA("coopDesync %u %d %s", LifeId(), t, tag.c_str()));
+						SendOOB(Utils::String::VA("coopDesync %u %d %s %d", LifeId(), firstBad, tag.c_str(), firstAgreed));
 					Coop::Log("net: desync reported to the host (this PC's last checkpoint %s)", tag.c_str());
 				}
 			}
@@ -2050,6 +2197,10 @@ namespace Components
 		// The lobby's "If not revived" row, the host's coop_respawn, taken the same way: false = the mission fails (MW2's Spec Ops),
 		// true = the downed player comes back beside his partner (maps\_coop.gsc downed)
 		bool sessionRespawn = false;
+		// The looks add-on (CoopLooks): the host's Change of looks row (0 off, 1 once a session, 2 before each mission; 3 a test's
+		// choice without the room) and the choice the session starts with ("<body 1> <head 1> <body 2> <head 2>"), taken the same way
+		int sessionLooksMode = 2;
+		std::string sessionLooksChoice = "- - - - - -";
 
 		// Session options (MW2 Enhanced's [gameplay]): fall damage, jump height, gravity. The host's coop_fall_damage,
 		// coop_jump_height and coop_gravity, taken when the session launches and sent in coopLaunch (12th..14th fields), are written
@@ -2534,6 +2685,9 @@ namespace Components
 			sessionOptions = GameOptions();
 			sessionFriendlyFire = true;
 			sessionRespawn = false;
+			sessionLooksMode = 2;
+			sessionLooksChoice = "- - - - - -";
+			CoopLooks::SessionEnd();
 			Coop::SetFriendlyFire(true);
 			hostLanguage = -1;
 			havePeer = false;
@@ -2579,13 +2733,16 @@ namespace Components
 				sessionOptions.fallDamage = !coop_fall_damage || coop_fall_damage->current.enabled ? 1 : 0;
 				sessionOptions.jumpHeight = OptionValue(coop_jump_height ? coop_jump_height->current.value : 39.0f);
 				sessionOptions.gravity = OptionValue(coop_gravity ? coop_gravity->current.value : 800.0f);
+				sessionLooksMode = CoopLooks::StartMode();
+				sessionLooksChoice = CoopLooks::StartChoice(true);
 			}
 			// (the host's count of the partner's upload from the link test, bits/s, 0 = not known; send limits 1 / 0; friendly fire;
-			// the session options: fall damage 1 / 0, jump height, gravity; a bleed-out: 1 = back beside the partner)
-			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f %d", mapName.c_str(), serverId, seed, HostSkill(),
+			// the session options: fall damage 1 / 0, jump height, gravity; a bleed-out: 1 = back beside the partner; the looks add-on's
+			// mode and the six models of its choice, each player's body, head and first-person hands, "-" each without one)
+			return Utils::String::VA("coopLaunch %s %u %d %d %d %s %s %s %d %d %d %d %.1f %.1f %d %d %s", mapName.c_str(), serverId, seed, HostSkill(),
 				OwnLanguage(), loadSave.empty() ? "-" : loadSave.c_str(), loadTag.empty() ? "-" : loadTag.c_str(), key.empty() ? "-" : key.c_str(),
 				bwDown, linkLimits ? 1 : 0, sessionFriendlyFire ? 1 : 0, sessionOptions.fallDamage, sessionOptions.jumpHeight, sessionOptions.gravity,
-				sessionRespawn ? 1 : 0);
+				sessionRespawn ? 1 : 0, sessionLooksMode, sessionLooksChoice.c_str());
 		}
 
 		void Launch()
@@ -2610,6 +2767,8 @@ namespace Components
 			Coop::Log("net: a player not revived in time: %s (the host's choice)", sessionRespawn ? "comes back beside the other" : "the mission fails");
 			Coop::Log("net: session options (the host's): fall damage %s, jump height %.1f, gravity %.1f", sessionOptions.fallDamage ? "on" : "off",
 				sessionOptions.jumpHeight, sessionOptions.gravity);
+			// (before the first level's zones: the bundles and the room follow from them on both PCs alike)
+			CoopLooks::SessionStart(sessionLooksMode, sessionLooksChoice);
 			if (!loadSave.empty())
 			{
 				// both PCs load their own copy of the checkpoint (the same frame of the same session: the same state); the lobby
@@ -2647,8 +2806,8 @@ namespace Components
 			if (role == CoopNet::ROLE_HOST && cmd == "coopConnect")
 			{
 				int proto = 0;
-				std::string files;
-				in >> proto >> files;
+				std::string files, looks;
+				in >> proto >> files >> looks;
 				if (proto != PROTOCOL)
 				{
 					Coop::Log("net: coopConnect from %s with protocol %d (here %d): refused", Addr(from), proto, PROTOCOL);
@@ -2675,6 +2834,20 @@ namespace Components
 					peer = from;
 					havePeer = true;
 					SendOOB("coopReject COOP_WRONGFILES");
+					peer = keepPeer;
+					havePeer = keepHave;
+					return;
+				}
+				// the looks add-on on both PCs or on neither (the lobby refuses such a player first: CoopLobby's coopJoin)
+				if (looks != CoopLooks::Fingerprint())
+				{
+					Coop::Log("net: coopConnect from %s with the looks add-on %s (here %s): refused", Addr(from), looks.substr(0, 16).c_str(),
+						CoopLooks::Fingerprint().c_str());
+					const sockaddr_in keepPeer = peer;
+					const bool keepHave = havePeer;
+					peer = from;
+					havePeer = true;
+					SendOOB(Utils::String::VA("coopReject COOP_WRONGLOOKS %s", CoopLooks::Fingerprint().c_str()));
 					peer = keepPeer;
 					havePeer = keepHave;
 					return;
@@ -2709,16 +2882,40 @@ namespace Components
 			{
 				// (the partner sends it three times: one desync, one decision)
 				std::uint32_t life = 0;
-				int tick = 0;
+				int tick = 0, agreed = -1;
 				std::string tag;
-				in >> life >> tick >> tag;
+				in >> life >> tick >> tag >> agreed;
 				static int seenTick = -1;
 				static std::uint32_t seenLife = 0;
-				if (life != LifeId() || (life == seenLife && tick == seenTick))
+				static ULONGLONG seenAt = 0;
+				const ULONGLONG now = GetTickCount64();
+				// (one report in three copies; the same report again after 15 s is a new decision)
+				if (life != LifeId() || (life == seenLife && tick == seenTick && now - seenAt < 10000))
 					return;
 				seenLife = life;
 				seenTick = tick;
-				HostDesync(tick, tag == "-" ? "" : tag);
+				seenAt = now;
+				HostDesync(tick, tag == "-" ? "" : tag, agreed);
+				return;
+			}
+			if (cmd == "coopMapFiles")
+			{
+				std::string rest;
+				std::getline(in, rest);
+				CoopMapCheck::OnPacket(rest);
+				return;
+			}
+			if (cmd == "coopNetNote")
+			{
+				std::uint32_t life = 0;
+				std::string word;
+				int secs = 0;
+				in >> life >> word >> secs;
+				if (life != LifeId())
+					return;
+				for (int k = 0; k < NOTE_COUNT; k++)
+					if (word == NOTE_WORDS[k])
+						ShowNote(k, secs);
 				return;
 			}
 			if (role == CoopNet::ROLE_HOST && cmd == "coopLoaded")
@@ -2772,8 +2969,10 @@ namespace Components
 				int ff = 1;
 				int back = 0;
 				GameOptions opts;
+				int looksMode = 0;
+				std::string looks[6]; // each player's body, head and first-person hands
 				in >> map >> id >> s >> skill >> lang >> save >> tag >> key >> up >> limits >> ff >> opts.fallDamage >> opts.jumpHeight >> opts.gravity >>
-					back;
+					back >> looksMode >> looks[0] >> looks[1] >> looks[2] >> looks[3] >> looks[4] >> looks[5];
 				if (!ValidMapName(map))
 				{
 					Coop::Log("net: coopLaunch names the map \"%s\": not a map name, ignored", map.substr(0, 64).c_str());
@@ -2786,7 +2985,13 @@ namespace Components
 				sessionFriendlyFire = ff != 0;
 				Coop::SetFriendlyFire(sessionFriendlyFire);
 				if (!launched)
+				{
 					sessionRespawn = back != 0;
+					sessionLooksMode = looksMode;
+					sessionLooksChoice = looks[0];
+					for (int i = 1; i < 6; ++i)
+						sessionLooksChoice += " " + looks[i];
+				}
 				// (the engine's limits: jump height 0..1000, gravity at least 1)
 				if (!launched)
 				{
@@ -2939,6 +3144,14 @@ namespace Components
 					EndSession(nullptr, reason == "COOP_WRONGFILES" ?
 						"The host has other co-op script files: both players need the same version of the mod." :
 						"The host has another version of the mod: both players need the same version.", reason);
+				else if (cmd == "coopReject" && role == CoopNet::ROLE_PARTNER && !accepted && reason == "COOP_WRONGLOOKS")
+				{
+					std::string hostLooks;
+					in >> hostLooks;
+					EndSession(nullptr, CoopLooks::Fingerprint() == "-" ? "The host plays with the looks add-on: both players need it." :
+						hostLooks == "-" ? "This PC has the looks add-on and the host does not: both players need it, or neither." :
+						"The looks add-on differs between the two PCs: both players need the same.", reason);
+				}
 				return;
 			}
 		}
@@ -3137,6 +3350,34 @@ namespace Components
 					EndSession("COOP_TIMEOUT", "The connection with the other player was lost.");
 					return;
 				}
+				// no packet from the other PC for 3 s while both run (MW2 Enhanced's netwatch NOTE_SILENT / NOTE_BACK): a line every
+				// 5 s ("No sign of your partner for N s"; the game stands at "Waiting for the other player...", and the session ends at
+				// HOST_TIMEOUT), and one when his packets are back. Loads and briefings are not counted: both PCs load at once, and
+				// until both run again "started" is false.
+				if (started && LevelRunning() && lastRecv && now - lastRecv > 3000)
+				{
+					if (!silentSaid || now >= silentNext)
+					{
+						silentSecs = static_cast<int>((now - lastRecv) / 1000);
+						if (!silentSaid)
+						{
+							silentFrom = lastRecv;
+							Coop::Log("net: no packet from the partner for %d s while the level runs", silentSecs);
+						}
+						silentSaid = true;
+						silentNext = now + 5000;
+						CoopChat::LocalLine(Utils::String::VA(CoopTexts::GameFormat("T_NET_SILENT_FMT", "d").c_str(), silentSecs));
+					}
+				}
+				else if (silentSaid && lastRecv && now - lastRecv < 1000)
+				{
+					silentSecs = static_cast<int>((now - silentFrom + 500) / 1000); // (the whole gap, not the last line's count)
+					Coop::Log("net: the partner's packets are back after about %d s", silentSecs);
+					CoopChat::LocalLine(Utils::String::VA(CoopTexts::GameFormat("T_NET_BACK_FMT", "d").c_str(), silentSecs));
+					silentSaid = false;
+				}
+				else if (silentSaid && !started)
+					silentSaid = false; // (a load meanwhile)
 				static ULONGLONG lastHb = 0;
 				if (now - lastHb >= 500)
 				{
@@ -3144,6 +3385,28 @@ namespace Components
 					SendOOB("coopHb");
 					SendOOB(Utils::String::VA("coopRtt %llu", now));
 					SendOOB(std::string("coopNick ") + CoopNet::OwnNickUtf8());
+					// this PC's files of the mission (CoopMapCheck): every 2 s from the level's start, after 15 times every 30 s
+					{
+						static std::string mapSent;
+						static ULONGLONG mapNext = 0;
+						static int mapSends = 0;
+						const std::string files = CoopMapCheck::Packet();
+						const std::string map = CoopMapCheck::Map();
+						if (map != mapSent)
+						{
+							mapSent = map;
+							mapSends = 0;
+							mapNext = 0;
+						}
+						if (!files.empty() && now >= mapNext)
+						{
+							SendOOB(files);
+							mapNext = now + (++mapSends < 15 ? 2000 : 30000);
+						}
+					}
+					// the host's decision on a desync waits for the partner's files of the mission
+					if (role == CoopNet::ROLE_HOST && heldDesync.since && (CoopMapCheck::Differs() >= 0 || now - heldDesync.since >= 4000))
+						HostDesync(heldDesync.tick, heldDesync.tag, heldDesync.agreed);
 					if (role == CoopNet::ROLE_HOST)
 					{
 						const auto* mapname = Dvars::Functions::Dvar_FindVar("mapname");
@@ -3194,7 +3457,7 @@ namespace Components
 				if (!accepted && now - lastConnectSend > 500)
 				{
 					lastConnectSend = now;
-					SendOOB(Utils::String::VA("coopConnect %d %s", PROTOCOL, CoopScripts::FilesHash().c_str()));
+					SendOOB(Utils::String::VA("coopConnect %d %s %s", PROTOCOL, CoopScripts::FilesHash().c_str(), CoopLooks::Fingerprint().c_str()));
 				}
 				// loaded = the session's level runs here with both players spawned
 				const bool loaded = launched && LevelRunning() && Coop::Players() == 2 && Coop::Entity(1)[0xA8];
@@ -3375,10 +3638,10 @@ namespace Components
 		bool GameIsRussian();
 		std::string Utf8ToGame(const std::string& u8);
 
-		// a downed-HUD text (T_DOWN_* of cod4coop.str) in the game's language and code page, taken once per language
+		// a downed-HUD text (T_DOWN_* of cod4coop.str; 4: T_NET_WAITING) in the game's language and code page, taken once per language
 		const char* DownedText(int id)
 		{
-			static const char* const keys[] = { "T_DOWN_BEING_REVIVED", "T_DOWN_REVIVING", "T_DOWN_BLEEDING", "T_DOWN_PARTNER_BLEEDING" };
+			static const char* const keys[] = { "T_DOWN_BEING_REVIVED", "T_DOWN_REVIVING", "T_DOWN_BLEEDING", "T_DOWN_PARTNER_BLEEDING", "T_NET_WAITING" };
 			constexpr int count = sizeof(keys) / sizeof(keys[0]);
 			static std::string cache[count];
 			static int cachedRussian = -1;
@@ -3395,15 +3658,35 @@ namespace Components
 		// "Hold <the Use key> next to your partner to revive": the key of this view's player as the game's own hints show it (CoD4's
 		// cursor hint: UI_GetKeyBindingLocalizedString of +activate, KEY_USE when unbound). In a split frame player 2's view is drawn
 		// with his context live, so CoopSplit::Player2PadKey gives his pad's X button picture (Gamepad's key names).
-		std::string ReviveHint()
+		std::string UseKeyHint(const char* textKey)
 		{
 			char key[256] = {};
 			if (!Game::UI_GetKeyBindingLocalizedString(0, "+activate", key, 1) && !Game::UI_GetKeyBindingLocalizedString(0, "+usereload", key, 1))
 				strncpy_s(key, Game::UI_SafeTranslateString("KEY_USE"), _TRUNCATE);
 			const std::string k = key[0] == '^' ? std::string(key) : "[" + std::string(key) + "]"; // a button picture stands alone
 			char buf[512];
-			snprintf(buf, sizeof(buf), CoopTexts::GameFormat("T_DOWN_HOLD_USE", "s").c_str(), k.c_str());
+			snprintf(buf, sizeof(buf), CoopTexts::GameFormat(textKey, "s").c_str(), k.c_str());
 			return buf;
+		}
+
+		std::string ReviveHint()
+		{
+			return UseKeyHint("T_DOWN_HOLD_USE");
+		}
+
+		// "Press <Use> to give ammo" (MW2 Enhanced's maps\_mw2coop_partner ammo_hint): maps/_coop_ping.gsc sets coop_ammohint<n> to 1
+		// while player n looks at his partner close by, the partner needs ammo and n has a magazine of his own weapon to spare; his
+		// Use then gives one (give_ammo). Where the revive hint goes; not while a player is down (that hint and the timer are there).
+		void DrawAmmoHint(int me, Game::ScreenPlacement* place)
+		{
+			if (Coop::Players() < 2 || !LevelRunning() || Coop::Downed(0) || Coop::Downed(1))
+				return;
+			if (*reinterpret_cast<int*>(0xE19904)) // the fail screen is up
+				return;
+			if (!DvarInt(me ? "coop_ammohint1" : "coop_ammohint0"))
+				return;
+			const float white[4] = { 1.0f, 1.0f, 1.0f, 0.95f };
+			DrawCentered(UseKeyHint("T_AMMO_GIVE_HINT").c_str(), 387.0f, 0.35f, white, place);
 		}
 
 		// Downed and revive texts like IW4 Spec Ops (maps\_coop.gsc player_coop_downed_hud: "Bleeding out" / partner text and a timer
@@ -3711,6 +3994,8 @@ namespace Components
 	{
 		DrawNameTags(player, placement);
 		DrawDowned(player, textPlacement ? textPlacement : placement);
+		DrawAmmoHint(player, textPlacement ? textPlacement : placement);
+		CoopLooksRoom::Draw(player, textPlacement ? textPlacement : placement);
 	}
 
 	std::string CoopNet::NickForDraw(int player)
@@ -3942,6 +4227,8 @@ namespace Components
 			const int me = Active() ? LocalClient() : 0;
 			DrawNameTags(me, nullptr);
 			DrawDowned(me, nullptr);
+			DrawAmmoHint(me, nullptr);
+			CoopLooksRoom::Draw(me, nullptr);
 		}
 		CoopPing::Draw();
 		CoopChat::Draw();
@@ -3959,7 +4246,7 @@ namespace Components
 			waitTextTimes++;
 		}
 		const float color[4] = { 1.0f, 1.0f, 1.0f, 0.9f };
-		DrawCentered("Waiting for the other player...", 250.0f, 0.45f, color);
+		DrawCentered(DownedText(4), 250.0f, 0.45f, color);
 	}
 
 	// G_InitGame in a session: a new level life (launch, death reload, loadgame, map_restart). Both PCs run it for the same reasons
@@ -4001,6 +4288,9 @@ namespace Components
 		lastLocalCmd = *reinterpret_cast<int*>(CL_CMDNUMBER);
 		lastRecv = GetTickCount64();
 		firstBad = -1; // (each level life reports its own first desync: a resync, a reload; the counters stay for the session)
+		lifeOk = 0;
+		firstAgreed = -1;
+		lastDesyncSend = 0;
 		Coop::Log("net: level life %u starts (%s)", levelEpoch, role == ROLE_HOST ? "host" : "partner");
 	}
 
@@ -4296,7 +4586,7 @@ namespace Components
 			Coop::Log("net: hosting %s, waiting for a partner (seed %d)", mapName.c_str(), seed);
 		});
 
-		// QA (cheats only): coop_qa_desync <player>: this PC alone takes 10 health off that player, outside the frames: a desync on
+		// QA (cheats only): coop_qa_desync <player> [always]: this PC alone takes 10 health off that player, outside the frames: a desync on
 		// purpose (the resync test)
 		Command::Add("coop_qa_desync", [](Command::Params* params)
 		{
@@ -4304,6 +4594,13 @@ namespace Components
 			if (!Active() || !cheats || !cheats->current.enabled || params->size() < 2)
 				return;
 			const int n = std::atoi(params->get(1)) & 1;
+			if (params->size() >= 3 && std::string(params->get(2)) == "always")
+			{
+				// (MW2 Enhanced's QA DROPQUIET: games that differ from each level start and each load, whatever is loaded)
+				qaHashSalt = 0x5A17C0DEu;
+				Coop::Log("net: QA desync: this PC's state hash differs from now on, through every load");
+				return;
+			}
 			*reinterpret_cast<int*>(Coop::Entity(n) + 0x144) -= 10;
 			Coop::Log("net: QA desync: player %d's health changed on this PC only", n + 1);
 		});

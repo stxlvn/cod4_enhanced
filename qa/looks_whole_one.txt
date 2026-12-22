@@ -1,0 +1,15 @@
+# (QA control) the looks add-on's bundles written from source zones read whole (coop_looks_qa_fullread); looks_cut_one.txt
+# after it, with the cache's lists deleted between the two, must write the same files.
+set coop_looks_qa_fullread 1
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 500
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 2000
+quit

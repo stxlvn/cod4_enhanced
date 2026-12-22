@@ -1,0 +1,48 @@
+# The looks add-on's fitting room in a network pair, host side (partner: looks_room_pair_partner.txt), killhouse. Both PCs load
+# the room's zones (coop_looks_room 1 on both). Each player chooses with his own keys, as MW2 Enhanced's pair QA does (a key
+# goes into his commands, which both PCs' room reads in the same frame): player 1 steps the body twice to the right, goes up to
+# the head row, steps it once, and presses Use; player 2 steps his body once to the left and presses Use. Frames in the room
+# and after it (each player facing the other: his choice on the other's screen); coop_status: hash bad 0.
+set sv_allowCheats 1
+set coop_looks_room 1
+coop_host killhouse
+waitdvar coop_looks_hold 1 120000
+wait 1500
+screenshotJPEG
++moveright
+wait 150
+-moveright
+wait 400
++moveright
+wait 150
+-moveright
+wait 400
++forward
+wait 150
+-forward
+wait 400
++moveright
+wait 150
+-moveright
+wait 1200
+screenshotJPEG
++activate
+wait 150
+-activate
+wait 1000
+screenshotJPEG
+waitdvar coop_looks_hold 0 30000
+wait 3000
+god
+notarget
+coop_status
+wait 2000
+coopqaset coop_qa_cmd faceother 0
+wait 1500
+screenshotJPEG
+coop_status
+wait 3000
+coop_status
+coop_stop
+wait 2000
+quit

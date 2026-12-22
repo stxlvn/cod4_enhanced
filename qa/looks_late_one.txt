@@ -1,0 +1,60 @@
+# The fitting room left for later (MW2's late_room), one copy with the bot as player 2, Hunted: the players start linked in the
+# helicopter, so the room is left out at the start (coop_looks_late "1") and opens at the level's first checkpoint with both on
+# foot. The test asks for checkpoints itself (the level's own first one is down the path): the ones asked for in the helicopter
+# and the crash open nothing, the first one on foot opens the room (frame 1). Player 1 chooses a body, a primary and a
+# secondary weapon, both are ready; the checkpoint is taken after the room (coop_qa_lastsave). Then that checkpoint is loaded:
+# the room must not open again (the last waitdvar must time out), the players wear and hold the same (frame 2, coop_qa_inv).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap hunted
+waitdvar coop_looks_decided hunted 90000
+logdvar coop_looks_late
+wait 5000
+set coop_qa_cmd autosave 0 qa0
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa1
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa2
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa3
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa4
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa5
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa6
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa7
+waitdvar coop_looks_hold 1 15000
+wait 1500
+logdvar coop_looks_late
+logdvar coop_looks_weapons_row
+screenshotJPEG
+set coop_looks_qa_room "1 0 3 0 0 3 1 2"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 3 1 0 3 1 2"
+waitdvar coop_looks_hold 0 30000
+wait 6000
+logdvar coop_qa_lastsave
+logdvar coop_looks_body0
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+loadgame_continue
+wait 12000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 12000
+logdvar coop_looks_late
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+wait 1000
+quit

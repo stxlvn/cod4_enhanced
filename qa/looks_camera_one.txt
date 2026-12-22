@@ -1,0 +1,42 @@
+# The fitting room's camera (MW2's glide to the head), one copy with the bot as player 2, blackout. The room opens on the body's
+# row with the whole character in view (frame 1). Player 1 takes the head's row: his view glides close to his character's head
+# in 0.6 s (frame 2; the log's "camera is at the head" and how this PC's view moved in the drawn frames), another head chosen
+# there (frame 3), then the secondary weapon's row with a pistol: the view glides back, the character in the pistol's stance
+# (frame 4), the head's row again: close to the head in its new place (frame 5). He is ready while at the head: both players
+# stand in the mission where they stood (frame 6). The mission's own body here has its head in it (Gaz): the chosen head is
+# not put on it (once it was, and with the rifle the character had more bones than the game takes: the level ended with an
+# error); coop_looks_qa_bones logs every catalog model's bones as the room opens.
+# The game's own 2D is off while the room is open (cg_draw2D "0" in it, "1" after: the compass and the weapon's name are back
+# in the last frame).
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+set coop_looks_qa_bones 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 0"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "1 5 0 0 0 0"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "1 5 0 0 0 4 0 4"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "1 5 0 0 0 0 0 4"
+wait 1500
+screenshotJPEG
+logdvar coop_looks_c1
+logdvar cg_draw2D
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 5 0 1 0 0 0 4"
+waitdvar coop_looks_hold 0 30000
+wait 2500
+screenshotJPEG
+logdvar coop_looks_c1
+logdvar cg_draw2D
+wait 1000
+quit

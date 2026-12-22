@@ -1,0 +1,32 @@
+# The looks add-on's session in a network pair, host side (partner: looks_session_partner.txt), blackout (F.N.G. has no room in a
+# session: looks_trainer_*): the host's lobby row
+# is "once a session" (coop_looks_mode 1; no test's coop_looks_room on either PC), so the partner gets the room from coopLaunch.
+# Player 1 steps his body once to the left and presses Use; player 2 steps his once to the right. Checks: the room on both PCs,
+# coop_looks_session "3" on both after it, the same choice dvars on both, the host's cache\choice_net.txt written (its next
+# session: looks_session2_*), coop_status hash bad 0.
+set sv_allowCheats 1
+set coop_looks_mode 1
+coop_host blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
++moveleft
+wait 150
+-moveleft
+wait 800
+screenshotJPEG
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2500
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_head0
+logdvar coop_looks_body1
+logdvar coop_looks_head1
+coop_status
+wait 3000
+coop_status
+coop_stop
+wait 2000
+quit

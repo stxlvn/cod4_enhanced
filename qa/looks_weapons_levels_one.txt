@@ -1,0 +1,201 @@
+# The fitting room's weapon rows in every mission, one copy with the test bot as player 2: each level starts with the level's
+# weapons registered for the room (the log's "the room's weapons here"), the room opens where the level has it (a level whose
+# players are linked or unarmed at the start has no weapon rows, or no room: the script's coop_looks_decided tells either),
+# player 1 takes the last weapon of the list for both slots, player 2 the first and the second, both ready, the mission runs
+# a few seconds. No script error, no "overflow", no weapon or model the game could not register; the log's "takes" lines
+# name what each player holds after.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap killhouse
+waitdvar coop_looks_decided killhouse 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap cargoship
+waitdvar coop_looks_decided cargoship 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap coup
+waitdvar coop_looks_decided coup 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap blackout
+waitdvar coop_looks_decided blackout 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap armada
+waitdvar coop_looks_decided armada 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap bog_a
+waitdvar coop_looks_decided bog_a 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap hunted
+waitdvar coop_looks_decided hunted 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap ac130
+waitdvar coop_looks_decided ac130 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap bog_b
+waitdvar coop_looks_decided bog_b 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap airlift
+waitdvar coop_looks_decided airlift 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap aftermath
+waitdvar coop_looks_decided aftermath 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap village_assault
+waitdvar coop_looks_decided village_assault 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap scoutsniper
+waitdvar coop_looks_decided scoutsniper 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap sniperescape
+waitdvar coop_looks_decided sniperescape 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap village_defend
+waitdvar coop_looks_decided village_defend 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap ambush
+waitdvar coop_looks_decided ambush 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap icbm
+waitdvar coop_looks_decided icbm 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap launchfacility_a
+waitdvar coop_looks_decided launchfacility_a 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap launchfacility_b
+waitdvar coop_looks_decided launchfacility_b 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap jeepride
+waitdvar coop_looks_decided jeepride 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+devmap airplane
+waitdvar coop_looks_decided airplane 90000
+wait 400
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 1 0 3 99 99"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 1 2"
+waitdvar coop_looks_hold 0 8000
+wait 3000
+quit

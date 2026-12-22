@@ -1,0 +1,22 @@
+# The looks add-on's fitting room (CoopLooksRoom.cpp, _coop_looks.gsc room), one copy with the test bot as player 2: killhouse
+# with the room's zones. The room opens at the mission's start and holds the level; QA choices (coop_looks_qa_room "<player>
+# <head> <body> <ready>") stand in for the keys: player 1 picks head 3 and body 5 and is ready (his menu: ready, waiting for the
+# partner), then player 2 picks head 2 and body 7 and is ready, and the room closes, the choice worn. A frame at each step.
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap killhouse
+waitlevel 9000
+screenshotJPEG
+set coop_looks_qa_room "1 3 5 0"
+waitlevel 10000
+screenshotJPEG
+set coop_looks_qa_room "1 3 5 1"
+waitlevel 11000
+screenshotJPEG
+set coop_looks_qa_room "2 2 7 1"
+waitlevel 12500
+screenshotJPEG
+waitlevel 16000
+screenshotJPEG
+quit

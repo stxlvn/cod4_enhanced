@@ -1,0 +1,52 @@
+# The fitting room's weapon rows in a network pair, host side (partner: looks_weapons_pair_partner.txt), blackout. Each player
+# chooses with his own keys. Player 1 goes down over the hands' row to the primary weapon, steps once to the right (the first
+# of the level's weapons: the AK-47), goes down to the secondary weapon, steps once to the left (the last one: the Uzi) and
+# presses Use. Player 2 goes down to the secondary weapon and steps four times to the right (the M9). Both logs must name the
+# same weapons taken by each player ("looks: player <n> takes ..."); coop_status: hash bad 0.
+set sv_allowCheats 1
+set coop_looks_room 1
+coop_host blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
++back
+wait 150
+-back
+wait 600
++back
+wait 150
+-back
+wait 800
++moveright
+wait 150
+-moveright
+wait 1500
+screenshotJPEG
++back
+wait 150
+-back
+wait 800
++moveleft
+wait 150
+-moveleft
+wait 1500
+screenshotJPEG
+wait 3500
++activate
+wait 150
+-activate
+wait 1000
+waitdvar coop_looks_hold 0 30000
+wait 3000
+god
+notarget
+coop_status
+wait 2000
+screenshotJPEG
+logdvar coop_looks_m1
+logdvar coop_looks_m2
+coop_status
+wait 4000
+coop_status
+coop_stop
+wait 2000
+quit

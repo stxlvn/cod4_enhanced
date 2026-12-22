@@ -1,0 +1,41 @@
+# The looks add-on's first-person hands row in a network pair, host side (partner: looks_hands_pair_partner.txt), blackout (the
+# players start with their weapons). Both PCs load the room's zones (coop_looks_room 1 on both). Each player chooses with his
+# own keys: player 1 goes down to the hands row (his weapon comes up), steps once to the right (the Marines' hands) and presses
+# Use; player 2 goes down to it, steps once to the left (the last of the list: the Ultranationalists') and presses Use. Frames
+# in the room and in the mission after; both logs name the same hands for each player; coop_status: hash bad 0.
+set sv_allowCheats 1
+set coop_looks_room 1
+coop_host blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
++back
+wait 150
+-back
+wait 2000
+screenshotJPEG
++moveright
+wait 150
+-moveright
+wait 1500
+screenshotJPEG
+wait 2500
++activate
+wait 150
+-activate
+wait 1000
+screenshotJPEG
+waitdvar coop_looks_hold 0 30000
+wait 3000
+god
+notarget
+coop_status
+wait 2000
+screenshotJPEG
+logdvar coop_looks_hands0
+logdvar coop_looks_hands1
+coop_status
+wait 4000
+coop_status
+coop_stop
+wait 2000
+quit

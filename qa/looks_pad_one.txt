@@ -1,0 +1,65 @@
+# The fitting room with a gamepad as player 1's device, one copy with the bot as player 2, blackout. coop_qa_sdlpad makes a
+# virtual pad inside SDL (CoopPads.cpp: everything after the hardware is the real path; its stick's Y is SDL's: -1 is up).
+# The room opens on the body's row. The left stick right: the next body ("player 1's character to dress as ..."), held: on
+# after 0.4 s every 0.1 s; left: one back; up: the head's row ("player 1's camera is at the head"); down: the body's row
+# again; X (Use): ready ("player 1 is ready (head .., body ..)", not "(QA)"). After the room the stick moves him
+# (coop_status). The hints at the menu's foot are the pad's ("looks: menu: player 1's hints are a pad's: one stick for the
+# row and the choice"): the stick's picture with "Row / Change", X with "Done". Frames: the room before any input (the
+# keyboard's hints: no pad in use yet), the head's row (the pad's hints), the mission after.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+set gpad_enabled 1
+coop_qa_sdlpad on
+wait 3000
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 2500
+logdvar gpad_present
+logdvar gpad_in_use
+logdvar gpad_buttonConfig
+logdvar gpad_sticksConfig
+screenshotJPEG
+coop_qa_sdlpad 0 1 0 0 0 0 0
+wait 200
+coop_qa_sdlpad on
+wait 600
+coop_qa_sdlpad 0 1 0 0 0 0 0
+wait 1500
+coop_qa_sdlpad on
+wait 600
+coop_qa_sdlpad 0 -1 0 0 0 0 0
+wait 200
+coop_qa_sdlpad on
+wait 1500
+logdvar gpad_in_use
+screenshotJPEG
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 300
+coop_qa_sdlpad on
+wait 2500
+screenshotJPEG
+coop_qa_sdlpad 0 0 1 0 0 0 0
+wait 300
+coop_qa_sdlpad on
+wait 1500
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+coop_qa_sdlpad 4
+wait 300
+coop_qa_sdlpad on
+waitdvar coop_looks_hold 0 30000
+wait 3000
+coop_status
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 1500
+coop_qa_sdlpad on
+wait 300
+coop_status
+screenshotJPEG
+set gpad_enabled 0
+coop_qa_sdlpad off
+wait 800
+quit

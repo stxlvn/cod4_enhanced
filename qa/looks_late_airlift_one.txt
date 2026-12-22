@@ -1,0 +1,74 @@
+# The fitting room left for later on Shock and Awe (as looks_late_one.txt does on Hunted), one copy with the bot as player 2,
+# the default start: player 1 is at the Sea Knight's Mark 19 and player 2 in its cabin for the whole flight over the plaza
+# (minutes), so the room is left out at the start (coop_looks_late "1"); the level's own checkpoints in the air open nothing.
+# After the landing at Smoketown the gunner dismounts (coop_air1 "floor"): the first checkpoint with both on foot opens the
+# room (the level's own, or one the test asks for every 15 s). Player 1 chooses a body and two weapons, both are ready, the
+# checkpoint is written after the room, the mission goes on. No script error, no level ended.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_testgod 1
+set coop_looks_room 1
+devmap airlift
+waitdvar coop_looks_decided airlift 90000
+logdvar coop_looks_late
+wait 3000
+god
+screenshotJPEG
+waitdvar coop_looks_hold 1 150000
+logdvar coop_air1
+logdvar coop_looks_late
+waitdvar coop_looks_hold 1 150000
+logdvar coop_air1
+logdvar coop_looks_late
+waitdvar coop_air1 floor 240000
+logdvar coop_looks_hold
+logdvar coop_looks_late
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs0
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs1
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs2
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs3
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs4
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs5
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs6
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs7
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs8
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs9
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs10
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qs11
+waitdvar coop_looks_hold 1 15000
+wait 1500
+logdvar coop_looks_late
+logdvar coop_looks_weapons_row
+logdvar cg_draw2D
+screenshotJPEG
+set coop_looks_qa_room "1 0 3 0 0 3 1 2"
+wait 1500
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 3 1 0 3 1 2"
+waitdvar coop_looks_hold 0 30000
+wait 6000
+logdvar coop_qa_lastsave
+logdvar coop_looks_body0
+logdvar cg_draw2D
+set coop_qa_cmd inv 0
+wait 500
+logdvar coop_qa_inv
+screenshotJPEG
+wait 1000
+quit

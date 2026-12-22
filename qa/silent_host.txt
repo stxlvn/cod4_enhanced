@@ -1,0 +1,16 @@
+# The partner silent (CoopNet Pump, MW2 Enhanced's netwatch "no sign of your partner" / "back"), pair, host side (partner:
+# silent_partner.txt), killhouse. At 8 s the partner's cable is out for 6 s (coop_qa_cut 6000): after 3 s each PC logs "no packet
+# from the partner for 3 s" and shows T_NET_SILENT_FMT (again 5 s later if still silent); once packets come again, "the partner's
+# packets are back after about N s" and T_NET_BACK_FMT; the session goes on (no timeout at 10 s), hash bad 0.
+set sv_allowCheats 1
+set coop_localbot stand
+coop_host killhouse
+waitlevel 6000
+coop_status
+waitlevel 20000
+coop_status
+screenshotJPEG
+waitlevel 24000
+coop_stop
+wait 2000
+quit

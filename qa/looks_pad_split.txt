@@ -1,0 +1,82 @@
+# The fitting room in a split screen game started from the split lobby with two devices: player 1 on the keyboard and mouse,
+# player 2 on a gamepad (coop_qa_sdlpad's virtual pad inside SDL: the real path after the hardware; its stick's Y is SDL's:
+# -1 is up), blackout. The log: "looks: session: change of looks ..." at the start (the split lobby's SessionStart); the room
+# opens for both, each half its own menu: player 1's hints are the keyboard's, player 2's his pad's (the stick's picture with
+# "Row / Change", X with "Done"; "looks: menu: player 2's hints are a pad's"). Player 2's stick: right the next body, held:
+# on; up: the head's row (his camera at the head); X: ready. Player 1's keys: +back the row below (the hands'), +moveright the
+# next hands, +activate ready. The log names each ("player N's character to dress as ...", "player N is ready (head ..,
+# body ..)"); the room closes, the mission in two halves, the stick moves player 2 (coop_status). Then the game leaves to
+# the menu: "looks: session over" (SessionEnd).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 500
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split pick blackout
+wait 500
+coop_split press kb
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 1
+wait 400
+coop_qa_sdlpad on
+wait 600
+logdvar coop_looks_mode
+screenshotJPEG
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 3000
+logdvar coop_looks_session
+screenshotJPEG
+coop_qa_sdlpad 0 1 0 0 0 0 0
+wait 200
+coop_qa_sdlpad on
+wait 600
+coop_qa_sdlpad 0 1 0 0 0 0 0
+wait 1500
+coop_qa_sdlpad on
+wait 600
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 300
+coop_qa_sdlpad on
+wait 600
++back
+wait 200
+-back
+wait 500
++moveright
+wait 200
+-moveright
+wait 2000
+screenshotJPEG
+coop_qa_sdlpad 4
+wait 300
+coop_qa_sdlpad on
+wait 700
+logdvar coop_looks_hold
++activate
+wait 300
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 4000
+coop_status
+screenshotJPEG
+coop_qa_sdlpad 0 0 -1 0 0 0 0
+wait 1500
+coop_qa_sdlpad on
+wait 300
+coop_status
+disconnect
+wait 4000
+logdvar coop_looks_session
+coop_qa_sdlpad off
+wait 800
+quit

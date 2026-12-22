@@ -1,0 +1,111 @@
+# The looks add-on: the heads, bodies and first-person hands of the game. Made by tools/make_looks_catalog.py (names
+# only: each model's own zone is built on the player's PC from his own game files).
+# kind<TAB>model<TAB>zone it is built from<TAB>English name<TAB>Russian name
+body	body_complete_sp_arab_regular_al_asad	coup	Al-Asad	Аль-Асад
+body	body_complete_sp_arab_regular_al_asad_dmg	village_assault	Al-Asad (beaten)	Аль-Асад (избитый)
+body	body_sp_arab_regular_coup_b	coup	Al-Asad's army B (The Coup)	Армия Аль-Асада B (Переворот)
+body	body_sp_arab_regular_asad	airlift	Al-Asad's army: Asad	Армия Аль-Асада: Асад
+body	body_sp_arab_regular_sadiq	airlift	Al-Asad's army: Sadiq	Армия Аль-Асада: Садик
+body	body_sp_arab_regular_suren	airlift	Al-Asad's army: Suren	Армия Аль-Асада: Сурен
+body	body_sp_arab_regular_tariq	bog_a	Al-Asad's army: Tariq	Армия Аль-Асада: Тарик
+body	body_sp_arab_regular_yasir	airlift	Al-Asad's army: Yasir	Армия Аль-Асада: Ясир
+body	body_complete_sp_spetsnaz_boris_sp_ac130	ac130	Boris (AC-130)	Борис (AC-130)
+body	body_complete_sp_russian_farmer	hunted	Farmer	Фермер
+body	body_sp_usmc_force_a	sniperescape	Force Recon A	Разведка морской пехоты A
+body	body_sp_usmc_force_b	sniperescape	Force Recon B	Разведка морской пехоты B
+body	body_sp_usmc_force_c	sniperescape	Force Recon C	Разведка морской пехоты C
+body	body_complete_sp_sas_woodland_gaz	hunted	Gaz	Гас
+body	body_complete_sp_usmc_mark	bog_a	Griggs	Григгс
+body	body_complete_sp_usmc_mark_nod	bog_a	Griggs (night vision)	Григгс (ПНВ)
+body	body_complete_sp_usmc_force_mark	ambush	Griggs (Russia)	Григгс (Россия)
+body	body_sp_russian_loyalist_a	ambush	Loyalists A	Лоялисты A
+body	body_sp_russian_loyalist_b	ambush	Loyalists B	Лоялисты B
+body	body_sp_russian_loyalist_c	ambush	Loyalists C	Лоялисты C
+body	body_sp_russian_loyalist_d	ambush	Loyalists D	Лоялисты D
+body	body_complete_sp_usmc_ghillie_price	sniperescape	Lt. Price (ghillie suit)	Лейтенант Прайс (маскхалат)
+body	body_sp_usmc_at4	airlift	Marines (AT4 gunner)	Морская пехота (гранатомётчик)
+body	body_sp_usmc_james	airlift	Marines: James	Морская пехота: Джеймс
+body	body_sp_usmc_ryan	airlift	Marines: Ryan	Морская пехота: Райан
+body	body_sp_usmc_zach	airlift	Marines: Zach	Морская пехота: Зак
+body	body_complete_sp_vip	hunted	Nikolai	Николай
+body	body_complete_sp_cobra_pilot_desert_velinda	airlift	Pelayo (desert)	Пелайо (пустыня)
+body	body_complete_sp_cobra_pilot_woodland_velinda	cargoship	Pelayo (woodland)	Пелайо (лес)
+body	body_complete_sp_cobra_pilot_desert_zack	airlift	Pilot (desert)	Пилот (пустыня)
+body	body_complete_sp_cobra_pilot_woodland_zack	cargoship	Pilot (woodland)	Пилот (лес)
+body	body_complete_sp_sas_ct_price	airplane	Price	Прайс
+body	body_complete_sp_sas_ct_price_maskup	killhouse	Price (mask)	Прайс (маска)
+body	body_complete_sp_sas_nvg_price	blackout	Price (night vision)	Прайс (ПНВ)
+body	body_complete_sp_sas_woodland_price	ambush	Price (woodland)	Прайс (лес)
+body	body_sp_sas_woodland_assault_a	ambush	SAS (woodland) A (assault)	SAS (лес) A (штурмовик)
+body	body_sp_sas_woodland_support_a	ambush	SAS (woodland) A (support)	SAS (лес) A (пулемётчик)
+body	body_sp_sas_woodland_assault_b	ambush	SAS (woodland) B (assault)	SAS (лес) B (штурмовик)
+body	body_complete_sp_sas_ct_benjamin	airplane	SAS: Benjamin	SAS: Бенджамин
+body	body_complete_sp_sas_ct_charles	airplane	SAS: Charles	SAS: Чарльз
+body	body_complete_sp_sas_ct_mitchel	airplane	SAS: Mitchel	SAS: Митчел
+body	body_complete_sp_sas_ct_neal	airplane	SAS: Neal	SAS: Нил
+body	body_complete_sp_sas_ct_william	airplane	SAS: William	SAS: Уильям
+body	body_complete_sp_sas_ct_ac130	ac130	Soldier (AC-130)	Боец (AC-130)
+body	body_sp_spetsnaz_boris	airplane	Spetsnaz: Boris	Спецназ: Борис
+body	body_sp_spetsnaz_demetry	airplane	Spetsnaz: Demetry	Спецназ: Деметрий
+body	body_sp_spetsnaz_vlad	airplane	Spetsnaz: Vlad	Спецназ: Влад
+body	body_sp_spetsnaz_yuri	airplane	Spetsnaz: Yuri	Спецназ: Юрий
+body	body_complete_sp_vip_pres	airplane	The VIP on the plane	VIP в самолёте
+body	body_sp_opforce_a	ambush	Ultranationalists A	Ультранационалисты A
+body	body_sp_opforce_b	airplane	Ultranationalists B	Ультранационалисты B
+body	body_sp_opforce_c	airplane	Ultranationalists C	Ультранационалисты C
+body	body_sp_opforce_d	airplane	Ultranationalists D	Ультранационалисты D
+body	body_sp_opforce_e	airplane	Ultranationalists E	Ультранационалисты E
+body	body_sp_opforce_f	airplane	Ultranationalists F	Ультранационалисты F
+body	body_complete_sp_usmc_vasquez	airlift	Vasquez	Васкес
+body	body_complete_sp_zakhaevs_son	ambush	Victor Zakhaev	Виктор Захаев
+body	body_complete_sp_zakhaevs_son_coup	coup	Victor Zakhaev (The Coup)	Виктор Захаев (Переворот)
+body	body_complete_sp_zakhaev	sniperescape	Zakhaev	Захаев
+body	body_complete_gimp_sp_zakhaev	coup	Zakhaev (artificial arm)	Захаев (протез)
+body	body_complete_onearm_sp_zakhaev	sniperescape	Zakhaev (one arm)	Захаев (без руки)
+head	head_sp_arab_regular_ski_mask	airlift	Al-Asad's army (balaclava)	Армия Аль-Асада (балаклава)
+head	head_sp_arab_regular_mowrap	airlift	Al-Asad's army (face wrap)	Армия Аль-Асада (платок на лице)
+head	head_sp_arab_regular_asad	airlift	Al-Asad's army: Asad	Армия Аль-Асада: Асад
+head	head_sp_arab_regular_sadiq	airlift	Al-Asad's army: Sadiq	Армия Аль-Асада: Садик
+head	head_sp_arab_regular_suren	bog_a	Al-Asad's army: Suren	Армия Аль-Асада: Сурен
+head	head_sp_usmc_force_nomex	sniperescape	Force Recon (hood)	Разведка морской пехоты (подшлемник)
+head	head_sp_usmc_force_chad	sniperescape	Force Recon: Chad	Разведка морской пехоты: Чад
+head	head_sp_loyalist_alex_helmet_body_a	ambush	Loyalists: Alex (helmet)	Лоялисты: Алекс (каска)
+head	head_sp_loyalist_josh_helmet_body_c	ambush	Loyalists: Josh (helmet)	Лоялисты: Джош (каска)
+head	head_sp_loyalist_mackey_hat_body_b	ambush	Loyalists: Mackey (hat)	Лоялисты: Макки (кепка)
+head	head_sp_loyalist_tom_hat_body_d	ambush	Loyalists: Tom (hat)	Лоялисты: Том (кепка)
+head	head_sp_usmc_james_james_body	airlift	Marines: James	Морская пехота: Джеймс
+head	head_sp_usmc_james_james_body_nod	bog_a	Marines: James (night vision)	Морская пехота: Джеймс (ПНВ)
+head	head_sp_usmc_ryan_ryan_body	airlift	Marines: Ryan	Морская пехота: Райан
+head	head_sp_usmc_ryan_ryan_body_nod	bog_a	Marines: Ryan (night vision)	Морская пехота: Райан (ПНВ)
+head	head_sp_usmc_sami_zach_body	airlift	Marines: Sami	Морская пехота: Сами
+head	head_sp_usmc_sami_goggles_zach_body	airlift	Marines: Sami (goggles)	Морская пехота: Сами (очки)
+head	head_sp_usmc_sami_zach_body_nod	bog_a	Marines: Sami (night vision)	Морская пехота: Сами (ПНВ)
+head	head_sp_usmc_zach_zach_body	airlift	Marines: Zach	Морская пехота: Зак
+head	head_sp_usmc_zach_zach_body_goggles	airlift	Marines: Zach (goggles)	Морская пехота: Зак (очки)
+head	head_sp_usmc_zach_zach_body_nod	bog_a	Marines: Zach (night vision)	Морская пехота: Зак (ПНВ)
+head	head_sp_sas_woodland_hugh	ambush	SAS (woodland): Hugh	SAS (лес): Хью
+head	head_sp_sas_woodland_mac	ambush	SAS (woodland): Mac	SAS (лес): Мак
+head	head_sp_sas_woodland_peter	ambush	SAS (woodland): Peter	SAS (лес): Питер
+head	head_sp_sas_woodland_todd	ambush	SAS (woodland): Todd	SAS (лес): Тодд
+head	head_sp_sas_woodland_zied	ambush	SAS (woodland): Zied	SAS (лес): Зиед
+head	head_sp_spetsnaz_boris_borisbody	airplane	Spetsnaz: Boris	Спецназ: Борис
+head	head_sp_spetsnaz_collins_vladbody	airplane	Spetsnaz: Collins	Спецназ: Коллинз
+head	head_sp_spetsnaz_demetry_demetrybody	airplane	Spetsnaz: Demetry	Спецназ: Деметрий
+head	head_sp_spetsnaz_derik_borisbody	airplane	Spetsnaz: Derik	Спецназ: Дерик
+head	head_sp_spetsnaz_geoff_yuribody	airplane	Spetsnaz: Geoff	Спецназ: Джефф
+head	head_sp_spetsnaz_vlad_vladbody	airplane	Spetsnaz: Vlad	Спецназ: Влад
+head	head_sp_spetsnaz_yuri_yuribody	airplane	Spetsnaz: Yuri	Спецназ: Юрий
+head	head_sp_opforce_ski_mask_body_a	ambush	Ultranationalists A (balaclava)	Ультранационалисты A (балаклава)
+head	head_sp_opforce_3hole_ski_mask_body_b	airplane	Ultranationalists B (balaclava, three holes)	Ультранационалисты B (балаклава с тремя прорезями)
+head	head_sp_opforce_fullwrap_body_d	airplane	Ultranationalists D (face wrap)	Ультранационалисты D (платок на лице)
+head	head_sp_opforce_gas_mask_body_f	airplane	Ultranationalists F (gas mask)	Ультранационалисты F (противогаз)
+head	head_sp_opforce_collins_headset_body_d	airplane	Ultranationalists: Collins (headset)	Ультранационалисты: Коллинз (гарнитура)
+head	head_sp_opforce_david_beanie_body_c	airplane	Ultranationalists: David (beanie)	Ультранационалисты: Дэвид (шапка)
+head	head_sp_opforce_derik_body_f	airplane	Ultranationalists: Derik	Ультранационалисты: Дерик
+head	head_sp_opforce_geoff_headset_body_c	airplane	Ultranationalists: Geoff (headset)	Ультранационалисты: Джефф (гарнитура)
+head	head_sp_opforce_justin_beanie_body_e	airplane	Ultranationalists: Justin (beanie)	Ультранационалисты: Джастин (шапка)
+hands	viewmodel_base_viewhands	ac130	Marines	Морская пехота
+hands	viewhands_black_kit	airplane	SAS	SAS
+hands	viewhands_marine_sniper	sniperescape	SAS (ghillie suit)	SAS (маскхалат)
+hands	viewhands_sas_woodland	ambush	SAS (woodland)	SAS (лес)
+hands	viewhands_op_force	ambush	Ultranationalists	Ультранационалисты

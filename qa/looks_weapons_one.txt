@@ -1,0 +1,38 @@
+# The fitting room's weapon rows (MW2's Primary weapon / Secondary weapon), one copy with the bot as player 2: the level's weapons
+# listed (coop_looks_qa_weapons logs each one), the rows chosen through the QA dvar (row 3 the primary, 4 the secondary), the
+# character holding the chosen weapon as a rifle, a pistol and a launcher (frames), the chosen ones given as the room closes.
+set coop_looks_qa_weapons 1
+set coop_players 2
+set coop_bot front
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 1000
+logdvar coop_looks_weapons_row
+set coop_looks_qa_room "1 0 0 0 0 3 1 0"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 3 4 0"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 3 14 0"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 4 13 17"
+wait 1200
+screenshotJPEG
+set coop_looks_qa_room "1 0 0 0 0 4 13 0"
+wait 1200
+screenshotJPEG
+logdvar coop_looks_p1
+logdvar coop_looks_m1
+set coop_looks_qa_room "2 0 0 1 0 3 1 0"
+wait 300
+set coop_looks_qa_room "1 0 0 1 0 4 13 17"
+waitdvar coop_looks_hold 0 30000
+wait 3000
+screenshotJPEG
+logdvar coop_looks_m1
+logdvar coop_looks_m2
+wait 2000
+quit

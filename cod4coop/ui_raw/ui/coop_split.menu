@@ -5,9 +5,9 @@
 // Texts: dvars ui_coop_split_* that CoopLobby.cpp fills (its namespace Split); actions: uiScript coop_split_*.
 #include "ui/coop_style.inc"
 
-// the mission panel under the rows (as in coop_lobby.menu)
+// the mission panel under the rows (as in coop_lobby.menu; under the seventh, the looks add-on's)
 #define MISSION_X			40
-#define MISSION_Y			178
+#define MISSION_Y			198
 #define MISSION_W			260
 #define PIC_W				150
 #define PIC_H				145
@@ -63,6 +63,8 @@
 		CHOICE_BUTTON( 4, dvarString( ui_coop_split_skill2_line ), uiScript coop_split_skill2; )
 		CHOICE_BUTTON( 5, dvarString( ui_coop_split_ff_line ), uiScript coop_split_ff; )
 		CHOICE_BUTTON( 6, dvarString( ui_coop_split_down_line ), uiScript coop_split_down; )
+		// (the looks add-on's Change of looks row, MW2 Enhanced's)
+		CHOICE_BUTTON_VIS( 7, dvarString( ui_coop_split_looks_line ), uiScript coop_split_looks;, when( dvarInt( ui_coop_looks_here ) == 1 ) )
 
 		// ---- the mission: name, picture, difficulty, description ----
 		PREPROC_SHADER_DRAW_ALIGNED( MISSION_X MISSION_Y MISSION_W 22 PANEL_ALIGN, 0 0, "white", 0.1 0.1 0.1 0.85, 0, 0, 0 0 0 0 )

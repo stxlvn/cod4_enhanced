@@ -1,10 +1,11 @@
 #include "STDInc.hpp"
+#include "Coop/CoopLooks.hpp"
 
 namespace Components
 {
 	void Maps::DB_LoadLevelXAssets(char* zoneName, unsigned int zoneFlags)
 	{
-		Game::XZoneInfo zoneInfo[2];
+		Game::XZoneInfo zoneInfo[24]; // (the level patch, the level, the looks add-on's own zones: CoopLooks, up to 20 with its fitting room)
 		char fileName[256];
 		int zoneCount = 0;
 		vsprintf(fileName, "%s", zoneName);
@@ -28,6 +29,7 @@ namespace Components
 			zoneInfo[zoneCount].name = fileName;
 			zoneInfo[zoneCount].allocFlags = Game::XZONE_FLAGS::XZONE_MAP;
 			zoneInfo[zoneCount++].freeFlags = Game::XZONE_FLAGS::XZONE_MAP_FREE;
+			zoneCount += CoopLooks::LevelZones(zoneInfo + zoneCount, 24 - zoneCount, fileName);
 
 			Game::DB_LoadXAssets(zoneInfo, zoneCount, false);
 			Game::R_BeginRemoteScreenUpdate();

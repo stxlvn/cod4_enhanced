@@ -1,0 +1,111 @@
+# The fitting room left for later on the other missions that start in a helicopter (as looks_late_one.txt does on Hunted), one
+# copy with the bot as player 2: Crew Expendable and Charlie Don't Surf. The room is left out at the start (coop_looks_late
+# "1"); the test asks for a checkpoint every 15 s: the ones asked for in the air open nothing, the first one with both on foot
+# opens the room (a frame of it), both are ready at once, the mission goes on (a frame). No script error, no level ended.
+# The room's frame has the menu alone: no subtitles of the lines said right before it, no objective's text (cg_draw2D "0").
+# (Shock and Awe is not here: its players are at the helicopter's gun for minutes.)
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap cargoship
+waitdvar coop_looks_decided cargoship 90000
+logdvar coop_looks_late
+wait 5000
+set coop_qa_cmd autosave 0 qc0
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc1
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc2
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc3
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc4
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc5
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc6
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc7
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc8
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc9
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc10
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc11
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc12
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc13
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc14
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qc15
+waitdvar coop_looks_hold 1 15000
+wait 1500
+logdvar coop_looks_late
+logdvar coop_looks_weapons_row
+logdvar cg_draw2D
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 5000
+logdvar coop_qa_lastsave
+logdvar cg_draw2D
+screenshotJPEG
+devmap armada
+waitdvar coop_looks_decided armada 90000
+logdvar coop_looks_late
+wait 5000
+set coop_qa_cmd autosave 0 qa0
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa1
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa2
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa3
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa4
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa5
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa6
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa7
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa8
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa9
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa10
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa11
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa12
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa13
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa14
+waitdvar coop_looks_hold 1 15000
+set coop_qa_cmd autosave 0 qa15
+waitdvar coop_looks_hold 1 15000
+wait 1500
+logdvar coop_looks_late
+logdvar coop_looks_weapons_row
+logdvar cg_draw2D
+screenshotJPEG
+set coop_looks_qa_room "2 0 0 1"
+wait 300
+set coop_looks_qa_room "1 0 0 1"
+waitdvar coop_looks_hold 0 30000
+wait 5000
+logdvar coop_qa_lastsave
+logdvar cg_draw2D
+screenshotJPEG
+wait 1000
+quit

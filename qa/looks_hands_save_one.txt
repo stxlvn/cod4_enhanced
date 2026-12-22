@@ -1,0 +1,49 @@
+# The chosen first-person hands after a load, and a scene's own hands, one copy with the test bot as player 2, blackout. In the
+# room player 1 picks the Ultranationalists' hands (5), player 2 the ghillie suit's (3); both hands are registered in the
+# room, after the level's own models. A checkpoint is taken after the room and loaded: each player must still wear his hands
+# (coop_qa_hands the same before and after, no "first-person hands:" line of a change after the load; the frame shows player
+# 1's weapon in the chosen hands). Then a scene's own hands (QA "hands": the level's script gives player 1 the Marines'
+# hands, as ambush's script does at its roadblock): both players wear the scene's; when the script gives the loadout's hands
+# back, each wears his choice again.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+wait 1500
+set coop_looks_qa_room "1 0 0 0 5 2"
+wait 1500
+set coop_looks_qa_room "2 0 0 1 3"
+wait 500
+set coop_looks_qa_room "1 0 0 1 5 2"
+waitdvar coop_looks_hold 0 30000
+wait 4000
+logdvar coop_looks_hands0
+logdvar coop_looks_hands1
+set coop_qa_cmd hands 0
+wait 800
+logdvar coop_qa_hands
+screenshotJPEG
+set coop_qa_cmd autosave 0 qh0
+wait 7000
+logdvar coop_qa_lastsave
+loadgame_continue
+wait 12000
+coop_skipbriefing
+wait 3000
+set coop_qa_cmd hands 0
+wait 800
+logdvar coop_qa_hands
+screenshotJPEG
+set coop_qa_cmd hands 0 viewmodel_base_viewhands
+wait 1200
+logdvar coop_qa_hands
+screenshotJPEG
+set coop_qa_cmd hands 0 viewhands_sas_woodland
+wait 1200
+logdvar coop_qa_hands
+screenshotJPEG
+wait 500
+quit

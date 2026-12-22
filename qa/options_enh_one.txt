@@ -1,0 +1,8 @@
+# The Enhanced column of the options page (iw3sp_mod_options), one copy: row 40 "Skip the intro films*" (coop_skipintro, Yes) and
+# the section title "Enhanced (* after a restart)"; a frame (the test copy plays in Russian).
+wait 8000
+openmenu iw3sp_mod_options
+wait 1500
+screenshotJPEG
+logdvar coop_skipintro
+quit

@@ -1,0 +1,21 @@
+# The looks add-on in a network pair, partner side (see looks_pair_host.txt): the same choices; its frame at 14 s shows player 1.
+set sv_allowCheats 1
+set coop_port 28961
+set coop_looks_body0 body_complete_sp_sas_woodland_price
+set coop_looks_body1 body_sp_spetsnaz_boris
+set coop_looks_head1 head_sp_spetsnaz_boris_borisbody
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 5000
+notarget
+waitlevel 13500
+coopqaset coop_qa_cmd faceother 1
+waitlevel 14000
+screenshotJPEG
+coop_status
+waitlevel 16000
+coop_status
+wait 8000
+quit

@@ -1,0 +1,30 @@
+# The fitting room's camera in the split screen (CoopSplit.cpp's two views), one copy with the test bot as player 2, blackout:
+# player 1 wears body 3 and head 5 and stands on the head's row, so his half is close to his character's face, the weapon
+# lowered; player 2 on the primary weapon's row sees his whole character aiming (frame 1). Player 1 goes to the body's row: his
+# view is back (frame 2). Both ready: the mission, each half its own view (frame 3).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot front
+set coop_botgod 1
+set coop_looks_room 1
+devmap blackout
+waitdvar coop_looks_hold 1 120000
+set coop_qa_split 1
+wait 2500
+set coop_looks_qa_room "1 5 3 0 0 0"
+wait 300
+set coop_looks_qa_room "2 0 0 0 0 3 0 0"
+wait 2500
+screenshotJPEG
+set coop_looks_qa_room "1 5 3 0 0 1"
+wait 2000
+screenshotJPEG
+set coop_looks_qa_room "1 5 3 1 0 1"
+wait 300
+set coop_looks_qa_room "2 0 0 1 0 3 0 0"
+waitdvar coop_looks_hold 0 30000
+wait 3500
+screenshotJPEG
+set coop_qa_split 0
+wait 1500
+quit

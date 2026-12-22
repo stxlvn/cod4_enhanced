@@ -1,0 +1,10 @@
+# The ultrawide safe area (Window::SafeAreaWideFactor, MW2 Enhanced's safearea_auto), one copy with COD4COOP_QA_ASPECT=2.3333 standing for a 21:9 window:
+# coop.log "the menus' and HUD's safe area x 0.762"; frames of the main menu and of a level's HUD, which keep to a 16:9-wide strip.
+# With +set coop_safearea_auto 0: no such line, the HUD at the window's edges.
+wait 6000
+screenshotJPEG
+map killhouse
+waitlevel 6000
+screenshotJPEG
+wait 500
+quit

@@ -15,6 +15,9 @@
 #include "CoopInput.hpp"
 #include "CoopAim.hpp"
 #include "CoopWorld.hpp"
+#include "CoopMapCheck.hpp"
+#include "CoopLooks.hpp"
+#include "CoopLooksRoom.hpp"
 #include "CoopModelLight.hpp"
 #include "CoopFxMesh.hpp"
 #include "CoopFxPool.hpp"
@@ -2675,6 +2678,9 @@ namespace Components
 		CoopInput::Install();
 		CoopAim::Install();
 		CoopWorld::Install();
+		CoopMapCheck::Install();
+		CoopLooks::Install();
+		CoopLooksRoom::Install();
 		CoopModelLight::Install();
 		CoopFxMesh::Install();
 		CoopFxPool::Install();

@@ -1,0 +1,45 @@
+# A body with no head in it and no head chosen on Blackout, network pair, partner side (see looks_head_pair_host.txt): nothing
+# of the add-on set here. Player 2 presses Use in the room; frames with player 1 in view in both levels.
+set sv_allowCheats 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_looks_hold 1 120000
+wait 1500
+logdvar coop_looks_wear_spare0
+logdvar coop_looks_wear_spare1
+screenshotJPEG
+wait 800
++activate
+wait 150
+-activate
+waitdvar coop_looks_hold 0 30000
+wait 2000
+logdvar coop_looks_session
+logdvar coop_looks_body0
+logdvar coop_looks_head0
+logdvar coop_looks_body1
+logdvar coop_looks_head1
+notarget
+wait 1000
+coopqaset coop_qa_cmd faceother 1
+wait 1500
+screenshotJPEG
+coop_status
+waitdvar coop_looks_session 3 1000
+wait 32000
+logdvar coop_looks_session
+logdvar coop_looks_wear_body0
+logdvar coop_looks_wear_spare0
+logdvar coop_looks_wear_body1
+logdvar coop_looks_wear_spare1
+notarget
+wait 3000
+coopqaset coop_qa_cmd faceother 1
+wait 1500
+screenshotJPEG
+coop_status
+wait 9000
+quit

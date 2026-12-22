@@ -37,14 +37,14 @@ namespace Components
 		constexpr ULONGLONG HOLD_MS = 250;
 		constexpr ULONGLONG LINE_MS = 5000;
 		constexpr size_t MAX_LINES = 4;
-		constexpr int WHEEL_SECTORS = 9;
+		constexpr int WHEEL_SECTORS = 10; // (9 until 21 December: "need ammo" came over from MW2 Enhanced, as its 9th)
 		constexpr float WHEEL_DEAD = 28.0f;   // virtual units from the middle: no choice inside
 		constexpr float WHEEL_MAX = 150.0f;   // the cursor goes no farther
 		constexpr float UNITS_TO_METRES = 0.0254f;
 
 		const char* const WHEEL_KEYS[WHEEL_SECTORS] = { "T_PING_W_ENEMY", "T_PING_W_ATTACK", "T_PING_W_GO", "T_PING_W_WAIT",
-			"T_PING_W_DANGER", "T_PING_W_FALLBACK", "T_PING_W_WATCH", "T_PING_W_COVER", "T_PING_W_COME" };
-		const char* const WHEEL_KINDS[WHEEL_SECTORS] = { "enemy", "attack", "go", "wait", "danger", "fallback", "watch", "cover", "come" };
+			"T_PING_W_DANGER", "T_PING_W_FALLBACK", "T_PING_W_WATCH", "T_PING_W_COVER", "T_PING_W_NEEDAMMO", "T_PING_W_COME" };
+		const char* const WHEEL_KINDS[WHEEL_SECTORS] = { "enemy", "attack", "go", "wait", "danger", "fallback", "watch", "cover", "needammo", "come" };
 
 		struct Mark
 		{
@@ -120,7 +120,7 @@ namespace Components
 
 		bool IsItem(const std::string& k)
 		{
-			return k == "weapon" || k == "ammo";
+			return k == "weapon" || k == "ammo" || k == "needammo";
 		}
 
 		void ColorOf(const std::string& k, int owner, float* c)
@@ -376,6 +376,10 @@ namespace Components
 			{
 				if (!m.used)
 					continue;
+				// "need ammo" over a player's own head is for his partner only (MW2 Enhanced's make(): viewer == self is skipped); in
+				// the split screen both views share this drawing, so there it shows
+				if (m.kind == "needammo" && !CoopSplit::TwoViews() && m.owner == (CoopNet::Active() ? CoopNet::LocalClient() : 0))
+					continue;
 				float world[3];
 				MarkPlace(m, world, dt);
 				Spot s;
@@ -535,8 +539,8 @@ namespace Components
 			const float step = 6.2831853f / WHEEL_SECTORS;
 			for (int i = 0; i < WHEEL_SECTORS; i++)
 			{
-				const float x = cx + std::sin(i * step) * 190.0f;
-				const float y = cy - std::cos(i * step) * 120.0f;
+				const float x = cx + std::sin(i * step) * 200.0f; // (10 boxes of 116 x 24 round an ellipse this big do not touch)
+				const float y = cy - std::cos(i * step) * 130.0f;
 				float box[4] = { 0.0f, 0.0f, 0.0f, 0.55f };
 				if (i == sel)
 				{
