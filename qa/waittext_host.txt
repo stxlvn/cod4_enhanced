@@ -1,0 +1,13 @@
+# "Waiting for the other player..." comes only after a second without a tick (CoopNet DrawOverlay), pair, host side (partner:
+# waittext_partner.txt), killhouse. The level's start and a restart of it (at 14 s) must not show it, nor the partner's cable out
+# for 0.7 s (at 6 s); out for 2.5 s (at 10 s) shows it once on the partner's PC for about 1.5 s. Checks: the status lines "waiting
+# text N time(s) M ms" of both logs ("this PC"): 1 time(s) on the partner in the whole run, hash bad 0. Before: once at each start
+# of the level (0.1 to 0.6 s) and at every stop of half a second.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+coop_host killhouse
+waitlevel 14000
+fast_restart
+wait 12000
+coop_status
+quit

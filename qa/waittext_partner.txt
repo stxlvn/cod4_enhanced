@@ -1,0 +1,15 @@
+# "Waiting for the other player..." only after a real wait, pair, partner side (see waittext_host.txt): his cable is out for 0.7 s
+# at 6 s and for 2.5 s at 10 s.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 1000
+coop_skipbriefing
+waitlevel 6000
+coop_qa_cut 700
+waitlevel 10000
+coop_qa_cut 2500
+wait 20000
+quit

@@ -386,6 +386,8 @@ namespace Components
 		bool peerBriefDone = false;    // the other PC's
 		ULONGLONG lastBriefSend = 0;
 		ULONGLONG lastTickTime = 0;    // real time of the last executed tick (waiting text)
+		constexpr ULONGLONG WAIT_TEXT_AFTER = 1000; // the waiting text comes after a second without a tick
+		ULONGLONG waitTick = 0, waitDrawn = 0, waitReal = 0; // the tick time last seen, the last overlay frame, the wait so far
 		ULONGLONG waitTextSince = 0, waitTextMs = 0; // the waiting text on screen: since when, how long in this status period
 		int waitTextTimes = 0;
 		bool wasRunning = false;       // the session level was running (to notice a local disconnect)
@@ -4410,7 +4412,7 @@ namespace Components
 		}
 	}
 
-	// "Waiting for the other player" over the game while this PC's simulation waits (no tick for 0.5 s after the briefing).
+	// "Waiting for the other player" over the game while this PC's simulation waits for the other PC (DrawOverlay).
 	namespace
 	{
 		int DvarInt(const char* name)
@@ -5061,7 +5063,18 @@ namespace Components
 		CoopPing::Draw();
 		CoopChat::Draw();
 		const ULONGLONG now = GetTickCount64();
-		if (!Active() || !localBriefDone || !LevelRunning() || (lastTickTime && now - lastTickTime < 500))
+		// The wait is the time without a tick in which this PC drew its frames: from the last tick, or in a new level life from
+		// the end of its briefing. A frame of this PC's own that took long (the level's first one, a checkpoint's save) counts
+		// 100 ms at most: nobody was waited for. Before 0.1.5 the text stood at every start of a level until the first tick, and
+		// flashed whenever either PC stood for half a second.
+		const bool running = Active() && localBriefDone && LevelRunning();
+		if (!running || lastTickTime != waitTick)
+			waitReal = 0;
+		else
+			waitReal += (std::min)(now - waitDrawn, 100ULL);
+		waitTick = lastTickTime;
+		waitDrawn = now;
+		if (!running || waitReal < WAIT_TEXT_AFTER)
 		{
 			if (waitTextSince)
 				waitTextMs += now - waitTextSince;

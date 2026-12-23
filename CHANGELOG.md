@@ -23,6 +23,7 @@ Choose your character and starting weapons, play with a Steam friend without ope
 ### Fixed
 
 Online:
+- "Waiting for the other player..." stood on the screen at every start and reload of a level, and flashed whenever either PC stopped for half a second. Now it comes only after a second of real waiting.
 - After a failed mission or "Last Checkpoint" one PC could load a checkpoint and the other not. Now both load the same one, or both start the level again.
 - A checkpoint taken a moment before a failure that could not be avoided loaded for ever (in split screen too). Now the level starts again.
 - When the host pressed Start, another PC with the mod could take the partner's place in the game.
