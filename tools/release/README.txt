@@ -22,6 +22,8 @@ Start iw3sp_mod.exe on both PCs.
 - At its start the mod asks GitHub whether a newer release is out (Options, IW3SP-MOD, "Enable autoupdate" turns it off);
   nothing is installed without your yes.
 - While you host, the router is asked over UPnP to forward UDP port 28960 to your PC; coop_upnp 0 in the console turns it off.
+- At a mission's start both players choose their looks and starting weapons in a fitting room (W/S the row, A/D change it,
+  Use when done); the host's lobby row "Change of looks" sets it to each mission, once a session or off.
 - Through Steam (new): with the Steam client running, the lobby of a Steam friend shows up in "Join a game" with [Steam] after
   it, and joining it needs no open port and no address: the game's packets go through Steam. The two players must be Steam
   friends. For Steam the mod runs as Spacewar (Valve's free test app), so that is what your Steam status shows from the first
@@ -57,7 +59,7 @@ anisotropic filtering, frame limit and counter.
 - Voice, the Windows Firewall fix and the UPnP port forward have not been tried for real yet.
 - Co-op through Steam has not been played by two players yet: it was checked with one Steam account and a stand-in for the other.
 - Arcade mode is off in co-op (One Shot, One Kill needs the room).
-- Ambient sounds follow player 1 on both PCs.
+- Split screen: the ambient sounds are player 1's.
 - Split screen: two keyboards and mice were tested with simulated devices only; both players use the same key bindings.
 
 === Licence ===
@@ -93,6 +95,8 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 - При запуске мод спрашивает у GitHub, не вышла ли новая версия («Настройки», «IW3SP-MOD», «Автоматическое обновление» это
   выключает); без вашего согласия ничего не ставится.
 - Пока вы хост, игра просит роутер по UPnP пробросить порт UDP 28960 на ваш ПК; coop_upnp 0 в консоли выключает это.
+- В начале миссии оба игрока выбирают в примерочной внешность и стартовое оружие (W/S — строка, A/D — сменить,
+  «Использовать» — готово); строка «Смена внешности» в лобби хоста: каждая миссия, раз за сессию или выкл.
 - Через Steam (новое): когда запущен клиент Steam, лобби друга по Steam появляется в «Присоединиться к игре» с пометкой [Steam],
   и для входа не нужны ни открытый порт, ни адрес: пакеты игры идут через Steam. Игроки должны быть друзьями в Steam. Для Steam
   мод работает как Spacewar (бесплатное тестовое приложение Valve), поэтому с первого кооперативного меню ваш статус в Steam
@@ -128,7 +132,7 @@ Charlie Don't Surf, The Bog, Hunted (подвал, Stinger, зоны AC-130), De
 - Голос, исправление брандмауэра Windows и проброс порта по UPnP по-настоящему ещё не пробовали.
 - Кооператив через Steam вдвоём ещё не пробовали: он проверен с одним аккаунтом Steam и с программной заменой второго.
 - Аркадный режим в кооперативе выключен (One Shot, One Kill не хватает места).
-- Звуки окружения на обоих ПК следуют за первым игроком.
+- Разделённый экран: звуки окружения — первого игрока.
 - Разделённый экран: две клавиатуры и мыши проверены только на имитации устройств; раскладка клавиш у обоих игроков одна.
 
 === Лицензия ===

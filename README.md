@@ -33,6 +33,7 @@
 - 🎬 **Missions reworked for two players**: vehicles, turrets, ropes, stealth and scripted scenes. The [list](#missions) is below.
 - 🎯 **Enemies fight both of you**, and the stealth missions watch each player's own stance, movement and distance.
 - 🧍 **You see each other**: your partner's body with its stances, reloads, ladders, jumps and muzzle flash, and the nickname over it.
+- 👤 **Choose your character**, as in Modern Warfare 2 Enhanced: heads, bodies, first-person hands and starting weapons from the game's own characters and missions. At a mission's start both players stand in a fitting room; the lobby's "Change of looks" row sets it to each mission, once a session or off. The models are made from your own copy of the game.
 - 🩹 **Downs and revives** in the style of Modern Warfare 2's Spec Ops: a pistol on the ground, a bleed-out timer, and your partner holds Use next to you.
 - 🔄 **If not revived**: a row of the lobby. The mission fails, as before, or the player comes back beside their partner after 45 seconds. With both down the mission fails either way.
 - 🚩 **The game's own checkpoints**, taken on both PCs in the same frame and only when it is safe for both. A death or a failed mission takes both back to the last one.
@@ -42,11 +43,12 @@
 - 🧭 **Hosting and joining in the game's menus**: a lobby with Ready and Start, every mission open from the start, an optional password, a list of games on the network, joining by address.
 - 🎚 **Difficulty**: online, the host picks one for both; in split screen each player picks their own.
 - 🔫 **Friendly fire switch** in the lobby (on by default).
-- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" also brings a partner who is far away or stuck to your side.
+- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" also brings a partner who is far away or stuck to your side, and "Need ammo" asks for a magazine.
 - 🧭 **Partner marker**: where your partner is and how far, whenever you do not see each other, and where they lie when they are down (Options → IW3SP-MOD → Partner marker).
 - 💬 **Text chat**: T opens a line, Enter sends it.
 - 🎙 **Push-to-talk voice**: hold CapsLock to talk. The microphone opens at the first press only.
 - 🌐 **Made for real connections**: a Windows Firewall prompt and UPnP port forwarding for the host; on a bad link the picture catches up smoothly instead of freezing and jumping, and your shots still count.
+- 🔗 **Through Steam without an open port** (first version): the lobby of a Steam friend shows up in "Join a game". [How](#internet).
 - 🖥 **Split screen on one PC**: two players in one window, cut top and bottom as in Modern Warfare 2 Enhanced. Each has their own weapons, HUD and difficulty, and their own aim assist and vibration on a gamepad. Saves and the mission select work as online.
 - 🐞 **Report a bug**: a row in the pause menu packs the logs of both PCs, a screenshot and the last crash dump into a zip in `cod4coop\reports`.
 
@@ -116,6 +118,7 @@ The mod follows [Modern Warfare 2 Enhanced](https://github.com/stxlvn/mw2_enhanc
 
 **To uninstall:** delete `game.dll` and the `cod4coop` folder. To keep playing IW3SP-MOD, put its own `game.dll` back (the full archive keeps it as `game.dll.iw3sp_mod-4.1.5`). The plain game starts with `iw3sp.exe` as before.
 
+<a id="internet"></a>
 ## 🌐 Playing over the internet
 
 The host needs UDP port **28960** reachable from outside. While you host, the mod asks your router to open it (UPnP; `coop_upnp 0` in the console turns that off) and checks the Windows Firewall. If the router does not do UPnP, forward the port by hand.

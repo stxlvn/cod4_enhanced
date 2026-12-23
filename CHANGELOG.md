@@ -2,36 +2,40 @@
 
 Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version's notes are also on its GitHub release page.
 
-## Unreleased
+## v0.1.5-beta (2026-12-23)
 
-- **Co-op through Steam (first version).** With the Steam client running, the lobby of a Steam friend shows up in "Join a game" with `[Steam]` after it, and joining it needs no open port and no address: the game's packets go through Steam (Valve's relays when the two PCs cannot reach each other). Steam friends only. A host that also answers by its address is joined by the address. "Join Game" in Steam's friends list works too while the game is at its main menu. For Steam the mod runs as Spacewar, so that is what your Steam status shows. `coop_steam 0` turns it off, `coop_steam_status` writes what the mod sees of Steam into the log. Not yet played by two players: checked with one Steam account and a stand-in for the other.
-- **The looks add-on: choose your character** (as in MW2 Enhanced). Heads, bodies and first-person hands of the game's characters (108 models from 12 missions) for both players. At a mission's start both stand in a fitting room, each before his own character, a menu at the left: W/S the row (head, body, first-person hands), A/D change it, Use when done. On the hands' row you see your own hands, empty, as you will see them on your weapons. Two more rows choose your starting weapons, a primary and a secondary one, from the weapons of that mission (with "Change of looks: each mission"): your character holds the chosen one, and you start the mission with them. The mission waits until both are done; then each wears his choice, also on his partner's screen. On the head's row the view moves up to your character's face, and the character lowers its weapon while you choose the head and the body. While the room is open the game's own interface (the compass, the subtitles, the objective's text) is not drawn. A mission that starts in a helicopter or in a scene (Crew Expendable, Charlie Don't Surf, Hunted, Shock and Awe) opens the room at its first checkpoint, once both are on foot. F.N.G. has no fitting room: with "once a session" it opens at the next mission. A body that has its own head (Gaz, Price, Al-Asad and the like) keeps it: the head's row says so. A body without a head gets the head that goes with it when you choose none and the mission's own soldiers have no separate head to keep (Blackout, Crew Expendable). With a gamepad the menu shows its stick and button instead of the keys. The host's lobby has the row "Change of looks: each mission / once a session / off", and the next session starts with the last choice. The models are made once from your own copy of the game, in a few seconds at the first mission (nothing of the game is shipped). Both players need the add-on: the lobby says which PC lacks it.
-- **Do both PCs have the same mission files?** Each PC checks the mission's map and scripts and tells the other. If a desync comes from different files (an old mod's leftover file, a changed map), both players see "you and your partner have different files of this mission" instead of loads that cannot help.
-- **What happened to the network game, in plain words:** "out of sync", "both PCs load the common checkpoint", "no common checkpoint: restart the level", "back in sync" come as chat lines on both PCs, as in MW2 Enhanced.
-- **"No sign of your partner for N s"** when no packet comes for 3 s while you play, and "your partner is back" when packets come again.
-- **Both PCs load the same checkpoint, or the level starts again** (as in MW2 Enhanced). Before a failed mission, or "Last Checkpoint" in the host's pause menu, loads the checkpoint, each PC names the checkpoint it holds. If they differ (a save failed on one PC, or one PC has none), both PCs start the level again and a chat line says so. Before, one PC loaded and the other did not. "Last Checkpoint" takes a second now.
-- **A checkpoint that leads straight to the failure no longer loops.** If the mission fails again at the same moment, within 2 s after the same checkpoint was loaded (a checkpoint taken a moment before something that cannot be undone), the level starts again instead of loading that checkpoint for ever. In network games and in the split screen. A level's timer that runs out again does not count: those tries are yours.
-- **A desync names what differed.** The game keeps the last 16 s of what its sync check compares. At a desync `cod4coop\coop.log` on both PCs lists the entities whose position or health differed, with each PC's values and the values a moment before, and says whether the game's random numbers differed. `tools/qa/desync_compare.py` puts the two logs side by side. Before, the log held a tick and two numbers.
-- **A setting the level scripts read differently on the two PCs is named.** Each frame of a network game now also carries a sum of the dvars the level scripts read. When the sums differ, `cod4coop\coop.log` on both PCs names the dvar and the value each PC's scripts were given. It is not a desync and loads no checkpoint: it shows what is about to steer the two games apart before anything else differs (MW2 Enhanced found such a case this way). The session's protocol changed: both players need this version.
-- **The log says how a mission failed:** player 1 died or a level script failed it, the level time, the death quote and both players' health.
-- **Wrong lobby passwords are limited:** after 6 different wrong passwords in a minute from one address the host does not answer that address for the rest of the minute.
-- **"Need ammo" in the marker wheel.** A marker appears over you on your partner's screen; when your partner looks at you up close and has a magazine to spare, "Press [Use] to give ammo" appears, and Use gives you up to a magazine.
-- **Skip the intro films:** a row in the Enhanced options (on by default). The game shows them only at a profile's first start.
+Choose your character and starting weapons, play with a Steam friend without opening a port, and a network game that tells you what happened and finds its way back.
+
+**Both players need 0.1.5-beta:** it does not play with 0.1.4-beta. Co-op checkpoints made with 0.1.4-beta start their mission from the beginning.
+
+### New
+
+- **Choose your character** (as in Modern Warfare 2 Enhanced): heads, bodies and first-person hands of the game's characters, 108 models from 12 missions, and your starting weapons, a primary and a secondary one, from the mission's own. At a mission's start both players stand in a fitting room, each before their own character; the mission begins when both are done, and your partner sees your choice. Works online and in split screen, with keys or a gamepad. The host's lobby has the row "Change of looks: each mission / once a session / off". The models are made once from your own copy of the game, in a few seconds at the first mission; nothing of the game is in the download.
+- **Co-op through Steam (first version):** with Steam running on both PCs, a Steam friend's lobby shows up in "Join a game" with `[Steam]` after it, and joining it needs no open port and no address. For Steam the mod runs as Spacewar, and that is what your Steam status shows. `coop_steam 0` in the console turns it off.
+- **The network game says what happened:** "out of sync", "both PCs load the common checkpoint", "back in sync", "No sign of your partner for N s" come as chat lines on both PCs. If the two PCs have different files of a mission (an old mod's leftover, a changed map), both players read that too.
+- **"Need ammo" in the marker wheel:** a marker shows over you on your partner's screen, and a partner with a magazine to spare gives you one with Use.
+- **Which version does the host have?** A player with another version is refused at the join, and the note names both versions.
+- **Skip the intro films:** a row in the Enhanced options, on by default. The game shows them only at a profile's first start.
 - **Wide screens:** on a screen wider than 16:9 the menus and the HUD keep to a 16:9-wide strip instead of the far corners (`coop_safearea_auto 0` turns it off).
-- **The game starts a little faster:** the mod's fonts are drawn once and kept in `cod4coop\cache` (about 0.2 s less at each start after that).
-- **Which version does the host have?** A player with another version of the mod is refused at the join, and the note names both: "The host runs version ... of the mod", "You run ...". Before, only a number changed by hand and the script files were compared, so two different builds could join and then go out of sync. The files are checked at the join too, not only at Start. `coop_version_check 0` on the host lets in another version whose co-op files are the same.
-- **A lobby's game takes the lobby's player only.** The game that the host's Start sets up lets in the player who was in the lobby (with the password, if there is one) and nobody else. Before, another PC with the same mod could connect in that moment, and the partner was told the game is full.
-- **The partner's lobby shows the host's "Change of looks"** under the Nickname row: the session plays with the host's.
-- **ENHANCED in the game's logo** (as in MW2 Enhanced), in the main menu and on the "Press START" screen before it. Under MODERN WARFARE the logo has a third line, ENHANCED, in the same letters, glow and scan lines and on the same width. The game's own logo is not changed: the word is the mod's picture (`cod4coop\logo-enhanced.tga`), drawn from measurements of the logo.
-- **A new start picture.** The small window shown while the game starts has the mod's own picture (a map with two players' markers and one objective) instead of IW3SP-MOD's.
-- A player the host's game refused now reads why (another version, other files, the looks add-on, a full game) instead of "The host went back to the lobby" and a minute of joining again.
-- If a router gives the connection another port in the middle of a game, the game follows it instead of ending the session after 10 s of "No sign of your partner".
-- Fixed: `coop_net_rewind` set differently on the two PCs put the game out of sync. Both play with the host's now.
-- Fixed: in the Russian game the two lines of the "Achievement unlocked" box were several times too large and ran out of the box.
-- Fixed: in a profile with no last save the main menu drew "Resume Game" over "New Game" in the same row (a line of the menu file was lost when the co-op buttons were added, and the menu's open script skipped its first command). The same line also resets Arcade mode when a mission is started from the main menu; it does that again.
-- IW3SP-MOD's "Check for updates" button is gone from the main menu: IW3SP-MOD's own updater is not part of this mod, so the button only opened a window that waited forever. The mod's check is on the "About the mod" page, as before. The list has one row less and ends above the background's bright strip.
-- **The first screen names your device.** "Press START" is for a gamepad: with the keyboard the screen now reads "Press ENTER" (with a gamepad plugged in and the keyboard used last, "Press ENTER or START"). Fixed with it: Enter did nothing on that screen once the mouse had moved (the keys belonged to the text and worked only while it was in focus). Enter, the numeric pad's Enter, Space, a click on the text and a gamepad's START or A all pass it now.
-- Fixed: "Waiting for the other player..." was in English in the Russian game.
+- **ENHANCED in the game's logo,** in the main menu and on the first screen, and the mod's own picture in the small window shown while the game starts.
+- **Better logs for bug reports:** `coop.log` names what differed when the two games drifted apart, and how a mission failed.
+
+### Fixed
+
+Online:
+- After a failed mission or "Last Checkpoint" one PC could load a checkpoint and the other not. Now both load the same one, or both start the level again.
+- A checkpoint taken a moment before a failure that could not be avoided loaded for ever (in split screen too). Now the level starts again.
+- When the host pressed Start, another PC with the mod could take the partner's place in the game.
+- A player the host's game refused read "The host went back to the lobby" and kept trying for a minute. Now the reason is shown.
+- A router that gave the connection another port in the middle of a game ended the session.
+- A different `coop_net_rewind` on the two PCs put the game out of sync.
+- Lobby passwords could be guessed without a limit.
+
+The game:
+- The main menu of a profile without a last save drew "Resume Game" over "New Game".
+- Enter did nothing on the first screen once the mouse had moved, and the screen asked for START on a keyboard too. It names the device you use now.
+- IW3SP-MOD's "Check for updates" button in the main menu opened a window that waited for ever. It is gone; the mod's own check is on the "About the mod" page.
+- In the Russian game the "Achievement unlocked" box was drawn with letters several times too large, and "Waiting for the other player..." was in English.
 
 ## v0.1.4-beta (2026-12-14)
 
