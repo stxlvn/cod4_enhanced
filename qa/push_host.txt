@@ -1,0 +1,39 @@
+# A player who pushes in every direction and gets nowhere is moved (maps\_coop push_watch), pair (partner: push_partner.txt).
+# coop_qa_cmd pushhold holds both players in a free place, as the solid part of a scene does (stuck_watch sees nothing wrong with the
+# world there). The host's player pushes one way for the whole hold: he must stay. Player 2 pushes all four ways: he must be moved.
+# Pass: "player 2 stuck at ... (pushed in all four directions): moved to ..." once on both PCs, no such line for player 1, coop_qa_unstuck0
+# empty, hash bad 0. Also here: the partner's name at 200 % (frame 2; frame 1 is 100 %).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set coop_name_size 1
+coop_host bog_b
+waitlevel 3000
+god
+waitlevel 7000
+coopqaset coop_qa_cmd tpnear 0 1 200 90
+wait 700
+coopqaset coop_qa_cmd faceother 0
+wait 700
+screenshotJPEG
+wait 300
+coop_name_size 2
+wait 500
+screenshotJPEG
+wait 300
+coop_name_size 1
+waitlevel 12000
+coopqaset coop_qa_cmd pushhold 0
+wait 500
+coopqaset coop_qa_cmd pushhold 1
++forward
+wait 11000
+-forward
+logdvar coop_qa_unstuck0
+logdvar coop_qa_unstuck1
+coop_status
+wait 2000
+coop_stop
+wait 2000
+quit

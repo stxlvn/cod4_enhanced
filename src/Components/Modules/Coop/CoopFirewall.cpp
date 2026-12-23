@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopLobby.hpp"
+#include "CoopMenus.hpp"
 #include "CoopFirewall.hpp"
 
 // Windows Firewall, the in-game way (MW2 Enhanced's src/firewall.c): the first time this PC holds a lobby as host in a run, a
@@ -174,7 +175,7 @@ namespace Components
 			if (hosting && checkState == 0)
 				StartCheck(false);
 			// (over the menus only: never in a level; a popup that is up already is left alone)
-			if (hosting && popupWanted && !LevelRunning() && Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+			if (hosting && popupWanted && !LevelRunning() && Game::Key_IsCatcherActive(Game::KEYCATCH_UI) && !CoopMenus::ErrorShown())
 			{
 				InterlockedExchange(&popupWanted, 0);
 				Command::Execute("openmenu coop_firewall", false);

@@ -21,3 +21,13 @@ if ( other.team == "allies" && other != level.player )
 @with
 if ( other.team == "allies" && !isplayer( other ) )
 @end
+
+# "small arms do nothing to armour" is for the player who shot at it (maps/_coop_hints.gsc)
+@find
+display_hint( "armor_damage" );
+@with
+if ( maps\_coop_hints::coop_on() )
+						attacker maps\_coop_hints::show_hint( "armor_damage" );
+					else
+						display_hint( "armor_damage" );
+@end

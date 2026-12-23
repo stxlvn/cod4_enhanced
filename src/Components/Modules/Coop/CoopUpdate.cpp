@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopLobby.hpp"
+#include "CoopMenus.hpp"
 #include "CoopTexts.hpp"
 #include "CoopUpdate.hpp"
 #include "CoopUpdateCore.hpp"
@@ -570,10 +571,8 @@ namespace Components
 		}
 
 		// the game again, the same exe and command line; the new process waits for this one to end (WaitForPrevious)
-		void Restart()
+		void RestartNow(const char* who)
 		{
-			if (state != DONE)
-				return;
 			SetEnvironmentVariableA("COD4COOP_AFTER_PID", std::to_string(GetCurrentProcessId()).c_str());
 			if (!Env("COD4COOP_QA").empty()) // (a QA run: the new game has its own steps and asks nobody again)
 			{
@@ -593,11 +592,17 @@ namespace Components
 			{
 				CloseHandle(pi.hThread);
 				CloseHandle(pi.hProcess);
-				Coop::Log("update: restarting the game");
+				Coop::Log("%s: restarting the game", who);
 			}
 			else
-				Coop::Log("update: the game could not be started again (error %lu): it quits, start it by hand", GetLastError());
+				Coop::Log("%s: the game could not be started again (error %lu): it quits, start it by hand", who, GetLastError());
 			Command::Execute("quit", false);
+		}
+
+		void Restart()
+		{
+			if (state == DONE)
+				RestartNow("update");
 		}
 
 		// ---- the popup
@@ -667,7 +672,7 @@ namespace Components
 				SetDvar("ui_coop_upd_2", "");
 				SetDvar("ui_coop_upd_3", "");
 			}
-			if (!atMenu)
+			if (!atMenu || CoopMenus::ErrorShown())
 				return;
 			switch (s)
 			{
@@ -710,6 +715,11 @@ namespace Components
 				break;
 			}
 		}
+	}
+
+	void CoopUpdate::RestartGame(const char* who)
+	{
+		RestartNow(who);
 	}
 
 	void CoopUpdate::WaitForPrevious()

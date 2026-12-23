@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopOptions.hpp"
 #include "Coop/CoopPing.hpp"
 #include "Coop/CoopConsole.hpp"
 #include "Coop/CoopInput.hpp"
@@ -36,7 +37,8 @@ namespace Components
 
 		if (!Gamepad::IsGamePadInUse() && Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
 		{
-			Game::UI_MouseEvent(x, y);
+			if (!CoopOptions::KeepsFocus(x, y))
+				Game::UI_MouseEvent(x, y);
 			return 0;
 		}
 		if (Game::Key_IsCatcherActive(Game::KEYCATCH_CONSOLE))

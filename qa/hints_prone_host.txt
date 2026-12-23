@@ -1,0 +1,31 @@
+# All Ghillied Up's "go prone" for each player (maps/_coop_scoutsniper.gsc prone_hints), pair, host side (partner:
+# hints_prone_partner.txt), start "church": player 2 has lain down before: no hint for him (coop_qa_hint1 "none"); player 1 gets it
+# ("on_prone") until he lies, whatever key he used ("off_prone").
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start church
+coop_host scoutsniper
+
+waitlevel 3000
+god
+# (the mission's intro holds player 1 still for its first 20 s)
+waitlevel 24000
+coopqaset coop_qa_hint0 none
+coopqaset coop_qa_hint1 none
+wait 300
+coopqaset coop_qa_hintstep prone
+wait 3000
+coopqaset coop_qa_cmd flagset 0 prone_hint
+waitdvar coop_qa_hint0 on_prone 3000
+wait 500
+logdvar coop_qa_hint1
+screenshotJPEG
+wait 1500
+logdvar coop_qa_hint0
+goprone
+waitdvar coop_qa_hint0 off_prone 4000
+coop_status
+wait 2000
+quit

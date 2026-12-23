@@ -89,3 +89,18 @@ level.player._stealth_move_detection_cap = 100;
 @with
 maps\_coop_stealth::coop_detection_cap( 100 );
 @end
+
+# the claymore and rifle lessons: each player's by what he has done himself (maps/_coop_hints.gsc)
+@find
+	thread display_hint( "claymore_plant" );
+@with
+	if ( maps\_coop_hints::lessons( "claymore_plant", "claymore_placement" ) )
+		return;
+	thread display_hint( "claymore_plant" );
+@end
+
+@find
+if ( should_break_sniper_rifle_hint() )
+@with
+if ( maps\_coop_hints::over_for_all( ::should_break_sniper_rifle_hint ) )
+@end

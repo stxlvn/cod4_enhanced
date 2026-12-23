@@ -106,3 +106,7 @@ earthquake( 0.25, .13, maps\_coop_airlift::gunner_origin(), 200);
 @with
 = maps\_coop_airlift::gunner_hud_elem();
 @end
+
+# "you cannot fire while you carry the pilot" for the player who carries him: it came up on both screens when player 1 fired,
+# whoever carried the pilot
+@replace carrying_hint maps\_coop_airlift::carrying_hint

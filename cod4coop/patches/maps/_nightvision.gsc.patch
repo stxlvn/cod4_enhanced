@@ -8,7 +8,8 @@ maps\_coop_common::players_actionslot( 1, "nightvision" );
 @end
 
 # goggles per player, as IW4's _nightvision (maps/_coop_common.gsc): player 2's neither lit the friendlies' lasers and reflectors
-# nor broke the hints, and taking off player 1's turned them off for player 2
+# nor broke the hints, and taking off player 1's turned them off for player 2. The two hints' tests: each player's own goggles
+# (maps/_coop_hints.gsc)
 @find
 thread nightVision_Toggle();
 @with
@@ -24,11 +25,11 @@ return maps\_coop_common::any_nightvision();
 @find
 return isDefined( level.player.nightVision_Started );
 @with
-return maps\_coop_common::any_nightvision_started();
+return maps\_coop_hints::goggles_on();
 @end
 
 @find
 return !isDefined( level.player.nightVision_Started );
 @with
-return !maps\_coop_common::any_nightvision_started();
+return !maps\_coop_hints::goggles_on();
 @end

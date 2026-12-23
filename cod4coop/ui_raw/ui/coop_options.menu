@@ -50,7 +50,43 @@
 		}
 
 		#include "ui_mp/leftside_options.inc"
-		
+
+		// The page's rows from here on: one column that may go on below the screen (rows 21-39 are the ones in the window as the page
+		// opens). game.dll scrolls everything between the two markers (CoopOptions.cpp): a new row needs nothing but its number.
+		#undef CHOICE_Y_COUNT
+		#define CHOICE_Y_COUNT		1000
+		#undef CHOICE_X_START
+		#define CHOICE_X_START		-74
+		#undef CHOICE_Y_START
+		#define CHOICE_Y_START		-430
+
+		// the scroll bar (off the screen while every row fits)
+		itemDef
+		{
+			name			coop_scroll_track
+			style			WINDOW_STYLE_FILLED
+			rect			302 -2000 3 418 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_TOP
+			backcolor		1 1 1 0.12
+			visible			1
+			decoration
+		}
+		itemDef
+		{
+			name			coop_scroll_thumb
+			style			WINDOW_STYLE_FILLED
+			rect			302 -2000 3 418 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_TOP
+			backcolor		0.8 0.95 1 0.6
+			visible			1
+			decoration
+		}
+		itemDef
+		{
+			name			coop_scroll_begin
+			rect			0 -2000 1 1 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_TOP
+			visible			0
+			decoration
+		}
+
 		CHOICE_SECTION_TITLE( 21, "@IW3SP_MOD_LOC_MENU_IW3SP_MOD_OPTIONS" )
 
 		CHOICE_DVARYESNO( 22, "@IW3SP_MOD_LOC_MENU_ENABLE_AUTOUPDATE", iw3sp_auto_update, ; )
@@ -61,7 +97,7 @@
 
 		// co-op (game.dll): MW2 Enhanced's "Enhanced" options, on IW3SP-MOD's page (the options' tab list is in every options
 		// menu of iw3sp_mod.ff, so the page of the last tab takes them). The rows with * take effect when the game starts again:
-		// dxwrapper is loaded once, before the game's Direct3D (CoopDxWrapper.cpp).
+		// dxwrapper is loaded once, before the game's Direct3D (CoopDxWrapper.cpp), the sun's shadow map is made once (CoopShadow.cpp).
 		CHOICE_SECTION_TITLE( 27, "@COOP_ENH_TITLE" )
 		CHOICE_DVARYESNO( 28, "@COOP_ENH_BORDERLESS", coop_borderless, ; )
 		CHOICE_DVARYESNO( 29, "@COOP_ENH_SUBHUD", coop_hud_subtitles, ; )
@@ -75,8 +111,17 @@
 		CHOICE_DVARYESNO( 37, "@COOP_ENH_PARTNER", coop_partner_marker, ; )
 		CHOICE_DVARYESNO( 38, "@COOP_ENH_RUMBLE", coop_rumble, ; )
 		CHOICE_BUTTON( 39, "@COOP_ENH_PAD2", close self; open coop_pad2_options; )
-		// (the column ends at row 40: "* after the game is restarted" is in the section title since the intro row came)
-		CHOICE_DVARYESNO( 40, "@COOP_ENH_SKIPINTRO", coop_skipintro, ; )
+		CHOICE_DVARFLOATLIST( 40, "@COOP_ENH_NAMESIZE", coop_name_size, { "75%" 0.75 "100%" 1 "125%" 1.25 "150%" 1.5 "200%" 2 }, ; )
+		CHOICE_DVARYESNO( 41, "@COOP_ENH_SKIPINTRO", coop_skipintro, ; )
+		CHOICE_DVARFLOATLIST( 42, "@COOP_ENH_CINEMA", coop_cinematic, { "@MENU_DISABLED" 0 "25%" 25 "50%" 50 "75%" 75 "100%" 100 }, ; )
+		CHOICE_DVARFLOATLIST( 43, "@COOP_ENH_SUNSHADOW", coop_sunshadow, { "1024" 0 "2048" 1 "4096" 2 }, ; )
+		itemDef
+		{
+			name			coop_scroll_end
+			rect			0 -2000 1 1 HORIZONTAL_ALIGN_CENTER VERTICAL_ALIGN_TOP
+			visible			0
+			decoration
+		}
 
 		// Added 03.24.2024 (8:02 PM)
 		itemDef 

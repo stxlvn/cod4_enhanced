@@ -858,6 +858,11 @@ namespace Components
 
 	IDirect3D9* CALLBACK D3D9Ex::Direct3DCreate9Stub(UINT sdk)
 	{
+		// The game's first call only asks for the video card's name (Sys_DetectVideoCard, 0x594DB2), before the player's config is read:
+		// the system's Direct3D. dxwrapper, loaded there, had the coop_dxw_* options' default values in every run.
+		if (reinterpret_cast<std::uintptr_t>(_ReturnAddress()) == 0x594DB7)
+			return Direct3DCreate9(sdk);
+
 		if (Dvars::r_d3d9ex && Dvars::r_d3d9ex->current.enabled)
 		{
 			IDirect3D9Ex* test = nullptr;

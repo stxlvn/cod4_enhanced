@@ -1,0 +1,39 @@
+# Each player's own hints in split screen (maps/_coop_hints.gsc), one copy, Blackout: "put on your night vision" in both halves;
+# player 2 puts his goggles on with his pad (D-pad up): his goes ("off_nvg"), player 1's stays ("on_nvg") until his own key. Frames:
+# both halves with the hint, then player 1's only.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set start chess
+wait 3000
+devmap blackout
+waitlevel 4000
+god
+notarget
+set coop_qa_split 1
+wait 1500
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1000
+set coop_qa_cmd "hint 0 nvg"
+waitdvar coop_qa_hint0 on_nvg 3000
+waitdvar coop_qa_hint1 on_nvg 3000
+wait 1200
+screenshotJPEG
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 0001"
+wait 200
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+waitdvar coop_qa_hint1 off_nvg 8000
+wait 1500
+logdvar coop_qa_hint0
+screenshotJPEG
+wait 300
++actionslot 1
+wait 200
+-actionslot 1
+waitdvar coop_qa_hint0 off_nvg 8000
+wait 500
+quit

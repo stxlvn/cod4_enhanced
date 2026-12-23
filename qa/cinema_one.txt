@@ -1,0 +1,41 @@
+# The Enhanced page's "Cinematic look" (coop_cinematic, CoopCinema.cpp), one copy, War Pig: frames of the same view with the look off,
+# at 100 and off again; coop_qa_cinema after each: "0 graded", then as many graded as drawn, then "0 graded". Then a level without
+# film of its own would show it too: r_filmUseTweaks 1 with r_filmTweakEnable 0 (the game's film off): off and at 100.
+# Pass: the frames differ in the world only (more contrast, cooler shadows, warmer highlights), the HUD is the same; no error.
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+set coop_looks_mode 0
+set coop_cinematic 0
+devmap bog_b
+waitlevel 6000
+god
+coop_qa_cinema
+wait 1000
+coop_qa_cinema
+screenshotJPEG
+wait 500
+coop_cinematic 100
+wait 300
+coop_qa_cinema
+wait 1000
+coop_qa_cinema
+screenshotJPEG
+wait 500
+coop_cinematic 0
+r_filmTweakEnable 0
+r_filmUseTweaks 1
+wait 700
+screenshotJPEG
+wait 500
+coop_cinematic 100
+wait 700
+screenshotJPEG
+wait 500
+r_filmUseTweaks 0
+coop_cinematic 0
+wait 300
+coop_qa_cinema
+wait 500
+coop_qa_cinema
+wait 300
+quit

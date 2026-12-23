@@ -1,0 +1,26 @@
+# The scripts' call chains in coop.log (CoopScriptStack.cpp), pair, host side (partner: scrstack_partner.txt): bog_a at its last
+# part. At 3 s 25 runtime errors in one place of a script: "script error at level time ...: ... in maps/_coop::qa_script_error_in
+# ..., called from maps/_coop::qa_script_error ..., started from maps/_coop::..." for the 1st, 2nd, 3rd and 10th, no others. After a
+# checkpoint player 2 hits an allied soldier (ffhit): "mission failed in maps/_utility::missionfailedwrapper ..., called from
+# maps/_friendlyfire::missionfail" and "mission failed after friendly fire: player 2 hurt ...". The checkpoint loads and two more
+# errors are named again (the names come from the texts then: "looked for in a savegame"). Both PCs' lines alike; hash bad 0. (developer 0, as
+# players have it: with 1 the game stops at the first error.)
+set sv_allowCheats 1
+set developer 0
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd scripterror 25
+wait 1500
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_cmd ffhit 1
+waitreload 60000
+wait 8000
+coopqaset coop_qa_cmd scripterror 2
+wait 2000
+coop_status
+wait 1000
+quit

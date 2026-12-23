@@ -22,6 +22,12 @@ namespace Components
 	{
 		constexpr const char* MENU_LIST = "ui/coop_menus.txt";
 
+		// A menu's items while its file is read (g_load.items 0x12A461C; Menu_PostParse then copies them into an array of their own
+		// size). The game's has room for 256 and MenuParse_itemDef leaves the 257th in the file: "unknown menu keyword {", and the whole
+		// menu is gone. The options page is past that since its row 43.
+		constexpr DWORD MAX_ITEMS = 512;
+		void* parsedItems[MAX_ITEMS];
+
 		bool FileVisible(const char* name)
 		{
 			int f = 0;
@@ -114,13 +120,28 @@ namespace Components
 		}
 	}
 
+	bool CoopMenus::ErrorShown()
+	{
+		const Game::UiContext& dc = Game::uiInfo->uiDC;
+		for (int m = 0; m < dc.openMenuCount; m++)
+		{
+			const Game::menuDef_t* menu = dc.menuStack[m];
+			if (menu && menu->window.name && !_strnicmp(menu->window.name, "error_popmenu", 13) && (menu->window.dynamicFlags[0] & 4)) // (visible)
+				return true;
+		}
+		return false;
+	}
+
 	void CoopMenus::Install()
 	{
 		FileSystem::FS_AddReadOnlyFolder("cod4coop/ui_raw");
 		Utils::Hook(0x567BD6, AddMenuList_Stub, HOOK_CALL).install()->quick();
+		Utils::Hook::Set<void**>(0x57278E, parsedItems);     // Menu_Init: menu->items = g_load.items
+		Utils::Hook::Set<void**>(0x574FEF, parsedItems);     // Menu_PostParse: memcpy(menu->items, g_load.items, 4 * itemCount)
+		Utils::Hook::Set<DWORD>(0x572FEC, MAX_ITEMS);        // MenuParse_itemDef: if (menu->itemCount < 256)
 
 		// The About page (ui/coop_about.menu, MW2 Enhanced's "About the mod"): its build line, and coop_open_url <n> for its link
-		// button (1: the source and the builds on GitHub). A QA run (COD4COOP_QA) logs the address instead of opening a browser.
+		// buttons (1: the source and the builds on GitHub, 2: our Discord server). A QA run (COD4COOP_QA) logs the address instead of opening a browser.
 		Scheduler::Once([]
 		{
 			std::string line = CoopLobby::Tr("T_VERSION");
@@ -129,7 +150,7 @@ namespace Components
 		}, Scheduler::Pipeline::MAIN);
 		Command::Add("coop_open_url", [](Command::Params* params)
 		{
-			static const char* const urls[] = { "https://github.com/stxlvn/cod4_enhanced" };
+			static const char* const urls[] = { "https://github.com/stxlvn/cod4_enhanced", "https://discord.gg/5cyCznrVw" };
 			const int n = params->size() > 1 ? std::atoi(params->get(1)) : 0;
 			if (n < 1 || n > static_cast<int>(std::size(urls)))
 			{

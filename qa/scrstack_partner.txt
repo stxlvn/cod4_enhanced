@@ -1,0 +1,15 @@
+# The scripts' call chains in coop.log, pair, partner side (see scrstack_host.txt).
+set sv_allowCheats 1
+set developer 0
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitreload 90000
+wait 12000
+coop_status
+quit

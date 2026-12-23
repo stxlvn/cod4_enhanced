@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "CoopWatchdog.hpp"
 #include "CoopSplit.hpp"
+#include "CoopScriptStack.hpp"
 #include <tlhelp32.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
@@ -559,6 +560,10 @@ namespace Components
 			static_cast<unsigned>(c->Ebp), static_cast<unsigned>(c->Esp)));
 		const size_t n = CopyStack(c->Esp, crashStack, sizeof(crashStack));
 		Coop::LogFileOnly(("crash: stack" + Frames(crashStack, n, 48)).c_str());
+		// (the scripts run on the main thread; on another thread's crash this is what the main thread was doing)
+		const std::string script = CoopScriptStack::Running();
+		if (!script.empty())
+			Coop::LogFileOnly(("crash: a script was running: " + script).c_str());
 	}
 
 	// after the minidump: every other thread (what the main thread and the renderer wait on)
@@ -585,6 +590,29 @@ namespace Components
 			ShowWindowAsync(w, SW_MINIMIZE);
 			Coop::LogFileOnly(Utils::String::VA("%s: asked the fullscreen game window to minimize for the error's dialog", why));
 		}
+	}
+
+	void CoopWatchdog::ProcessEnds()
+	{
+		char line[600] = "process: the game has ended (quit)";
+		if (!quitting)
+		{
+			void* frames[32];
+			const USHORT n = RtlCaptureStackBackTrace(0, 32, frames, nullptr);
+			int len = _snprintf_s(line, _TRUNCATE, "process: ends without a quit%s, stack:", CoopWatchdog::Fatal() ? " after a fatal error" : "");
+			for (USHORT i = 0; i < n && len >= 0 && len < 560; i++)
+			{
+				HMODULE mod = nullptr;
+				char path[MAX_PATH] = "?";
+				if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+					static_cast<LPCSTR>(frames[i]), &mod))
+					GetModuleFileNameA(mod, path, MAX_PATH);
+				const char* slash = std::strrchr(path, '\\');
+				len += _snprintf_s(line + len, sizeof(line) - len, _TRUNCATE, " %s+%lx", mod == GetModuleHandleA(nullptr) ? "exe" : slash ? slash + 1 : path,
+					static_cast<unsigned long>(static_cast<char*>(frames[i]) - reinterpret_cast<char*>(mod)));
+			}
+		}
+		Coop::LogFileOnly(line);
 	}
 
 	void CoopWatchdog::Install()

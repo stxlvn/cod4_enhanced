@@ -84,3 +84,12 @@ while( maps\_coop_common::any_touching( self ) )
 
 # the escape's no-prone zones (player_noprone) kept player 1 up whoever walked in: each player in one now
 @replace player_noprone maps\_coop_cargoship::coop_player_noprone
+
+# the grenade, crouch and stand lessons: each player's until his own key, and none he does not need (maps/_coop_hints.gsc)
+@find
+thread nadehint();
+@with
+if ( maps\_coop_cargoship::key_hints() )
+		return;
+	thread nadehint();
+@end

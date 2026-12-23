@@ -167,6 +167,7 @@ partner_ride( heli, index )
 	self playerlinktodelta( rig, "tag_player", 1.0, 60, 28, 30, 30, true );
 	rope_state( index, "seat" );
 	heli thread double_of( self, index );
+	self thread intro_unarmed();
 
 	// as player_control_during_ride does for level.player
 	self allowsprint( false );
@@ -450,8 +451,8 @@ any_touching( volume )
 	return false;
 }
 
-// keyHint (the flashbang hint) and flag_on_flash register a key on level.player and wait for it there: the key of any player
-// (his PC's key notify on him) is passed on to level.player, so a flashbang thrown by player 2 counts too
+// flag_on_flash registers a key on level.player and waits for it there: the key of any player (his PC's key notify on him) is
+// passed on to level.player, so a flashbang thrown by player 2 counts too
 players_notifyoncommand( name, command )
 {
 	for ( i = 0; i < level.players.size; i++ )
@@ -470,6 +471,47 @@ pass_key( name )
 	self waittill( name );
 	setdvar( "coop_qa_armkey", name + " " + self getentitynumber() ); // (QA)
 	level.player notify( name );
+}
+
+// armada_code slam_zoom_intro puts player 1's weapon away while the picture is black: the partner's comes up with it (at the
+// latest when he stands on the street)
+intro_unarmed()
+{
+	self endon( "death" );
+	self endon( "coop_armada_unload" );
+	self disableweapons();
+	setdvar( "coop_qa_armgun", "away" );
+	level waittill( "introscreen_complete" );
+	self enableweapons();
+	setdvar( "coop_qa_armgun", "out " + gettime() );
+}
+
+// flashbang_hint: to each player who has not thrown one yet, until his own key (the game: none at all once player 1 had)
+flash_watch()
+{
+	level.players[ 0 ] notifyoncommand( "coop_flashed", "-smoke" );
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread flashed();
+}
+
+flashed()
+{
+	self endon( "death" );
+	self waittill( "coop_flashed" );
+	self.coop_flashed = true;
+}
+
+flash_hints()
+{
+	if ( !coop_on() )
+		return false;
+	level.players[ 0 ] notifyoncommand( "did_action_flash", "+smoke" );
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		if ( !isdefined( level.players[ i ].coop_flashed ) )
+			level.players[ i ] thread maps\_coop_hints::key_hint_for( "flash", &"ARMADA_HINT_FLASH", 10, undefined, "armada" );
+	}
+	return true;
 }
 
 // ---- QA ----

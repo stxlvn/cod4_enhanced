@@ -1359,7 +1359,7 @@ fair_hints()
 		if ( isalive( p ) && player_claymores( p ) > 0 )
 		{
 			kind = "claymore";
-			p thread hint_print_for( level.trigger_hint_string[ "claymore_plant" ], ::claymore_hint_done );
+			p thread maps\_coop_hints::print_for( level.trigger_hint_string[ "claymore_plant" ], ::claymore_hint_done, false, "claymore_plant" );
 		}
 		else if ( isalive( p ) && player_c4( p ) > 0 )
 		{
@@ -1381,11 +1381,11 @@ c4_hint_for()
 	n = player_c4( self );
 	if ( !n )
 		return;
-	self hint_print_for( level.trigger_hint_string[ "c4" ], ::c4_hint_done );
+	self maps\_coop_hints::print_for( level.trigger_hint_string[ "c4" ], ::c4_hint_done, false, "c4" );
 	wait( 1.5 );
 	self.coop_c4_count = player_c4( self );
 	if ( self.coop_c4_count == n && self getcurrentweapon() == "c4" && isdefined( level.trigger_hint_string[ "c4_throw" ] ) )
-		self hint_print_for( level.trigger_hint_string[ "c4_throw" ], ::c4_throw_hint_done );
+		self maps\_coop_hints::print_for( level.trigger_hint_string[ "c4_throw" ], ::c4_throw_hint_done, false, "c4_throw" );
 }
 
 // the game's should_break_claymores / should_break_c4 / should_break_c4_throw for the player they are called on
@@ -1413,59 +1413,6 @@ c4_throw_hint_done()
 where_is_he_done()
 {
 	return common_scripts\utility::flag( "price_picked_up" );
-}
-
-// the game's HintPrint (the flashing hint above the middle of the screen) on this player's screen only, until self
-// [[ breakfunc ]]() is true; one at a time per player. coop_qa_sehint<n>: "on", then "off".
-hint_print_for( text, breakfunc )
-{
-	if ( !isdefined( text ) || self [[ breakfunc ]]() )
-		return;
-	while ( isdefined( self.coop_hint_on ) )
-		wait 0.05;
-	self.coop_hint_on = true;
-	setdvar( "coop_qa_sehint" + self getentitynumber(), "on" );
-	self coophudnext();
-	h = maps\_hud_util::createFontString( "objective", 2 );
-	h.x = 0;
-	h.y = -68;
-	h.alignx = "center";
-	h.aligny = "middle";
-	h.horzAlign = "center";
-	h.vertAlign = "middle";
-	h.foreground = false;
-	h.hidewhendead = true;
-	h settext( text );
-	h.alpha = 0;
-	h fadeovertime( 1 );
-	h.alpha = 0.95;
-	wait 1;
-	for ( ;; )
-	{
-		h fadeovertime( 0.75 );
-		h.alpha = 0.4;
-		if ( self hint_wait( breakfunc ) )
-			break;
-		h fadeovertime( 0.75 );
-		h.alpha = 0.95;
-		if ( self hint_wait( breakfunc ) )
-			break;
-	}
-	h destroy();
-	self.coop_hint_on = undefined;
-	setdvar( "coop_qa_sehint" + self getentitynumber(), "off" );
-}
-
-// 0.75 s, or less once self [[ breakfunc ]]() is true (its result)
-hint_wait( breakfunc )
-{
-	for ( i = 0; i < 15; i++ )
-	{
-		if ( self [[ breakfunc ]]() )
-			return true;
-		wait 0.05;
-	}
-	return self [[ breakfunc ]]();
 }
 
 all_claymores()
@@ -1834,7 +1781,7 @@ player_boards_seaknight( seaknight, trigger )
 where_is_he_hint()
 {
 	wait 2;
-	self hint_print_for( level.trigger_hint_string[ "where_is_he" ], ::where_is_he_done );
+	self maps\_coop_hints::print_for( level.trigger_hint_string[ "where_is_he" ], ::where_is_he_done, false, "where_is_he" );
 }
 
 // the other player's bench seat: when he reaches the ramp, or when the Sea Knight takes off wherever he is. Across the cabin from
@@ -2071,8 +2018,6 @@ qa_se()
 	setdvar( "coop_qa_selz", "" );
 	setdvar( "coop_qa_seclaywait", "" );
 	setdvar( "coop_qa_sehint", "" );
-	setdvar( "coop_qa_sehint0", "" );
-	setdvar( "coop_qa_sehint1", "" );
 	setdvar( "coop_qa_sevis", "" );
 	setdvar( "coop_qa_seacc", "" );
 	setdvar( "coop_qa_secarried", "" );

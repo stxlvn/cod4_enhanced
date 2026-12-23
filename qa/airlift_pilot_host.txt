@@ -3,7 +3,8 @@
 # he is the carrier (coop_qa_carrier 1, coop_qa_carry "carrying 1"), player 1 is not moved. Player 1 waits 900 units away;
 # player 2 walks into trig_pilot_putdown: he puts the pilot down (coop_qa_carry "putdown 1"); the take-off waits; player 1
 # comes: he sits on the bench across the cabin (coop_air0 bench, coop_qa_bench0 offset, frame); the nuke relinks both
-# (coop_qa_nukelink "1 ..."), the level ends for both.
+# (coop_qa_nukelink "1 ..."), the level ends for both. "You cannot fire while you carry the pilot": player 1 fires: nothing on
+# either screen (coop_qa_hint0 and 1 "none"); player 2, the carrier, fires: on his only (coop_qa_hint1 "on_top").
 set sv_allowCheats 1
 set coop_testgod 1
 set coop_qa_keephealth 1
@@ -27,6 +28,9 @@ screenshotJPEG
 coopqaset coop_qa_cmd tpflag 1 player_near_crash_site
 waitdvar coop_f_player_near_crash_site 1 5000
 wait 3000
+# (that spot is inside the wreck: stuck_watch would move him 50 units off before he presses Use)
+coopqaset coop_qa_cmd nounstick 1 1
+wait 300
 coopqaset coop_qa_air tppilot 1 36
 wait 1500
 logdvar coop_qa_airpilot
@@ -36,6 +40,19 @@ waitdvar coop_qa_carrier 1 20000
 logdvar coop_qa_carry
 wait 6000
 logdvar coop_qa_carry
+coopqaset coop_qa_hint0 none
+coopqaset coop_qa_hint1 none
+wait 300
++attack
+wait 500
+-attack
+wait 500
+logdvar coop_qa_hint0
+logdvar coop_qa_hint1
+coopqaset coop_qa_airstep fire1
+waitdvar coop_qa_hint1 on_top 5000
+wait 700
+logdvar coop_qa_hint0
 coop_status
 screenshotJPEG
 coopqaset coop_qa_cmd tpnear 0 1 900 180

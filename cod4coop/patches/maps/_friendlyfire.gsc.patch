@@ -12,3 +12,11 @@ if ( isplayer( attacker ) )
 @with
 ( isplayer( owner ) )
 @end
+
+# the log of a mission failed for friendly fire says who hit whom with what (MW2 Enhanced's ff_note)
+@find
+		friendly_fire_checkPoints();
+@with
+		maps\_coop::ff_note( entity, attacker, damage, method );
+		friendly_fire_checkPoints();
+@end

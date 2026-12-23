@@ -22,6 +22,15 @@ screenshotJPEG
 +attack
 wait 300
 -attack
+waitdvar coop_qa_hintstep away 60000
+weapnext
+wait 1500
+coopqaset coop_qa_hintstep2 away
+waitdvar coop_qa_hintstep back 20000
+screenshotJPEG
++actionslot 2
+wait 200
+-actionslot 2
 waitdvar coop_qa_bogstep zpuaway1 60000
 waitdvar coop_qa_zpuclear 1 30000
 wait 1500

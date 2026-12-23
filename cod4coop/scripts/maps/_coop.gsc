@@ -19,6 +19,7 @@ main()
 		level.players[ i ] thread hit_watch();
 		level.players[ i ] thread qa_damage_watch();
 		level.players[ i ] thread stuck_watch();
+		level.players[ i ] thread push_watch();
 	}
 	for ( i = 1; i < level.players.size; i++ )
 	{
@@ -86,28 +87,65 @@ stuck_watch()
 		if ( held < 4 )
 			continue;
 		held = 0;
-		from = self.origin;
-		spot = coopspotnear( from, self getplayerangles()[ 1 ] );
-		how = "the nearest free spot";
-		if ( !isdefined( spot ) || spot_stuck( spot ) )
+		self unstick( "for 2 s" );
+	}
+}
+
+// What the traces above do not see (they are against the world: MW2 Enhanced's breached door, where a player stood in the
+// solid part of a scene): he pushes his keys or his stick and does not get anywhere. MW2 asks that only beside its door, for half a
+// second; here it is asked everywhere, so it takes a player who has tried all four directions (0.2 s each and 2 s in all) and has
+// not come 6 units away: nobody does that at a wall, in a corner or in a dead end he can leave.
+push_watch()
+{
+	self endon( "death" );
+	from = self.origin;
+	pushed = [];
+	for ( ;; )
+	{
+		wait 0.1;
+		if ( pushed.size == 0 || distance( self.origin, from ) > 6 || isdefined( level.coop_qa_nounstick ) || self getstance() == "prone"
+			|| isdefined( self.coop_isdown ) || isdefined( self.coop_scene_hide ) || self cooplinked() )
 		{
-			spot = undefined;
-			other = coop_other_player( self );
-			if ( isdefined( other ) && other coop_free_standing() && !spot_stuck( other.origin ) )
-			{
-				spot = coopspotnear( other.origin, other getplayerangles()[ 1 ], 1 );
-				how = "beside the other player";
-			}
-		}
-		if ( !isdefined( spot ) )
-		{
-			cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + ": no free spot found" );
+			from = self.origin;
+			for ( i = 0; i < 4; i++ )
+				pushed[ i ] = 0;
 			continue;
 		}
-		self setorigin( spot );
-		cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + " for 2 s: moved to " + how + " " + spot );
-		setdvar( "coop_qa_unstuck" + self.coop_index, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
+		way = self cooppush(); // the quarter of the compass he pushes to, -1 none (or nothing he could move by: frozen, at a turret)
+		if ( way < 0 )
+			continue;
+		pushed[ way ]++;
+		if ( pushed[ 0 ] < 2 || pushed[ 1 ] < 2 || pushed[ 2 ] < 2 || pushed[ 3 ] < 2 || pushed[ 0 ] + pushed[ 1 ] + pushed[ 2 ] + pushed[ 3 ] < 20 )
+			continue;
+		pushed = [];
+		self unstick( "(pushed in all four directions)" );
 	}
+}
+
+// a stuck player onto the nearest free spot, else beside the other player
+unstick( why )
+{
+	from = self.origin;
+	spot = coopspotnear( from, self getplayerangles()[ 1 ] );
+	how = "the nearest free spot";
+	if ( !isdefined( spot ) || spot_stuck( spot ) )
+	{
+		spot = undefined;
+		other = coop_other_player( self );
+		if ( isdefined( other ) && other coop_free_standing() && !spot_stuck( other.origin ) )
+		{
+			spot = coopspotnear( other.origin, other getplayerangles()[ 1 ], 1 );
+			how = "beside the other player";
+		}
+	}
+	if ( !isdefined( spot ) )
+	{
+		cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + ": no free spot found" );
+		return;
+	}
+	self setorigin( spot );
+	cooplog( "player " + ( self.coop_index + 1 ) + " stuck at " + from + " " + why + ": moved to " + how + " " + spot );
+	setdvar( "coop_qa_unstuck" + self.coop_index, int( spot[ 0 ] ) + " " + int( spot[ 1 ] ) + " " + int( spot[ 2 ] ) );
 }
 
 // True when a player standing at spot could not take an 8-unit step in any of four directions (MW2 Enhanced spot_stuck).
@@ -2010,6 +2048,8 @@ qa_keep_health()
 //   "give <n> <weapon>"           give player n a weapon and switch to it
 //   "switch <n> <weapon>"         switch player n to a weapon he has
 //   "notify <n> <message>"        notify player n (e.g. "switch weapons", as his key would)
+//   "scripterror <times>"         a runtime error of a script, that often in one place
+//   "ffhit <n>"                   player n hits an allied soldier: the mission fails for friendly fire
 //   "notifyall <message>"         the same notify on every player in one frame
 //   "nearenemy <n> <dist> <dz>"   player n put dist units in front of the enemy AI nearest to player 1, facing it
 //   "aimenemy <n>"               player n looks at the nearest enemy AI he can see (coop_qa_aimenemy = his entity number)
@@ -2035,7 +2075,20 @@ qa_keep_health()
 //   "zoneswitches <n>"            how often a zone fought over by two players changed the state so far (maps\_coop_common::
 //                                 zone_switched) -> coop_qa_zoneswitches
 //   "touchwho <n> <volume>"       who is not inside that volume (players p0 p1, friendly AI by animname) -> coop_qa_touchwho
+//   "pushhold <n>"                player n is held where he stands (as in the solid part of a scene) for 12 s, or until push_watch
+//                                 has moved him (qa/push_*.txt)
 // QA rftest / rfcall: does IW3SP-MOD's ReplaceFunc hold, and does it survive a savegame load?
+qa_push_hold()
+{
+	setdvar( "coop_qa_unstuck" + self.coop_index, "" );
+	at = self.origin;
+	for ( i = 0; i < 240 && getdvar( "coop_qa_unstuck" + self.coop_index ) == ""; i++ )
+	{
+		self setorigin( at );
+		wait 0.05;
+	}
+}
+
 // colorpair: two color triggers (trigger_multiple) of one color and different codes, player 0 inside the first and player 1 inside
 // the second, neither in the other's
 qa_color_pair( team )
@@ -2137,9 +2190,65 @@ qa_rf_d()
 	return "d";
 }
 
+// maps\_friendlyfire::friendly_fire_think, a player's damage to a friendly (_friendlyfire.gsc.patch): who, whom and with what, for
+// the log's line when the mission fails for it (both players' hits count in one score, level.player.participation)
+ff_note( entity, attacker, damage, method )
+{
+	who = "a player's vehicle";
+	if ( isplayer( attacker ) )
+		who = "player " + ( attacker.coop_index + 1 );
+	what = "a friendly";
+	if ( isdefined( entity.classname ) )
+		what = entity.classname;
+	if ( isdefined( entity.name ) )
+		what += " '" + entity.name + "'";
+	else if ( isdefined( entity.targetname ) )
+		what += " (" + entity.targetname + ")";
+	text = who + " hurt " + what;
+	if ( isdefined( damage ) && damage == -1 )
+		text = who + " killed " + what;
+	else if ( isdefined( damage ) )
+		text += " (" + damage + ")";
+	if ( isplayer( attacker ) )
+		text += " with " + attacker getcurrentweapon();
+	if ( isdefined( method ) )
+		text += ", " + method;
+	coopffnote( text + ", score " + level.player.participation );
+}
+
+// "scripterror": a runtime error inside three calls (the log's call chain)
+qa_script_error( n )
+{
+	for ( i = 0; i < n; i++ )
+		qa_script_error_in( i );
+}
+
+// the "damage" a bullet of this player's makes on the first vehicle that has the armour hint (_vehicle::damage_hints)
+qa_armor_hit()
+{
+	list = getentarray( "script_vehicle", "classname" );
+	for ( i = 0; i < list.size; i++ )
+	{
+		if ( !isdefined( list[ i ].displayingDamageHints ) )
+			continue;
+		list[ i ] notify( "damage", 1, self, ( 0, 0, 1 ), list[ i ].origin, "MOD_RIFLE_BULLET" );
+		return;
+	}
+	setdvar( "coop_qa_hint" + self getentitynumber(), "no_vehicle" );
+}
+
+qa_script_error_in( i )
+{
+	nothing = undefined;
+	i = i + nothing;
+}
+
 qa_commands()
 {
 	setdvar( "coop_qa_cmd", "" );
+	setdvar( "coop_qa_hint0", "" ); // (maps/_coop_hints.gsc trace)
+	setdvar( "coop_qa_hint1", "" );
+	setdvar( "coop_qa_hintstep", "" );
 	while ( true )
 	{
 		wait 0.05;
@@ -2180,6 +2289,24 @@ qa_commands()
 			}
 			if ( isdefined( mover ) && isdefined( target ) )
 				mover teleport( target.origin + maps\_utility::vector_multiply( anglestoright( target.angles ), 40 ), target.angles );
+			continue;
+		}
+		if ( w[ 0 ] == "vehgroup" )
+		{
+			level thread maps\_vehicle::scripted_spawn( int( w[ 1 ] ) ); // the vehicles of the level's spawn group w[ 1 ]
+			continue;
+		}
+		if ( w[ 0 ] == "scripterror" )
+		{
+			thread qa_script_error( int( w[ 1 ] ) );
+			continue;
+		}
+		if ( w[ 0 ] == "ffhit" && int( w[ 1 ] ) < level.players.size )
+		{
+			// player w[ 1 ] hits an allied soldier hard enough to fail the mission for friendly fire (what friendly_fire_think hears)
+			ai = getaiarray( "allies" );
+			if ( ai.size > 0 )
+				ai[ 0 ] notify( "friendlyfire_notify", 5000, level.players[ int( w[ 1 ] ) ], ( 0, 0, 1 ), ai[ 0 ].origin, "MOD_RIFLE_BULLET" );
 			continue;
 		}
 		if ( w[ 0 ] == "revive" )
@@ -2442,6 +2569,8 @@ qa_commands()
 				p setorigin( e.origin + ( 0, 0, z ) );
 			}
 		}
+		else if ( w[ 0 ] == "pushhold" )
+			p thread qa_push_hold(); // pushhold <n>: held in place for 12 s, or until push_watch has moved him
 		else if ( w[ 0 ] == "shock" && w.size >= 3 )
 			p shellshock( "default", int( w[ 2 ] ) );
 		else if ( w[ 0 ] == "vision" && w.size >= 3 )
@@ -2450,6 +2579,20 @@ qa_commands()
 			setblur( int( w[ 2 ] ), 0.3 ); // blur <n> <radius>: the script screen blur (every player)
 		else if ( w[ 0 ] == "look" && w.size >= 4 )
 			p setplayerangles( ( int( w[ 2 ] ), int( w[ 3 ] ), 0 ) ); // look <n> <pitch> <yaw>
+		else if ( w[ 0 ] == "hint" && w.size >= 3 )
+			level thread maps\_utility::display_hint( w[ 2 ] ); // hint 0 <name>: one of the level's hints (add_hint_string) to the players
+		else if ( w[ 0 ] == "lessons" && w.size >= 4 )
+			maps\_coop_hints::lessons( w[ 2 ], w[ 3 ] ); // lessons 0 <hint> <hint>: one after the other for each player
+		else if ( w[ 0 ] == "afterrope" )
+		{
+			// afterrope <n>: what the end of an intro gives back (his crouch, the HUD: _introscreen turns it off, mo_fastrope on
+			// again), for a start point that skips it
+			p allowcrouch( true );
+			p allowprone( true );
+			setsaveddvar( "hud_drawhud", 1 );
+		}
+		else if ( w[ 0 ] == "armorhit" )
+			p thread qa_armor_hit(); // armorhit <n>: player n's rifle bullet on a vehicle that tells him it does nothing
 		else if ( w[ 0 ] == "faceother" )
 			p setplayerangles( vectortoangles( level.players[ 1 - n ].origin + ( 0, 0, 40 ) - p geteye() ) ); // looks at the other player
 		else if ( w[ 0 ] == "ignoreme" && w.size >= 3 )

@@ -16,11 +16,12 @@ thread maps\_coop_armada::autosave_on_ground();
 @end
 
 # the TV's broadcast while any player is near it; the trigger that ends the enemies' ignoring takes any player; the
-# flashbang hint and its flag take any player's throw
+# flashbang hint is each player's own (maps/_coop_hints.gsc)
 @find
 thread flag_on_flash();
 @with
 thread flag_on_flash();
+	level thread maps\_coop_armada::flash_watch();
 	level thread maps\_coop_armada::level_qa();
 @end
 
@@ -28,12 +29,6 @@ thread flag_on_flash();
 if( other == level.player )
 @with
 if( isplayer( other ) )
-@end
-
-@find
-level.player notifyOnCommand( notifyName, command );
-@with
-maps\_coop_armada::players_notifyoncommand( notifyName, command );
 @end
 
 # the claymores on the ground: every player's

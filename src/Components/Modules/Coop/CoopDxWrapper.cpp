@@ -12,7 +12,8 @@
 // every texture, a frame counter of its own and Direct3D 9Ex flip-model presentation.
 //
 // How: dxwrapper.dll (the official release's, unchanged; its license is License.txt next to it) is loaded from cod4coop\dxwrapper\
-// at the game's first Direct3DCreate9 (R_PreCreateWindow, before the window and the device), and its exported Direct3DCreate9 /
+// at the renderer's Direct3DCreate9 (R_PreCreateWindow, before the window and the device; not at the game's first one, which reads
+// the video card's name before the config: D3D9Ex.cpp), and its exported Direct3DCreate9 /
 // Direct3DCreate9Ex make the game's Direct3D object; dxwrapper wraps it and loads the system's d3d9.dll itself. Its settings file
 // cod4coop\dxwrapper\dxwrapper.ini is written from the coop_dxw_* dvars just before (dxwrapper reads it once, when it loads: the
 // dvars apply at the next start); a dxwrapper-iw3sp_mod.ini of the player's own in that folder wins (dxwrapper reads that name
@@ -30,8 +31,7 @@ namespace Components
 		Create9_t create9 = nullptr;
 		Create9Ex_t create9Ex = nullptr;
 
-		// A dvar's value by name: the first Direct3DCreate9 can come before the mod's dvars are registered, when the config file's
-		// "seta" lines have made them as strings
+		// A dvar's value by name (a string where the config file's "seta" line came before the mod's registration)
 		int Value(const char* name, int def)
 		{
 			const auto* d = Dvars::Functions::Dvar_FindVar(name);
@@ -102,11 +102,24 @@ namespace Components
 			}
 		}
 
+		// what the options ask for, "off" or their values; running: as they were when this run made its Direct3D
+		std::string running;
+		bool refused = false; // (another wrapper is in the game: the options do nothing here)
+
+		std::string Wanted()
+		{
+			if (!Value("coop_dxwrapper", 1))
+				return "off";
+			return Utils::String::VA("gamma %d aniso %d fps %d counter %d flip %d", Value("coop_dxw_gamma", 1), Value("coop_dxw_aniso", 0),
+				Value("coop_dxw_fpslimit", 0), Value("coop_dxw_fpscounter", 0), Value("coop_dxw_flip", 0));
+		}
+
 		void Load()
 		{
 			if (tried)
 				return;
 			tried = true;
+			running = Wanted();
 
 			if (!Value("coop_dxwrapper", 1))
 			{
@@ -116,12 +129,14 @@ namespace Components
 			if (GetModuleHandleW(L"dxwrapper.dll"))
 			{
 				Coop::Log("dxwrapper: one is already in the game (the player's own): the mod's is not loaded");
+				refused = true;
 				return;
 			}
 			const std::wstring gameDir = GameDir();
 			if (D3d9InGameFolder(gameDir))
 			{
 				Coop::Log("dxwrapper: the game folder has a d3d9.dll of its own (ReShade, DXVK or the like): dxwrapper is not loaded");
+				refused = true;
 				return;
 			}
 			const std::wstring dir = gameDir + L"\\cod4coop\\dxwrapper\\";
@@ -129,6 +144,7 @@ namespace Components
 			if (GetFileAttributesW(dll.c_str()) == INVALID_FILE_ATTRIBUTES)
 			{
 				Coop::Log("dxwrapper: cod4coop\\dxwrapper\\dxwrapper.dll is not there: the system's Direct3D 9");
+				refused = true;
 				return;
 			}
 
@@ -218,6 +234,12 @@ namespace Components
 	bool CoopDxWrapper::Active()
 	{
 		return create9 != nullptr;
+	}
+
+	std::string CoopDxWrapper::WaitForRestart()
+	{
+		const std::string wanted = Wanted();
+		return tried && !refused && wanted != running ? wanted : "";
 	}
 
 	void CoopDxWrapper::Install()

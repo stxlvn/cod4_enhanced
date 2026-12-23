@@ -225,4 +225,17 @@
 		CHOICE_BUTTON( 4, "@COOP_MENU_YES", play "mouse_click"; close self; exec "coop_firewall_fix"; )
 		CHOICE_BUTTON( 5, "@COOP_MENU_NO", play "mouse_click"; close self; )
 	}
+
+	// an option that takes effect at the next start was changed and the options page left (MW2's mw2coop_restart; CoopOptions.cpp opens
+	// it over the main menu): Yes starts the game again
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_restart, 5, close self;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_RESTART_TITLE" )
+		COOP_NOTE_ROW( 2, locString( "@COOP_RESTART_TEXT" ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, locString( "@COOP_RESTART_ASK" ), 1 1 1 1 )
+		CHOICE_BUTTON( 4, "@COOP_MENU_YES", play "mouse_click"; close self; exec "coop_restart_game"; )
+		CHOICE_BUTTON( 5, "@COOP_MENU_NO", play "mouse_click"; close self; )
+	}
 }

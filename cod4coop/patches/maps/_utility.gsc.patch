@@ -15,3 +15,14 @@ level.player_radio_emitter delete();
 level.player_radio_emitter delete();
 	maps\_coop_common::radio_partners_stop();
 @end
+
+# a level's hint ("Press ... to ...") to each player on his own screen, gone by his own action (maps/_coop_hints.gsc)
+@find
+display_hint( hint )
+{
+@with
+display_hint( hint )
+{
+	if ( maps\_coop_hints::display( hint ) )
+		return;
+@end

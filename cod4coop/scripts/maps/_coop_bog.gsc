@@ -602,13 +602,17 @@ zpu_unsafe( zpu, dist )
 	return false;
 }
 
-// dont_show_C4_hint: the "detonate" hint goes away once the detonator is in the hands of the player who holds it (the game read
-// level.player's weapon: if player 2 planted, the hint stayed until the ZPU blew)
-detonator_in_hand()
+// dont_show_C4_hint: the "detonate" hint is for the player who planted the C4, until the detonator is in his hands (the game read
+// level.player's weapon: if player 2 planted, the hint stayed until the ZPU blew) or the ZPU is gone (the game's test says "show
+// it" again from then on: a hint still up at that moment stayed for good)
+c4_hint_over()
 {
-	zpu = getent( "zpu", "targetname" );
-	holder = maps\_coop_common::c4_detonator_of( zpu );
-	return isdefined( holder ) && holder getcurrentweapon() == "c4";
+	if ( common_scripts\utility::flag( "zpus_destroyed" ) )
+		return true;
+	holder = maps\_coop_common::c4_detonator_of( getent( "zpu", "targetname" ) );
+	if ( isdefined( level.coop_hint_for ) && level.coop_hint_for != holder )
+		return true;
+	return holder getcurrentweapon() == "c4";
 }
 
 // the final building's MGs (cobra_bldg_mg_targeting): the game turns one on level.player now and then until the beacon is

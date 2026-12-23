@@ -13,5 +13,7 @@ namespace Components
 		static IDirect3D9* Create9(UINT sdk);
 		static HRESULT Create9Ex(UINT sdk, IDirect3D9Ex** out);
 		static bool Active();
+		// the options the next start would use (dxwrapper on or off, coop_dxw_*) when they are others than this run's, else ""
+		static std::string WaitForRestart();
 	};
 }

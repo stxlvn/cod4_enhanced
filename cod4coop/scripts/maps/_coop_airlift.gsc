@@ -755,6 +755,10 @@ seaknight_player_mount_gun( lerp )
 seaknight_player_dismount_gun()
 {
 	level notify( "coop_gun_swap_watch" );
+	// (a ride shorter than the riders' hint: the loop that takes it away has just ended, and it stayed on the screen for good,
+	// seen at the pilot's helicopter 62 m from the gun)
+	for ( i = 0; i < level.players.size; i++ )
+		gun_hint_off( level.players[ i ] );
 	while ( isdefined( level.coop_gun_swapping ) )
 		wait 0.05;
 	g = gunner();
@@ -919,4 +923,24 @@ gunner_hud_elem()
 	g = gunner();
 	g coophudnext();
 	return newhudelem();
+}
+
+// carrying_hint (@replace) with player_mashing_buttons and carrying_hint_cleanup: the carrier's own fire and Use, the line on his
+// screen (3 s, again 5 s after it came up at the earliest)
+carrying_hint()
+{
+	common_scripts\utility::flag_wait( "pilot_taken_from_cockpit" );
+	wait 3;
+	while ( !common_scripts\utility::flag( "obj_return_pilot_complete" ) )
+	{
+		p = carrier();
+		if ( p attackbuttonpressed() || p usebuttonpressed() )
+		{
+			p thread maps\_coop_hints::top_hint( &"AIRLIFT_HINT_CARRYING_PILOT", 3 );
+			maps\_utility::flag_wait_or_timeout( "obj_return_pilot_complete", 5 );
+			if ( common_scripts\utility::flag( "obj_return_pilot_complete" ) )
+				p maps\_coop_hints::top_hint_off();
+		}
+		wait 0.05;
+	}
 }

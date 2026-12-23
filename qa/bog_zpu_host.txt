@@ -2,7 +2,9 @@
 # bog_zpu_partner.txt), bog_a start "zpu". Player 2 plants the C4 and gets the detonator (coop_qa_c4armed 1) while player 1
 # stands at the gun: player 2's press must do nothing (coop_qa_c4blocked 1, zpus_destroyed still 0). Player 1 walks out of
 # the blast: "do it" must still wait, player 2 (the planter) is inside (coop_qa_zpuclear unset); player 2 walks out too ->
-# "do it" (coop_qa_zpuclear 1); player 2's second press blows the ZPU (zpus_destroyed 1).
+# "do it" (coop_qa_zpuclear 1); player 2's second press blows the ZPU (zpus_destroyed 1). The "take out the detonator" hint: never
+# player 1's (coop_qa_hint0 without "c4_use"); player 2 puts the detonator away: on his screen only ("on_c4_use"), gone when he
+# takes it out again ("off_c4_use").
 set sv_allowCheats 1
 set coop_testgod 1
 set coop_qa_keephealth 1
@@ -24,7 +26,19 @@ logdvar coop_qa_bogdist
 waitdvar coop_qa_c4blocked 1 20000
 wait 1000
 logdvar coop_f_zpus_destroyed
+logdvar coop_qa_hint0
+logdvar coop_qa_hint1
 screenshotJPEG
+coopqaset coop_qa_hintstep away
+waitdvar coop_qa_hintstep2 away 5000
+coopqaset coop_qa_cmd hint 0 c4_use
+waitdvar coop_qa_hint1 on_c4_use 3000
+logdvar coop_qa_hint0
+wait 700
+screenshotJPEG
+coopqaset coop_qa_hintstep back
+waitdvar coop_qa_hint1 off_c4_use 5000
+logdvar coop_qa_hint0
 coopqaset coop_qa_bog zpuaway 0
 waitdvar coop_qa_bogstep zpuaway0 5000
 logdvar coop_qa_bogdist
@@ -34,6 +48,8 @@ coopqaset coop_qa_bog zpuaway 1
 waitdvar coop_qa_zpuclear 1 30000
 waitdvar coop_f_zpus_destroyed 1 30000
 wait 1500
+logdvar coop_qa_hint0
+logdvar coop_qa_hint1
 screenshotJPEG
 coop_status
 wait 3000

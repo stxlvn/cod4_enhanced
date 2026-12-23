@@ -1,0 +1,19 @@
+# Partner of hints_armor_host.txt.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start gate
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+
+waitdvar coop_qa_hint1 on_armor_damage 60000
+wait 1200
+screenshotJPEG
+wait 14000
+quit

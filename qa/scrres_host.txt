@@ -1,0 +1,18 @@
+# The names in a script error after Continue from the main menu (CoopScriptStack.cpp: such a game brings its compiled scripts along,
+# none is read), pair, after resume1_* (partner: scrres_partner.txt). Pass on both PCs: "script functions: N of M script(s) looked for in
+# a savegame", then "script error at level time ...: ... in maps/_coop::qa_script_error_in +0x..., called from ..., started from ..." with
+# names and no bare numbers, hash bad 0.
+set sv_allowCheats 1
+set developer 0
+set coop_qa_keephealth 1
+wait 2000
+coop_resume
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+wait 12000
+coopqaset coop_qa_cmd scripterror 2
+wait 3000
+coop_status
+wait 1000
+quit

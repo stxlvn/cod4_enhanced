@@ -17,6 +17,10 @@
 #include "CoopAim.hpp"
 #include "CoopWorld.hpp"
 #include "CoopMapCheck.hpp"
+#include "CoopCinema.hpp"
+#include "CoopShadow.hpp"
+#include "CoopOptions.hpp"
+#include "CoopScriptStack.hpp"
 #include "CoopLooks.hpp"
 #include "CoopLooksRoom.hpp"
 #include "CoopModelLight.hpp"
@@ -941,6 +945,8 @@ namespace Components
 
 		// when this level life began (G_InitGame): a start save written before it came with a loaded save (coopstartsave)
 		FILETIME levelLifeStart{};
+		std::string friendlyHit; // coopffnote: the last hit of a player on a friendly, and its level time
+		int friendlyHitTime = 0;
 		bool failureLogged = false; // LogFailure: once per level life (a dead player 1 arms the reload in every frame of his)
 
 		void DecidePlayers()
@@ -1025,9 +1031,16 @@ namespace Components
 				return;
 			failureLogged = true;
 			const auto* quote = Dvars::Functions::Dvar_FindVar("ui_deadquote");
+			const int now = *reinterpret_cast<int*>(0xE18E50);
 			Coop::Log("mission failed (%s) at level time %d: quote \"%s\", player 1's health %d, player 2's health %d", how,
-				*reinterpret_cast<int*>(0xE18E50), quote && quote->current.string ? quote->current.string : "",
+				now, quote && quote->current.string ? quote->current.string : "",
 				*reinterpret_cast<int*>(Coop::Entity(0) + 0x144), *reinterpret_cast<int*>(Coop::Entity(1) + 0x144));
+			// which script function failed it, and the last hit on a friendly when that was just now (maps\_coop::ff_note)
+			const std::string by = CoopScriptStack::Running();
+			if (!by.empty())
+				Coop::LogFileOnly(("mission failed in " + by).c_str());
+			if (!friendlyHit.empty() && now >= friendlyHitTime && now - friendlyHitTime <= 1000)
+				Coop::Log("mission failed after friendly fire: %s", friendlyHit.c_str());
 		}
 
 		void __cdecl DeathArmed()
@@ -2452,6 +2465,28 @@ namespace Components
 		{
 			Game::Scr_AddInt(entref.entnum < static_cast<unsigned>(players) && *reinterpret_cast<int*>(GameClient(entref.entnum) + GC_PMTYPE) == 1 ? 1 : 0);
 		}, false);
+		// player cooppush(): the quarter of the compass (0-3) his newest usercmd moves him to, -1 when he pushes nothing or could not
+		// move by it anyway: controls frozen by a script (gclient +0xB35C, freezecontrols 0x4A9680), no speed, dead, on a turret
+		// (maps\_coop push_watch). The usercmds are the same on both PCs.
+		GSC::AddMethod("cooppush", [](Game::scr_entref_t entref)
+		{
+			int way = -1;
+			if (entref.entnum < static_cast<unsigned>(players) && psLayoutOk)
+			{
+				const auto* client = GameClient(entref.entnum);
+				const auto* ps = reinterpret_cast<const Game::playerState_s*>(client);
+				const auto* cmd = reinterpret_cast<const Game::usercmd_s*>(ServerClient(entref.entnum) + SVCL_LASTCMD);
+				const float f = static_cast<signed char>(cmd->forwardmove), r = static_cast<signed char>(cmd->rightmove);
+				if (f * f + r * r > 40.0f * 40.0f && !*reinterpret_cast<const int*>(client + 0xB35C) && ps->pm_type == 0 && ps->speed > 0 &&
+					!(ps->eFlags & 0x300))
+				{
+					float dir = ps->viewangles[1] - std::atan2(r, f) * 180.0f / 3.14159265f + 45.0f;
+					dir -= std::floor(dir / 360.0f) * 360.0f;
+					way = static_cast<int>(dir / 90.0f) & 3;
+				}
+			}
+			Game::Scr_AddInt(way);
+		}, false);
 		GSC::AddMethod("coopsetdowned", [](Game::scr_entref_t entref)
 		{
 			SetDown(entref.entnum, Game::Scr_GetInt(0) != 0);
@@ -2479,6 +2514,13 @@ namespace Components
 		{
 			const char* text = Game::Scr_GetNumParam() > 0 ? Game::Scr_GetString(0) : nullptr;
 			Coop::Log("script: %s", text ? text : "");
+		}, false);
+		// coopffnote( text ): a player hit a friendly (maps\_coop::ff_note), for the line of a failed mission
+		GSC::AddFunction("coopffnote", []()
+		{
+			const char* text = Game::Scr_GetNumParam() > 0 ? Game::Scr_GetString(0) : nullptr;
+			friendlyHit = text ? text : "";
+			friendlyHitTime = *reinterpret_cast<int*>(0xE18E50);
 		}, false);
 		GSC::AddMethod("coopclonebrushmodel", GScr_CloneBrushModel, false);
 		GSC::AddFunction("coophidesmodel", GScr_HideStaticModel, false);
@@ -2684,9 +2726,13 @@ namespace Components
 		HookSwapPresent(); // (the developer console is drawn there too)
 		CoopConsole::Install();
 		CoopScripts::Install();
+		CoopScriptStack::Install();
 		CoopQA::Install();
 		CoopNet::Install();
 		CoopMenus::Install();
+		CoopOptions::Install();
+		CoopCinema::Install();
+		CoopShadow::Install();
 		CoopLogo::Install();
 		CoopLobby::Install();
 		CoopWatchdog::Install();

@@ -588,3 +588,33 @@ prone_dof()
 		wait 0.05;
 	}
 }
+
+// ---- hints ----
+
+// scoutsniper_code pronehint ("go prone" as the first patrol comes) for each player who has not lain down yet
+prone_hints()
+{
+	if ( !coop_on() )
+		return false;
+	for ( i = 0; i < level.players.size; i++ )
+		level.players[ i ] thread prone_hint();
+	return true;
+}
+
+prone_hint()
+{
+	self endon( "death" );
+	while ( !common_scripts\utility::flag( "prone_hint" ) )
+	{
+		if ( self is_prone() )
+			return;
+		wait 0.2;
+	}
+	text = maps\scoutsniper_code::getActionBind( "prone" ).hint;
+	self thread maps\_coop_hints::key_hint_for( "prone", text, 8, undefined, "scoutsniper", ::is_prone );
+}
+
+is_prone()
+{
+	return self getstance() == "prone";
+}

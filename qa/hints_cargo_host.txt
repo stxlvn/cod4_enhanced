@@ -1,0 +1,64 @@
+# Crew Expendable's three lessons for each player (maps/_coop_cargoship.gsc key_hints), pair, host side (partner:
+# hints_cargo_partner.txt), start "deck". The level's own flags are set by the test. Player 1 has crouched before the crouch
+# lesson: none for him (coop_qa_hint0 stays "none"), player 2 gets it ("on_crouch") until his own key ("off_crouch"). The stand
+# lesson: both crouched: both get it, player 2 stands up by his key: his goes, player 1's stays until his. The grenade lesson:
+# both get it, player 1 throws: his goes, player 2's stays until his 8 s are over.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start deck
+coop_host cargoship
+
+waitlevel 3000
+god
+# (this start point leaves player 2 in the intro helicopter and the HUD off: put beside player 1, both as after the rope; without
+# the HUD the frames show no hint at all)
+coopqaset coop_qa_cmd tpnear 1 0 60 0
+wait 300
+coopqaset coop_qa_cmd afterrope 1
+wait 700
+coopqaset coop_qa_hint0 none
+coopqaset coop_qa_hint1 none
+wait 300
+togglecrouch
+wait 1000
+togglecrouch
+wait 1000
+coopqaset coop_qa_cmd flagset 0 crouch_hint
+waitdvar coop_qa_hint1 on_crouch 3000
+logdvar coop_qa_hint0
+wait 500
+screenshotJPEG
+coopqaset coop_qa_hintstep crouch
+waitdvar coop_qa_hint1 off_crouch 5000
+togglecrouch
+wait 2500
+coopqaset coop_qa_cmd flagset 0 stand_hint
+waitdvar coop_qa_hint0 on_stand 3000
+waitdvar coop_qa_hint1 on_stand 3000
+wait 500
+screenshotJPEG
+coopqaset coop_qa_hintstep stand
+waitdvar coop_qa_hint1 off_stand 5000
+logdvar coop_qa_hint0
++gostand
+wait 100
+-gostand
+waitdvar coop_qa_hint0 off_stand 3000
+wait 500
+coopqaset coop_qa_cmd flagset 0 nade_hint
+waitdvar coop_qa_hint0 on_frag 3000
+waitdvar coop_qa_hint1 on_frag 3000
+wait 500
++frag
+wait 300
+-frag
+waitdvar coop_qa_hint0 off_frag 3000
+wait 1000
+logdvar coop_qa_hint1
+screenshotJPEG
+waitdvar coop_qa_hint1 off_frag 9000
+coop_status
+wait 2000
+quit

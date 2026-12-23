@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Components/Modules/Coop/CoopUpdate.hpp"
+#include "Components/Modules/Coop/CoopWatchdog.hpp"
 
 namespace Main
 {
@@ -34,7 +35,7 @@ namespace Main
     }
 }
 
-BOOL APIENTRY DllMain(HMODULE /*hModule*/, DWORD  ul_reason_for_call, LPVOID /*lpReserved*/)
+BOOL APIENTRY DllMain(HMODULE /*hModule*/, DWORD  ul_reason_for_call, LPVOID lpReserved)
 {
     //auto* _module = reinterpret_cast<char*>(0x400000);
 
@@ -47,6 +48,8 @@ BOOL APIENTRY DllMain(HMODULE /*hModule*/, DWORD  ul_reason_for_call, LPVOID /*l
         }
     else if (ul_reason_for_call == DLL_PROCESS_DETACH)
     {
+        if (lpReserved) // (the process ends)
+            Components::CoopWatchdog::ProcessEnds();
         Main::Uninitialize();
     }
 

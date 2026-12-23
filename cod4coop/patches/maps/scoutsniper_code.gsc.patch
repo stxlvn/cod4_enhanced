@@ -203,3 +203,11 @@ while( level.player istouching( self ) )
 @with
 while( maps\_coop_common::any_touching( self ) )
 @end
+
+# "go prone": each player's until he lies, and none to one who already has (maps/_coop_hints.gsc)
+@find
+delaythread( 1, ::pronehint );
+@with
+if ( !maps\_coop_scoutsniper::prone_hints() )
+		delaythread( 1, ::pronehint );
+@end

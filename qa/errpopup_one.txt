@@ -1,0 +1,22 @@
+# The mod's questions wait for the game's error popup (CoopMenus::ErrorShown), then a single-player level: its script functions are
+# known to the log (CoopScriptStack.cpp). One copy. Pass: no "asked to restart" between "qa: openmenu error_popmenu" and "qa: closemenu
+# error_popmenu", the line right after it; "script functions: N of M script(s)" at killhouse's start, no "script error".
+set coop_dxwrapper 1
+wait 4000
+openmenu iw3sp_mod_options
+wait 500
+coop_dxw_fpscounter 1
+wait 200
+openmenu error_popmenu
+wait 300
+closemenu iw3sp_mod_options
+wait 2000
+closemenu error_popmenu
+wait 1000
+closemenu coop_restart
+coop_dxw_fpscounter 0
+wait 300
+spdevmap killhouse
+waitlevel 5000
+wait 1000
+quit

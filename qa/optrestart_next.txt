@@ -1,0 +1,8 @@
+# The second game of optrestart_one.txt.
+wait 5000
+screenshotJPEG
+wait 500
+coop_dxw_fpscounter 0
+coop_sunshadow 0
+wait 500
+quit

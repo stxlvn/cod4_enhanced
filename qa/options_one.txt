@@ -1,0 +1,153 @@
+# The options page with the mod's rows (CoopOptions.cpp), one copy at the main menu: it scrolls (Page Down, the wheel, the arrow keys
+# past the last row in the window), and a change that needs a restart asks once when the page is left.
+# Pass: "23 rows, 19 at once"; pgdn puts row 2 at the top, pgup row 0, the wheel the same; 30 single steps down go round all the
+# rows: "focus on row 19" comes with row 1 at the top, row 20 with row 2, row 1 with row 0 again; "options: a change takes effect at
+# the next start: asked to restart" twice in all: not after the first visit (nothing changed), after the second one, not after
+# the third (the same change) and not after the fourth (it is taken back); then once more for the sun shadow detail alone. The test copy's dxwrapper must have been on at its start
+# ("dxwrapper: loaded"). Frames: the page's top, its end, the page after the steps, the question.
+set sv_allowCheats 1
+set coop_dxwrapper 1
+wait 4000
+openmenu iw3sp_mod_options
+wait 1000
+coop_qa_page
+screenshotJPEG
+wait 500
+coop_qa_page pgdn
+wait 500
+coop_qa_page
+screenshotJPEG
+wait 500
+coop_qa_page pgup
+coop_qa_page wheeldown
+coop_qa_page wheelup
+wait 500
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+coop_qa_key down 1
+wait 100
+coop_qa_page
+screenshotJPEG
+wait 500
+closemenu iw3sp_mod_options
+wait 1500
+openmenu iw3sp_mod_options
+wait 700
+coop_qa_page
+coop_dxw_fpscounter 1
+wait 300
+closemenu iw3sp_mod_options
+wait 1500
+screenshotJPEG
+wait 500
+closemenu coop_restart
+wait 300
+openmenu iw3sp_mod_options
+wait 500
+closemenu iw3sp_mod_options
+wait 1000
+coop_dxw_fpscounter 0
+wait 300
+closemenu coop_restart
+wait 500
+openmenu iw3sp_mod_options
+wait 500
+closemenu iw3sp_mod_options
+wait 1000
+openmenu iw3sp_mod_options
+wait 500
+coop_sunshadow 1
+wait 300
+closemenu iw3sp_mod_options
+wait 1500
+closemenu coop_restart
+wait 300
+coop_sunshadow 0
+wait 300
+quit

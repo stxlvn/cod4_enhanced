@@ -991,3 +991,67 @@ coop_player_noprone()
 {
 	self maps\_coop_common::stance_limit( false );
 }
+
+// ---- hints ----
+
+// cargoship_code hint_setup's three lessons (nadehint, crouchhint, standhint) for each player: not to one who has already thrown
+// a grenade, crouched or stood up again. A key's notify is registered once for its command; it goes to whoever pressed it.
+key_hints()
+{
+	if ( !coop_on() )
+		return false;
+	level.players[ 0 ] notifyoncommand( "kill_nade_hint", "+frag" );
+	level.players[ 0 ] notifyoncommand( "kill_crouch_hint", "+stance" );
+	level.players[ 0 ] notifyoncommand( "kill_crouch_hint", "gocrouch" );
+	level.players[ 0 ] notifyoncommand( "kill_crouch_hint", "togglecrouch" );
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		level.players[ i ] thread nade_hint();
+		level.players[ i ] thread crouch_hint();
+		level.players[ i ] thread stand_hint();
+	}
+	return true;
+}
+
+nade_hint()
+{
+	self endon( "death" );
+	self endon( "kill_nade_hint" );
+	common_scripts\utility::flag_wait( "nade_hint" );
+	self thread lesson( "frag" );
+}
+
+crouch_hint()
+{
+	self endon( "death" );
+	self endon( "kill_crouch_hint" );
+	common_scripts\utility::flag_wait( "crouch_hint" );
+	self thread lesson( "crouch" );
+}
+
+stand_hint()
+{
+	self endon( "death" );
+	common_scripts\utility::flag_wait( "crouch_hint" );
+	self thread stood_up();
+	common_scripts\utility::flag_wait( "stand_hint" );
+	if ( !isdefined( self.coop_stood_up ) && self getstance() != "stand" )
+		self thread lesson( "stand" );
+}
+
+stood_up()
+{
+	self endon( "death" );
+	level endon( "stand_hint" );
+	wait 2;
+	while ( self getstance() != "crouch" )
+		wait 0.05;
+	while ( self getstance() != "stand" )
+		wait 0.05;
+	self.coop_stood_up = true;
+}
+
+lesson( action )
+{
+	self maps\_coop_hints::key_hint_for( action, maps\cargoship_code::getActionBind( action ).hint, 8, undefined, "cargoship" );
+}

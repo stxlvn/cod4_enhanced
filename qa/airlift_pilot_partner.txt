@@ -18,6 +18,12 @@ wait 400
 waitdvar coop_qa_carrier 1 5000
 wait 1500
 screenshotJPEG
+waitdvar coop_qa_airstep fire1 60000
++attack
+wait 300
+-attack
+wait 1000
+screenshotJPEG
 waitdvar coop_f_pilot_put_down_in_seaknight 1 120000
 wait 3000
 screenshotJPEG

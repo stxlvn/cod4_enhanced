@@ -1,0 +1,31 @@
+# Partner of hints_nvg_host.txt: his goggles with his own key (action slot 1) when told.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start chess
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+
+waitdvar coop_qa_hintstep nvg_on 60000
+screenshotJPEG
++actionslot 1
+wait 200
+-actionslot 1
+wait 2500
+screenshotJPEG
+waitdvar coop_qa_hintstep nvg_off 60000
++actionslot 1
+wait 200
+-actionslot 1
+waitdvar coop_qa_hint1 on_claymore_placement 60000
+wait 1200
+screenshotJPEG
+waitdvar coop_qa_hintstep end 30000
+wait 4000
+quit

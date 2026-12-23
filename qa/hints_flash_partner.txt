@@ -1,0 +1,24 @@
+# Partner of hints_flash_host.txt: throws a flashbang with his own key when told.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start landed
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+god
+
+waitdvar coop_qa_hintstep flash 60000
+screenshotJPEG
++smoke
+wait 300
+-smoke
+waitdvar coop_qa_hint1 off_flash 5000
+wait 700
+screenshotJPEG
+wait 14000
+quit

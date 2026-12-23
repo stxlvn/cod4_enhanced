@@ -132,6 +132,10 @@ REFERENCE           COOP_ABOUT_GITHUB
 LANG_ENGLISH        "Source code and builds on GitHub"
 LANG_RUSSIAN        "Исходный код и сборки на GitHub"
 
+REFERENCE           COOP_ABOUT_DISCORD
+LANG_ENGLISH        "Our Discord server"
+LANG_RUSSIAN        "Наш сервер в Discord"
+
 REFERENCE           COOP_MENU_OK
 LANG_ENGLISH        "OK"
 LANG_RUSSIAN        "ОК"
@@ -334,6 +338,44 @@ LANG_RUSSIAN        "За снайперкой вы"
 REFERENCE           COOP_HINT_BARRETT_WATCH
 LANG_ENGLISH        "Your partner takes the Barrett: watch through your scope"
 LANG_RUSSIAN        "За снайперкой напарник: смотрите в свой прицел"
+
+// F.N.G.: the range for two and the cargo ship course one after the other (maps/_coop_killhouse.gsc)
+
+REFERENCE           COOP_HINT_KH_STATIONS
+LANG_ENGLISH        "Player 1: station one. Player 2: station two"
+LANG_RUSSIAN        "Игрок 1: первая позиция. Игрок 2: вторая позиция"
+
+REFERENCE           COOP_HINT_KH_AGAIN_BOTH
+LANG_ENGLISH        "Both again"
+LANG_RUSSIAN        "Ещё раз: оба игрока"
+
+REFERENCE           COOP_HINT_KH_AGAIN_1
+LANG_ENGLISH        "Player 1 again"
+LANG_RUSSIAN        "Ещё раз: игрок 1"
+
+REFERENCE           COOP_HINT_KH_AGAIN_2
+LANG_ENGLISH        "Player 2 again"
+LANG_RUSSIAN        "Ещё раз: игрок 2"
+
+REFERENCE           COOP_HINT_KH_MELONS
+LANG_ENGLISH        "Knife your own watermelon: Player 1 left, Player 2 right"
+LANG_RUSSIAN        "У каждого свой арбуз: у игрока 1 слева, у игрока 2 справа"
+
+REFERENCE           COOP_HINT_KH_TOSS_1
+LANG_ENGLISH        "Coin toss: Player 1 goes first"
+LANG_RUSSIAN        "Жребий: первым идёт игрок 1"
+
+REFERENCE           COOP_HINT_KH_TOSS_2
+LANG_ENGLISH        "Coin toss: Player 2 goes first"
+LANG_RUSSIAN        "Жребий: первым идёт игрок 2"
+
+REFERENCE           COOP_HINT_KH_TURN_1
+LANG_ENGLISH        "Player 1: your turn"
+LANG_RUSSIAN        "Игрок 1: ваша очередь"
+
+REFERENCE           COOP_HINT_KH_TURN_2
+LANG_ENGLISH        "Player 2: your turn"
+LANG_RUSSIAN        "Игрок 2: ваша очередь"
 
 // lines CoopLobby.cpp writes (printf formats)
 
@@ -1065,6 +1107,32 @@ LANG_RUSSIAN        "Меньше задержка кадра*"
 REFERENCE           COOP_ENH_SKIPINTRO
 LANG_ENGLISH        "Skip the intro films*"
 LANG_RUSSIAN        "Пропускать вступительные ролики*"
+
+REFERENCE           COOP_ENH_NAMESIZE
+LANG_ENGLISH        "Partner's name size"
+LANG_RUSSIAN        "Размер имени напарника"
+
+// a colour grade of the world's picture, on this PC only (CoopCinema.cpp)
+REFERENCE           COOP_ENH_CINEMA
+LANG_ENGLISH        "Cinematic look"
+LANG_RUSSIAN        "Кинематографичный вид"
+
+REFERENCE           COOP_ENH_SUNSHADOW
+LANG_ENGLISH        "Sun shadow detail*"
+LANG_RUSSIAN        "Детализация теней солнца*"
+
+// an option that takes effect at the next start was changed (the popup coop_restart)
+REFERENCE           COOP_RESTART_TITLE
+LANG_ENGLISH        "Restart needed"
+LANG_RUSSIAN        "Нужен перезапуск"
+
+REFERENCE           COOP_RESTART_TEXT
+LANG_ENGLISH        "The change takes effect after the game is restarted."
+LANG_RUSSIAN        "Изменение вступит в силу после перезапуска игры."
+
+REFERENCE           COOP_RESTART_ASK
+LANG_ENGLISH        "Restart the game now?"
+LANG_RUSSIAN        "Перезапустить игру сейчас?"
 
 REFERENCE           COOP_ENH_PARTNER
 LANG_ENGLISH        "Partner marker"

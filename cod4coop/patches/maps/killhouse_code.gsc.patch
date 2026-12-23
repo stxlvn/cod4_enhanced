@@ -14,3 +14,42 @@ if ( entity != level.player )
 @with
 if ( !isplayer( entity ) )
 @end
+
+# the hints: each player's on his own screen, gone by his own key or once he has done it (maps/_coop_hints.gsc); Gaz's "stop
+# aiming" to the one who aims
+@find
+add_hint_background( double_line );
+	level.hintElem = createFontString( "objective", level.hint_text_size );
+	level.hintElem.hidewheninmenu = true;
+	level.hintElem setPoint( "TOP", undefined, 0, 110 );
+	level.hintElem.sort = 0.5;
+
+	level.hintElem setText( text );
+@with
+if ( maps\_coop_hints::key_hint( "text", text, timeOut, double_line, "killhouse" ) )
+		return;
+	add_hint_background( double_line );
+	level.hintElem = createFontString( "objective", level.hint_text_size );
+	level.hintElem.hidewheninmenu = true;
+	level.hintElem setPoint( "TOP", undefined, 0, 110 );
+	level.hintElem.sort = 0.5;
+
+	level.hintElem setText( text );
+@end
+
+@find
+if ( isdefined ( doubleline ) )
+@with
+if ( maps\_coop_hints::key_hint( actionName, getActionBind( actionName ).hint, timeOut, doubleline, "killhouse" ) )
+		return;
+	if ( isdefined ( doubleline ) )
+@end
+
+@find
+thread keyHint( "stop_ads", 2, double_line );
+@with
+if ( maps\_coop_hints::coop_on() )
+						level.player thread maps\_coop_killhouse::own_hint( "stop_ads", 2, double_line, maps\_coop_killhouse::aims_not );
+					else
+						thread keyHint( "stop_ads", 2, double_line );
+@end

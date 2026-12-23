@@ -1,0 +1,66 @@
+# Each player's own hints (maps/_coop_hints.gsc), pair, host side (partner: hints_nvg_partner.txt), Blackout. "Put on your night
+# vision" (_utility display_hint) comes up for both (coop_qa_hint0 and 1 "on_nvg"); player 2 puts his goggles on: his goes
+# ("off_nvg"), player 1's stays; player 1 puts his on: his goes. "Take them off" the other way round: player 1 first. Then
+# a hint nobody needs (both without goggles, "disable_nvg") comes up for nobody. Then the claymore lesson (the level's two
+# hints as its script gives them): player 2 takes a claymore out: his goes, 3 s later "press ... to place it" for him alone; player 1 still has the first one.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start chess
+coop_host blackout
+
+waitlevel 3000
+god
+waitlevel 8000
+coopqaset coop_qa_cmd hint 0 nvg
+waitdvar coop_qa_hint0 on_nvg 3000
+waitdvar coop_qa_hint1 on_nvg 3000
+wait 1200
+screenshotJPEG
+coopqaset coop_qa_hintstep nvg_on
+waitdvar coop_qa_hint1 off_nvg 8000
+wait 1500
+logdvar coop_qa_hint0
+screenshotJPEG
++actionslot 1
+wait 200
+-actionslot 1
+waitdvar coop_qa_hint0 off_nvg 8000
+wait 1500
+coopqaset coop_qa_cmd hint 0 disable_nvg
+waitdvar coop_qa_hint0 on_disable_nvg 3000
+waitdvar coop_qa_hint1 on_disable_nvg 3000
+wait 1200
++actionslot 1
+wait 200
+-actionslot 1
+waitdvar coop_qa_hint0 off_disable_nvg 8000
+wait 1500
+logdvar coop_qa_hint1
+coopqaset coop_qa_hintstep nvg_off
+waitdvar coop_qa_hint1 off_disable_nvg 8000
+wait 1000
+coopqaset coop_qa_hint0 none
+coopqaset coop_qa_hint1 none
+wait 300
+coopqaset coop_qa_cmd hint 0 disable_nvg
+wait 1500
+logdvar coop_qa_hint0
+logdvar coop_qa_hint1
+coopqaset coop_qa_cmd lessons 0 claymore_plant claymore_placement
+waitdvar coop_qa_hint0 on_claymore_plant 3000
+waitdvar coop_qa_hint1 on_claymore_plant 1000
+wait 1200
+screenshotJPEG
+coopqaset coop_qa_cmd switch 1 claymore
+waitdvar coop_qa_hint1 off_claymore_plant 8000
+logdvar coop_qa_hint0
+waitdvar coop_qa_hint1 on_claymore_placement 6000
+logdvar coop_qa_hint0
+wait 1200
+screenshotJPEG
+coopqaset coop_qa_hintstep end
+coop_status
+wait 2000
+quit

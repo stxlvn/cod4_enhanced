@@ -2849,6 +2849,7 @@ namespace Components
 		// values come back when the session ends. Fall damage on = the game's own heights (the dvars' reset values, the same on
 		// both PCs), off = 9998 / 9999 (MW2 Enhanced's values).
 		Game::dvar_s* coop_fall_damage = nullptr;
+		Game::dvar_s* coop_name_size = nullptr; // (the menu page Enhanced: this PC's only)
 		Game::dvar_s* coop_jump_height = nullptr;
 		Game::dvar_s* coop_gravity = nullptr;
 		struct GameOptions
@@ -4720,7 +4721,7 @@ namespace Components
 			const std::string text = CoopNet::NickForDraw(other);
 			const float color[4] = { 0.6f, 0.85f, 0.45f, alpha }; // the friendly name green of the IW games
 			const float glow[4] = { 0.0f, 0.0f, 0.0f, alpha * 0.7f };
-			const float scale = 0.32f * distScale;
+			const float scale = 0.32f * distScale * (coop_name_size ? coop_name_size->current.value : 1.0f);
 			Game::Font_s* font = Game::R_RegisterFont("fonts/normalFont", sizeof("fonts/normalFont"));
 			const float width = static_cast<float>(Game::UI_TextWidth(text.c_str(), 0, font, scale));
 			Game::UI_DrawTextWithGlow(1, 1, placement, text.c_str(), font, sx - width / 2.0f, sy, scale, color, 3, glow, 0, 0);
@@ -5418,6 +5419,8 @@ namespace Components
 			Utils::Hook(0x4EA553, WorldspawnGravity_Hook, HOOK_CALL).install()->quick();
 			coop_fall_damage = Dvars::Register::Dvar_RegisterBool("coop_fall_damage", "Co-op session option (the host's, for both PCs): "
 				"players take damage from falls", true, Game::saved);
+			coop_name_size = Dvars::Register::Dvar_RegisterFloat("coop_name_size", "The size of the partner's name over his head (1 = as it was; "
+				"only on this PC)", 1.0f, 0.5f, 2.0f, Game::saved);
 			coop_jump_height = Dvars::Register::Dvar_RegisterFloat("coop_jump_height", "Co-op session option (the host's, for both PCs): "
 				"the jump's height (the game's: 39)", 39.0f, 0.0f, 1000.0f, Game::saved);
 			coop_gravity = Dvars::Register::Dvar_RegisterFloat("coop_gravity", "Co-op session option (the host's, for both PCs): gravity "

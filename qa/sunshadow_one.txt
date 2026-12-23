@@ -1,0 +1,76 @@
+# The Enhanced page's "Sun shadow detail" (coop_sunshadow, CoopShadow.cpp), one copy; run it three times, with "+set coop_sunshadow 0",
+# 1 and 2 among the game's arguments (it is read at the start), and compare the frames. Charlie Don't Surf in the sun: the street, then
+# the ground close by at eight fixed moments of the level (helicopters fly over it: a shadow in one run only must be compared with the
+# same moment of the others). Crew Expendable's cargo hold: no sun, the first two spot lights use the sun's map
+# (sm_qualitySpotShadow). Then both halves of a split screen in the sun.
+# Pass: "shadow: the sun's shadow map is 1024 x 2048", "2048 x 4096", "4096 x 8192"; coop_qa_shadow: squares drawn in the sun, 0 in the
+# hold; the shadows lie in the same places in all three, with finer edges in the bigger maps; no dark rectangle in the hold; both
+# halves have their shadows.
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+set coop_looks_mode 0
+set com_maxfps 0
+set cg_drawFPS 1
+set start landed
+wait 3000
+devmap armada
+waitlevel 9000
+god
+notarget
+coop_qa_shadow
+wait 1000
+coop_qa_shadow
+coop_status
+screenshotJPEG
+wait 500
+setviewpos 1102 31680 12 270 30
+waitlevel 12000
+screenshotJPEG
+waitlevel 13000
+screenshotJPEG
+waitlevel 14000
+screenshotJPEG
+waitlevel 15000
+screenshotJPEG
+waitlevel 16000
+screenshotJPEG
+waitlevel 17000
+screenshotJPEG
+waitlevel 18000
+screenshotJPEG
+waitlevel 19000
+screenshotJPEG
+wait 700
+set coop_players 1
+set start cargohold
+devmap cargoship
+waitlevel 9000
+god
+notarget
+set hud_drawhud 1
+coop_qa_shadow
+wait 1000
+coop_qa_shadow
+coop_status
+screenshotJPEG
+wait 3000
+screenshotJPEG
+wait 3000
+coop_qa_shadow
+screenshotJPEG
+wait 500
+set start landed
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+devmap armada
+waitlevel 9000
+god
+notarget
+set coop_qa_split 1
+wait 3000
+screenshotJPEG
+wait 500
+coop_qa_shadow
+wait 500
+quit

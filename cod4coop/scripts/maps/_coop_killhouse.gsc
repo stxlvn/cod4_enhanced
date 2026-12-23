@@ -38,6 +38,53 @@ coop_name( player )
 	return "Player 2";
 }
 
+// ---- hints (maps/_coop_hints.gsc) ----
+
+// killhouse_code keyHint for this player only: Gaz's correction to the one who got it wrong. donefunc: gone once it is true for him
+own_hint( action, timeout, double, donefunc )
+{
+	if ( isdefined( self.coop_key_hint ) && self.coop_key_hint.action == action )
+		return; // (still up)
+	text = maps\killhouse_code::getActionBind( action ).hint;
+	self maps\_coop_hints::key_hint_for( action, text, timeout, double, "killhouse", donefunc );
+}
+
+// to every player who has not done it yet, until he has
+hint_until( action, donefunc, timeout, double )
+{
+	for ( i = 0; i < level.players.size; i++ )
+	{
+		p = level.players[ i ];
+		if ( !( p [[ donefunc ]]() ) )
+			p thread own_hint( action, timeout, double, donefunc );
+	}
+}
+
+aims()
+{
+	return coop_ads( self );
+}
+
+aims_not()
+{
+	return !coop_ads( self );
+}
+
+loaded()
+{
+	return !coop_needs_reload( self );
+}
+
+rifle_up()
+{
+	return self getcurrentweapon() == level.gunPrimary;
+}
+
+sidearm_up()
+{
+	return self getcurrentweapon() == level.gunSidearm;
+}
+
 // the coin toss: the shared random seed gives both PCs the same result
 coop_lot( course )
 {
@@ -45,7 +92,10 @@ coop_lot( course )
 	first = randomint( 2 );
 	order[ 0 ] = level.players[ first ];
 	order[ 1 ] = level.players[ 1 - first ];
-	coop_announce( "Coin toss: " + coop_name( order[ 0 ] ) + " goes first (" + course + ")" );
+	if ( first == 0 )
+		coop_announce( &"COOP_HINT_KH_TOSS_1" );
+	else
+		coop_announce( &"COOP_HINT_KH_TOSS_2" );
 	setdvar( "coop_kh_lot_" + course, first + 1 ); // QA trace
 	return order;
 }
@@ -369,13 +419,13 @@ lane2_wait_hit( t, mode )
 			continue;
 		if ( mode == "ads" && !coop_ads( p ) )
 		{
-			thread maps\killhouse_code::keyHint( "ads" );
+			p thread own_hint( "ads", undefined, undefined, ::aims );
 			continue;
 		}
 		if ( mode == "hip" && coop_ads( p ) )
 		{
 			// down, Gaz's line, up again (targetDummyThink)
-			thread maps\killhouse_code::keyHint( "stop_ads", 2, true );
+			p thread own_hint( "stop_ads", 2, true, ::aims_not );
 			t thread lane2_hit_down();
 			thread lane2_stop_aiming();
 			wait 0.5;
@@ -488,7 +538,7 @@ lane1_wait_look( player, up, down )
 			continue;
 		if ( coop_ads( player ) )
 			break;
-		thread maps\killhouse_code::keyHint( "ads" );
+		player thread own_hint( "ads", undefined, undefined, ::aims );
 	}
 	self playsound( "killhouse_buzzer" );
 	self playsound( "killhouse_target_up" );
@@ -530,17 +580,14 @@ rifle_training()
 	maps\killhouse_code::setObjectiveLocation( "obj_rifle", getEnt( "obj_rifle_stall", "targetname" ) );
 	thread maps\killhouse_code::gaz_animation( "killhouse_gaz_idleA", 1.5 );
 	level.waters maps\killhouse_code::execDialog( "youknowdrill" );
-	coop_announce( "Player 1: station one. Player 2: station two" );
+	coop_announce( &"COOP_HINT_KH_STATIONS" );
 
 	while ( !coop_at_station( 0 ) || !coop_at_station( 1 ) )
 		wait 0.05;
 	setdvar( "coop_kh_step", "stations" );
 	if ( !coop_both_ads() )
 	{
-		if ( level.Xenon )
-			thread maps\killhouse_code::keyHint( "ads_360" );
-		else
-			thread maps\killhouse_code::keyHint( "ads" );
+		hint_until( "ads", ::aims );
 		thread maps\killhouse_code::gaz_animation( "killhouse_gaz_idleA" );
 		level.waters maps\killhouse_code::execDialog( "rifledownrange" );
 	}
@@ -638,8 +685,7 @@ coop_hip_shooting()
 	level.waters maps\killhouse_code::execDialog( "firingfromhip" );
 	maps\killhouse_code::setObjectiveString( "obj_rifle", &"KILLHOUSE_SHOOT_EACH_TARGET_WHILE1" );
 	wait 1;
-	if ( coop_any_ads() )
-		thread maps\killhouse_code::keyHint( "stop_ads", undefined, true );
+	hint_until( "stop_ads", ::aims_not, undefined, true );
 	while ( coop_any_ads() && getdvar( "coop_qa_ads" ) != "1" )
 		wait 0.05;
 	level.hip_fire_required = true;
@@ -740,7 +786,7 @@ coop_timed_shooting()
 	maps\killhouse_code::setObjectiveState( "obj_timed_rifle", "current" );
 	if ( coop_needs_reload( level.players[ 0 ] ) || coop_needs_reload( level.players[ 1 ] ) )
 	{
-		thread maps\killhouse_code::keyHint( "reload", 4 );
+		hint_until( "reload", ::loaded );
 		while ( coop_needs_reload( level.players[ 0 ] ) || coop_needs_reload( level.players[ 1 ] ) )
 			wait 0.1;
 		wait 1.0;
@@ -785,18 +831,21 @@ coop_timed_shooting()
 		maps\killhouse_code::lowerTargetDummies( "rifle" );
 		lane2_lower_all();
 		if ( !passed[ 0 ] && !passed[ 1 ] )
-			coop_announce( "Both again" );
+			coop_announce( &"COOP_HINT_KH_AGAIN_BOTH" );
 		else if ( !passed[ 0 ] )
-			coop_announce( "Player 1 again" );
+			coop_announce( &"COOP_HINT_KH_AGAIN_1" );
 		else
-			coop_announce( "Player 2 again" );
+			coop_announce( &"COOP_HINT_KH_AGAIN_2" );
 		if ( numRepeats == 1 )
 			level.waters maps\killhouse_code::execDialog( "tryagain" );
 		else
 			level.waters maps\killhouse_code::execDialog( tooslow_dialog[ randomint( tooslow_dialog.size ) ] );
 		wait 2;
-		if ( ( !passed[ 0 ] && coop_needs_reload( level.players[ 0 ] ) ) || ( !passed[ 1 ] && coop_needs_reload( level.players[ 1 ] ) ) )
-			thread maps\killhouse_code::keyHint( "reload", 4 );
+		for ( i = 0; i < 2; i++ )
+		{
+			if ( !passed[ i ] && coop_needs_reload( level.players[ i ] ) )
+				level.players[ i ] thread own_hint( "reload", undefined, undefined, ::loaded );
+		}
 		while ( ( !passed[ 0 ] && coop_needs_reload( level.players[ 0 ] ) ) || ( !passed[ 1 ] && coop_needs_reload( level.players[ 1 ] ) ) )
 			wait 0.1;
 		maps\killhouse_code::clear_hints();
@@ -863,15 +912,13 @@ coop_sidearm_training()
 		wait 0.05;
 	maps\killhouse_code::setObjectiveString( "obj_sidearm", &"KILLHOUSE_SWITCH_TO_YOUR_RIFLE" );
 	level.waters maps\killhouse_code::execDialog( "switchtorifle" );
-	if ( p0 getcurrentweapon() != level.gunPrimary || p1 getcurrentweapon() != level.gunPrimary )
-		thread maps\killhouse_code::keyHint( "primary" );
+	hint_until( "primary", ::rifle_up );
 	while ( p0 getcurrentweapon() != level.gunPrimary || p1 getcurrentweapon() != level.gunPrimary )
 		wait 0.05;
 	maps\killhouse_code::clear_hints();
 	thread maps\killhouse_code::gaz_animation( "killhouse_gaz_point_side" );
 	level.waters maps\killhouse_code::execDialog( "pulloutsidearm" );
-	if ( p0 getcurrentweapon() != level.gunSidearm || p1 getcurrentweapon() != level.gunSidearm )
-		thread maps\killhouse_code::keyHint( "sidearm" );
+	hint_until( "sidearm", ::sidearm_up );
 	while ( p0 getcurrentweapon() != level.gunSidearm || p1 getcurrentweapon() != level.gunSidearm )
 		wait 0.05;
 	maps\killhouse_code::clear_hints();
@@ -907,7 +954,7 @@ coop_melee_training()
 	melon2 show();
 	melon2 solid();
 	melon2 setcandamage( true );
-	coop_announce( "Knife your own watermelon: Player 1 left, Player 2 right" );
+	coop_announce( &"COOP_HINT_KH_MELONS" );
 	thread maps\killhouse_code::keyHint( "melee", 8 );
 	level.coop_melons_left = 2;
 	thread coop_melon_map( melon, melon_model, level.players[ 0 ] );
@@ -1039,7 +1086,10 @@ cargoship_turns()
 	second setweaponammostock( "flash_grenade", 4 );
 	top = getent( "start_pre_rope", "targetname" );
 	second setorigin( top.origin );
-	coop_announce( coop_name( second ) + ": your turn" );
+	if ( second == level.players[ 0 ] )
+		coop_announce( &"COOP_HINT_KH_TURN_1" );
+	else
+		coop_announce( &"COOP_HINT_KH_TURN_2" );
 	setdvar( "coop_kh_step", "ship2" );
 	level waittill( "test_cleared" );
 	wait 8;
@@ -1059,11 +1109,13 @@ coop_spectator( player, on )
 		player setplayerangles( spot[ "angles" ] );
 		player freezecontrols( true );
 		player enableinvulnerability();
+		player.coop_spectating = true; // (no hints of the runner's)
 	}
 	else
 	{
 		player freezecontrols( false );
 		player disableinvulnerability();
+		player.coop_spectating = undefined;
 	}
 }
 

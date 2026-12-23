@@ -1,0 +1,27 @@
+# "Small arms do nothing to armour" for the player who fired (_vehicle damage_hints), pair, host side (partner:
+# hints_armor_partner.txt), All In's start "gate", the first BMP spawned by the test: player 2's bullet: the hint is his (coop_qa_hint1
+# "on_armor_damage"), none for player 1 ("none"); it goes after its 8.5 s.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start gate
+coop_host launchfacility_a
+
+waitlevel 3000
+god
+waitlevel 5000
+coopqaset coop_qa_cmd vehgroup 0
+waitlevel 8000
+coopqaset coop_qa_hint0 none
+coopqaset coop_qa_hint1 none
+wait 300
+coopqaset coop_qa_cmd armorhit 1
+waitdvar coop_qa_hint1 on_armor_damage 3000
+wait 1200
+logdvar coop_qa_hint0
+screenshotJPEG
+waitdvar coop_qa_hint1 off_armor_damage 12000
+coop_status
+wait 2000
+quit

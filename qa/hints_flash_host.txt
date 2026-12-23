@@ -1,0 +1,27 @@
+# Charlie Don't Surf's flashbang lesson for each player (maps/_coop_armada.gsc flash_hints), pair, host side (partner:
+# hints_flash_partner.txt), start "landed": both get it once Price has said his line (coop_qa_hint0 and 1 "on_flash"); player 2
+# throws one: his goes, player 1's stays until its 10 s are over (the game: gone for both).
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set start landed
+coop_host armada
+
+waitlevel 3000
+god
+waitlevel 8000
+coopqaset coop_qa_cmd trigfire 0 flashbang_hint
+waitdvar coop_qa_hint0 on_flash 30000
+waitdvar coop_qa_hint1 on_flash 1000
+wait 500
+screenshotJPEG
+coopqaset coop_qa_hintstep flash
+waitdvar coop_qa_hint1 off_flash 5000
+wait 700
+logdvar coop_qa_hint0
+screenshotJPEG
+waitdvar coop_qa_hint0 off_flash 11000
+coop_status
+wait 2000
+quit

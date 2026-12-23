@@ -3,6 +3,7 @@
 #include "Coop/CoopSplit.hpp"
 #include "Coop/CoopInput.hpp"
 #include "Coop/CoopPads.hpp"
+#include "Coop/CoopOptions.hpp"
 
 namespace Components
 {
@@ -1127,6 +1128,8 @@ namespace Components
 
 		if(Devgui::DevGui_IsActive())
 			Devgui::DevGui_KeyEvent(localClientNum, key, down, time);
+		else if (CoopOptions::Key(key, down != 0))
+			return; // (the options page scrolls)
 		else
 			Utils::Hook::Call<void(int, int, int, unsigned)>(0x443D60)(localClientNum, key, down, time); //CL_KeyEvent
 	}

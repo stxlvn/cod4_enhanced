@@ -2,6 +2,29 @@
 
 Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version's notes are also on its GitHub release page.
 
+## Unreleased
+
+### New
+
+- **Hints for each player** (as in Modern Warfare 2 Enhanced): "Press ... to ..." comes up on the screen of each player who has not done it yet, with their own keys, and goes away when they do it. Before, both players saw player 1's hint, and it went away when player 1 did it: night vision, claymores and the rifle in Blackout, the three lessons in Crew Expendable, going prone in All Ghillied Up, the flashbang in Charlie Don't Surf, the whole training mission. A hint about something one player does is shown to that player only: the detonator in The Bog, the wounded pilot in Shock and Awe, small arms on armour.
+- **Cinematic look** on the Enhanced options page, off to 100 %: more contrast, cooler shadows, warmer light in the world's picture; the HUD and the menus stay as they are. Only on your PC (`coop_cinematic`).
+- **Sun shadow detail** on the same page: the sun's shadow map with 2048 or 4096 texels a side in place of the game's 1024, so shadows in the sun have finer edges over the same distance. From the next start of the game, only on your PC (`coop_sunshadow`).
+- **Our Discord server** has a button on the page "About the mod".
+- **The Enhanced options page scrolls** (as in Modern Warfare 2 Enhanced): the mouse wheel, Page Up / Page Down, the arrow keys and a gamepad, with a bar at the right. The arrow keys work there with the mouse pointer over a row too.
+- **The size of your partner's name** over the head: a row on that page, 75 % to 200 %, only on your PC (`coop_name_size`).
+- **"Restart the game now?"** is asked when you leave the page after changing an option marked with \*. Yes starts the game again.
+- **Better logs for bug reports:** `coop.log` names an error in the game's scripts with the functions that led to it, the script function that failed a mission and, for friendly fire, who hit whom with what. Its last line says how the game ended.
+
+### Fixed
+
+- Shock and Awe: "Hold ... to take the Mark 19" no longer stays on the second player's screen for the rest of the mission when the ride ends while it is up.
+- F.N.G.: the co-op lines on the range and the ship course ("Player 1: station one...", "your turn") are translated into Russian.
+- The Bog: the hint to take out the detonator no longer stays on the screen if the anti-aircraft gun is blown up while it is up.
+- Charlie Don't Surf: in the black intro player 2's weapon is put away too, as player 1's.
+- **The options marked with \* (dxwrapper, brightness in a window, anisotropic filtering, frame rate limit, frame counter, less frame delay) never took effect,** also after a restart: the game asks for the video card's name before it reads your settings, and dxwrapper was loaded right there with the default values. An option you had changed earlier takes effect with this version.
+- A player who is held in something the game does not see as solid (a part of a scene) and gets nowhere after trying every direction is moved to the nearest free spot.
+- The mod's own questions (the firewall, an update) no longer cover the game's error message; they wait until it is closed.
+
 ## v0.1.5-beta (2026-12-23)
 
 Choose your character and starting weapons, play with a Steam friend without opening a port, and a network game that tells you what happened and finds its way back.

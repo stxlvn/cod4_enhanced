@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "CoopScripts.hpp"
 #include "CoopMapCheck.hpp"
+#include "CoopScriptStack.hpp"
 #include <map>
 #include <set>
 
@@ -539,7 +540,7 @@ namespace Components
 
 		int CountFreeVars(DWORD base);
 
-		Game::XAssetHeader __cdecl FindScriptRawfile(Game::XAssetType type, const char* name)
+		Game::XAssetHeader FindScript(Game::XAssetType type, const char* name)
 		{
 			// QA: COD4COOP_SCRVARS=1 logs the script VM's free variables at each script load (the compile's peak use)
 			{
@@ -646,6 +647,59 @@ namespace Components
 			cache.emplace(name, std::move(p));
 			return header;
 		}
+
+		// 0x54A653: the text the compiler gets for a script; its functions' names are noted for the log (CoopScriptStack)
+		Game::XAssetHeader __cdecl FindScriptRawfile(Game::XAssetType type, const char* name)
+		{
+			const Game::XAssetHeader header = FindScript(type, name);
+			if (const auto* raw = static_cast<const RawFile*>(header.data))
+				CoopScriptStack::NoteSource(name, raw->buffer, raw->len);
+			return header;
+		}
+	}
+
+	void CoopScripts::EachSource(void(*tell)(const char* name, const char* text, int len))
+	{
+		const bool coop = Coop::LoadingTwoPlayers();
+		if (coop)
+		{
+			std::error_code ec;
+			for (const auto& e : std::filesystem::recursive_directory_iterator("cod4coop/scripts", ec))
+			{
+				if (!e.is_regular_file())
+					continue;
+				const std::string name = std::filesystem::relative(e.path(), "cod4coop/scripts", ec).generic_string();
+				if (const RawFile* own = OwnScript(name.c_str()))
+					tell(name.c_str(), own->buffer, own->len);
+			}
+		}
+		FastFiles::EnumAssets(Game::ASSET_TYPE_RAWFILE, [&](Game::XAssetHeader header)
+		{
+			const auto* raw = static_cast<const RawFile*>(header.data);
+			if (!raw || !raw->name || !raw->buffer || !std::string_view(raw->name).ends_with(".gsc"))
+				return;
+			if (coop)
+			{
+				const auto own = ownScripts.find(raw->name);
+				if (own != ownScripts.end() && own->second)
+					return;
+				const auto patched = cache.find(raw->name);
+				if (patched != cache.end() && patched->second)
+				{
+					tell(raw->name, patched->second->raw.buffer, patched->second->raw.len);
+					return;
+				}
+				if (patched == cache.end() && textPatches.contains(raw->name))
+				{
+					// (a game continued from the menu: this level's scripts were never read here; the patches may add functions)
+					std::string text(raw->buffer);
+					ApplyTextPatches(raw->name, text);
+					tell(raw->name, text.c_str(), static_cast<int>(text.size()));
+					return;
+				}
+			}
+			tell(raw->name, raw->buffer, raw->len);
+		}, false);
 	}
 
 	// Free entries of the script VM's two variable pools ("exceeded maximum number of script variables": the allocators at

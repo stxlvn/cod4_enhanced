@@ -1,0 +1,34 @@
+# The levels' key hints in split screen (maps/_coop_hints.gsc key_hint_for), one copy, Charlie Don't Surf: the flashbang lesson in
+# both halves; player 2 throws with his pad (the left bumper): his goes ("off_flash"), player 1's stays until its 10 s are over.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set start landed
+wait 3000
+devmap armada
+waitlevel 6000
+god
+notarget
+set coop_qa_split 1
+wait 1500
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1000
+set coop_qa_cmd "trigfire 0 flashbang_hint"
+waitdvar coop_qa_hint0 on_flash 30000
+waitdvar coop_qa_hint1 on_flash 1000
+wait 500
+screenshotJPEG
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 0100"
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+waitdvar coop_qa_hint1 off_flash 5000
+wait 700
+logdvar coop_qa_hint0
+screenshotJPEG
+waitdvar coop_qa_hint0 off_flash 11000
+wait 500
+quit

@@ -88,6 +88,13 @@ Run it after `tools/menus/gen_main_text.py` and after any change of a menu file.
 `HOOK_CALL` over a function's tail jump: the stub would return into the bytes after the jump and run them on the caller's
 frame (Aftermath crashed that way on 12 December). Run it after adding a call hook.
 
+## The scripts and the repository without the game
+
+`python -I tools/qa/check_repo.py` reads the co-op scripts and the new text of the patches for what the game's script compiler
+does not take (it does not say where, the level just does not load): a keyword used as a variable, `?`, `foreach`, `float(`,
+brackets that do not balance, a function defined twice. It also looks for game files, files over 20 MB and private paths or
+addresses in our files, those not committed yet too. All of these checks but the hooks' one also run on GitHub (`build.yml`).
+
 ## Co-op through Steam without Steam
 
 A test run never loads `steam_api.dll` and never touches the Steam account of the PC. The Steam link
@@ -127,6 +134,38 @@ Before a reload each PC names its checkpoint through the session's frames, and b
 | `waittext` | "Waiting for the other player..." only after a second of real waiting: a level's start and restart and a cable out for 0.7 s must not show it, a cable out for 2.5 s shows it once on the partner's PC. The status lines' "waiting text N time(s) M ms" ("this PC") add up to 1 time(s) on the partner, hash bad 0 |
 | `slowload` | one PC loads 20 s slower than the other (`coop_qa_loaddelay 20000` on the partner), at the level's start and at a death reload: no COOP_TIMEOUT, no "STATE HASH DIFFERS", "100 frames agreed in this level life" after each load |
 | `slowload_mut` | the mutant of it: the host waits 8 s for a load instead of 90 (`coop_qa_loadwait 8000`), so its log must have "session over (COOP_TIMEOUT" while the partner loads |
+
+## Hints: each player's own (maps\_coop_hints)
+
+`coop_qa_hint0` / `coop_qa_hint1` hold what the player's last hint did: `on_<name>`, then `off_<name>`; `coop_qa_cmd hint 0 <name>` gives one of the level's hints (`add_hint_string`) as its script does, `lessons 0 <a> <b>` two one after the other, `armorhit <n>` a bullet of player n on a vehicle with the armour hint.
+
+| Pair | What it checks |
+|---|---|
+| `hints_nvg` | Blackout: "put on your night vision" for both, player 2's goes with his own goggles, player 1's stays until his; "take them off" the other way round; a hint nobody needs comes up for nobody; the claymore lesson's two steps for each player by the claymore in his hands |
+| `hints_cargo` | Crew Expendable's crouch, stand and grenade lessons: none to a player who has already done it, each gone by the player's own key or after 8 s |
+| `hints_prone` | All Ghillied Up: "go prone" only to the player who has not lain down yet, gone when he lies |
+| `hints_flash` | Charlie Don't Surf: the flashbang lesson, gone for the one who throws |
+| `hints_armor` | All In: "small arms do nothing" only to the player who fired at the armour |
+| `hints_split_one`, `hints_split2_one` | the same in split screen (one copy): player 2 answers with his pad, his half's hint goes, player 1's stays |
+| `se_fair`, `airlift_pilot`, `bog_zpu`, `kh_range`, `kh_ship` | the hints of these scenes, with the rest of the scene |
+
+## Script errors, stuck players, the options page
+
+| Pair or step file | What it checks |
+|---|---|
+| `scrstack` | the log names a script error with its chain of functions (`CoopScriptStack.cpp`): `scripterror 25` through `coop_qa_cmd` gives lines for the times 1, 2, 3 and 10 at that place, on both PCs alike; `ffhit 1` fails the mission for friendly fire: "mission failed in maps/_utility::missionfailedwrapper ..., called from ..." and "mission failed after friendly fire: player 2 hurt ..."; the errors have names after the reload too. `developer 0`: with 1 the game stops at the first script error |
+| `scrres` | after `resume1`: the same names in a game continued from the main menu ("script functions: ... looked for in a savegame") |
+| `push` | a player held in a free place (`pushhold` through `coop_qa_cmd`, as a scene's solid part holds him) who pushes in all four directions is moved, on both PCs alike; the other one, held too, who pushes one way only is not. Frames 1 and 2: the partner's name at 100 % and 200 % |
+| `stuck` | a player inside something solid is moved after 2 s |
+| `options_one` | the options page scrolls (`coop_qa_page` logs the row at its top and the focused row, `coop_qa_page pgdn`, `wheeldown` ... are the keys), the question "Restart the game now?" comes once, only after a change |
+| `cinema_one` | the "Cinematic look" (`coop_cinematic`): `coop_qa_cinema` logs how many views were drawn and how many graded; frames of the same view with the look off and at 100, also where the level has no film of its own |
+| `sunshadow_one` | the "Sun shadow detail" (`coop_sunshadow`), run three times with `+set coop_sunshadow 0`, `1`, `2`: the same views in the sun, in a room lit by spot lights only, in split screen; the log's "the sun's shadow map is N x 2N" |
+| `about_one` | the page "About the mod" with its GitHub and Discord buttons (a QA run opens no browser) |
+| `errpopup_one` | that question waits while the game's error popup is open; then a single-player level: the log has its script functions and no error |
+| `optrestart_one` | Yes in that question, with the environment variable `COD4COOP_QA_NEXT=<qa\optrestart_next.txt>`: the second game's log has "dxwrapper: loaded; ... frame counter 1" and "the sun's shadow map is 2048 x 4096" |
+
+The last line of `coop.log` says how the process ended: "process: the game has ended (quit)", or "ends without a quit" with
+the addresses that asked for it. No such line: the game was killed.
 
 `python -I tools/qa/desync_compare.py <host coop.log> <partner coop.log>` prints each entity a desync named with both PCs'
 values and what differs (exit code 0 when both logs hold a desync with entity lines).
