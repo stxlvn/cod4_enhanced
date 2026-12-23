@@ -1,0 +1,11 @@
+# The mutant of slowload (pair; partner: slowload_mut_partner.txt): this host waits 8 s for the other PC's load, the partner's
+# load takes 20 s longer. Expected: the host's log has "session over (COOP_TIMEOUT" while the partner loads. If this pair
+# has no such line, slowload does not test the loading wait.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_loadwait 8000
+set start end
+coop_host bog_a
+wait 45000
+coop_status
+quit

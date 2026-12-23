@@ -4,6 +4,7 @@
 // QA script runner for automated test runs: the file named by the environment variable COD4COOP_QA, one step per line.
 //   wait <ms>        real time
 //   waitlevel <ms>   until a level runs and level.time >= ms
+//   waitreload [timeout ms]   until level.time is lower than it was (a checkpoint loaded, or the level started again; 60 s)
 //   waitdvar <name> <value> [timeout ms]   until the dvar has that value (default timeout 120 s; the log says if it timed out)
 //   logdvar <name>   the dvar's value into coop.log
 //   anything else    a console command (e.g. "screenshotJPEG", "quit")
@@ -19,6 +20,8 @@ namespace Components
 		size_t next = 0;
 		ULONGLONG waitUntil = 0;
 		int waitLevel = -1;
+		int waitBack = -1; // waitreload: the highest level time seen since the step began
+		ULONGLONG waitBackUntil = 0;
 		int waitMenu = -1;
 		ULONGLONG waitMenuUntil = 0;
 		std::string waitDvar, waitDvarValue;
@@ -46,6 +49,17 @@ namespace Components
 					return;
 				Coop::Log("qa: level.time %d reached", LevelTimeIfRunning());
 				waitLevel = -1;
+			}
+			if (waitBack >= 0)
+			{
+				const int t = LevelTimeIfRunning();
+				if ((t < 0 || t >= waitBack) && GetTickCount64() < waitBackUntil)
+				{
+					waitBack = (std::max)(waitBack, t);
+					return;
+				}
+				Coop::Log("qa: level.time %d after %d: %s", t, waitBack, t >= 0 && t < waitBack ? "reloaded" : "NOT reloaded (timeout)");
+				waitBack = -1;
 			}
 			if (waitMenu >= 0)
 			{
@@ -107,6 +121,14 @@ namespace Components
 			if (line.rfind("wait ", 0) == 0)
 			{
 				waitUntil = GetTickCount64() + std::strtoul(line.c_str() + 5, nullptr, 10);
+				return;
+			}
+			if (line.rfind("waitreload", 0) == 0)
+			{
+				const unsigned long ms = line.size() > 11 ? std::strtoul(line.c_str() + 11, nullptr, 10) : 0;
+				waitBack = (std::max)(LevelTimeIfRunning(), 0);
+				waitBackUntil = GetTickCount64() + (ms ? ms : 60000);
+				Coop::Log("qa: wait for a reload (level.time %d now)", waitBack);
 				return;
 			}
 			if (line.rfind("waitlevel ", 0) == 0)

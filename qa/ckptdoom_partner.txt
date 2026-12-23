@@ -1,0 +1,19 @@
+# A checkpoint that leads straight to the failure, pair, partner side (see ckptdoom_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitreload 40000
+waitreload 40000
+waitreload 40000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+wait 4000
+quit

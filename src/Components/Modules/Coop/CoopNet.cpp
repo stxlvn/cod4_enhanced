@@ -42,7 +42,7 @@ namespace Components
 {
 	namespace
 	{
-		constexpr int PROTOCOL = 0x2C; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
+		constexpr int PROTOCOL = 0x2D; // 0x1E: coopLaunch carries the host's loc_language; 0x1F: and the checkpoint to continue from;
 		                               // 0x20: coopConnect carries the hash of the mod's script and patch files (CoopScripts::FilesHash);
 		                               // 0x21: coopLaunch carries the playthrough the session saves into (Coop::SetPlaythrough);
 		                               // 0x22: usercmds as the bytes that changed (PutCmds); 0x23: the partner's input carries its
@@ -59,7 +59,8 @@ namespace Components
 		                               // looks add-on's fingerprint; coopLaunch's 16th..22nd, the host's Change of looks and the
 		                               // choice the session starts with (CoopLooks::SessionStart: six models); 0x2C: coopConnect's
 		                               // 4th and 5th fields, the mod's version (CoopNet::Version) and the lobby's key (sessionKey);
-		                               // coopLaunch's 23rd, the host's coop_net_rewind; coopHb names the session (FollowPort)
+		                               // coopLaunch's 23rd, the host's coop_net_rewind; coopHb names the session (FollowPort);
+		                               // 0x2D: a frame carries the sum of the scripts' dvar reads (Frame::dv)
 		constexpr int USERCMD = 0x38;
 		constexpr int TICK = 50;
 		constexpr DWORD CL_CMDS = 0x868734;       // usercmd_s cl.cmds[64]
@@ -87,6 +88,7 @@ namespace Components
 		{
 			int time = 0;
 			std::uint32_t hash = 0;
+			std::uint32_t dv = 0;          // the sum of the scripts' dvar reads before this tick (protocol 0x2D; RecTick::dvSum)
 			std::vector<Cmd> cmds[2];
 			std::vector<std::pair<int, std::string>> rel[2]; // reliable client commands (seq, text): menu responses, cheats
 			std::vector<std::uint8_t> bytes;
@@ -125,8 +127,118 @@ namespace Components
 		std::uint32_t hostMapLife = 0;           // that level life's number in this session (levelEpoch there); 0 = not heard yet
 		ULONGLONG hostMapSeen = 0;
 
-		void QueueReload()
+		// ---- both PCs hold the same checkpoint (MW2 Enhanced's saves.c: "mw2coop_cp", and its checkpoint that leads to the failure)
+		// A failed mission and the pause menu's "Last Checkpoint" make each PC load its own copy of the last checkpoint. A PC that
+		// has not that copy (its save failed, the file is gone) loads another state, and the two games differ from the load on. When
+		// such a reload is armed each PC says through the frames which checkpoint it holds ("coopckpt <tag>", "-" for none): both
+		// PCs read both answers at the same ticks, so at the reload's tick both decide the same without a message of its own:
+		// tags that differ -> both restart the level at its start point (MW2's host decides and tells the client three times).
+		// A checkpoint that leads straight back to the failure (taken a moment before a timer ran out): the second failure at the
+		// same level time after loading the same checkpoint restarts the level too (MW2: twelve loads in a row, 2026-11-18).
+		std::string heldTag[2];
+		bool heldKnown[2] = {};
+		bool heldAsked = false;
+		int failTick = 0;     // the level time at which a failure armed the reload (0: the reload is not a failure's)
+		int lastFailTick = 0; // ... of the failure whose reload loaded lastFailTag
+		std::string lastFailTag;
+		Game::dvar_s* coop_qa_faketag = nullptr;
+		Game::dvar_s* coop_qa_noguard = nullptr;
+		Game::dvar_s* coop_qa_loaddelay = nullptr;
+		Game::dvar_s* coop_qa_loadwait = nullptr;
+
+		bool QaSwitch(const Game::dvar_s* d)
 		{
+			char qa[8];
+			return d && d->current.enabled && GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa));
+		}
+
+		void SayHeld()
+		{
+			heldKnown[0] = heldKnown[1] = false;
+			heldAsked = true;
+			Coop::Progress own;
+			std::string tag = "-";
+			if (QaSwitch(coop_qa_faketag))
+				tag = "qa_fake"; // (QA: this PC's checkpoint is another one)
+			else if (Coop::ReadProgress(own) && !own.tag.empty() && own.tag.find(' ') == std::string::npos
+				&& GetFileAttributesA(Coop::CheckpointFile(own).c_str()) != INVALID_FILE_ATTRIBUTES)
+				tag = own.tag;
+			Coop::Log("net: this PC's checkpoint for the reload: %s", tag.c_str());
+			Command::Execute(Utils::String::VA("coopckpt %s", tag.c_str()), false); // (an unknown command: sent as this client's command)
+		}
+
+		// A checkpoint that leads straight to the failure (MW2 Enhanced saves.c, 2026-11-18: a checkpoint taken a moment after the
+		// control room's explosives were hit; every load of it exploded again). MW2's rule is "the second failure at the same game
+		// time after loading the same checkpoint". Here it also has to come within DOOM_AFTER of the load: a level's timer that
+		// runs out fails at the same game time on every try too, and those tries are the players' to lose (Mile High Club saves at
+		// the start of its 5 s hostage timer: two slow shots in a row must not start the level again). The time is counted from
+		// the level life's first tick, not from the checkpoint's tag: a save holds the moment it was begun, its tag the moment it
+		// was committed (up to seconds later, and after a load the level time is the earlier one).
+		constexpr int DOOM_AFTER = 2000, DOOM_SAME = 300;
+		int lifeFirstTick = -1;                      // this level life's first tick in the session's frames (StateHash), the same on both PCs
+		int splitPrevTime = -1, splitLifeStart = -1; // the split screen: the level time where this level life began (HandOver1)
+
+		// a checkpoint's level time from its tag (<map>_<level time>, maps/_coop_saves.gsc committed()); -1 without one
+		int TagTime(const std::string& tag)
+		{
+			const size_t at = tag.rfind('_');
+			if (at == std::string::npos || at + 1 >= tag.size() || !std::isdigit(static_cast<unsigned char>(tag[at + 1])))
+				return -1;
+			return std::atoi(tag.c_str() + at + 1);
+		}
+
+		bool Doomed(const std::string& tag, int fail, int lastFail, const std::string& lastTag, int lifeStart)
+		{
+			return lastFail && std::abs(fail - lastFail) < DOOM_SAME && tag == lastTag && lifeStart >= 0 && fail >= lifeStart
+				&& fail - lifeStart <= DOOM_AFTER;
+		}
+
+		// at the reload's tick, on both PCs from the same frames: load the checkpoint, or restart the level
+		void DecideReload()
+		{
+			const int fail = failTick;
+			const bool asked = heldAsked;
+			failTick = 0;
+			heldAsked = false;
+			if (pendingCmd != "loadgame_continue\n" || !asked || QaSwitch(coop_qa_noguard))
+				return;
+			if (heldKnown[0] && heldKnown[1] && heldTag[0] != heldTag[1])
+			{
+				Coop::Log("net: the checkpoints differ (host %s, partner %s): both PCs restart the level at its start point", heldTag[0].c_str(),
+					heldTag[1].c_str());
+				CoopChat::LocalLine(CoopTexts::Game("T_NET_CKPT_DIFFER"));
+				pendingCmd = "fast_restart\n";
+				lastFailTick = 0;
+				return;
+			}
+			if (!heldKnown[0] || !heldKnown[1])
+				Coop::Log("net: the reload at tick %d: the %s checkpoint is not known (no answer in the frames up to it): loaded as it is", reloadTick,
+					!heldKnown[0] && !heldKnown[1] ? "two PCs'" : !heldKnown[0] ? "host's" : "partner's");
+			if (!fail)
+				return;
+			const std::string tag = heldKnown[0] ? heldTag[0] : heldKnown[1] ? heldTag[1] : "?";
+			if (Doomed(tag, fail, lastFailTick, lastFailTag, lifeFirstTick))
+			{
+				Coop::Log("net: the mission failed again at the same moment (level time %d, before it %d), %d ms after the checkpoint %s was "
+					"loaded: the checkpoint leads to the failure, both PCs restart the level at its start point", fail, lastFailTick,
+					fail - lifeFirstTick, tag.c_str());
+				CoopChat::LocalLine(CoopTexts::Game("T_NET_CKPT_DOOMED"));
+				pendingCmd = "fast_restart\n";
+				lastFailTick = 0;
+				return;
+			}
+			lastFailTick = fail;
+			lastFailTag = tag;
+		}
+
+		void QueueReload(bool decide = true)
+		{
+			if (decide)
+				DecideReload();
+			else
+				failTick = 0, heldAsked = false;
+			if (pendingCmd.find("_restart") != std::string::npos)
+				lastFailTick = 0; // (a level started again has other checkpoints)
 			Coop::Log("net: level command at tick %d: %s", reloadTick, pendingCmd.c_str());
 			reloadTick = 0;
 			reloadPending = false;
@@ -614,11 +726,463 @@ namespace Components
 			restartQueued = lifeRestarted = hostLifeRestarted = false;
 		}
 
+		// ---- what differed at a desync (MW2 Enhanced's netwatchrec: the hash's additions recorded on both PCs, compared by a tool)
+		// The hash is this mod's own function here, so what it took is simply kept for the last REC_TICKS ticks, always: the
+		// game's random number and each entity's number, type, class name, health and origin. At the first differing tick
+		// the partner sends the host a digest of what it hashed at that tick (coopRec, in parts; again with its next report while
+		// no answer came); the host compares it with its own values of that tick, writes the entities that differ into its log and
+		// names them to the partner (coopRecDiff), who writes its own values of them. The two logs of a bug report hold both
+		// sides then; tools/qa/desync_compare.py puts them side by side.
+		constexpr size_t REC_TICKS = 320; // 16 s: the partner's report comes again 15 s later (bog_a: 1542 entities, 37 kB a tick)
+		constexpr size_t REC_SHOWN = 24;
+		struct RecEnt
+		{
+			std::uint16_t num = 0, cls = 0;
+			std::int32_t type = 0, health = 0;
+			float origin[3] = {};
+		};
+		// The scripts' dvar reads (MW2 Enhanced netwatch.c adds each script GetDvar's name and value to its hash; its issue 27 was
+		// found so: every entity agreed and one dvar read differed). Here they are a sum of their own in each frame (Frame::dv),
+		// beside the state hash: a read that differs is no desync yet, and no checkpoint is loaded for it (a setting that differs
+		// per PC would load one again and again: MW2's own counter gave 32 useless loads). But it is what steers the scripts
+		// apart, so at the first tick it differs both logs name the dvar and each PC's value.
+		struct DvRead
+		{
+			std::uint32_t name = 0, value = 0;
+		};
+		struct RecTick
+		{
+			int tick = INT_MIN;
+			std::uint32_t life = 0, rand = 0, dvSum = 0;
+			std::vector<RecEnt> ents;
+			std::vector<DvRead> dv; // the script dvar reads since the tick before
+		};
+		constexpr size_t DV_KEPT = 4096, DV_TEXTS = 2048, DV_SHOWN = 16, DV_SENT = 60;
+		std::vector<DvRead> dvNow;      // since the last tick's hash
+		std::uint32_t dvRun = 2166136261u;
+		std::unordered_map<std::uint32_t, std::string> dvNames;
+		std::unordered_map<std::uint64_t, std::string> dvTexts; // (name, value) -> the value as text, the first DV_TEXTS seen
+		int dvBad = 0, dvSent = 0, dvLastSent = INT_MIN, dvHandled = INT_MIN;
+		std::vector<RecTick> rec;
+		size_t recAt = 0;
+		bool recAnswered = false; // partner: the host said what differs in this level life
+		struct RecGot
+		{
+			std::uint32_t life = 0, rand = 0;
+			int tick = INT_MIN;
+			size_t parts = 0, have = 0;
+			std::vector<std::string> hex;
+			std::string answer; // sent when all parts came (again for a part that comes after it)
+		} recGot; // host: the partner's digest of its first differing tick
+		int qaNudge = 0; // QA (coop_qa_nudge): this PC alone moves one entity that never moves by this many units
+
+		const RecTick* RecOf(int tick)
+		{
+			for (const RecTick& r : rec)
+			{
+				if (r.tick == tick && r.life == LifeId())
+					return &r;
+			}
+			return nullptr;
+		}
+
+		// a script reads a dvar (GetDvarGuard, with the value the script is given): into this tick's sum
+		void NoteDvRead(const std::string& lower, const Game::dvar_s* dv)
+		{
+			auto fnv = [](const void* p, size_t n)
+			{
+				std::uint32_t h = 2166136261u;
+				for (size_t i = 0; i < n; i++)
+					h = (h ^ static_cast<const std::uint8_t*>(p)[i]) * 16777619u;
+				return h;
+			};
+			DvRead r;
+			r.name = fnv(lower.data(), lower.size());
+			if (!dv)
+				r.value = 0x6E6F6E65; // (no such dvar on this PC)
+			else if (dv->type == Game::dvar_type::string || dv->type == Game::dvar_type::enumeration)
+			{
+				const char* text = dv->type == Game::dvar_type::string && dv->current.string ? dv->current.string : "";
+				r.value = dv->type == Game::dvar_type::string ? fnv(text, std::strlen(text)) : fnv(&dv->current.integer, 4);
+			}
+			else if (dv->type == Game::dvar_type::boolean)
+				r.value = dv->current.enabled ? 1u : 0u;
+			else
+				r.value = fnv(&dv->current, dv->type == Game::dvar_type::vec2 ? 8 : dv->type == Game::dvar_type::vec3 ? 12
+					: dv->type == Game::dvar_type::vec4 ? 16 : 4);
+			dvRun = (dvRun ^ r.name) * 16777619u;
+			dvRun = (dvRun ^ r.value) * 16777619u;
+			if (dvNow.size() < DV_KEPT)
+				dvNow.push_back(r);
+			if (dvNames.size() < DV_TEXTS && !dvNames.count(r.name))
+				dvNames[r.name] = lower;
+			const std::uint64_t key = (static_cast<std::uint64_t>(r.name) << 32) | r.value;
+			if (dvTexts.size() < DV_TEXTS && !dvTexts.count(key))
+			{
+				std::string text = "(no such dvar)";
+				if (dv && dv->type == Game::dvar_type::string)
+					text = std::string("\"") + (dv->current.string ? std::string(dv->current.string).substr(0, 60) : std::string()) + "\"";
+				else if (dv && dv->type == Game::dvar_type::boolean)
+					text = dv->current.enabled ? "1" : "0";
+				else if (dv && dv->type == Game::dvar_type::value)
+					text = Utils::String::VA("%g", dv->current.value);
+				else if (dv && (dv->type == Game::dvar_type::integer || dv->type == Game::dvar_type::enumeration))
+					text = std::to_string(dv->current.integer);
+				else if (dv)
+					text = Utils::String::VA("(type %d) %08x", static_cast<int>(dv->type), r.value);
+				dvTexts[key] = text;
+			}
+		}
+
+		// one tick's reads by dvar: the sum of its values in the order they were read, and the last value
+		struct DvName
+		{
+			std::uint32_t sum = 2166136261u, last = 0;
+			int reads = 0;
+		};
+		std::map<std::uint32_t, DvName> DvByName(const RecTick& r)
+		{
+			std::map<std::uint32_t, DvName> out;
+			for (const DvRead& d : r.dv)
+			{
+				DvName& n = out[d.name];
+				n.sum = (n.sum ^ d.value) * 16777619u;
+				n.last = d.value;
+				n.reads++;
+			}
+			return out;
+		}
+
+		void DvLog(const RecTick& r, std::uint32_t name, const char* other)
+		{
+			const auto all = DvByName(r);
+			const auto it = all.find(name);
+			const auto nameIt = dvNames.find(name);
+			const char* shown = nameIt != dvNames.end() ? nameIt->second.c_str() : "?";
+			if (it == all.end())
+			{
+				Coop::Log("net: dv t %d %s: not read on this PC in this tick (%s)", r.tick, shown, other);
+				return;
+			}
+			const auto text = dvTexts.find((static_cast<std::uint64_t>(name) << 32) | it->second.last);
+			Coop::Log("net: dv t %d %s: this PC read %s (%d read(s) in this tick; %s)", r.tick, shown,
+				text != dvTexts.end() ? text->second.c_str() : "a value not kept as text", it->second.reads, other);
+		}
+
+		// partner: the sum of this tick's reads is not the host's
+		void DvDiffers(int tick, std::uint32_t hosts, std::uint32_t mine)
+		{
+			dvBad++;
+			const RecTick* r = RecOf(tick);
+			if (!r || dvSent >= 3 || (dvSent && tick - dvLastSent < 5000))
+				return;
+			dvSent++;
+			dvLastSent = tick;
+			Coop::Log("net: the scripts' dvar reads differ at tick %d (host %08x, partner %08x; %d read(s) here): no desync by itself, the "
+				"host is asked which", tick, hosts, mine, static_cast<int>(r->dv.size()));
+			std::string text = "coopDv " + std::to_string(LifeId()) + " " + std::to_string(tick) + " ";
+			size_t sent = 0;
+			for (const auto& [name, one] : DvByName(*r))
+			{
+				if (sent++ >= DV_SENT)
+					break;
+				char hex[20];
+				snprintf(hex, sizeof(hex), "%08x%08x", name, one.sum);
+				text += hex;
+			}
+			if (!sent)
+				text += "-";
+			for (int k = 0; k < 2; k++)
+				SendOOB(text);
+		}
+
+		// host: the partner's reads of a tick whose sum differed, by dvar; the ones that differ go into the log and back
+		void HostDv(std::uint32_t life, int tick, const std::string& hex)
+		{
+			if (life != LifeId() || tick == dvHandled)
+				return;
+			dvHandled = tick;
+			const RecTick* r = RecOf(tick);
+			if (!r)
+			{
+				Coop::Log("net: the scripts' dvar reads differ at tick %d (the partner's report): this PC's reads of it are not kept any more", tick);
+				return;
+			}
+			std::map<std::uint32_t, std::uint32_t> theirs;
+			for (size_t i = 0; hex != "-" && i + 16 <= hex.size(); i += 16)
+				theirs[static_cast<std::uint32_t>(std::strtoul(hex.substr(i, 8).c_str(), nullptr, 16))] =
+					static_cast<std::uint32_t>(std::strtoul(hex.substr(i + 8, 8).c_str(), nullptr, 16));
+			const auto own = DvByName(*r);
+			std::vector<std::uint32_t> differ;
+			for (const auto& [name, one] : own)
+			{
+				const auto it = theirs.find(name);
+				if (it == theirs.end() ? theirs.size() < DV_SENT : it->second != one.sum)
+					differ.push_back(name);
+			}
+			for (const auto& [name, sum] : theirs)
+			{
+				if (!own.count(name))
+					differ.push_back(name);
+			}
+			Coop::Log("net: the scripts' dvar reads differ at tick %d: %zu dvar(s) of %zu read here, %zu there (no desync by itself; what the "
+				"scripts do with them can become one)", tick, differ.size(), own.size(), theirs.size());
+			std::string list;
+			for (size_t i = 0; i < differ.size() && i < DV_SHOWN; i++)
+			{
+				DvLog(*r, differ[i], "the partner's log has its value");
+				char hex8[12];
+				snprintf(hex8, sizeof(hex8), "%s%08x", i ? "," : "", differ[i]);
+				list += hex8;
+			}
+			for (int k = 0; k < 2; k++)
+				SendOOB(Utils::String::VA("coopDvDiff %u %d %s", life, tick, list.empty() ? "-" : list.c_str()));
+		}
+
+		// partner: the dvars the host found different
+		void PartnerDv(std::uint32_t life, int tick, const std::string& list)
+		{
+			static int shownTick = INT_MIN;
+			const RecTick* r = RecOf(tick);
+			if (life != LifeId() || tick == shownTick || !r)
+				return;
+			shownTick = tick;
+			std::istringstream in(list);
+			std::string one;
+			while (list != "-" && std::getline(in, one, ','))
+				DvLog(*r, static_cast<std::uint32_t>(std::strtoul(one.c_str(), nullptr, 16)), "the host's log has its value");
+		}
+
+		const RecEnt* RecEntOf(const RecTick* r, int num)
+		{
+			if (r)
+			{
+				for (const RecEnt& e : r->ents)
+				{
+					if (e.num == num)
+						return &e;
+				}
+			}
+			return nullptr;
+		}
+
+		// (what the hash takes of an entity: its origin and its health)
+		std::uint32_t RecDigest(const RecEnt& e)
+		{
+			std::uint32_t h = 2166136261u;
+			const auto mix = [&h](const void* p, size_t n)
+			{
+				const auto* b = static_cast<const std::uint8_t*>(p);
+				for (size_t i = 0; i < n; i++)
+					h = (h ^ b[i]) * 16777619u;
+			};
+			mix(e.origin, 12);
+			mix(&e.health, 4);
+			return h;
+		}
+
+		// one entity's values of a kept tick and of the tick before it (which both PCs still agreed on)
+		void RecLog(const RecTick& r, int num)
+		{
+			const RecEnt* e = RecEntOf(&r, num);
+			const RecEnt* b = RecEntOf(RecOf(r.tick - TICK), num);
+			char was[128] = "not in use";
+			if (b)
+				snprintf(was, sizeof(was), "health %d pos %.3f %.3f %.3f", b->health, b->origin[0], b->origin[1], b->origin[2]);
+			if (!e)
+			{
+				Coop::Log("net: rec t %d ent %d not in use on this PC (the tick before: %s)", r.tick, num, was);
+				return;
+			}
+			const char* cn = e->cls ? Game::SL_ConvertToString(e->cls) : nullptr;
+			std::uint32_t raw[3];
+			std::memcpy(raw, e->origin, sizeof(raw));
+			Coop::Log("net: rec t %d ent %d type %d class %s health %d pos %.3f %.3f %.3f (%08x %08x %08x) (the tick before: %s)", r.tick, num,
+				e->type, cn && *cn ? cn : "-", e->health, e->origin[0], e->origin[1], e->origin[2], raw[0], raw[1], raw[2], was);
+		}
+
+		// partner: the digest of what this PC hashed at its first differing tick, to the host
+		void SendRec(int tick)
+		{
+			const RecTick* r = RecOf(tick);
+			if (recAnswered)
+				return;
+			if (!r)
+			{
+				Coop::Log("net: rec: the values of tick %d are not kept any more", tick);
+				return;
+			}
+			constexpr size_t PER = 80;
+			const size_t parts = (std::max)(static_cast<size_t>(1), (r->ents.size() + PER - 1) / PER);
+			for (size_t part = 0; part < parts; part++)
+			{
+				std::string text = "coopRec " + std::to_string(LifeId()) + " " + std::to_string(tick) + " " + std::to_string(part) + " "
+					+ std::to_string(parts) + " " + std::to_string(r->rand) + " ";
+				bool any = false;
+				for (size_t i = part * PER; i < r->ents.size() && i < (part + 1) * PER; i++)
+				{
+					char one[16];
+					snprintf(one, sizeof(one), "%04x%08x", r->ents[i].num, RecDigest(r->ents[i]));
+					text += one;
+					any = true;
+				}
+				if (!any)
+					text += "-";
+				SendOOB(text);
+			}
+			Coop::Log("net: rec: this PC's values of tick %d sent to the host (%zu entities, random number %08x, %zu packet(s))", tick, r->ents.size(),
+				r->rand, parts);
+		}
+
+		// host: a part of the partner's digest; with the last one the comparison
+		void HostRec(std::uint32_t life, int tick, size_t part, size_t parts, std::uint32_t rnd, const std::string& hex)
+		{
+			if (life != LifeId() || !parts || parts > 64 || part >= parts || hex.size() > 80 * 12)
+				return;
+			if (recGot.life != life || recGot.tick != tick || recGot.parts != parts)
+			{
+				recGot = RecGot{};
+				recGot.life = life;
+				recGot.tick = tick;
+				recGot.parts = parts;
+				recGot.rand = rnd;
+				recGot.hex.assign(parts, "?");
+			}
+			if (!recGot.answer.empty())
+			{
+				SendOOB(recGot.answer); // (the first answer may be lost: the partner sent its values again)
+				return;
+			}
+			if (recGot.hex[part] != "?")
+				return;
+			recGot.hex[part] = hex == "-" ? "" : hex;
+			if (++recGot.have < parts)
+				return;
+			std::map<int, std::uint32_t> theirs;
+			for (const std::string& h : recGot.hex)
+			{
+				for (size_t i = 0; i + 12 <= h.size(); i += 12)
+					theirs[static_cast<int>(std::strtoul(h.substr(i, 4).c_str(), nullptr, 16))] = std::strtoul(h.substr(i + 4, 8).c_str(), nullptr, 16);
+			}
+			const size_t theirCount = theirs.size();
+			recGot.answer = "coopRecDiff " + std::to_string(life) + " " + std::to_string(tick) + " ";
+			const RecTick* own = RecOf(tick);
+			if (!own)
+			{
+				Coop::Log("net: desync at tick %d, what differed: the host's values of that tick are not kept any more", tick);
+				recGot.answer += "0 -";
+				SendOOB(recGot.answer);
+				return;
+			}
+			std::vector<int> differ, hostOnly, partnerOnly;
+			for (const RecEnt& e : own->ents)
+			{
+				const auto it = theirs.find(e.num);
+				if (it == theirs.end())
+					hostOnly.push_back(e.num);
+				else
+				{
+					if (it->second != RecDigest(e))
+						differ.push_back(e.num);
+					theirs.erase(it);
+				}
+			}
+			for (const auto& [num, digest] : theirs)
+				partnerOnly.push_back(num);
+			const bool randDiffers = rnd != own->rand;
+			Coop::Log("net: desync at tick %d, what differed: %zu entities (of %zu here, %zu there; in use here only %zu, there only %zu); the game's "
+				"random number %s (host %08x, partner %08x)", tick, differ.size(), own->ents.size(), theirCount, hostOnly.size(), partnerOnly.size(),
+				randDiffers ? "DIFFERS" : "is the same", own->rand, rnd);
+			std::vector<int> all = differ;
+			all.insert(all.end(), hostOnly.begin(), hostOnly.end());
+			all.insert(all.end(), partnerOnly.begin(), partnerOnly.end());
+			std::sort(all.begin(), all.end());
+			if (all.empty() && !randDiffers)
+				Coop::Log("net: rec t %d: nothing the hash takes differs in the kept values", tick);
+			if (all.size() > REC_SHOWN)
+			{
+				Coop::Log("net: rec t %d: the first %zu of %zu follow", tick, REC_SHOWN, all.size());
+				all.resize(REC_SHOWN);
+			}
+			recGot.answer += randDiffers ? "1 " : "0 ";
+			for (size_t i = 0; i < all.size(); i++)
+			{
+				RecLog(*own, all[i]);
+				recGot.answer += (i ? "," : "") + std::to_string(all[i]);
+			}
+			if (all.empty())
+				recGot.answer += "-";
+			SendOOB(recGot.answer);
+			SendOOB(recGot.answer);
+		}
+
+		// partner: the host's comparison names the entities; this PC's values of them
+		void PartnerRec(std::uint32_t life, int tick, bool randDiffers, const std::string& list)
+		{
+			if (life != LifeId() || recAnswered)
+				return;
+			recAnswered = true;
+			const RecTick* own = RecOf(tick);
+			if (!own)
+			{
+				Coop::Log("net: desync at tick %d, what differed: this PC's values of that tick are not kept any more", tick);
+				return;
+			}
+			Coop::Log("net: desync at tick %d, what differed (the host compared): this PC's values; the game's random number %s (here %08x)", tick,
+				randDiffers ? "DIFFERS" : "is the same", own->rand);
+			if (list == "-")
+			{
+				if (!randDiffers)
+					Coop::Log("net: rec t %d: nothing the hash takes differs in the kept values", tick);
+				return;
+			}
+			std::istringstream nums(list);
+			std::string one;
+			size_t shown = 0;
+			while (std::getline(nums, one, ',') && shown++ < REC_SHOWN)
+				RecLog(*own, std::atoi(one.c_str()));
+		}
+
 		// FNV-1a over the simulation state that must be equal on both PCs: tick, game RNG, every entity in use (number, origin, health).
 		std::uint32_t qaHashSalt = 0; // QA (coop_qa_desync <n> always): this PC's hash differs from now on, as with files that differ unseen
 
-		std::uint32_t StateHash()
+		// (frame: the frame the hash is of; its values are kept under it)
+		std::uint32_t StateHash(int frame)
 		{
+			if (lifeFirstTick < 0)
+			{
+				lifeFirstTick = frame;
+				Coop::Log("net: level life %u: its first tick in the frames is %d", levelEpoch, frame);
+			}
+			if (qaNudge)
+			{
+				// QA: the highest entity in use that is no actor, no player, no missile and no event moves here only (a trigger, a
+				// script origin)
+				for (int i = (std::min)(*reinterpret_cast<int*>(0xE18E24), 0x880) - 1; i >= 2; i--)
+				{
+					std::uint8_t* e = Coop::Entity(i);
+					const int type = *reinterpret_cast<int*>(e + 4);
+					const std::uint16_t cls = *reinterpret_cast<const std::uint16_t*>(e + 0x11C);
+					const char* cn = cls ? Game::SL_ConvertToString(cls) : nullptr;
+					if (!e[0xA8] || type != 0 || !cn || !std::strcmp(cn, "tempEntity"))
+						continue;
+					*reinterpret_cast<float*>(e + 0xE0 + 8) += static_cast<float>(qaNudge);
+					Coop::Log("net: QA: entity %d moved by %d units on this PC only (tick %d)", i, qaNudge, frame);
+					break;
+				}
+				qaNudge = 0;
+			}
+			if (rec.empty())
+				rec.resize(REC_TICKS);
+			RecTick& kept = rec[recAt++ % REC_TICKS];
+			kept.tick = frame;
+			kept.life = LifeId();
+			kept.rand = *reinterpret_cast<std::uint32_t*>(HOLDRAND);
+			kept.ents.clear();
+			kept.dv.clear();
+			kept.dv.swap(dvNow);
+			kept.dvSum = dvRun;
+			dvRun = 2166136261u;
 			std::uint32_t h = 2166136261u ^ qaHashSalt;
 			auto mix = [&h](const void* p, size_t n)
 			{
@@ -638,6 +1202,13 @@ namespace Components
 				mix(&i, 4);
 				mix(e + 0xE0, 12);  // r.currentOrigin
 				mix(e + 0x144, 4);  // health
+				RecEnt k;
+				k.num = static_cast<std::uint16_t>(i);
+				k.cls = *reinterpret_cast<const std::uint16_t*>(e + 0x11C);
+				k.type = *reinterpret_cast<const std::int32_t*>(e + 4);
+				k.health = *reinterpret_cast<const std::int32_t*>(e + 0x144);
+				std::memcpy(k.origin, e + 0xE0, 12);
+				kept.ents.push_back(k);
 			}
 			return h;
 		}
@@ -700,6 +1271,7 @@ namespace Components
 			auto put32 = [&b](std::uint32_t v) { for (int i = 0; i < 4; i++) b.push_back(static_cast<std::uint8_t>(v >> (8 * i))); };
 			put32(static_cast<std::uint32_t>(f.time));
 			put32(f.hash);
+			put32(f.dv);
 			for (int p = 0; p < 2; p++)
 			{
 				PutCmds(b, f.cmds[p]);
@@ -723,12 +1295,13 @@ namespace Components
 
 		bool Deserialize(const std::uint8_t* d, int len, Frame& f)
 		{
-			if (len < 10)
+			if (len < 14)
 				return false;
 			auto get32 = [d](int at) { return static_cast<std::uint32_t>(d[at] | (d[at + 1] << 8) | (d[at + 2] << 16) | (d[at + 3] << 24)); };
 			f.time = static_cast<int>(get32(0));
 			f.hash = get32(4);
-			int at = 8;
+			f.dv = get32(8);
+			int at = 12;
 			for (int p = 0; p < 2; p++)
 			{
 				if (!GetCmds(d, len, at, f.cmds[p]))
@@ -1349,12 +1922,6 @@ namespace Components
 			ULONGLONG since = 0;
 		} heldDesync; // the host waits up to 4 s for the partner's files of the mission when the games differed early
 
-		int TagTime(const std::string& tag)
-		{
-			const size_t us = tag.rfind('_');
-			return us == std::string::npos ? -1 : std::atoi(tag.c_str() + us + 1);
-		}
-
 		void ArmResync(const std::string& args, int tick)
 		{
 			std::istringstream in(args);
@@ -1532,6 +2099,12 @@ namespace Components
 					// the host's resync (HandleOOB coopDesync): both PCs load the checkpoint <tag> 1 s from this tick, as the death reload
 					else if (text.rfind("coopresync ", 0) == 0 && p == 0)
 						ArmResync(text.substr(11), f.time);
+					// the checkpoint this player's PC holds, said when a reload was armed (SayHeld; DecideReload reads both)
+					else if (text.rfind("coopckpt ", 0) == 0)
+					{
+						heldTag[p] = text.substr(9);
+						heldKnown[p] = true;
+					}
 					// the host's sv_cheats in the developer console (CoopConsole.cpp): both PCs at this tick
 					else if (text.rfind("coopcheats ", 0) == 0)
 					{
@@ -1649,6 +2222,15 @@ namespace Components
 		{
 			if (!CoopNet::Active())
 			{
+				if (CoopSplit::Active())
+				{
+					// where this level life began: the level time went back (a load, a restart) or jumped (a save's time after the
+					// load's first frames)
+					const int now = LevelTime();
+					if (splitPrevTime < 0 || now < splitPrevTime || now - splitPrevTime > 500)
+						splitLifeStart = now;
+					splitPrevTime = now;
+				}
 				Utils::Hook::Call<void()>(HandOver_f)();
 				return;
 			}
@@ -1660,7 +2242,9 @@ namespace Components
 					return; // load-time frames (settle, G_LoadLevel): no input on either PC (reliable commands wait in the ring)
 				Frame f;
 				f.time = t;
-				f.hash = StateHash();
+				f.hash = StateHash(t);
+				if (const RecTick* kept = RecOf(t))
+					f.dv = kept->dvSum;
 				f.cmds[0] = TakeLocalCmds(0);
 				InjectPresses(f.cmds[0], 0, MadePresses().data(), f.cmds[0].size()); // its commands taken after a hold share one serverTime
 				std::sort(partnerQueue.begin(), partnerQueue.end(), [](const Cmd& a, const Cmd& b)
@@ -1681,7 +2265,7 @@ namespace Components
 					std::vector<std::uint8_t> cmdBytes;
 					PutCmds(cmdBytes, f.cmds[0]);
 					PutCmds(cmdBytes, f.cmds[1]);
-					const size_t base = 8 + cmdBytes.size() + 2;
+					const size_t base = 12 + cmdBytes.size() + 2; // (a frame's time, hash and dvar sum)
 					size_t room = base < FRAME_BYTES_MAX ? FRAME_BYTES_MAX - base : 0;
 					const int first = (t / TICK) & 1 ? 0 : 1;
 					for (int k = 0; k < 2; k++)
@@ -1724,7 +2308,9 @@ namespace Components
 					Coop::Log("net: MISSING frame %d (executed up to %d)", t, lastExecuted);
 				return;
 			}
-			const std::uint32_t mine = StateHash();
+			const std::uint32_t mine = StateHash(t);
+			if (const RecTick* kept = RecOf(t); kept && kept->dvSum != it->second.dv)
+				DvDiffers(t, it->second.dv, kept->dvSum);
 			if (mine == it->second.hash)
 			{
 				hashOk++;
@@ -1760,6 +2346,7 @@ namespace Components
 					for (int k = 0; k < 3; k++)
 						SendOOB(Utils::String::VA("coopDesync %u %d %s %d", LifeId(), firstBad, tag.c_str(), firstAgreed));
 					Coop::Log("net: desync reported to the host (this PC's last checkpoint %s)", tag.c_str());
+					SendRec(firstBad); // what this PC hashed at that tick: the host says what differs
 				}
 			}
 			Execute(it->second);
@@ -2409,27 +2996,31 @@ namespace Components
 			}
 			const char* name = Game::Scr_GetString(0);
 			Game::dvar_s* dv = name ? Dvars::Functions::Dvar_FindVar(name) : nullptr;
+			const std::string lower = Utils::String::ToLower(name ? name : "");
 			if (!dv)
 			{
+				NoteDvRead(lower, nullptr);
 				Utils::Hook::Call<void()>(Original)();
 				return;
 			}
-			const std::string lower = Utils::String::ToLower(name);
 			if (lower == "loc_language")
 			{
 				if (hostLanguage < 0 || role != CoopNet::ROLE_PARTNER || dv->type != Game::dvar_type::integer || dv->current.integer == hostLanguage)
 				{
+					NoteDvRead(lower, dv);
 					Utils::Hook::Call<void()>(Original)();
 					return;
 				}
 				const Game::DvarValue keepLang = dv->current;
 				dv->current.integer = hostLanguage;
+				NoteDvRead(lower, dv);
 				Utils::Hook::Call<void()>(Original)();
 				dv->current = keepLang;
 				return;
 			}
 			if (!(dv->flags & (Game::saved | Game::user_info)) && !IsPerPcDvar(lower))
 			{
+				NoteDvRead(lower, dv);
 				Utils::Hook::Call<void()>(Original)();
 				return;
 			}
@@ -2438,6 +3029,7 @@ namespace Components
 				Coop::Log("net: script reads the player setting %s: default used in co-op", name);
 			const Game::DvarValue keep = dv->current;
 			dv->current = dv->reset;
+			NoteDvRead(lower, dv);
 			Utils::Hook::Call<void()>(Original)();
 			dv->current = keep;
 		}
@@ -2635,11 +3227,52 @@ namespace Components
 		{
 			if (command < 0 || command >= static_cast<int>(std::size(restartCommands)) || reloadTick || reloadPending)
 				return;
-			reloadTick = tick + 2 * TICK;
+			// ("Last Checkpoint": each PC says which one it holds, SayHeld; the answers need a round trip before the load)
+			reloadTick = tick + (command == 0 ? 1000 : 2 * TICK);
 			pendingCmd = std::string(restartCommands[command]) + "\n";
+			failTick = 0;
+			if (command == 0)
+				SayHeld();
 			Coop::Log("net: the host's %s: both PCs at tick %d", restartCommands[command], reloadTick);
 			if (role == CoopNet::ROLE_PARTNER)
 				CoopChat::LocalLine(CoopTexts::Game(command == 0 ? "T_NET_HOST_LOADS_CHECKPOINT" : "T_NET_HOST_RESTARTS"));
+		}
+
+		// The split screen (no session, the game's own death reload: 0x4B9E40 adds "loadgame_continue" to the command buffer): the
+		// checkpoint that leads straight back to the failure, as DecideReload's (MW2 Enhanced does it for its split screen too).
+		int splitFailTick = 0, splitLastFailTick = 0;
+		std::string splitLastFailTag;
+
+		bool SplitDoomed()
+		{
+			const int fail = splitFailTick;
+			splitFailTick = 0;
+			if (!fail || !CoopSplit::Active())
+				return false;
+			Coop::Progress own;
+			const std::string tag = Coop::ReadProgress(own) ? own.tag : "-";
+			if (Doomed(tag, fail, splitLastFailTick, splitLastFailTag, splitLifeStart))
+			{
+				// (no line on the screen: the split screen has no chat lines; the level starting again is what the players see)
+				Coop::Log("split: the mission failed again at the same moment (level time %d, before it %d), %d ms after the checkpoint %s was "
+					"loaded: the checkpoint leads to the failure, the level restarts at its start point", fail, splitLastFailTick,
+					fail - splitLifeStart, tag.c_str());
+				splitLastFailTick = 0;
+				return true;
+			}
+			splitLastFailTick = fail;
+			splitLastFailTag = tag;
+			return false;
+		}
+
+		// the command that runs in place of restartCommands[command] outside a session's frames (own: the session's own reload)
+		int SplitCommand(int command, bool own)
+		{
+			if (command != 0)
+				splitFailTick = splitLastFailTick = 0; // (a level started again has other checkpoints)
+			else if (!own && SplitDoomed())
+				return 1; // fast_restart
+			return command;
 		}
 
 		template <int N>
@@ -2647,8 +3280,9 @@ namespace Components
 		{
 			if (!sessionActive || ownReload)
 			{
+				const bool own = ownReload;
 				ownReload = false;
-				restartStock[N]();
+				restartStock[SplitCommand(N, own)]();
 				return;
 			}
 			if (role == CoopNet::ROLE_HOST)
@@ -2991,6 +3625,40 @@ namespace Components
 				seenTick = tick;
 				seenAt = now;
 				HostDesync(tick, tag == "-" ? "" : tag, agreed);
+				return;
+			}
+			if (cmd == "coopDv" || cmd == "coopDvDiff")
+			{
+				std::uint32_t life = 0;
+				int tick = 0;
+				std::string rest;
+				in >> life >> tick >> rest;
+				if (cmd == "coopDv" && role == CoopNet::ROLE_HOST)
+					HostDv(life, tick, rest.empty() ? "-" : rest);
+				else if (cmd == "coopDvDiff" && role == CoopNet::ROLE_PARTNER)
+					PartnerDv(life, tick, rest.empty() ? "-" : rest);
+				return;
+			}
+			if (cmd == "coopRec" || cmd == "coopRecDiff")
+			{
+				std::uint32_t life = 0;
+				int tick = 0;
+				in >> life >> tick;
+				if (cmd == "coopRec" && role == CoopNet::ROLE_HOST)
+				{
+					size_t part = 0, parts = 0;
+					std::uint32_t rnd = 0;
+					std::string hex;
+					in >> part >> parts >> rnd >> hex;
+					HostRec(life, tick, part, parts, rnd, hex);
+				}
+				else if (cmd == "coopRecDiff" && role == CoopNet::ROLE_PARTNER)
+				{
+					int randDiffers = 0;
+					std::string list;
+					in >> randDiffers >> list;
+					PartnerRec(life, tick, randDiffers != 0, list.empty() ? "-" : list);
+				}
 				return;
 			}
 			if (cmd == "coopMapFiles")
@@ -3471,7 +4139,11 @@ namespace Components
 					SendOOB(Utils::String::VA("coopBriefDone %u", LifeId()));
 				}
 				// the other PC silent: 90 s while loading (IW4 coop_maxServerLoadWaitTime), 10 s once both run (coop_hosttimeout)
-				const ULONGLONG limit = started ? HOST_TIMEOUT : 90000;
+				// (QA, a test run only: coop_qa_loadwait is the mutant of the slow-load test, a loading wait too short for a slow PC)
+				char qaRun[8];
+				const bool qaWait = coop_qa_loadwait && coop_qa_loadwait->current.integer > 0
+					&& GetEnvironmentVariableA("COD4COOP_QA", qaRun, sizeof(qaRun));
+				const ULONGLONG limit = started ? HOST_TIMEOUT : qaWait ? static_cast<ULONGLONG>(coop_qa_loadwait->current.integer) : 90000;
 				if (lastRecv && now - lastRecv > limit)
 				{
 					EndSession("COOP_TIMEOUT", "The connection with the other player was lost.");
@@ -3554,10 +4226,11 @@ namespace Components
 					{
 						// the same map started again there, and this PC did not get to that tick (the link broke at that moment: the host
 						// goes on alone after 5 s): both would wait for each other for good. A reload armed here is the one to run
-						if (!reloadTick && hostLifeRestarted)
+						// (also with a reload armed here: the host's check of the two checkpoints, DecideReload, chose the restart)
+						if (hostLifeRestarted && pendingCmd.find("_restart") == std::string::npos)
 							pendingCmd = "fast_restart\n";
 						Coop::Log("net: the host started %s again (its level life %u, here %u): following it", hostMap.c_str(), hostMapLife, levelEpoch);
-						QueueReload();
+						QueueReload(false); // (the host decided: no check of this PC's own)
 						reloadPending = true; // no more steps of this level life
 					}
 					if (!mapname || hostMap != mapname->current.string || reloadPending)
@@ -4411,11 +5084,26 @@ namespace Components
 		CoopPing::OnLevelStart();
 		if (!Active())
 			return;
+		// QA (a test run only; MW2 Enhanced's mw2coop_qa_loaddelay): a slow disk on this PC. The game's thread stands as in a real
+		// load, so this PC sends nothing meanwhile; the other one must wait for it (90 s while loading) and both must then agree.
+		char qaRun[8];
+		if (coop_qa_loaddelay && coop_qa_loaddelay->current.integer > 0 && GetEnvironmentVariableA("COD4COOP_QA", qaRun, sizeof(qaRun)))
+		{
+			Coop::Log("net: QA: this PC's load takes %d ms longer", coop_qa_loaddelay->current.integer);
+			Sleep(static_cast<DWORD>(coop_qa_loaddelay->current.integer));
+		}
 		levelEpoch++;
 		Coop::ApplyHiddenStaticModels(); // (a checkpoint load: the map's world again)
 		ApplySessionOptions();
 		reloadTick = 0;
 		reloadPending = false;
+		failTick = 0;
+		lifeFirstTick = -1;
+		dvNow.clear();
+		dvRun = 2166136261u;
+		dvBad = dvSent = 0;
+		dvLastSent = dvHandled = INT_MIN;
+		heldAsked = heldKnown[0] = heldKnown[1] = false;
 		ownReload = false;
 		lifeRestarted = restartQueued;
 		restartQueued = false;
@@ -4443,6 +5131,8 @@ namespace Components
 		lastLocalCmd = *reinterpret_cast<int*>(CL_CMDNUMBER);
 		lastRecv = GetTickCount64();
 		firstBad = -1; // (each level life reports its own first desync: a resync, a reload; the counters stay for the session)
+		recAnswered = false;
+		recGot = RecGot{};
 		lifeOk = 0;
 		firstAgreed = -1;
 		lastDesyncSend = 0;
@@ -4454,13 +5144,22 @@ namespace Components
 	void CoopNet::OnDeathReloadArmed()
 	{
 		if (!Active())
+		{
+			// (SplitDoomed reads it when the game's own reload runs; a dead player 1 arms the reload in every frame: the first counts)
+			if (!CoopSplit::Active())
+				splitFailTick = 0;
+			else if (!splitFailTick)
+				splitFailTick = LevelTime();
 			return;
+		}
 		*reinterpret_cast<int*>(0xE19878) = 0;
 		if (reloadTick || reloadPending)
 			return;
 		const int delay = (*reinterpret_cast<Game::dvar_s**>(0xDCF7A0))->reset.integer; // (g_deathDelay is saved in each PC's own config)
 		reloadTick = LevelTime() + delay;
+		failTick = LevelTime();
 		Coop::Log("net: death reload armed at tick %d (player 1 died or mission failed), reload at tick %d", LevelTime(), reloadTick);
+		SayHeld();
 	}
 
 	int CoopNet::LevelLife()
@@ -4716,6 +5415,12 @@ namespace Components
 				"joins (0: any version with the same protocol and co-op files)", true, Game::saved);
 			coop_qa_version = Dvars::Register::Dvar_RegisterString("coop_qa_version", "Test: this copy's version of the mod for the join check", "", Game::none);
 			coop_qa_nofollow = Dvars::Register::Dvar_RegisterBool("coop_qa_nofollow", "Test: this PC does not follow the other PC's packets to another port", false, Game::none);
+			coop_qa_faketag = Dvars::Register::Dvar_RegisterBool("coop_qa_faketag", "Test: this PC says it holds another checkpoint before a reload", false, Game::none);
+			coop_qa_noguard = Dvars::Register::Dvar_RegisterBool("coop_qa_noguard", "Test: a reload does not compare the two PCs' checkpoints", false, Game::none);
+			coop_qa_loaddelay = Dvars::Register::Dvar_RegisterInt("coop_qa_loaddelay", "Test: every level load of a session takes this many ms longer on this PC",
+				0, 0, 80000, Game::none);
+			coop_qa_loadwait = Dvars::Register::Dvar_RegisterInt("coop_qa_loadwait", "Test: this PC waits this many ms for the other one's load (0: the usual 90 s)",
+				0, 0, 90000, Game::none);
 		});
 
 		Command::Add("coop_host", [](Command::Params* params)
@@ -4870,6 +5575,16 @@ namespace Components
 		Command::Add("coop_stop", []
 		{
 			EndSession("COOP_STOPPED", nullptr);
+		});
+
+		// QA (test runs only): coop_qa_nudge [units]: this PC alone moves one entity that never moves (the hash's next tick differs in
+		// that one entity: the recorder must name it on both PCs)
+		Command::Add("coop_qa_nudge", [](Command::Params* params)
+		{
+			char qa[8];
+			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)))
+				return;
+			qaNudge = params->size() > 1 ? std::atoi(params->get(1)) : 16;
 		});
 
 		// QA: this PC's session socket moves to another port, as when its router gives the connection a new one in mid-session

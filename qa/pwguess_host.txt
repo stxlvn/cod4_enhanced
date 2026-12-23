@@ -1,0 +1,23 @@
+# A limit on wrong lobby passwords (CoopLobby PassTry, MW2 Enhanced access.c), pair, host side (partner: pwguess_partner.txt):
+# a lobby with the password "secret". The partner's first join carries no password and six more carry wrong ones: the host's
+# log must have "6 wrong passwords in a minute from one address: no answer to it for the rest of the minute" once; the right
+# password right after it gets no answer either (ui_coop_p2_here stays 0 at the first logdvar); a minute later it gets in
+# (ui_coop_p2_here 1).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_lobby hostmenu
+wait 500
+coop_lobby new
+wait 500
+coop_lobby access
+coop_lobby pwsave secret
+wait 30000
+logdvar ui_coop_p2_here
+waitdvar ui_coop_p2_here 1 90000
+logdvar ui_coop_p2_here
+wait 8000
+quit

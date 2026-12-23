@@ -1,0 +1,23 @@
+# The two PCs' checkpoints compared before a reload (CoopNet SayHeld / DecideReload, MW2 Enhanced's saves.c), pair, host side
+# (partner: ckptdiff_partner.txt), bog_a start "end". A checkpoint; the partner's PC then says it holds another one
+# (coop_qa_faketag 1, as when its save failed); player 1 dies. Both logs must have "the checkpoints differ (host bog_a_<t>,
+# partner qa_fake): both PCs restart the level at its start point" and "level command at tick <n>: fast_restart", a new level
+# life on both, and hash bad 0. Without the check each PC loaded its own copy and the games differed from the load on.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step kill
+wait 500
+kill
+wait 12000
+coop_skipbriefing
+wait 8000
+coop_status
+screenshotJPEG
+wait 2000
+quit

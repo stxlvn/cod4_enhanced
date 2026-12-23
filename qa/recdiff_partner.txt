@@ -1,0 +1,17 @@
+# What differed at a desync, pair, partner side (see recdiff_host.txt): moves one entity on its own PC when told.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_step nudge 120000
+wait 1000
+coop_qa_nudge 16
+wait 15000
+coop_status
+wait 10000
+coop_status
+quit

@@ -1,0 +1,19 @@
+# The two PCs' checkpoints compared before a reload, pair, partner side (see ckptdiff_host.txt): this PC says it holds another
+# checkpoint.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_qa_faketag 1
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_step kill 120000
+wait 12500
+coop_skipbriefing
+wait 8000
+coop_status
+screenshotJPEG
+wait 6000
+quit

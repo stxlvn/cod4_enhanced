@@ -98,12 +98,37 @@ address must win. `COD4COOP_QA_UNREACHABLE=1` without the stand-in, and the stra
 `python -I tools/qa/check_steam.py` checks the names the mod asks the real DLL for against its export table, without loading it
 (`sh tools/steam_api.sh` fetches the pinned DLL into `build/`). The calls themselves need two PCs with two Steam accounts.
 
+## Checkpoints, desyncs, the lobby password
+
+Before a reload each PC names its checkpoint through the session's frames, and both decide at the reload's tick
+(`CoopNet.cpp` `SayHeld`, `DecideReload`). The tests' switches work in a test run only:
+
+| Pair or switch | What it checks |
+|---|---|
+| `ckptdiff` | the partner says another checkpoint (`coop_qa_faketag 1`): both logs have "the checkpoints differ (host ..., partner qa_fake): both PCs restart the level at its start point" and `fast_restart` at the same tick |
+| `ckptnoguard` | the mutant of it (`coop_qa_noguard 1` on both): no "differ" line, both load |
+| `ckptdoom` | a checkpoint that leads straight to the failure. The script command `savefail 0 800` (through `coop_qa_cmd`) takes a checkpoint and fails the mission 0.8 s after it; its thread is in the save, so every load fails again by itself. The second failure at the same level time within 2 s of the load must restart the level on both PCs |
+| `ckptnodoom` | the same with `savefail 0 5000`: a level's timer that runs out (Mile High Club saves at the start of its 5 s hostage timer). Three failures, three loads, never a restart |
+| `splitdoom_one` | `ckptdoom` in the split screen, one copy (the game's own death reload) |
+| `recdiff` | what differed at a desync: `coop_qa_nudge 16` on the partner moves one still entity by 16 units on that PC alone. The host's log must name that entity alone ("what differed: 1 entities ..."), both logs must have its values, and the checkpoint resync that follows must bring the games together |
+| `pwguess` | six wrong lobby passwords from one address: the host's log has "6 wrong passwords in a minute ...: no answer to it for the rest of the minute" once, the right password right after it gets no answer, and a minute later it gets in |
+| `dvdiff` | a script's dvar read that differs between the PCs: the partner alone sets `coop_qa_cmd` to a word no test command knows. Both logs must have "the scripts' dvar reads differ at tick N" once and "net: dv t N coop_qa_cmd: this PC read ..." with each PC's value; no "STATE HASH DIFFERS", no checkpoint load, and no "dvar reads differ" line before the step |
+| `slowload` | one PC loads 20 s slower than the other (`coop_qa_loaddelay 20000` on the partner), at the level's start and at a death reload: no COOP_TIMEOUT, no "STATE HASH DIFFERS", "100 frames agreed in this level life" after each load |
+| `slowload_mut` | the mutant of it: the host waits 8 s for a load instead of 90 (`coop_qa_loadwait 8000`), so its log must have "session over (COOP_TIMEOUT" while the partner loads |
+
+`python -I tools/qa/desync_compare.py <host coop.log> <partner coop.log>` prints each entity a desync named with both PCs'
+values and what differs (exit code 0 when both logs hold a desync with entity lines).
+
+A failed mission logs one line a level life: `mission failed (player 1 died | a level script's missionfailed) at level time
+N: quote "...", player 1's health N, player 2's health N`.
+
 ## Step files
 
 | Step | Meaning |
 |---|---|
 | `wait <ms>` | real time |
 | `waitlevel <ms>` | until a level runs and its time is at least `ms` |
+| `waitreload [timeout ms]` | until the level's time is lower than it was: a checkpoint was loaded or the level started again (default timeout 60 s, the log says if it timed out) |
 | `waitdvar <name> <value> [timeout ms]` | until the dvar has that value (one word; default timeout 120 s, the log says if it timed out) |
 | `waitmenu <type>` | until the game's current menu type is `type`, at most 120 s (5 = the briefing or "press to continue" screen) |
 | `logdvar <name>` | the dvar's value into `coop.log` |

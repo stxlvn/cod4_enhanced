@@ -1,0 +1,18 @@
+# A script's dvar read that differs between the two PCs (CoopNet NoteDvRead / Frame::dv / coopDv; MW2 Enhanced adds the
+# scripts' dvar reads to its hash), pair, host side (partner: dvdiff_partner.txt), bog_a start "end". The partner's PC alone
+# sets coop_qa_cmd to a word no test command knows: its level script reads it at its next poll, the host's reads "". The
+# partner's log must have "the scripts' dvar reads differ at tick <t>" and "net: dv t <t> coop_qa_cmd: this PC read
+# "nothing_known""; the host's "the scripts' dvar reads differ at tick <t>: 1 dvar(s) ..." and "net: dv t <t> coop_qa_cmd:
+# this PC read """. It is no desync: no "STATE HASH DIFFERS", no resync, hash bad 0 on the partner. Before the step neither
+# log may have a "dvar reads differ" line (the level's start and 10 s of play read the same on both PCs).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+wait 8000
+coopqaset coop_qa_step dv
+wait 8000
+coop_status
+wait 2000
+quit

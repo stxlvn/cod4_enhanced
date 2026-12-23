@@ -1,0 +1,24 @@
+# A checkpoint that leads straight to the failure (CoopNet DecideReload / Doomed), pair, host side (partner:
+# ckptdoom_partner.txt). The script command "savefail 0 800" takes a checkpoint and fails the mission 0.8 s after it; its
+# thread is in the save, so every load fails again by itself. The first failure comes 0.8 s after the save was committed, the
+# later ones 0.8 s after the load (a save holds the moment it was begun), so the third is the second at the same level time.
+# Both logs must have: failures 1 and 2 -> "level command at tick N: loadgame_continue"; failure 3 -> "the mission failed
+# again at the same moment (level time T, before it T), 8.. ms after the checkpoint bog_a_... was loaded: ... both PCs restart
+# the level at its start point" and "level command at tick N: fast_restart" with the same N on both; then the level runs on
+# (no further failure); hash bad 0 on the partner.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd savefail 0 800
+waitreload 40000
+logdvar coop_qa_checkpoint
+waitreload 40000
+waitreload 40000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+wait 2000
+quit

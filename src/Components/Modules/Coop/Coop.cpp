@@ -940,10 +940,12 @@ namespace Components
 
 		// when this level life began (G_InitGame): a start save written before it came with a loaded save (coopstartsave)
 		FILETIME levelLifeStart{};
+		bool failureLogged = false; // LogFailure: once per level life (a dead player 1 arms the reload in every frame of his)
 
 		void DecidePlayers()
 		{
 			GetSystemTimeAsFileTime(&levelLifeStart);
+			failureLogged = false;
 			botWeaponSelect = 0;
 			CoopSplit::OnLevelStart();
 			CoopVideo::LevelStarts();
@@ -1014,8 +1016,28 @@ namespace Components
 		// g_deathDelay on a real-time timer, 0xE19878). Only player 1's death does that: with two players a player only dies when his
 		// partner is down or dead too (PlayerDie_Hook), and maps\_coop fails the mission then. The script's missionfailed()
 		// (GScr_MissionFailed 0x4D3080) arms the same reload from 0x4D30CB. In a session both go by simulation time instead.
+		// (MW2 Enhanced, 2026-11-26: a failure 5 s into a level, and the log only had a death quote left from an earlier one) the log
+		// says which of the two ways failed the mission, the quote the scripts set for it and both players' health
+		void LogFailure(const char* how)
+		{
+			if (failureLogged || (!CoopNet::Active() && !CoopSplit::Active()))
+				return;
+			failureLogged = true;
+			const auto* quote = Dvars::Functions::Dvar_FindVar("ui_deadquote");
+			Coop::Log("mission failed (%s) at level time %d: quote \"%s\", player 1's health %d, player 2's health %d", how,
+				*reinterpret_cast<int*>(0xE18E50), quote && quote->current.string ? quote->current.string : "",
+				*reinterpret_cast<int*>(Coop::Entity(0) + 0x144), *reinterpret_cast<int*>(Coop::Entity(1) + 0x144));
+		}
+
 		void __cdecl DeathArmed()
 		{
+			LogFailure("player 1 died");
+			CoopNet::OnDeathReloadArmed();
+		}
+
+		void __cdecl FailArmed()
+		{
+			LogFailure("a level script's missionfailed");
 			CoopNet::OnDeathReloadArmed();
 		}
 
@@ -1042,7 +1064,7 @@ namespace Components
 				pushad
 				mov eax, 0x4A6050
 				call eax
-				call DeathArmed // a session: the reload goes by simulation time on both PCs
+				call FailArmed // a session: the reload goes by simulation time on both PCs
 				popad
 				ret
 			}

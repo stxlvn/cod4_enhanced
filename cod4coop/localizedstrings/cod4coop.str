@@ -1172,6 +1172,14 @@ REFERENCE           T_NET_HOST_RESTARTS
 LANG_ENGLISH        "The host restarts the level."
 LANG_RUSSIAN        "Хост начинает уровень заново."
 
+REFERENCE           T_NET_CKPT_DIFFER
+LANG_ENGLISH        "^3The two PCs hold different checkpoints: the level starts again"
+LANG_RUSSIAN        "^3Контрольные точки на двух ПК разные: уровень начинается заново"
+
+REFERENCE           T_NET_CKPT_DOOMED
+LANG_ENGLISH        "^3This checkpoint leads straight to the failure: the level starts again"
+LANG_RUSSIAN        "^3Эта контрольная точка сразу ведёт к провалу: уровень начинается заново"
+
 // over the game while this PC waits for the other PC's step (CoopNet.cpp DrawOverlay)
 REFERENCE           T_NET_WAITING
 LANG_ENGLISH        "Waiting for the other player..."

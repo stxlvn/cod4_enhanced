@@ -1,0 +1,16 @@
+# The mutant of ckptdiff, partner side (see ckptnoguard_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_noguard 1
+set coop_qa_faketag 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_step kill 120000
+wait 15000
+coop_status
+wait 5000
+quit

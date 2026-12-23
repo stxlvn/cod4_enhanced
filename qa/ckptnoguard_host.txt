@@ -1,0 +1,19 @@
+# The mutant of ckptdiff (coop_qa_noguard 1 on both PCs: the reload does not compare the checkpoints), host side (partner:
+# ckptnoguard_partner.txt). The partner says another checkpoint as in ckptdiff; the logs must have NO "the checkpoints differ"
+# and "level command at tick <n>: loadgame_continue": the restart of ckptdiff comes from the check.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_noguard 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step kill
+wait 500
+kill
+wait 14000
+coop_status
+wait 2000
+quit

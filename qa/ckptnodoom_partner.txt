@@ -1,0 +1,18 @@
+# A level's timer that runs out, pair, partner side (see ckptnodoom_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitlevel 3000
+waitreload 40000
+waitreload 40000
+waitreload 40000
+wait 2000
+coop_status
+screenshotJPEG
+wait 3000
+quit

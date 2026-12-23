@@ -1,0 +1,44 @@
+# A checkpoint that leads straight to the failure, in the split screen (CoopNet SplitDoomed: the game's own death reload), one
+# copy. "savefail 0 800" (maps/_coop.gsc qa_savefail) takes a checkpoint and fails the mission 0.8 s after it, on every load
+# again. The log must have three "mission failed (a level script's missionfailed)" lines (the first 0.8 s after the save was
+# committed, the others 0.8 s after the load), then "split: the mission failed again at the same moment ... the level restarts
+# at its start point", and after it the lines of a level start ("spawn spot for client 1"), not of a load. The fitting room
+# is off for the run (coop_looks_mode 0, set back to 2 at the end).
+set sv_allowCheats 1
+set coop_qa_skipmenu 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+wait 6000
+openmenu main_text
+wait 500
+coop_qa_menuitem main_text coop_lobby_splitmenu
+wait 1200
+coop_qa_menuitem coop_host coop_lobby_new
+wait 800
+coop_split pick bog_a
+wait 500
+coop_split press kb
+coop_qa_sdlpad on
+wait 2500
+coop_qa_sdlpad 1
+wait 400
+coop_qa_sdlpad on
+wait 600
+coop_qa_menuitem coop_split coop_split_start
+waitmenu 5 60000
+wait 2000
+coop_skipbriefing
+waitlevel 8000
+notarget
+set coop_qa_cmd "savefail 0 800"
+waitreload 40000
+logdvar coop_qa_checkpoint
+waitreload 40000
+waitreload 40000
+coop_skipbriefing
+waitlevel 8000
+coop_status
+screenshotJPEG
+set coop_looks_mode 2
+wait 1000
+quit

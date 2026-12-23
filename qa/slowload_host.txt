@@ -1,0 +1,21 @@
+# One PC loads much slower than the other (coop_qa_loaddelay, MW2 Enhanced's mw2coop_qa_loaddelay), pair, host side
+# (partner: slowload_partner.txt), bog_a start "end". The partner's every load takes 20 s longer: the level's start, then a
+# death reload. Pass: the partner's log has "QA: this PC's load takes 20000 ms longer" twice; neither log has COOP_TIMEOUT or
+# "STATE HASH DIFFERS"; after each load the partner's log has "100 frames agreed in this level life"; hash bad 0.
+# The mutant is slowload_mut (the host waits 8 s for a load instead of 90): its session must end with COOP_TIMEOUT.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coop_status
+kill
+waitreload 60000
+wait 32000
+coop_status
+screenshotJPEG
+wait 1000
+quit

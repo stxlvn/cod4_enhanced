@@ -1,0 +1,20 @@
+# A level's timer that runs out is not "a checkpoint that leads to the failure", pair, host side (partner:
+# ckptnodoom_partner.txt). "savefail 0 5000" takes a checkpoint and fails the mission 5 s after it, on every load again at the
+# same level time (as Mile High Club's hostage timer, which saves at its start). Three failures, the last two at the same
+# level time, 5 s after the load: both logs must have "level command at tick N: loadgame_continue" three times and never
+# "failed again" or fast_restart; hash bad 0 on the partner.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd savefail 0 5000
+waitreload 40000
+logdvar coop_qa_checkpoint
+waitreload 40000
+waitreload 40000
+wait 2000
+coop_status
+screenshotJPEG
+wait 1000
+quit

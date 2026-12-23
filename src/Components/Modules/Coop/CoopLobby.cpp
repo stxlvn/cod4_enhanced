@@ -1107,6 +1107,63 @@ namespace Components
 			OpenMenu("coop_notice");
 		}
 
+		// Wrong passwords are limited (MW2 Enhanced access.c, its audit of 2026-11-18: any number of guesses a second): after PASS_TRIES
+		// different wrong ones in a minute an address gets no answer for the rest of that minute; the log says it once. (A player
+		// who does not know of the password yet sends an empty one first: that counts as one. The same wrong one sent again,
+		// a join's resends, is not a new guess.)
+		constexpr int PASS_TRIES = 6;
+		struct PassGuess
+		{
+			std::uint32_t ip = 0, last = 0;
+			ULONGLONG since = 0;
+			int wrong = 0;
+			bool said = false;
+		} passGuess[8];
+		int passGuessNext = 0;
+
+		// a join with a password from this address: false while the address gets no answer (the right password then too: the
+		// limit would not limit anything otherwise)
+		bool PassTry(const sockaddr_in& from, std::uint32_t hash, bool right)
+		{
+			const ULONGLONG now = GetTickCount64();
+			PassGuess* g = nullptr;
+			for (PassGuess& one : passGuess)
+			{
+				if (one.since && one.ip == from.sin_addr.s_addr)
+					g = &one;
+			}
+			if (g && now - g->since > 60000)
+			{
+				*g = PassGuess{};
+				g = nullptr;
+			}
+			if (g && g->wrong > PASS_TRIES)
+				return false;
+			if (right)
+				return true;
+			if (!g)
+			{
+				g = &passGuess[passGuessNext];
+				passGuessNext = (passGuessNext + 1) % static_cast<int>(std::size(passGuess));
+				*g = PassGuess{};
+				g->ip = from.sin_addr.s_addr;
+				g->since = now ? now : 1;
+			}
+			else if (g->wrong && g->last == hash)
+				return true;
+			g->last = hash;
+			if (g->wrong >= PASS_TRIES)
+			{
+				g->wrong = PASS_TRIES + 1;
+				if (!g->said)
+					Coop::Log("lobby: %d wrong passwords in a minute from one address: no answer to it for the rest of the minute", PASS_TRIES);
+				g->said = true;
+				return false;
+			}
+			g->wrong++;
+			return true;
+		}
+
 		void HandleHost(const sockaddr_in& from, const std::string& cmd, std::istringstream& in)
 		{
 			if (cmd == "coopQuery")
@@ -1165,10 +1222,16 @@ namespace Components
 					SendTo(from, "coopJoinReply locked");
 					return;
 				}
-				if (accessPassword && !back && hash != PassHash(nonce, HostPassword()))
+				if (accessPassword && !back)
 				{
-					SendTo(from, Utils::String::VA("coopJoinReply badpass %u", nonce));
-					return;
+					const bool right = hash == PassHash(nonce, HostPassword());
+					if (!PassTry(from, hash, right))
+						return;
+					if (!right)
+					{
+						SendTo(from, Utils::String::VA("coopJoinReply badpass %u", nonce));
+						return;
+					}
 				}
 				const bool fresh = !partner.joined;
 				partner.joined = true;

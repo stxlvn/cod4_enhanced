@@ -1,0 +1,20 @@
+# What differed at a desync (CoopNet RecTick / coopRec / coopRecDiff, MW2 Enhanced's netwatchrec), pair, host side (partner:
+# recdiff_partner.txt), bog_a start "end". A checkpoint; then the partner's PC alone moves one entity that never moves
+# (coop_qa_nudge 16). The partner's log must have "QA: entity <n> moved", "STATE HASH DIFFERS" and "rec: this PC's values of
+# tick <t> sent to the host"; the host's "desync at tick <t>, what differed: 1 entities ... random number is the same" and one
+# "net: rec t <t> ent <n> ..." line; the partner's "what differed (the host compared)" and its own line of the same entity,
+# 16 units higher. tools/qa/desync_compare.py on the two logs prints that entity with both PCs' values.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+coop_host bog_a
+waitlevel 3000
+coopqaset coop_qa_cmd autosave 0 qa1
+wait 6000
+logdvar coop_qa_checkpoint
+coopqaset coop_qa_step nudge
+wait 16000
+coop_status
+wait 8000
+coop_status
+quit

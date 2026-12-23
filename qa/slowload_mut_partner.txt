@@ -1,0 +1,13 @@
+# The mutant of slowload, partner side (see slowload_mut_host.txt): this PC is the slow one.
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set coop_qa_loaddelay 20000
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+wait 45000
+coop_status
+quit

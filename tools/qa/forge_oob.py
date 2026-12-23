@@ -11,11 +11,24 @@ Windows lets a socket bind 127.0.0.1:<port> while the game holds 0.0.0.0:<port> 
 leaves from that address. The socket is closed right after each send, so the game misses at most that moment's packets.
 """
 import argparse
+import os
+import re
 import socket
 import time
 
 HOST_PORT = 28960     # coop_port of the host copy (default)
 PARTNER_PORT = 28961  # coop_port of the partner copy (forge_partner.txt)
+
+
+def protocol():
+    """The session protocol of the source beside this tool (CoopNet.cpp PROTOCOL): the forged coopConnect must carry the
+    running build's number, or it is refused as another protocol and not as a third PC's connect to a running session."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'Components', 'Modules', 'Coop', 'CoopNet.cpp')
+    with open(src, encoding='utf-8', errors='replace') as f:
+        m = re.search(r'constexpr int PROTOCOL = (0x[0-9A-Fa-f]+);', f.read())
+    if not m:
+        raise SystemExit('forge_oob: PROTOCOL not found in ' + src)
+    return int(m.group(1), 16)
 
 # Each would end the session, load a level or run a console command when taken.
 FROM_THIRD = [
@@ -29,7 +42,7 @@ FROM_THIRD = [
     (PARTNER_PORT, 'coopHb 12345'),
     (HOST_PORT, 'coopHb 12345'),
     # a third PC's connect to a running session (another version of the mod): refused, the session's partner stays
-    (HOST_PORT, 'coopConnect 44 0 - forged -'),
+    (HOST_PORT, 'coopConnect %d 0 - forged -' % protocol()),
 ]
 # From the host's address: only the map names (a forged coopDis from there would end the session: an address can be forged)
 AS_PEER = [

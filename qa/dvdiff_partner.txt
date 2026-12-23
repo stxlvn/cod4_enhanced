@@ -1,0 +1,16 @@
+# A script's dvar read that differs between the two PCs, pair, partner side (see dvdiff_host.txt).
+set sv_allowCheats 1
+set coop_qa_keephealth 1
+set start end
+set coop_port 28961
+coop_connect 127.0.0.1:28960
+waitmenu 5
+wait 2000
+coop_skipbriefing
+waitdvar coop_qa_step dv 120000
+wait 1000
+set coop_qa_cmd nothing_known
+wait 7000
+coop_status
+wait 4000
+quit

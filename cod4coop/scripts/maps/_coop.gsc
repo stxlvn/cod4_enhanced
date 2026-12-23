@@ -1955,6 +1955,18 @@ body_fall_anim( stance )
 
 // QA: hits per player in the dvars coop_hits<n> (count, the last attacker kind, damage and time); coop_qa_keephealth 1 (set on
 // both PCs) puts a standing player back to full health every frame, so a long fight can be counted without anybody going down.
+// QA: a checkpoint now, and the mission failed secs after it. This thread is in the save, so every load of the checkpoint fails
+// again at the same level time by itself: the checkpoint that leads to the failure (CoopNet DecideReload), or with more
+// seconds a level's timer that runs out (which must not start the level again).
+qa_savefail( secs )
+{
+	level thread maps\_coop_saves::qa_savewatch();
+	maps\_utility::autosave_now( "qa", true );
+	wait secs;
+	setdvar( "ui_deadquote", "QA: failed " + secs + " s after the checkpoint" );
+	maps\_utility::missionFailedWrapper();
+}
+
 qa_damage_watch()
 {
 	hits = 0;
@@ -2764,6 +2776,8 @@ qa_commands()
 			maps\_utility::autosave_by_name( w[ 2 ] );
 			setdvar( "coop_qa_autosave", w[ 2 ] );
 		}
+		else if ( w[ 0 ] == "savefail" && w.size >= 3 )
+			level thread qa_savefail( int( w[ 2 ] ) * 0.001 ); // "savefail 0 800": milliseconds (the engine has no float())
 		else if ( w[ 0 ] == "entlist" && w.size >= 3 )
 		{
 			// every entity within w[ 2 ] units of player n whose classname starts with w[ 3 ] (all without it): classname,
