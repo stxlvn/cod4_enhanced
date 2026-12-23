@@ -55,7 +55,8 @@ The partner's `coop.log` has hash lines, `hash ok <n> bad <m>`: in the last one 
 which force their desyncs.
 
 The mission survey runs every campaign mission from its start (21 pairs `survey_<map>`), takes frames and player positions
-at 5, 20 and 45 s, then quits:
+at 5, 20 and 45 s, then quits. The fitting room is off in them (`coop_looks_mode 0`, saved in the test copy's profile): it holds
+the level, and nothing of the mission would run:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\qa\run_batch.ps1 -Pairs (Get-ChildItem qa\survey_*_host.txt | ForEach-Object { $_.Name -replace '_host.txt$' }) -Tag survey
