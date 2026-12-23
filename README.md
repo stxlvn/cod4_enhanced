@@ -154,6 +154,7 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 - `cod4coop/patches/<script>.patch`: what a session changes in the game's own scripts: anchors with one-line hooks into the co-op scripts, and `@replace` lines for functions that run a co-op version ([format](cod4coop/patches/README.md)). They apply in memory as the scripts load, in a co-op session only. No script of the game is in this repository.
 - `src/Components/Modules/Fonts.cpp`: the Russian fonts (`tools/fonts/make_objective.py` and `make_menu.py` make the files of `cod4coop/fonts`).
 - `cod4coop/splash.bmp`: the picture in the window shown while the game starts, drawn by `tools/splash/make_splash.py` (no picture of the game is in it).
+- `cod4coop/logo-enhanced.tga`: ENHANCED, the third line of the game's logo in the main menu and on the first screen, drawn by `tools/logo/make_logo_word.py` from measurements of the game's logo (nothing of the logo is in it); `CoopLogo` lays it under the game's logo.
 
 </details>
 

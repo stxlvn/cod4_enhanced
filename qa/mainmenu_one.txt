@@ -1,0 +1,37 @@
+# The "Press START" screen and the main menu's first row, New game or Resume (cod4coop/ui_raw/ui/coop_main_lockout.menu and
+# coop_main_text.menu, tools/menus/gen_main_text.py), one copy.
+# The START screen: its text names the device ("Press ENTER" without a gamepad in use), and Enter passes it whatever has the
+# focus (IW3SP-MOD has the keys on the button, where they work only until the mouse moves off the text).
+# The main menu's open script shows one of New game and Resume: Resume with a last save, New game without one. A profile
+# without a last save had both drawn over each other (the script's first command was lost: tools/qa/check_menus.py).
+# Checks: the first frame reads "Press ENTER" under the logo; coop.log after "qa: key enter pressed": "qa: items of
+# main_text: ..., the menu's flags 0x6" (the main menu is open); after each "qa: items of main_text": with the last save
+# "newgame" hidden and "resume" shown; after "qa: lastsave clear" "newgame" shown and "resume" hidden, also after the profile
+# screen was opened and closed; the frames show one text in the first row, no "Check for updates" row, and Quit above the
+# background's bright strip; iw3sp_data\console.log has no "unknown UI script" and no "setFocus:" line. The profile's last save
+# is put back at the end.
+wait 9000
+screenshotJPEG
+wait 300
+coop_qa_key enter
+wait 1500
+logdvar sv_lastSaveGame
+coop_qa_items main_text
+screenshotJPEG
+wait 300
+coop_qa_lastsave clear
+closemenu main_text
+wait 300
+openmenu main_text
+wait 1000
+coop_qa_items main_text
+screenshotJPEG
+wait 300
+openmenu player_profile
+wait 1000
+closemenu player_profile
+wait 1000
+coop_qa_items main_text
+coop_qa_lastsave back
+wait 300
+quit

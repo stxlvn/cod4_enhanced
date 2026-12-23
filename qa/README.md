@@ -73,6 +73,14 @@ too: run any test with `COD4COOP_DUMP=1` set (the survey loads every level), the
 `python -I tools/qa/check_patches.py --original D:\coop-test\cod4-a\cod4coop\original --compare D:\coop-test\cod4-a\cod4coop\patched`
 (the second folder proves the checker patched exactly what the game did). Details: [cod4coop/patches/README.md](../cod4coop/patches/README.md).
 
+## The menus without the game
+
+`python -I tools/qa/check_menus.py` reads the mod's menu files (`cod4coop/ui_raw`, the ones `ui/coop_menus.txt` lists, with
+their includes) and reports every name in capitals that no `#define` of the file gives: the game leaves such a name in a
+script as an unknown command, which takes the next command with it (so the main menu once drew Resume over New game).
+It also reports `!( a && b )` in an expression: the game negates only `a` there (write `a == 0 || b == 0`).
+Run it after `tools/menus/gen_main_text.py` and after any change of a menu file.
+
 ## The hooks without the game
 
 `python -I tools/qa/check_hooks.py D:\coop-test\cod4-a\iw3sp_mod.exe` reads every `Utils::Hook(` in `src` and reports a
@@ -110,6 +118,8 @@ Before a reload each PC names its checkpoint through the session's frames, and b
 | `ckptdoom` | a checkpoint that leads straight to the failure. The script command `savefail 0 800` (through `coop_qa_cmd`) takes a checkpoint and fails the mission 0.8 s after it; its thread is in the save, so every load fails again by itself. The second failure at the same level time within 2 s of the load must restart the level on both PCs |
 | `ckptnodoom` | the same with `savefail 0 5000`: a level's timer that runs out (Mile High Club saves at the start of its 5 s hostage timer). Three failures, three loads, never a restart |
 | `splitdoom_one` | `ckptdoom` in the split screen, one copy (the game's own death reload) |
+| `logo_one` | ENHANCED as the third line of the game's logo (`cod4coop\logo-enhanced.tga`, `CoopLogo.cpp`), one copy: `coop.log` has "logo: the ENHANCED line is under the logo of 2 menu item(s)"; the frame of the "Press START" screen, the main menu's frame and the main menu's frame after `vid_restart` all show the word under MODERN WARFARE, on the logo's columns. Without the file the log has "logo: no cod4coop/logo-enhanced.tga" and the frames show the game's logo alone |
+| `mainmenu_one` | the "Press START" screen and the main menu's first row, one copy: the first frame reads "Press ENTER" (no gamepad in use); after "qa: key enter pressed" `coop.log` has "items of main_text: ..., the menu's flags 0x6" (Enter passes the screen whatever has the focus); with the profile's last save it lists "newgame" hidden and "resume" shown, after "qa: lastsave clear" "newgame" shown and "resume" hidden (also after the profile screen was opened and closed); the frames show one text in that row, no "Check for updates" row, and Quit above the background's bright strip; `iw3sp_data\console.log` has no "unknown UI script" and no "setFocus:" line. Before the fixes: Enter did nothing (IW3SP-MOD's keys on the button, the focus gone), and without a last save both texts were shown, one over the other (the menu file without its `LOCAL_ARCADE_RESET` line) |
 | `recdiff` | what differed at a desync: `coop_qa_nudge 16` on the partner moves one still entity by 16 units on that PC alone. The host's log must name that entity alone ("what differed: 1 entities ..."), both logs must have its values, and the checkpoint resync that follows must bring the games together |
 | `pwguess` | six wrong lobby passwords from one address: the host's log has "6 wrong passwords in a minute ...: no answer to it for the rest of the minute" once, the right password right after it gets no answer, and a minute later it gets in |
 | `dvdiff` | a script's dvar read that differs between the PCs: the partner alone sets `coop_qa_cmd` to a word no test command knows. Both logs must have "the scripts' dvar reads differ at tick N" once and "net: dv t N coop_qa_cmd: this PC read ..." with each PC's value; no "STATE HASH DIFFERS", no checkpoint load, and no "dvar reads differ" line before the step |

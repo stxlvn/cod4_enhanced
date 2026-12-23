@@ -199,6 +199,54 @@ namespace Components
 				name.c_str(), Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.objectiveFont), Game::sharedUiInfo->assets.objectiveFont->pixelHeight,
 				Fonts::UnitsPerPixel(Game::sharedUiInfo->assets.bigFont), Game::sharedUiInfo->assets.bigFont->pixelHeight);
 		});
+		// coop_qa_lastsave clear | back: sv_lastSaveGame emptied (a profile that has no last save: the main menu shows New game in
+		// place of Resume) and put back, so that a test leaves the test copy's profile as it found it
+		Command::Add("coop_qa_lastsave", [](Command::Params* params)
+		{
+			static std::string kept;
+			static bool have = false;
+			const std::string what = params->size() > 1 ? params->get(1) : "";
+			const auto* last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+			if (what == "clear" && last && last->current.string)
+			{
+				if (!have)
+					kept = last->current.string;
+				have = true;
+				Dvars::Functions::Dvar_SetStringByName("sv_lastSaveGame", "");
+			}
+			else if (what == "back" && have)
+			{
+				Dvars::Functions::Dvar_SetStringByName("sv_lastSaveGame", kept.c_str());
+				have = false;
+			}
+			last = Dvars::Functions::Dvar_FindVar("sv_lastSaveGame");
+			Coop::Log("qa: lastsave %s: sv_lastSaveGame is \"%s\"", what.c_str(), last && last->current.string ? last->current.string : "?");
+		});
+		// coop_qa_items <menu>: the named items of a menu with their flags (0x4 in the first number: shown), for tests of what a
+		// menu's open script shows and hides (uiInfo.uiDC 0x1290F50: Menus at + 0x30, menuCount at + 0xA30, as in CoopMenus.cpp)
+		Command::Add("coop_qa_items", [](Command::Params* params)
+		{
+			const char* want = params->size() > 1 ? params->get(1) : "";
+			char* dc = reinterpret_cast<char*>(0x1290F50);
+			const int count = *reinterpret_cast<int*>(dc + 0xA30);
+			auto** menus = reinterpret_cast<Game::menuDef_t**>(dc + 0x30);
+			for (int i = 0; i < count && i < 640; i++)
+			{
+				const Game::menuDef_t* menu = menus[i];
+				if (!menu || !menu->window.name || _stricmp(menu->window.name, want))
+					continue;
+				Coop::Log("qa: items of %s: %d, the menu's flags 0x%x", want, menu->itemCount, menu->window.dynamicFlags[0]);
+				for (int k = 0; menu->items && k < menu->itemCount; k++)
+				{
+					const Game::itemDef_s* item = menu->items[k];
+					if (item && item->window.name && item->window.name[0])
+						Coop::Log("qa: item %d \"%s\" flags 0x%x static 0x%x%s", k, item->window.name, item->window.dynamicFlags[0],
+							item->window.staticFlags, item->window.dynamicFlags[0] & 4 ? " shown" : " hidden");
+				}
+				return;
+			}
+			Coop::Log("qa: items of %s: no such menu", want);
+		});
 		Scheduler::Loop([]
 		{
 			if (!started)

@@ -3,6 +3,7 @@
 #include "CoopQA.hpp"
 #include "CoopNet.hpp"
 #include "CoopMenus.hpp"
+#include "CoopLogo.hpp"
 #include "CoopLobby.hpp"
 #include "CoopWatchdog.hpp"
 #include "CoopPing.hpp"
@@ -2686,6 +2687,7 @@ namespace Components
 		CoopQA::Install();
 		CoopNet::Install();
 		CoopMenus::Install();
+		CoopLogo::Install();
 		CoopLobby::Install();
 		CoopWatchdog::Install();
 		CoopPing::Install();

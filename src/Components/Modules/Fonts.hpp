@@ -14,6 +14,10 @@ namespace Components
 		// raw scale (R_AddCmdDrawText without R_NormalizedTextScale) must be divided by this, or it comes out that many times larger.
 		static int UnitsPerPixel(const Game::Font_s* font);
 
+		// A texture of the mod's own on the device of one of the game's textures: in the managed pool, or a dynamic one in the
+		// default pool where the device has no managed pool (r_d3d9ex 1; see modtex_create in Fonts.cpp). nullptr and *hr on failure.
+		static IDirect3DTexture9* CreateTexture(IDirect3DTexture9* like, UINT width, UINT height, UINT levels, D3DFORMAT format, HRESULT* hr);
+
 	private:
 		static void* Find(int type, const char* name);
 		static void Collect(Game::XAssetHeader header, void* userdata);

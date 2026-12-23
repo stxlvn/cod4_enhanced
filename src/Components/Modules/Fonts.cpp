@@ -2281,6 +2281,11 @@ namespace Components
 		return fonts_units_per_pixel(font);
 	}
 
+	IDirect3DTexture9* Fonts::CreateTexture(IDirect3DTexture9* like, UINT width, UINT height, UINT levels, D3DFORMAT format, HRESULT* hr)
+	{
+		return modtex_create(like, width, height, levels, format, hr);
+	}
+
 	void Fonts::Collect(Game::XAssetHeader header, void*)
 	{
 		const auto* font = static_cast<const Game::Font_s*>(header.data);

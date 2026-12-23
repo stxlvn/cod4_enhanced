@@ -1,0 +1,17 @@
+# ENHANCED as the third line of the game's logo (cod4coop/logo-enhanced.tga, CoopLogo.cpp), one copy: the frame of the "Press
+# START" screen the game opens first, the main menu's frame, then vid_restart (the word's texture is released and made again)
+# and the main menu's frame again.
+# Checks: coop.log "logo: the ENHANCED line is under the logo of 2 menu item(s)" and no "logo: no"; all three frames show the
+# word under MODERN WARFARE on the logo's columns, its scan lines running on from MODERN WARFARE's.
+wait 8000
+screenshotJPEG
+wait 300
+openmenu main_text
+wait 800
+screenshotJPEG
+vid_restart
+wait 9000
+openmenu main_text
+wait 800
+screenshotJPEG
+quit

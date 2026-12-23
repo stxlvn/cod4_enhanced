@@ -5,7 +5,7 @@
 Needs build/bin/Release/game.dll (see the README) and the official IW3SP-MOD v4.1.5 release zip
 (https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip, checked by SHA-256 here).
 Writes, each with a <name>.sha256 file next to it:
-- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw,localizedstrings}, cod4coop/looks/catalog.txt, cod4coop/splash.bmp, cod4coop/cod4coop-firewall.ps1 (the
+- <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw,localizedstrings}, cod4coop/looks/catalog.txt, cod4coop/splash.bmp, cod4coop/logo-enhanced.tga, cod4coop/cod4coop-firewall.ps1 (the
   host's Windows Firewall check runs it), cod4coop/dxwrapper/{dxwrapper.dll,
   License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), cod4coop/{SDL3.dll,SDL3-LICENSE.txt} (sh
   tools/sdl3.sh), cod4coop/steam_api.dll (sh tools/steam_api.sh), cod4coop/release.txt (the manifest the in-game updater reads), README.txt, LICENSE;
@@ -74,6 +74,8 @@ def mod_files():
     out.append(("cod4coop/cod4coop-firewall.ps1", os.path.join(REPO, "cod4coop", "cod4coop-firewall.ps1")))
     # the picture shown while the game starts (drawn by tools/splash/make_splash.py)
     out.append(("cod4coop/splash.bmp", os.path.join(REPO, "cod4coop", "splash.bmp")))
+    # ENHANCED as the third line of the main menu's logo (drawn by tools/logo/make_logo_word.py; CoopLogo.cpp)
+    out.append(("cod4coop/logo-enhanced.tga", os.path.join(REPO, "cod4coop", "logo-enhanced.tga")))
     # the looks add-on's catalog: names only (each model's own zone is built on the player's PC from his own game files)
     out.append(("cod4coop/looks/catalog.txt", os.path.join(REPO, "cod4coop", "looks", "catalog.txt")))
     for sub in ("scripts", "patches", "fonts", "ui_raw", "localizedstrings"):

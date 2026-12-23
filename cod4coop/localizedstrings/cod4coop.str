@@ -15,6 +15,17 @@ VERSION             "1"
 CONFIG              "cod4coop"
 FILENOTES           ""
 
+// the "Press START" screen the game opens first, for the keyboard (ui_raw/ui/coop_main_lockout.menu; a gamepad in use gets
+// the game's own MENU_PRESS_START)
+
+REFERENCE           COOP_PRESS_ENTER
+LANG_ENGLISH        "Press ENTER"
+LANG_RUSSIAN        "Нажмите ENTER"
+
+REFERENCE           COOP_PRESS_ENTER_OR_START
+LANG_ENGLISH        "Press ENTER or START"
+LANG_RUSSIAN        "Нажмите ENTER или кнопку START"
+
 // the main menu's co-op rows and the lobby (CoopLobby.cpp, ui_raw/ui/coop_*.menu)
 
 REFERENCE           COOP_MENU_ONLINE

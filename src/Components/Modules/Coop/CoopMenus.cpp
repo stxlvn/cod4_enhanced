@@ -2,6 +2,7 @@
 #include "Coop.hpp"
 #include "CoopMenus.hpp"
 #include "CoopLobby.hpp"
+#include "CoopLogo.hpp"
 #include <version.hpp>
 
 // Our own menus (the co-op lobby) as text .menu files, parsed at run time by the game's own menu parser.
@@ -93,6 +94,7 @@ namespace Components
 				++added;
 			}
 			Coop::Log("menus: %d menu(s) from %s added, %d replaced (UI now has %d)", added, MENU_LIST, replaced, menuCount);
+			CoopLogo::Apply(); // the main menu's ENHANCED line (an item of coop_main_text.menu)
 		}
 
 		// replaces the call at 0x567BD6: the game's UI_AddMenuList( dc in ESI, list on the stack ), then ours
