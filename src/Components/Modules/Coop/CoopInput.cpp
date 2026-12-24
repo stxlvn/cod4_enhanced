@@ -199,13 +199,19 @@ namespace Components
 				Send(down ? WM_KEYDOWN : WM_KEYUP, vk, lp);
 		}
 
+		ULONGLONG absoluteAt = 0;   // when a mouse that gives places last moved (AbsoluteMove)
+		bool cursorPutBack = false; // the cursor was put into the middle since: its next place is no movement
+
 		void Mouse(HANDLE device, USHORT flags, USHORT buttonFlags, USHORT buttonData, LONG x, LONG y, bool sink)
 		{
 			const bool player2 = IsPlayer2Mouse(device);
-			if (player2 && !sink && !(flags & MOUSE_MOVE_ABSOLUTE))
+			if (player2 && !sink)
 			{
-				p2.dx += x;
-				p2.dy += y;
+				int dx = x, dy = y;
+				if (flags & MOUSE_MOVE_ABSOLUTE)
+					CoopInput::AbsoluteMove(device, flags, x, y, dx, dy);
+				p2.dx += dx;
+				p2.dy += dy;
 			}
 			if (sink) // (the game is not in front: these buttons are another window's)
 				return;
@@ -368,6 +374,45 @@ namespace Components
 		return IsPlayer2Mouse(device);
 	}
 
+	// Windows' RAWMOUSE page: the coordinates go from 0 to 65535 over the primary screen, or over the whole desktop with
+	// MOUSE_VIRTUAL_DESKTOP. IW3SP-MOD took them for a movement in pixels, so the view leapt; player 2's were left out. A leap of more
+	// than a sixth of the screen between two events is no movement: a pen set down elsewhere, or the cursor put back into the middle
+	// (as SDL does it for a relative mouse over Remote Desktop).
+	void CoopInput::AbsoluteMove(HANDLE device, USHORT flags, LONG x, LONG y, int& dx, int& dy)
+	{
+		struct Place { int x, y; };
+		static std::map<HANDLE, Place> last;
+		static bool told = false;
+		const bool all = (flags & MOUSE_VIRTUAL_DESKTOP) != 0;
+		const int w = GetSystemMetrics(all ? SM_CXVIRTUALSCREEN : SM_CXSCREEN), h = GetSystemMetrics(all ? SM_CYVIRTUALSCREEN : SM_CYSCREEN);
+		const Place now = { MulDiv(x, w, 65535), MulDiv(y, h, 65535) };
+		const auto was = last.find(device);
+		dx = was == last.end() ? 0 : now.x - was->second.x;
+		dy = was == last.end() ? 0 : now.y - was->second.y;
+		last[device] = now;
+		if (cursorPutBack || std::abs(dx) > h / 6 || std::abs(dy) > h / 6)
+			dx = dy = 0;
+		cursorPutBack = false;
+		absoluteAt = GetTickCount64();
+		if (!told)
+		{
+			told = true;
+			Coop::Log("input: a mouse that gives places, not movement (Remote Desktop, a virtual machine or a tablet)");
+		}
+	}
+
+	bool CoopInput::MayRecenter(int x, int y)
+	{
+		if (!absoluteAt || GetTickCount64() - absoluteAt > 2000)
+			return true;
+		RECT r{};
+		if (!GetClientRect(Window::GetWindow(), &r))
+			return true;
+		const int marginX = r.right / 8, marginY = r.bottom / 8;
+		cursorPutBack = x < marginX || y < marginY || x >= r.right - marginX || y >= r.bottom - marginY;
+		return cursorPutBack;
+	}
+
 	bool CoopInput::Player2HasAllMice()
 	{
 		return p2Mouse == ALL;
@@ -464,7 +509,9 @@ namespace Components
 		// QA: made-up devices through the same code (ids 1..99; the real ones are never these handles)
 		//   coop_qa_raw kb <id> <virtual key> <1 down | 0 up>
 		//   coop_qa_raw mouse <id> move <dx> <dy> | button <1..5> <1|0> | wheel <delta>
-		//   coop_qa_raw where   (both players' origins and view angles into the log)
+		//   coop_qa_raw where   (both players' origins and view angles into the log, and whether the game's window is in front)
+		//   coop_qa_raw only    (from here on player 1's view takes made-up movement only, whatever window is in front)
+		//   coop_qa_raw away <ms>   (after "only": the movement is not read for that long, as with another window in front)
 		Command::Add("coop_qa_raw", [](Command::Params* params)
 		{
 			char qa[8];
@@ -482,6 +529,18 @@ namespace Components
 						ps->origin[0], ps->origin[1], ps->origin[2], ps->viewangles[0], ps->viewangles[1], w,
 						def ? ps->ammoclip[def->iClipIndex & 127] : -1, ps->fWeaponPosFrac, ps->pm_flags & 3);
 				}
+				// without "only" the mouse turns player 1 only while the game's window is in front
+				Coop::Log("qa: the game's window is %s", GetForegroundWindow() == Window::GetWindow() ? "in front" : "NOT in front");
+				return;
+			}
+			if (kind == "only")
+			{
+				RawMouse::QaMadeUpOnly();
+				return;
+			}
+			if (kind == "away")
+			{
+				RawMouse::QaAway(params->size() > 2 ? std::atoi(params->get(2)) : 0);
 				return;
 			}
 			if (params->size() < 4)
@@ -506,7 +565,19 @@ namespace Components
 				const int a = params->size() > 4 ? std::atoi(params->get(4)) : 0;
 				const int b = params->size() > 5 ? std::atoi(params->get(5)) : 0;
 				Coop::Log("qa: made-up mouse %d: %s %d %d", id, what.c_str(), a, b);
-				if (what == "move")
+				if (what == "abs") // a place, 0 to 65535 (Remote Desktop, a virtual machine)
+				{
+					if (IsPlayer2Mouse(device))
+						Mouse(device, MOUSE_MOVE_ABSOLUTE, 0, 0, a, b, false);
+					else
+					{
+						int dx = 0, dy = 0;
+						AbsoluteMove(device, MOUSE_MOVE_ABSOLUTE, a, b, dx, dy);
+						RawMouse::AddMove(dx, dy);
+						Coop::Log("qa: absolute place %d %d: movement %d %d", a, b, dx, dy);
+					}
+				}
+				else if (what == "move")
 				{
 					Mouse(device, MOUSE_MOVE_RELATIVE, 0, 0, a, b, false);
 					if (!IsPlayer2Mouse(device))

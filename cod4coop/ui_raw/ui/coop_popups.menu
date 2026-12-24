@@ -238,4 +238,31 @@
 		CHOICE_BUTTON( 4, "@COOP_MENU_YES", play "mouse_click"; close self; exec "coop_restart_game"; )
 		CHOICE_BUTTON( 5, "@COOP_MENU_NO", play "mouse_click"; close self; )
 	}
+
+	// the last start of the game failed: what this one turned off (CoopStartGuard.cpp opens it over the main menu)
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_start_note, 7, close self;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_START_TITLE" )
+		COOP_NOTE_ROW( 2, locString( "@COOP_START_TEXT" ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_start_1 ), CHOICE_TEXTCOLOR_CAPT )
+		COOP_NOTE_ROW( 4, dvarString( ui_coop_start_2 ), CHOICE_TEXTCOLOR_CAPT )
+		COOP_NOTE_ROW( 5, dvarString( ui_coop_start_3 ), CHOICE_TEXTCOLOR_CAPT )
+		COOP_NOTE_ROW( 6, locString( "@COOP_START_HINT" ), 1 1 1 1 )
+		CHOICE_BUTTON( 7, "@COOP_MENU_OK", play "mouse_click"; close self; )
+	}
+
+	// a PC with two video cards runs the game on the slower one (CoopGpu.cpp opens it once): Yes tells Windows and restarts the game
+	menuDef
+	{
+		CENTER_POPUP_SETUP( coop_gpu, 6, exec "coop_gpu_no"; close self;, 1 )
+
+		CHOICE_POPMENU_TITLE( "@COOP_GPU_TITLE" )
+		COOP_NOTE_ROW( 2, dvarString( ui_coop_gpu_1 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 3, dvarString( ui_coop_gpu_2 ), 1 1 1 1 )
+		COOP_NOTE_ROW( 4, locString( "@COOP_GPU_ASK" ), 1 1 1 1 )
+		CHOICE_BUTTON( 5, "@COOP_MENU_YES", play "mouse_click"; close self; exec "coop_gpu_yes"; )
+		CHOICE_BUTTON( 6, "@COOP_MENU_NO", play "mouse_click"; close self; exec "coop_gpu_no"; )
+	}
 }

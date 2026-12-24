@@ -31,7 +31,9 @@ Start iw3sp_mod.exe on both PCs.
 - Split screen (two players on one PC, still in development): main menu, "Split screen". The first device pressed plays the
   top half (a keyboard or a gamepad), the next one the bottom half: a gamepad, a second keyboard (then a right click
   on his mouse), or the keyboard and mouse when player 1 is on a gamepad. Player 2's options: Options, IW3SP-MOD,
-  "Split screen: player 2's gamepad".
+  "Split screen: player 2's gamepad"; there too, "Split screen: players in opposite corners".
+- Linux and Steam Deck: cod4coop/cod4coop-linux.sh installs, updates and removes the mod; Steam then has to start
+  iw3sp_mod.exe (the script shows the line for the game's launch options). See the page of the project, "Linux and Steam Deck".
 
 === Saves ===
 Co-op checkpoints are the game's own, taken on both PCs at the same moment, only when it is safe for both players (enough
@@ -104,7 +106,9 @@ Call of Duty 4: Modern Warfare Enhanced {VERSION} (коммит {COMMIT})
 - Разделённый экран (двое на одном ПК, ещё в разработке): главное меню, «Разделение экрана». Первое нажатое устройство играет
   верхнюю половину (клавиатура или геймпад), следующее — нижнюю: второй геймпад, вторая клавиатура (потом правая кнопка его
   мыши) или клавиатура и мышь, если первый игрок на геймпаде. Настройки второго игрока: «Настройки», «IW3SP-MOD»,
-  «Разделённый экран: геймпад игрока 2».
+  «Разделённый экран: геймпад игрока 2»; там же «Разделённый экран: игроки по разным углам».
+- Linux и Steam Deck: cod4coop/cod4coop-linux.sh ставит, обновляет и убирает мод; Steam после этого должен запускать
+  iw3sp_mod.exe (строку для параметров запуска игры скрипт показывает). Подробнее на странице проекта, «Linux и Steam Deck».
 
 === Сохранения ===
 Кооперативные контрольные точки — родные точки игры: они делаются на обоих ПК в один момент и только когда это безопасно для

@@ -145,6 +145,7 @@ namespace Components
 				mov eax, index
 				mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
 				call edx
+				ASM_CALL_LOSES_SSE
 			}
 		}
 

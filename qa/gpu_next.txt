@@ -1,0 +1,5 @@
+# the game that gpu_one started again
+wait 9000
+logdvar coop_gpu_ask
+screenshotJPEG
+quit

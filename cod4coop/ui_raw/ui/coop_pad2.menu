@@ -1,6 +1,6 @@
 // Co-op (game.dll): player 2's gamepad on the split screen (MW2 Enhanced: Options -> Controls -> "Gamepad: Bravo"). Opened from
 // the Enhanced rows of IW3SP-MOD's options page (coop_options.menu); player 1's gamepad keeps IW3SP-MOD's own gamepad options.
-// The dvars (saved) are read by CoopSplit.cpp (sensitivity, invert, aim assist) and CoopRumble.cpp (vibration).
+// The dvars (saved) are read by CoopSplit.cpp (sensitivity, invert, aim assist, the two layouts) and CoopRumble.cpp (vibration).
 #include "ui/menudef.h"
 #include "ui_mp/common_macro.inc"
 #define OPTIONS_STYLE			1
@@ -52,5 +52,7 @@
 		CHOICE_DVARYESNO( 23, "@COOP_PAD2_INVERT", coop_p2_invert, ; )
 		CHOICE_DVARYESNO( 24, "@COOP_PAD2_AIMASSIST", coop_p2_aimassist, ; )
 		CHOICE_DVARYESNO( 25, "@COOP_PAD2_RUMBLE", coop_p2_rumble, ; )
+		CHOICE_DVARYESNO( 26, "@COOP_PAD2_SOUTHPAW", coop_p2_southpaw, ; )
+		CHOICE_DVARYESNO( 27, "@COOP_PAD2_TACTICAL", coop_p2_tactical, ; )
 	}
 }

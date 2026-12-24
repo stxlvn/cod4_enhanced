@@ -14,9 +14,21 @@ Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version'
 - **The size of your partner's name** over the head: a row on that page, 75 % to 200 %, only on your PC (`coop_name_size`).
 - **"Restart the game now?"** is asked when you leave the page after changing an option marked with \*. Yes starts the game again.
 - **Better logs for bug reports:** `coop.log` names an error in the game's scripts with the functions that led to it, the script function that failed a mission and, for friendly fire, who hit whom with what. Its last line says how the game ended.
+- **Split screen, players in opposite corners** (as on the consoles and in Modern Warfare 2 Enhanced): a row on the Enhanced options page puts the two views as boxes at the top left and the bottom right, black around them, in place of the top and the bottom half (`coop_split_boxes`).
+- **Split screen, player 2's gamepad has two more options:** the sticks swapped (southpaw) and the tactical layout (crouch on the right stick's click, the knife on B).
+- **Markers for your partner on a gamepad and for both players of the split screen** (as in Modern Warfare 2 Enhanced): Back marks what you look at, held it opens the wheel, and the look stick picks in it. In split screen player 2 can mark too, with their gamepad or their own keyboard; each half shows the markers, the wheel and the partner's marker for its own player. Before, only player 1 could mark, and the markers were drawn once over both halves. In co-op Back no longer opens the scoreboard; if you bound it to something else, it keeps that.
+- **The split screen lobby shows what each player plays with:** a picture of a gamepad or of a keyboard and mouse beside the name.
+- **Linux and Steam Deck (first version):** [a script](README.md#linux) finds the game, installs or updates the mod and takes it out again; the game runs in Steam's Proton. Under Wine the mod does not ask about the Windows Firewall, and a bug report names the Wine and Linux versions and leaves your Linux user name out.
+- **Forms for bug reports and ideas** on GitHub, and [a page](docs/reporting-issues.md) about what a good report has.
+- **[A list of every setting](docs/settings-reference.md)** with its default and what it does.
+- **A start that fails does not fail forever:** if the game crashed or hung before its first pictures, the next start turns off the options that can do it (less frame delay, anisotropic filtering, large sun shadows and a few more; after a second failure in a row dxwrapper and the gamepads through SDL too) and the main menu says which.
+- **Two video cards** (most gaming laptops): if Windows gave the game the slower one, the main menu asks once whether to use the faster one. Yes sets it in Windows' graphics settings for this game and starts it again (Windows 10 1803 or newer).
+- **`coop_fps` in the console** measures the frame rate for 10 seconds (`coop_fps 30`: for 30) and writes the average, the slowest 1 % and 0.1 % of the frames and the longest one into the console and `coop.log`.
+- **Every nightly says where it comes from:** GitHub signs which commit an archive was built from, and [one command](README.md#verify) checks it.
 
 ### Fixed
 
+- **A game that is not in English:** the very first start with the mod came up in English, and the first mission ended with "Could not load default asset ... vidsubtitles.csv". Now the mod takes the game's own language at once. (In the versions before: start the game again.)
 - Shock and Awe: "Hold ... to take the Mark 19" no longer stays on the second player's screen for the rest of the mission when the ride ends while it is up.
 - F.N.G.: the co-op lines on the range and the ship course ("Player 1: station one...", "your turn") are translated into Russian.
 - The Bog: the hint to take out the detonator no longer stays on the screen if the anti-aircraft gun is blown up while it is up.
@@ -24,6 +36,14 @@ Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version'
 - **The options marked with \* (dxwrapper, brightness in a window, anisotropic filtering, frame rate limit, frame counter, less frame delay) never took effect,** also after a restart: the game asks for the video card's name before it reads your settings, and dxwrapper was loaded right there with the default values. An option you had changed earlier takes effect with this version.
 - A player who is held in something the game does not see as solid (a part of a scene) and gets nowhere after trying every direction is moved to the nearest free spot.
 - The mod's own questions (the firewall, an update) no longer cover the game's error message; they wait until it is closed.
+- Split screen: your partner's name over the head was missing in the bottom half for the first 15 seconds or so of a mission, while its title lines were on the screen.
+- Split screen: sounds that go on (engines, fires, alarms) near only one of the two players were stopped and started again in every frame.
+- Split screen: player 2 could still look around while a scene holds both players, and turned at full speed while shell-shocked; now as player 1.
+- Split screen: player 2 looks around slower through the sight of a mounted gun, as player 1 does.
+- A stuck player, or one who comes back beside the partner, is no longer put at the edge of a drop.
+- Over Remote Desktop, in a virtual machine and with a drawing tablet the mouse threw the view about; for player 2 of the split screen it did nothing.
+- What the mouse moved while another window was in front (Alt+Tab) no longer turns the view all at once when you come back (as in Modern Warfare 2 Enhanced).
+- Game Over: on the ride player 2 stood outside the truck. Now they have the free half of the rear bench. And neither player's body runs on the spot any more while a vehicle carries it.
 
 ## v0.1.5-beta (2026-12-23)
 

@@ -17,6 +17,18 @@ permissions:
   contents: read
 
 jobs:
+  # the Linux install script on made-up Steam libraries (no game, no Proton), then with the newest release from GitHub
+  linux-script:
+    name: Linux install script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out files
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Test the script
+        run: COD4COOP_TEST_NET=1 sh tools/qa/test_linux_install.sh
+
   build:
     name: Build binary
     runs-on: windows-2022
@@ -57,6 +69,16 @@ jobs:
         if: matrix.configuration == 'Release'
         run: python -I tools/qa/check_repo.py
 
+      # docs/settings-reference.md is made from the sources
+      - name: Check the settings reference
+        if: matrix.configuration == 'Release'
+        run: python -I tools/gen_settings_reference.py --check
+
+      # the in-game updater's core outside the game: versions, the paths an archive may write, archives of every kind and damaged ones
+      - name: Test the updater's core
+        if: matrix.configuration == 'Release'
+        run: python -I tools/qa/updcore_test.py
+
       - name: Add msbuild to PATH
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
 
@@ -65,6 +87,11 @@ jobs:
 
       - name: Build ${{matrix.configuration}} binaries
         run: msbuild /m /v:minimal /p:Configuration=${{matrix.configuration}} /p:Platform=Win32 build/iw3sp_dev.sln
+
+      # An SSE value the compiler keeps across a call in an __asm block: only the machine code shows it (see the script).
+      - name: Check the calls in __asm blocks
+        if: matrix.configuration == 'Release'
+        run: python tools/qa/check_asm_calls.py build/bin/Release/game.dll
 
       - name: Upload ${{matrix.configuration}} binaries
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

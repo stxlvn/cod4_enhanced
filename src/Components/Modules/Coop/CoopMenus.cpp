@@ -132,6 +132,22 @@ namespace Components
 		return false;
 	}
 
+	bool CoopMenus::PopupShown()
+	{
+		static constexpr const char* NAMES[] = { "coop_update", "coop_rejoin", "coop_restart", "coop_start_note", "coop_gpu", "coop_firewall", "coop_notice" };
+		const Game::UiContext& dc = Game::uiInfo->uiDC;
+		for (int m = 0; m < dc.openMenuCount; m++)
+		{
+			const Game::menuDef_t* menu = dc.menuStack[m];
+			if (!menu || !menu->window.name || !(menu->window.dynamicFlags[0] & 4))
+				continue;
+			for (const char* name : NAMES)
+				if (!_stricmp(menu->window.name, name))
+					return true;
+		}
+		return ErrorShown();
+	}
+
 	void CoopMenus::Install()
 	{
 		FileSystem::FS_AddReadOnlyFolder("cod4coop/ui_raw");

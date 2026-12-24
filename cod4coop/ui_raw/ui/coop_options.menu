@@ -115,6 +115,7 @@
 		CHOICE_DVARYESNO( 41, "@COOP_ENH_SKIPINTRO", coop_skipintro, ; )
 		CHOICE_DVARFLOATLIST( 42, "@COOP_ENH_CINEMA", coop_cinematic, { "@MENU_DISABLED" 0 "25%" 25 "50%" 50 "75%" 75 "100%" 100 }, ; )
 		CHOICE_DVARFLOATLIST( 43, "@COOP_ENH_SUNSHADOW", coop_sunshadow, { "1024" 0 "2048" 1 "4096" 2 }, ; )
+		CHOICE_DVARYESNO( 44, "@COOP_ENH_BOXVIEW", coop_split_boxes, ; )
 		itemDef
 		{
 			name			coop_scroll_end

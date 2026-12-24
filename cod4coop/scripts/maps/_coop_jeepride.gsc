@@ -33,9 +33,10 @@ others()
 // the seat's offset from player 1's in his seat's frame (QA: coop_qa_jeepoff "<forward> <right> <up>")
 seat_offset()
 {
-	// QA frames of three seats: 36 to the right is in the back of the truck with the squad (36 to the left hung outside the
-	// side, 40 back sat on the tailgate)
-	off = ( 0, 36, 0 );
+	// The free place of the truck, measured (24 December, "ride:" lines of qa_ride and frames from outside): the right half of the
+	// rear bench, on its cushion, so that he looks and shoots over player 1's head, who stands behind that bench between the
+	// crate and the right side. (36 to the right, the first choice, was outside the truck: the side is 15 from player 1.)
+	off = ( 32, 4, 16 );
 	if ( getdvar( "coop_qa_jeepoff" ) != "" )
 	{
 		w = strtok( getdvar( "coop_qa_jeepoff" ), " " );
@@ -52,7 +53,7 @@ partner_seat( model )
 	org = model gettagorigin( "polySurface1" );
 	angles = model gettagangles( "polySurface1" );
 	off = seat_offset();
-	seat = spawn( "script_model", org + anglestoforward( angles ) * off[ 0 ] + anglestoright( angles ) * off[ 1 ] + ( 0, 0, off[ 2 ] ) );
+	seat = spawn( "script_model", org + anglestoforward( angles ) * off[ 0 ] + anglestoright( angles ) * off[ 1 ] + anglestoup( angles ) * off[ 2 ] );
 	seat setmodel( "tag_origin" );
 	seat.angles = angles;
 	seat linkto( model );
@@ -66,10 +67,15 @@ partner_link( influence, delta )
 {
 	if ( !coop_on() || !isdefined( level.coop_jeep_seat ) || isdefined( level.coop_jeep_done ) )
 		return;
+	// (the bodies are linked to the truck too and stand still, _coop's body loop and body_velocity)
+	level.player.coop_ride_seat = level.playerlinkmodel;
+	level.player.coop_ride_tag = "polySurface1";
 	list = others();
 	for ( i = 0; i < list.size; i++ )
 	{
 		p = list[ i ];
+		p.coop_ride_seat = level.coop_jeep_seat;
+		p.coop_ride_tag = "tag_origin";
 		p unlink();
 		if ( delta )
 			p playerlinktodelta( level.coop_jeep_seat, "tag_origin", influence );
@@ -85,10 +91,12 @@ partner_to_bridge( spot )
 	if ( !coop_on() )
 		return;
 	level.coop_jeep_done = true;
+	level.player.coop_ride_seat = undefined;
 	list = others();
 	for ( i = 0; i < list.size; i++ )
 	{
 		p = list[ i ];
+		p.coop_ride_seat = undefined;
 		p unlink();
 		p thread fudge_move( bridge_spot( spot, i + 1, p ), 280 );
 		p setplayerangles( spot.angles );
@@ -774,6 +782,11 @@ qa_jeep()
 			continue;
 		setdvar( "coop_qa_jeep", "" );
 		w = strtok( cmd, " " );
+		if ( w[ 0 ] == "where" || w[ 0 ] == "cam" || w[ 0 ] == "place" || w[ 0 ] == "back" || w[ 0 ] == "face" )
+		{
+			qa_ride( w );
+			continue;
+		}
 		n = int( w[ 1 ] );
 		if ( n >= level.players.size )
 			continue;
@@ -789,5 +802,74 @@ qa_jeep()
 				p setorigin( e[ 0 ].origin );
 			setdvar( "coop_qa_jeeptp", w[ 2 ] + " " + e.size );
 		}
+	}
+}
+
+// a point in the truck's axes (tag_body: forward, left, up), as the level's loose things on it are placed (_vehicle apply_truckjunk)
+ride_local( point )
+{
+	ang = level.playersride gettagangles( "tag_body" );
+	d = point - level.playersride gettagorigin( "tag_body" );
+	return ( vectordot( d, anglestoforward( ang ) ), 0 - vectordot( d, anglestoright( ang ) ), vectordot( d, anglestoup( ang ) ) );
+}
+
+ride_world( off )
+{
+	ang = level.playersride gettagangles( "tag_body" );
+	return level.playersride gettagorigin( "tag_body" ) + anglestoforward( ang ) * off[ 0 ] - anglestoright( ang ) * off[ 1 ] + anglestoup( ang ) * off[ 2 ];
+}
+
+// QA, all in the truck's axes: "where": the things on it, its riders and the players; "cam <n> <forward> <left> <up> <pitch> <yaw>":
+// player n's eye there; "back": both on their seats again; "face": they look at each other; "place <forward> <left> <up>":
+// player 2's seat there
+qa_ride( w )
+{
+	truck = level.playersride;
+	if ( w[ 0 ] == "where" )
+	{
+		cooplog( "ride: " + truck.model );
+		for ( i = 0; i < truck.truckjunk.size; i++ )
+		{
+			j = truck.truckjunk[ i ];
+			cooplog( "ride: thing " + i + " " + j.model + " at " + ride_local( j.origin ) );
+		}
+		for ( i = 0; i < truck.riders.size; i++ )
+			cooplog( "ride: rider " + truck.riders[ i ].pos + " head " + ride_local( truck.riders[ i ] gettagorigin( "j_head" ) ) + " hips " + ride_local( truck.riders[ i ] gettagorigin( "j_mainroot" ) ) );
+		for ( i = 0; i < level.players.size; i++ )
+			cooplog( "ride: player " + ( i + 1 ) + " at " + ride_local( level.players[ i ].origin ) + " eye " + ride_local( level.players[ i ] geteye() ) );
+	}
+	else if ( w[ 0 ] == "cam" && w.size >= 7 )
+	{
+		p = level.players[ int( w[ 1 ] ) ];
+		if ( isdefined( level.coop_qa_cam ) )
+			level.coop_qa_cam delete();
+		cam = spawn( "script_model", ride_world( ( int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ) - 60 ) ) );
+		cam setmodel( "tag_origin" );
+		cam linkto( truck, "tag_body", ( int( w[ 2 ] ), int( w[ 3 ] ), int( w[ 4 ] ) - 60 ), ( int( w[ 5 ] ), int( w[ 6 ] ), 0 ) );
+		level.coop_qa_cam = cam;
+		p unlink();
+		p disableweapons();
+		p playerlinktoabsolute( cam, "tag_origin" );
+	}
+	else if ( w[ 0 ] == "back" )
+	{
+		for ( i = 0; i < level.players.size; i++ )
+		{
+			level.players[ i ] unlink();
+			level.players[ i ] enableweapons();
+		}
+		maps\jeepride_code::player_link_update();
+	}
+	else if ( w[ 0 ] == "face" )
+	{
+		for ( i = 0; i < 2; i++ )
+			level.players[ i ] setplayerangles( vectortoangles( level.players[ 1 - i ] geteye() - level.players[ i ] geteye() ) );
+	}
+	else if ( w[ 0 ] == "place" && w.size >= 4 && isdefined( level.coop_jeep_seat ) )
+	{
+		level.coop_jeep_seat unlink();
+		level.coop_jeep_seat.origin = ride_world( ( int( w[ 1 ] ), int( w[ 2 ] ), int( w[ 3 ] ) ) );
+		level.coop_jeep_seat linkto( level.playerlinkmodel );
+		partner_link( level.playerlinkinfluence, false );
 	}
 }

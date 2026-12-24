@@ -83,6 +83,23 @@ namespace Dvars
 	{
 		Dvar_FindVar_t Dvar_FindVar = (Dvar_FindVar_t)0x587B00;
 
+		// co-op fork: any type by its text, as the console's "set" reads it, but by the game itself (DVAR_SOURCE_INTERNAL: no
+		// "read only", no "takes effect after a restart"). The game's Dvar_SetStringByName, below, writes rubbish into a bool or a
+		// number: it takes the value for a string's.
+		void Dvar_SetFromStringByName(const char* dvarName, const char* value)
+		{
+			const static uint32_t Dvar_SetFromStringByNameFromSource_func = 0x589790;
+			__asm
+			{
+				push	0;
+				push	value;
+				mov		eax, dvarName;
+				call	Dvar_SetFromStringByNameFromSource_func;
+				add		esp, 8;
+			}
+			ASM_CALL_LOSES_SSE
+		}
+
 		void Dvar_SetStringByName(const char* dvarName, const char* value)
 		{
 			const static uint32_t Dvar_SetStringByName_func = 0x589720;

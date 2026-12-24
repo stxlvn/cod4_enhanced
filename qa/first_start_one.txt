@@ -1,0 +1,13 @@
+# The first start of the mod on a game that is not English (run with iw3sp_data\settings.json taken away): the game's own language
+# from the start (console.log "Current language: russian") and the first mission loads. IW3SP-MOD took English on that start and
+# the first mission ended with "Could not load default asset ... vidsubtitles.csv". Exit 0.
+set coop_looks_mode 0
+wait 5000
+screenshotJPEG
+logdvar loc_language
+devmap bog_a
+waitlevel 4000
+screenshotJPEG
+logdvar loc_language
+wait 1000
+quit

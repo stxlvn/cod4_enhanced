@@ -43,13 +43,13 @@
 - 🧭 **Hosting and joining in the game's menus**: a lobby with Ready and Start, every mission open from the start, an optional password, a list of games on the network, joining by address.
 - 🎚 **Difficulty**: online, the host picks one for both; in split screen each player picks their own.
 - 🔫 **Friendly fire switch** in the lobby (on by default).
-- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" also brings a partner who is far away or stuck to your side, and "Need ammo" asks for a magazine.
+- 📍 **Markers for your partner**: tap Z to mark what you look at: an enemy, a vehicle, a grenade, a weapon or a place. Twice quickly marks danger. Hold Z for a wheel of signals. Its "On me" also brings a partner who is far away or stuck to your side, and "Need ammo" asks for a magazine. On a gamepad it is Back, with the look stick in the wheel. In split screen each player has their own.
 - 🧭 **Partner marker**: where your partner is and how far, whenever you do not see each other, and where they lie when they are down (Options → IW3SP-MOD → Partner marker).
 - 💬 **Text chat**: T opens a line, Enter sends it.
 - 🎙 **Push-to-talk voice**: hold CapsLock to talk. The microphone opens at the first press only.
 - 🌐 **Made for real connections**: a Windows Firewall prompt and UPnP port forwarding for the host; on a bad link the picture catches up smoothly instead of freezing and jumping, and your shots still count.
 - 🔗 **Through Steam without an open port** (first version): the lobby of a Steam friend shows up in "Join a game". [How](#internet).
-- 🖥 **Split screen on one PC**: two players in one window, cut top and bottom as in Modern Warfare 2 Enhanced. Each has their own weapons, HUD and difficulty, and their own aim assist and vibration on a gamepad. Saves and the mission select work as online.
+- 🖥 **Split screen on one PC**: two players in one window, cut top and bottom or in opposite corners as on the consoles, as in Modern Warfare 2 Enhanced. Each has their own weapons, HUD and difficulty, and their own aim assist and vibration on a gamepad. Saves and the mission select work as online.
 - 🐞 **Report a bug**: a row in the pause menu packs the logs of both PCs, a screenshot and the last crash dump into a zip in `cod4coop\reports`.
 
 ### 🛠 Fixes and improvements of the game
@@ -116,7 +116,44 @@ The mod follows [Modern Warfare 2 Enhanced](https://github.com/stxlvn/mw2_enhanc
 
 > **Nightly builds:** every change of the code is published as the pre-release [nightly](https://github.com/stxlvn/cod4_enhanced/releases/tag/nightly). It is only compiled, not played: expect bugs. A checkpoint made with other co-op scripts starts its mission from the beginning.
 
+<a id="verify"></a>
+
+<details>
+<summary>🔏 <b>Check that a nightly was built from this code</b></summary>
+
+GitHub signs each nightly archive and the `game.dll` in it: which commit it was built from, and by which run. With [GitHub's command line tool](https://cli.github.com) (signed in):
+
+```
+gh attestation verify cod4_enhanced-nightly-<date>-<commit>.zip --repo stxlvn/cod4_enhanced
+```
+
+An archive without a signature (every release up to 0.1.5-beta and the nightlies before this was added) gives an error there; its SHA-256 is in the `.sha256` file next to it.
+
+</details>
+
 **To uninstall:** delete `game.dll` and the `cod4coop` folder. To keep playing IW3SP-MOD, put its own `game.dll` back (the full archive keeps it as `game.dll.iw3sp_mod-4.1.5`). The plain game starts with `iw3sp.exe` as before.
+
+<a id="linux"></a>
+### 🐧 Linux and Steam Deck
+
+The mod is the same one; the game runs in Steam's Proton. Start the game once without the mod, quit, then in a terminal (Steam Deck: Desktop Mode → Konsole):
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/stxlvn/cod4_enhanced/main/tools/release/cod4coop-linux.sh
+sh cod4coop-linux.sh
+```
+
+The script finds the game (also with Steam from Flatpak or Snap, or on an SD card), downloads the newest release, checks its SHA-256 and copies the files. It needs no root. Run it again to update, or with `--uninstall` to take the mod out.
+
+Steam has to start `iw3sp_mod.exe` in place of `iw3sp.exe`. Steam → the game's Properties → Launch Options, once:
+
+```
+bash -c 'exec "${@/iw3sp.exe/iw3sp_mod.exe}"' _ %command%
+```
+
+The mod does not look at a Linux firewall. If yours is on (ufw, firewalld), let UDP port 28960 in when you host.
+
+**What was tested:** the script, and the game with the mod in GE-Proton 11 in a Linux virtual machine without a video card: it starts, plays the briefing and gets into The Bog, for two players on one PC. **Not tested yet:** Steam itself on Linux, a Steam Deck, a real video card, gamepads and a network game. [Tell us](docs/reporting-issues.md) how it goes for you.
 
 <a id="internet"></a>
 ## 🌐 Playing over the internet
@@ -127,7 +164,7 @@ No way to forward the port? Play **through Steam**: with the Steam client runnin
 
 Or use a shared VPN such as Radmin VPN: the host's game shows up in the partner's list, or the partner types the host's VPN address.
 
-Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report` in the console) and attach the zip to an [issue](https://github.com/stxlvn/cod4_enhanced/issues). User names and folders are taken out of it, but the logs hold the IP addresses you connected by: remove those before you post it in public.
+Something wrong? Open the pause menu → **Report a Bug** (or type `coop_report` in the console) and attach the zip to an [issue](https://github.com/stxlvn/cod4_enhanced/issues) ([what a good report has](docs/reporting-issues.md)). User names and folders are taken out of it, but the logs hold the IP addresses you connected by: remove those before you post it in public.
 
 <a id="known-issues"></a>
 ## ⚠️ Known issues
@@ -164,7 +201,7 @@ Two copies of the game on one PC (host and partner), or one copy in split screen
 <details>
 <summary>⌨ <b>Hosting and joining by hand (console)</b></summary>
 
-Open the console with `~`. A right click in it hides the mod's own messages, changes its size and how see-through it is; `help` lists the rest. Options → Enable console turns it off.
+Open the console with `~`. A right click in it hides the mod's own messages, changes its size and how see-through it is; `help` lists the rest. Options → Enable console turns it off. Every setting of the mod with its default: [docs/settings-reference.md](docs/settings-reference.md).
 
 | Command | What it does |
 |---|---|
@@ -179,12 +216,15 @@ Open the console with `~`. A right click in it hides the mod's own messages, cha
 | `coop_steam 0` | no Steam: co-op by address only |
 | `coop_steam_status` | writes what the mod sees of Steam into `cod4coop\coop.log` (no names, no account numbers) |
 | `coop_report` | make a bug report |
+| `coop_fps` | measures the frame rate for 10 seconds (or `coop_fps <seconds>`): the average, the slowest 1 % and 0.1 % of the frames, the longest one |
+| `coop_gpu_ask 1` | asks about the faster video card again |
 
 </details>
 
 <details>
 <summary>🧯 <b>If the game freezes or crashes</b></summary>
 
+- **At the start, before the main menu:** start the game again. It turns off the options that take effect at the start and can cause this, and names them in the main menu; after two failures in a row dxwrapper and SDL too. Turn them on again one at a time.
 - **Freeze:** wait 30 seconds before you close the game. `cod4coop\coop.log` gets the threads' stacks ("hang:" lines), and a dump goes to `iw3sp_data\minidumps\hang-<time>.dmp`.
 - **Crash:** the "crash:" lines in `coop.log` and the dump in `iw3sp_data\minidumps` are written before the message appears, so the game can be closed right away.
 - **Error:** the game's own errors go to `coop.log` too ("error:" lines). A fatal one minimizes a full-screen game, so that you can read its message.
@@ -204,7 +244,7 @@ tools\premake5.exe vs2022
 msbuild build\iw3sp_dev.sln -p:Configuration=Release -p:Platform=Win32
 ```
 
-The result is `build\bin\Release\game.dll`; copy it over IW3SP-MOD's, with the `cod4coop` folder next to it. `tools/dxwrapper.sh` and `tools/sdl3.sh` fetch the two libraries of the release (pinned by SHA-256), and the archives come from `python -I tools/release/make_release.py <version> <commit> --iw3sp <iw3sp_mod_v4.1.5.zip>` into `dist/`. GitHub Actions compiles every push and publishes the nightly.
+The result is `build\bin\Release\game.dll`; copy it over IW3SP-MOD's, with the `cod4coop` folder next to it. `tools/dxwrapper.sh` and `tools/sdl3.sh` fetch the two libraries of the release (pinned by SHA-256), and the archives come from `python -I tools/release/make_release.py <version> <commit> --iw3sp <iw3sp_mod_v4.1.5.zip>` into `dist/`. GitHub Actions compiles every push and publishes the nightly. Its workflow run by hand with a version builds the archives of that version's tag, signed and not published: a release takes those.
 
 </details>
 

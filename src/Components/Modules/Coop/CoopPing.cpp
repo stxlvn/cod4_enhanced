@@ -14,6 +14,9 @@
 //   marker with coopmarkset();
 // - held 250 ms: the wheel opens on this PC only (drawn here); the mouse moves its cursor while the view stays (RawMouse asks
 //   WheelMouse); letting go sends "mr -1 coop_ping_w_<n>" for the sector under the cursor, nothing when the cursor is in the middle.
+// On a gamepad the button is Back, and its look stick picks the sector (MW2 Enhanced's ping_pad); in single player Back stays what
+// it was. In the split screen each player has his own key, wheel and view: player 2's commands go to the server in his think
+// (CoopSplit::Player2Command), and each half draws the markers for its own player with its own placement (DrawView).
 // The script keeps the markers' rules (what is marked, how long, how many); this file only draws them, each PC for its own view:
 // the game's own icons (the ones the death screen and the HUD load on every level), the distance in metres under the icon (MW2
 // Enhanced's markers.c), an arrow at the edge of the view when the marker is off it, and a line "<nick>: <what>" at the left of
@@ -67,20 +70,42 @@ namespace Components
 		};
 		std::deque<Line> lines;
 
-		// the partner's marker
+		// the partner's marker, by the player who sees it (both in the split screen)
 		Game::dvar_s* coop_partner_marker = nullptr;
-		Mark partner;             // the drawn place (chases his 20 Hz origin as a marker on an entity does)
-		float partnerAlpha = 0.0f;
-		bool partnerNear = false;
-		ULONGLONG partnerUnseenAt = 0;
-		ULONGLONG partnerHurtAt = 0;
-		int partnerHealth = -1;
+		struct Partner
+		{
+			Mark mark;             // the drawn place (chases his 20 Hz origin as a marker on an entity does)
+			float alpha = 0.0f;
+			bool isNear = false;
+			ULONGLONG unseenAt = 0;
+			ULONGLONG hurtAt = 0;
+			int health = -1;
+			int logged = -1;
+		};
+		Partner partners[2];
 
-		bool held = false;
-		ULONGLONG pressAt = 0;
-		bool wheelOpen = false;
-		float cursor[2] = {};
+		// the key and the wheel: 0 this PC's player (in the split screen player 1), 1 the split screen's player 2
+		struct Wheel
+		{
+			bool held = false;
+			bool pad = false;      // held on a gamepad
+			bool padDown = false;  // its button, for the edges
+			ULONGLONG pressAt = 0;
+			bool open = false;
+			float cursor[2] = {};
+		};
+		Wheel wheels[2];
 		ULONGLONG lastDraw = 0;
+		float frameTime = 0.016f;
+
+		// the view being drawn: whose, where
+		int viewer = 0;
+		Game::ScreenPlacement* viewPlace = nullptr; // null: the whole screen's
+
+		Game::ScreenPlacement* Place()
+		{
+			return viewPlace ? viewPlace : Game::ScrPlace_GetUnsafeFullPlacement();
+		}
 
 		bool LevelRunning()
 		{
@@ -221,7 +246,7 @@ namespace Components
 			                 // pointed up)
 			if (proj[0] < 1.0f || rd.tanHalfFovX <= 0.0f || rd.tanHalfFovY <= 0.0f)
 				return false;
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = Place();
 			const float realX = placement->realViewportSize[0] * 0.5f * (1.0f - proj[1] / rd.tanHalfFovX / proj[0]);
 			const float realY = placement->realViewportSize[1] * 0.5f * (1.0f - proj[2] / rd.tanHalfFovY / proj[0]);
 			sx = (realX - placement->realViewableMin[0]) / placement->scaleVirtualToReal[0];
@@ -231,7 +256,7 @@ namespace Components
 
 		void DrawText(const char* text, float x, float y, float scale, const float* color, bool centred)
 		{
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = Place();
 			Game::Font_s* font = Game::R_RegisterFont("fonts/normalFont", sizeof("fonts/normalFont"));
 			const float glow[4] = { 0.0f, 0.0f, 0.0f, color[3] * 0.7f };
 			if (centred)
@@ -244,7 +269,7 @@ namespace Components
 			Game::Material* m = FindMaterial(material);
 			if (!m)
 				return;
-			Game::UI_DrawHandlePic(color, Game::ScrPlace_GetUnsafeFullPlacement(), x, y, w, h, 1, 1, m);
+			Game::UI_DrawHandlePic(color, Place(), x, y, w, h, 1, 1, m);
 		}
 
 		// CL_DrawStretchPicPhysicalRotateXY 0x437BF0: the colour in ECX, ten stack arguments (x, y, w, h, s0, t0, s1, t1, angle in
@@ -310,7 +335,7 @@ namespace Components
 
 		bool Locate(const float* world, Spot& s)
 		{
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = Place();
 			if (!placement || placement->scaleVirtualToReal[0] <= 0.0f || placement->scaleVirtualToReal[1] <= 0.0f)
 				return false;
 			const float vw = placement->realViewportSize[0] / placement->scaleVirtualToReal[0];
@@ -348,7 +373,7 @@ namespace Components
 			Game::Material* m = FindMaterial(material);
 			if (!m)
 				return;
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = Place();
 			const float px = x * placement->scaleVirtualToReal[0] + placement->realViewableMin[0];
 			const float py = y * placement->scaleVirtualToReal[1] + placement->realViewableMin[1];
 			const float w = size * placement->scaleVirtualToReal[0], h = size * placement->scaleVirtualToReal[1];
@@ -376,9 +401,8 @@ namespace Components
 			{
 				if (!m.used)
 					continue;
-				// "need ammo" over a player's own head is for his partner only (MW2 Enhanced's make(): viewer == self is skipped); in
-				// the split screen both views share this drawing, so there it shows
-				if (m.kind == "needammo" && !CoopSplit::TwoViews() && m.owner == (CoopNet::Active() ? CoopNet::LocalClient() : 0))
+				// "need ammo" over a player's own head is for his partner only (MW2 Enhanced's make(): viewer == self is skipped)
+				if (m.kind == "needammo" && m.owner == viewer)
 					continue;
 				float world[3];
 				MarkPlace(m, world, dt);
@@ -415,28 +439,29 @@ namespace Components
 		// a wall (his nickname is over his head only in sight: CoopNet DrawNameTags). While he is down: the health icon on him and at
 		// the edge at any distance, yellow, then orange and red as his bleed-out time runs out, white while he is being revived.
 		// Not where a scene hides his body (coop_tag<n>), while this PC watches his camera, or with the HUD gone (the compass dvar
-		// is 0 in a scene). Not in the split screen: both views are on this screen.
+		// is 0 in a scene). In the split screen in both views, as the game's own waypoints do there in MW2.
 		void DrawPartner(float dt)
 		{
-			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
+			const int me = viewer;
 			const int other = 1 - me;
-			const bool allowed = coop_partner_marker && coop_partner_marker->current.enabled && !CoopSplit::TwoViews() && !CatcherBusy() &&
+			Partner& p = partners[me];
+			const bool allowed = coop_partner_marker && coop_partner_marker->current.enabled && !CatcherBusy() &&
 				!CoopNet::Watching(me) && DvarInt(other ? "coop_tag1" : "coop_tag0");
 			if (!allowed)
 			{
-				partnerAlpha = 0.0f;
-				partner.haveShown = false;
+				p.alpha = 0.0f;
+				p.mark.haveShown = false;
 				return;
 			}
 			const ULONGLONG now = GetTickCount64();
 			const auto* ent = reinterpret_cast<const Game::gentity_s*>(Coop::Entity(other));
 			const bool down = Coop::Downed(other);
 			const float* origin = reinterpret_cast<const float*>(Coop::GameClient(other) + 0x1C); // ps.origin
-			partner.ent = other;
-			partner.pos[0] = partner.pos[1] = 0.0f;
-			partner.pos[2] = down ? 24.0f : 48.0f;
+			p.mark.ent = other;
+			p.mark.pos[0] = p.mark.pos[1] = 0.0f;
+			p.mark.pos[2] = down ? 24.0f : 48.0f;
 			float world[3];
-			MarkPlace(partner, world, dt);
+			MarkPlace(p.mark, world, dt);
 			Spot s;
 			if (!Locate(world, s))
 				return;
@@ -444,38 +469,38 @@ namespace Components
 			const float* eye = Game::cgs->refdef.vieworg;
 			const float d[3] = { origin[0] - eye[0], origin[1] - eye[1], origin[2] + 56.0f - eye[2] };
 			const float dist = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * UNITS_TO_METRES;
-			partnerNear = dist < 5.0f || (partnerNear && dist < 5.3f);
+			p.isNear = dist < 5.0f || (p.isNear && dist < 5.3f);
 			if (DvarInt(other ? "coop_tagvis1" : "coop_tagvis0"))
-				partnerUnseenAt = 0;
-			else if (!partnerUnseenAt)
-				partnerUnseenAt = now;
-			const bool unseen = partnerUnseenAt && now - partnerUnseenAt > 700;
-			if (partnerHealth >= 0 && ent->health < partnerHealth)
-				partnerHurtAt = now;
-			partnerHealth = ent->health;
+				p.unseenAt = 0;
+			else if (!p.unseenAt)
+				p.unseenAt = now;
+			const bool unseen = p.unseenAt && now - p.unseenAt > 700;
+			if (p.health >= 0 && ent->health < p.health)
+				p.hurtAt = now;
+			p.health = ent->health;
 
-			const bool show = down || (ent->health > 0 && !partnerNear && DvarInt("compass") && (!s.onScreen || unseen));
+			const bool show = down || (ent->health > 0 && !p.isNear && DvarInt("compass") && (!s.onScreen || unseen));
 			const float step = dt / 0.25f;
-			partnerAlpha = show ? std::min(1.0f, partnerAlpha + step) : std::max(0.0f, partnerAlpha - step);
+			p.alpha = show ? std::min(1.0f, p.alpha + step) : std::max(0.0f, p.alpha - step);
 			{
 				// (the log: what is shown, as it changes)
-				static int lastState = -1;
 				const int state = !show ? 0 : (down ? 4 : 0) + (s.onScreen ? 2 : 1);
-				if (state != lastState)
+				if (state != p.logged)
 				{
-					lastState = state;
+					p.logged = state;
 					const char* const names[] = { "off", "at the edge", "on him, out of sight", "", "", "down, at the edge", "down, on him" };
-					Coop::LogQuiet("partner marker: %s, %d m", names[state], s.metres);
+					Coop::LogQuiet("partner marker%s: %s, %d m", CoopSplit::TwoViews() || viewPlace ? (me ? " (player 2's view)" : " (player 1's view)") : "",
+						names[state], s.metres);
 				}
 			}
-			if (partnerAlpha <= 0.0f)
+			if (p.alpha <= 0.0f)
 				return;
 			if (down)
 			{
 				const int left = DvarInt(other ? "coop_downtime1" : "coop_downtime0");
 				const bool revived = DvarInt(other ? "coop_revive1" : "coop_revive0") > 0;
 				const float pulse = revived ? 1.0f : 0.75f + 0.25f * std::sin(static_cast<float>(now % 6283) * 0.006f);
-				float color[4] = { 1.0f, 1.0f, 1.0f, partnerAlpha * pulse };
+				float color[4] = { 1.0f, 1.0f, 1.0f, p.alpha * pulse };
 				if (!revived)
 				{
 					color[1] = left > 20 ? 1.0f : left > 10 ? 0.65f : 0.2f; // (MW2's level.coop_icon_yellow, _orange, _red)
@@ -485,11 +510,11 @@ namespace Components
 				DrawPic("hint_health", s.x - size / 2.0f, s.y - size / 2.0f, size, size, color);
 				if (!s.onScreen)
 					DrawEdgePointer(s, size, color);
-				DrawDistance(s, size, 0.85f * partnerAlpha);
+				DrawDistance(s, size, 0.85f * p.alpha);
 				return;
 			}
-			const bool hurt = partnerHurtAt && now - partnerHurtAt < 500;
-			const float a = partnerAlpha * (s.onScreen ? 0.6f : 0.9f);
+			const bool hurt = p.hurtAt && now - p.hurtAt < 500;
+			const float a = p.alpha * (s.onScreen ? 0.6f : 0.9f);
 			const float back[4] = { 0.0f, 0.0f, 0.0f, a * 0.6f };
 			const float color[4] = { hurt ? 1.0f : 0.635f, hurt ? 0.65f : 0.929f, hurt ? 0.2f : 0.604f, a };
 			const float size = 8.0f;
@@ -505,7 +530,10 @@ namespace Components
 			const ULONGLONG now = GetTickCount64();
 			while (!lines.empty() && now - lines.front().at >= LINE_MS)
 				lines.pop_front();
-			float y = 270.0f;
+			const auto* const placement = Place();
+			const float vh = placement->realViewportSize[1] / placement->scaleVirtualToReal[1];
+			// (270 of the whole screen's 480; in a half with the larger HUD above a pad player's action slots)
+			float y = vh * (vh < 400.0f ? 0.36f : 0.5625f);
 			for (const Line& l : lines)
 			{
 				const ULONGLONG age = now - l.at;
@@ -516,8 +544,9 @@ namespace Components
 			}
 		}
 
-		int WheelSector()
+		int WheelSector(const Wheel& w)
 		{
+			const float* const cursor = w.cursor;
 			const float len = std::sqrt(cursor[0] * cursor[0] + cursor[1] * cursor[1]);
 			if (len < WHEEL_DEAD)
 				return -1;
@@ -528,19 +557,20 @@ namespace Components
 			return static_cast<int>((a + step / 2.0f) / step) % WHEEL_SECTORS;
 		}
 
-		void DrawWheel()
+		void DrawWheel(const Wheel& w)
 		{
-			auto* const placement = Game::ScrPlace_GetUnsafeFullPlacement();
+			auto* const placement = Place();
 			const float vw = placement->realViewportSize[0] / placement->scaleVirtualToReal[0];
 			const float vh = placement->realViewportSize[1] / placement->scaleVirtualToReal[1];
 			const float cx = vw * 0.5f, cy = vh * 0.5f;
-			const int sel = WheelSector();
-			const int me = CoopNet::Active() ? CoopNet::LocalClient() : 0;
+			const float k = std::min(1.0f, vh / 400.0f); // (a half with a larger HUD has fewer units: the wheel still fits)
+			const int sel = WheelSector(w);
+			const int me = viewer;
 			const float step = 6.2831853f / WHEEL_SECTORS;
 			for (int i = 0; i < WHEEL_SECTORS; i++)
 			{
-				const float x = cx + std::sin(i * step) * 200.0f; // (10 boxes of 116 x 24 round an ellipse this big do not touch)
-				const float y = cy - std::cos(i * step) * 130.0f;
+				const float x = cx + std::sin(i * step) * 200.0f * k; // (10 boxes of 116 x 24 round an ellipse this big do not touch)
+				const float y = cy - std::cos(i * step) * 130.0f * k;
 				float box[4] = { 0.0f, 0.0f, 0.0f, 0.55f };
 				if (i == sel)
 				{
@@ -551,46 +581,66 @@ namespace Components
 					box[2] = c3[2] * 0.7f;
 					box[3] = 0.9f;
 				}
-				DrawPic("white", x - 58.0f, y - 12.0f, 116.0f, 24.0f, box);
+				DrawPic("white", x - 58.0f * k, y - 12.0f * k, 116.0f * k, 24.0f * k, box);
 				const float tc[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-				DrawText(CoopLobby::Tr(WHEEL_KEYS[i]).c_str(), x, y + 6.0f, 0.3f, tc, true);
+				DrawText(CoopLobby::Tr(WHEEL_KEYS[i]).c_str(), x, y + 6.0f * k, 0.3f * k, tc, true);
 			}
 			const float dot[4] = { 1.0f, 1.0f, 1.0f, 0.9f };
-			DrawPic("white", cx + cursor[0] - 3.0f, cy + cursor[1] - 3.0f, 6.0f, 6.0f, dot);
+			DrawPic("white", cx + w.cursor[0] * k - 3.0f, cy + w.cursor[1] * k - 3.0f, 6.0f, 6.0f, dot);
 			const float hc[4] = { 1.0f, 1.0f, 1.0f, 0.8f };
-			DrawText(CoopLobby::Tr("T_PING_W_HINT").c_str(), cx, cy + 160.0f, 0.3f, hc, true);
+			DrawText(CoopLobby::Tr("T_PING_W_HINT").c_str(), cx, cy + 160.0f * k, 0.3f * k, hc, true);
 		}
 
-		void Press()
+		void Send(int local, const char* text)
 		{
-			if (!Usable() || CatcherBusy() || held)
-				return;
-			held = true;
-			pressAt = GetTickCount64();
-			wheelOpen = false;
+			if (local)
+				CoopSplit::Player2Command(text);
+			else
+				SendCommand(text);
 		}
 
-		void Release()
+		void Press(int local, bool pad)
 		{
-			if (!held)
+			Wheel& w = wheels[local];
+			if (!Usable() || CatcherBusy() || w.held)
 				return;
-			held = false;
+			w.held = true;
+			w.pad = pad;
+			w.pressAt = GetTickCount64();
+			w.open = false;
+		}
+
+		void Release(int local)
+		{
+			Wheel& w = wheels[local];
+			if (!w.held)
+				return;
+			const bool open = w.open;
+			w.held = w.open = false;
 			if (!Usable())
+				return;
+			if (!open)
 			{
-				wheelOpen = false;
+				Send(local, "mr -1 coop_ping_tap");
 				return;
 			}
-			if (!wheelOpen)
-			{
-				SendCommand("mr -1 coop_ping_tap");
-				return;
-			}
-			wheelOpen = false;
-			const int sel = WheelSector();
+			const int sel = WheelSector(w);
 			if (sel >= 0)
-				SendCommand(Utils::String::VA("mr -1 coop_ping_w_%s", WHEEL_KINDS[sel]));
+				Send(local, Utils::String::VA("mr -1 coop_ping_w_%s", WHEEL_KINDS[sel]));
 			else
 				Coop::Log("ping: wheel closed with no choice");
+		}
+
+		// the markers of one view (viewer, viewPlace), the markers' own time going on by dt
+		void DrawAll(int local, float dt)
+		{
+			if (*reinterpret_cast<int*>(0xE19904)) // the mission failed screen is up
+				return;
+			DrawPartner(frameTime);
+			DrawMarks(dt);
+			DrawLines();
+			if (wheels[local].open && !CatcherBusy())
+				DrawWheel(wheels[local]);
 		}
 
 		int ArgInt(unsigned int i, int def)
@@ -606,21 +656,62 @@ namespace Components
 				mov ecx, dst
 				mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
 				call edx
+				ASM_CALL_LOSES_SSE
 			}
 		}
 	}
 
-	bool CoopPing::WheelMouse(int dx, int dy)
+	bool CoopPing::WheelMouse(int dx, int dy, int local)
 	{
-		if (!wheelOpen)
+		Wheel& w = wheels[local];
+		if (!w.open)
 			return false;
-		cursor[0] += static_cast<float>(dx) * 0.6f;
-		cursor[1] += static_cast<float>(dy) * 0.6f;
-		const float len = std::sqrt(cursor[0] * cursor[0] + cursor[1] * cursor[1]);
+		w.cursor[0] += static_cast<float>(dx) * 0.6f;
+		w.cursor[1] += static_cast<float>(dy) * 0.6f;
+		const float len = std::sqrt(w.cursor[0] * w.cursor[0] + w.cursor[1] * w.cursor[1]);
 		if (len > WHEEL_MAX)
 		{
-			cursor[0] *= WHEEL_MAX / len;
-			cursor[1] *= WHEEL_MAX / len;
+			w.cursor[0] *= WHEEL_MAX / len;
+			w.cursor[1] *= WHEEL_MAX / len;
+		}
+		return true;
+	}
+
+	void CoopPing::Key(int local, bool down)
+	{
+		if (down)
+			Press(local, false);
+		else if (!wheels[local].pad)
+			Release(local);
+	}
+
+	bool CoopPing::PadButton(int local, bool down)
+	{
+		Wheel& w = wheels[local];
+		if (down == w.padDown)
+			return w.held && w.pad;
+		w.padDown = down;
+		if (down)
+		{
+			Press(local, true);
+			return w.held && w.pad;
+		}
+		if (!w.held || !w.pad)
+			return false;
+		Release(local);
+		return true;
+	}
+
+	bool CoopPing::PadStick(int local, float x, float y)
+	{
+		Wheel& w = wheels[local];
+		if (!w.held || !w.pad || !w.open)
+			return false;
+		const float len = std::sqrt(x * x + y * y);
+		if (len > 0.5f) // (pushed half way: its direction; let go to the middle, the sector stays)
+		{
+			w.cursor[0] = x / len * 100.0f;
+			w.cursor[1] = -y / len * 100.0f;
 		}
 		return true;
 	}
@@ -630,58 +721,63 @@ namespace Components
 		for (Mark& m : marks)
 			m = Mark();
 		lines.clear();
-		held = wheelOpen = false;
-		partner = Mark();
-		partnerAlpha = 0.0f;
-		partnerNear = false;
-		partnerUnseenAt = partnerHurtAt = 0;
-		partnerHealth = -1;
+		for (int i = 0; i < 2; i++)
+		{
+			wheels[i].held = wheels[i].open = false;
+			partners[i] = Partner();
+		}
 	}
 
 	void CoopPing::Draw()
 	{
 		const ULONGLONG now = GetTickCount64();
-		const float dt = lastDraw && now > lastDraw ? std::min(0.2f, static_cast<float>(now - lastDraw) / 1000.0f) : 0.016f;
+		frameTime = lastDraw && now > lastDraw ? std::min(0.2f, static_cast<float>(now - lastDraw) / 1000.0f) : 0.016f;
 		lastDraw = now;
-		if (!Usable() || !Game::cgs)
+		const bool usable = Usable() && Game::cgs;
+		for (int i = 0; i < 2; i++)
 		{
-			held = wheelOpen = false;
-			return;
-		}
-		if (held && !wheelOpen && now - pressAt >= HOLD_MS)
-		{
-			if (CatcherBusy())
-				held = false;
-			else
+			Wheel& w = wheels[i];
+			if (!usable || CatcherBusy()) // (a menu or the console came up: nothing is marked)
+				w.held = w.open = false;
+			else if (w.held && !w.open && now - w.pressAt >= HOLD_MS)
 			{
-				wheelOpen = true;
-				cursor[0] = cursor[1] = 0.0f;
-				Coop::Log("ping: wheel open");
+				w.open = true;
+				w.cursor[0] = w.cursor[1] = 0.0f;
+				Coop::Log("ping: wheel open%s", i ? " (player 2)" : "");
 			}
 		}
-		if (*reinterpret_cast<int*>(0xE19904)) // the mission failed screen is up
+		if (!usable || CoopSplit::TwoViews())
 			return;
-		DrawPartner(dt);
-		DrawMarks(dt);
-		DrawLines();
-		if (wheelOpen && !CatcherBusy())
-			DrawWheel();
+		viewer = CoopNet::Active() ? CoopNet::LocalClient() : 0;
+		viewPlace = nullptr;
+		DrawAll(0, frameTime);
+	}
+
+	void CoopPing::DrawView(int player, Game::ScreenPlacement* placement)
+	{
+		if (!Usable() || !Game::cgs || !placement)
+			return;
+		viewer = player ? 1 : 0;
+		viewPlace = placement;
+		DrawAll(viewer, viewer ? 0.0f : frameTime); // (the markers move once a frame, for both views)
+		viewPlace = nullptr;
 	}
 
 	void CoopPing::Install()
 	{
-		Command::Add("+coop_ping", [](Command::Params*) { Press(); });
-		Command::Add("-coop_ping", [](Command::Params*) { Release(); });
+		Command::Add("+coop_ping", [](Command::Params*) { CoopPing::Key(0, true); });
+		Command::Add("-coop_ping", [](Command::Params*) { CoopPing::Key(0, false); });
 		// QA: the open wheel's cursor on sector n (0 = the top, clockwise), as a mouse move there would put it
 		Command::Add("coop_ping_qa_cursor", [](Command::Params* params)
 		{
-			if (!wheelOpen || params->size() < 2)
+			Wheel& w = wheels[0];
+			if (!w.open || params->size() < 2)
 				return;
 			const int s = std::atoi(params->get(1));
 			const float a = 6.2831853f * static_cast<float>(s) / WHEEL_SECTORS;
-			cursor[0] = std::sin(a) * 100.0f;
-			cursor[1] = -std::cos(a) * 100.0f;
-			Coop::Log("ping: QA cursor on sector %d (%s)", WheelSector(), WheelSector() >= 0 ? WHEEL_KINDS[WheelSector()] : "none");
+			w.cursor[0] = std::sin(a) * 100.0f;
+			w.cursor[1] = -std::cos(a) * 100.0f;
+			Coop::Log("ping: QA cursor on sector %d (%s)", WheelSector(w), WheelSector(w) >= 0 ? WHEEL_KINDS[WheelSector(w)] : "none");
 		});
 
 		// Z for the markers, once: where this PC's config binds Z to nothing (coop_ping_bound remembers it was done; a player who

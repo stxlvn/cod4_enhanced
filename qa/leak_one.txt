@@ -1,0 +1,41 @@
+# Memory over many loads, one copy with two players in the split screen (run tools/qa/leak_watch.ps1 beside it): The Bog, eight
+# restarts of it, then Charlie Don't Surf and The Bog again. Private bytes, handles and GDI objects after a load must come back to about the
+# same height each time; a staircase is a leak (a 32-bit game has 4 GB at most).
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_testgod 1
+set coop_qa_split 1
+set coop_looks_mode 0
+wait 3000
+devmap bog_a
+waitlevel 6000
+god
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+fast_restart
+wait 9000
+coop_status
+devmap armada
+wait 12000
+waitlevel 6000
+coop_status
+devmap bog_a
+wait 12000
+waitlevel 6000
+coop_status
+wait 2000
+quit

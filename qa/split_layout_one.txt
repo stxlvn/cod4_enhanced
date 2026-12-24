@@ -1,0 +1,77 @@
+# Player 2's pad on a split screen, one copy (from MW2 Enhanced's split screen): the two layouts of his options page
+# (southpaw: the sticks swapped; tactical: crouch on the right stick's click, the knife on B), his view held while a script has
+# frozen him (as player 1's), the turn limit of shell shock, and one sound frame for both views ("looping sounds taken for ended").
+# The log has "coopStat" and "split: QA frame N: player 2 at <origin> looks <pitch> <yaw>, ... pm_flags ..., pad buttons ...".
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set coop_split_pad -1
+set coop_p2_southpaw 0
+set coop_p2_tactical 0
+wait 3000
+devmap bog_a
+waitlevel 4000
+god
+notarget
+set coop_qa_split 1
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
+set coop_qa_cmd "p2look mark"
+wait 300
+set coop_qa_pad2 "1 0 0 0 0 0 0"
+wait 800
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 400
+set coop_qa_cmd "p2look usual"
+wait 400
+set coop_p2_southpaw 1
+set coop_qa_pad2 "1 0 0 0 0 0 0"
+wait 800
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 400
+set coop_qa_cmd "p2look southpaw"
+wait 400
+set coop_p2_southpaw 0
+set coop_p2_tactical 1
+set coop_qa_pad2 "0 0 0 0 0 0 0080"
+wait 200
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1200
+set coop_qa_cmd "p2look tactical"
+wait 400
+set coop_qa_pad2 "0 0 0 0 0 0 1000"
+wait 200
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+set coop_p2_tactical 0
+wait 1200
+set coop_qa_cmd "p2look freeze"
+wait 300
+set coop_qa_pad2 "0 0 1 0 0 0 0"
+wait 800
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 400
+set coop_qa_cmd "p2look frozen"
+wait 300
+set coop_qa_cmd "p2look thaw"
+wait 300
+set coop_qa_pad2 "0 0 1 0 0 0 0"
+wait 800
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 400
+set coop_qa_cmd "p2look thawed"
+wait 300
+set coop_split_soundonce 0
+set coop_qa_cmd "p2look shock"
+wait 8000
+set coop_split_soundonce 1
+wait 500
+set coop_qa_cmd "p2look shock"
+wait 8000
+set coop_qa_cmd "p2look end"
+wait 6000
+set coop_qa_split 0
+wait 1000
+quit

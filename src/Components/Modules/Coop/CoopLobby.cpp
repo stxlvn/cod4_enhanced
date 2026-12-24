@@ -2388,11 +2388,16 @@ namespace Components
 				SetDvar("ui_coop_split_mission_name", Translate(MissionKey(map).c_str()));
 				SetDvar("ui_coop_split_mission_desc", fromSave ? T(played.current ? "T_MISSION_CHECKPOINT" : "T_MISSION_CHECKPOINT_OLD") :
 					Translate(MissionKey(map, "_DESC").c_str()));
+				const auto* boxes = Dvars::Functions::Dvar_FindVar("coop_split_boxes");
+				const bool corners = boxes && boxes->current.enabled; // (CoopSplit: the views in opposite corners)
 				for (int p = 0; p < 2; p++)
 				{
 					const int d = device[p];
 					const std::string n = std::to_string(p + 1);
+					SetDvar(("ui_coop_split_p" + n + "_half").c_str(), T(corners ? (p ? "COOP_SPLIT_BOTTOMRIGHT" : "COOP_SPLIT_TOPLEFT") :
+						(p ? "COOP_SPLIT_BOTTOM" : "COOP_SPLIT_TOP")));
 					SetDvar(("ui_coop_split_p" + n + "_set").c_str(), d != NONE ? "1" : "0");
+					SetDvar(("ui_coop_split_p" + n + "_kind").c_str(), d == NONE ? "0" : d == KEYBOARD || d == KBM2 ? "1" : "2"); // his picture
 					SetDvar(("ui_coop_split_p" + n + "_dev").c_str(), d != NONE ? DeviceName(d) : T(p ? "T_SPLIT_PRESS_PAD" : "T_SPLIT_PRESS"));
 					SetDvar(("ui_coop_split_p" + n + "_hint").c_str(), d == NONE ? "" : T(d == KBM2 && !p2Mouse ? "T_SPLIT_CLICK_MOUSE" :
 						d == KEYBOARD || d == KBM2 ? "T_SPLIT_CANCEL_KB" : "T_SPLIT_CANCEL_PAD"));

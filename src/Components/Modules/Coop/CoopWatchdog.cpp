@@ -2,6 +2,7 @@
 #include "CoopWatchdog.hpp"
 #include "CoopSplit.hpp"
 #include "CoopScriptStack.hpp"
+#include "CoopStartGuard.hpp"
 #include <tlhelp32.h>
 #include <psapi.h>
 #pragma comment(lib, "psapi.lib")
@@ -26,7 +27,7 @@
 // from Exception::ExceptionFilter, before its minidump and its dialog; each thread line says where the thread started).
 // QA (only in a QA run, COD4COOP_QA set): coop_qa_hang <ms> stops the main thread; coop_qa_error <code> <text> calls
 // Com_Error(code), or Sys_Error for code -1; coop_qa_crash [thread] makes an access violation; coop_qa_fps <ms> logs the
-// frame rate; coop_qa_discordhook loads Discord's overlay hook as Discord would (refused unless coop_discord_overlay 1; a
+// frame rate and the slowest frames (a player's own command for it: coop_fps [seconds]); coop_qa_discordhook loads Discord's overlay hook as Discord would (refused unless coop_discord_overlay 1; a
 // copy Discord does not know gets only its "HookEvents" part, see Install).
 // And one cause of such freezes and crashes, Discord's overlay hook, is kept out of the game (Install; coop_discord_overlay 1
 // lets it in).
@@ -40,7 +41,47 @@ namespace Components
 		std::atomic<DWORD> mainThreadId{ 0 };
 		DWORD watchdogThreadId = 0;
 		ULONGLONG fpsUntil = 0, fpsSince = 0; // coop_qa_fps, main thread only
-		unsigned fpsBeat = 0;
+		std::vector<float> fpsFrames;         // each frame's milliseconds
+		LONGLONG fpsLast = 0;
+		bool fpsQa = false;
+
+		// an average hides a stutter: the slowest 1 % and 0.1 % of the frames say it (MW2 Enhanced's fpslog.c has the same numbers)
+		void MeasureFps(int ms, bool qa)
+		{
+			LARGE_INTEGER now;
+			QueryPerformanceCounter(&now);
+			fpsLast = now.QuadPart;
+			fpsFrames.clear();
+			fpsFrames.reserve(static_cast<size_t>(ms)); // (1000 fps)
+			fpsQa = qa;
+			fpsSince = GetTickCount64();
+			fpsUntil = fpsSince + ms;
+		}
+
+		void FpsFrame()
+		{
+			LARGE_INTEGER now, second;
+			QueryPerformanceCounter(&now);
+			QueryPerformanceFrequency(&second);
+			fpsFrames.push_back(static_cast<float>((now.QuadPart - fpsLast) * 1000.0 / second.QuadPart));
+			fpsLast = now.QuadPart;
+			if (GetTickCount64() < fpsUntil)
+				return;
+			const ULONGLONG ms = GetTickCount64() - fpsSince;
+			const size_t n = fpsFrames.size();
+			std::sort(fpsFrames.begin(), fpsFrames.end());
+			// the time that all but <part> of the frames kept
+			const auto kept = [n](double part) { return fpsFrames[std::min<size_t>(n - 1, static_cast<size_t>(std::ceil(n * (1.0 - part))) - 1)]; };
+			std::string line = std::format("fps {:.1f} ({} frames in {} ms)", ms ? n * 1000.0 / ms : 0.0, n, ms);
+			if (n >= 100)
+				line += std::format(", 1% low {:.1f} ({:.1f} ms)", 1000.0 / kept(0.01), kept(0.01));
+			if (n >= 1000)
+				line += std::format(", 0.1% low {:.1f} ({:.1f} ms)", 1000.0 / kept(0.001), kept(0.001));
+			line += std::format(", a frame in the middle {:.1f} ms, the longest {:.1f} ms", kept(0.5), fpsFrames.back());
+			const auto* backend = Dvars::Functions::Dvar_FindVar("r_smp_backend");
+			Coop::Log("%s%s, r_smp_backend %d", fpsQa ? "qa: " : "", line.c_str(), backend ? backend->current.enabled : -1);
+			fpsUntil = 0;
+		}
 
 		// Discord's overlay hook (see Install)
 		Game::dvar_s* coop_discord_overlay = nullptr;
@@ -594,6 +635,7 @@ namespace Components
 
 	void CoopWatchdog::ProcessEnds()
 	{
+		CoopStartGuard::Exit(quitting);
 		char line[600] = "process: the game has ended (quit)";
 		if (!quitting)
 		{
@@ -633,14 +675,8 @@ namespace Components
 				Coop::Log("discord: let Discord's overlay hook (DiscordHook.dll) into the game (coop_discord_overlay 1)");
 				discordLetInLogged = letIn;
 			}
-			if (fpsUntil && GetTickCount64() >= fpsUntil)
-			{
-				const unsigned frames = mainBeat.load() - fpsBeat;
-				const ULONGLONG ms = GetTickCount64() - fpsSince;
-				const auto* backend = Dvars::Functions::Dvar_FindVar("r_smp_backend");
-				Coop::Log("qa: fps %.1f (%u frames in %llu ms, r_smp_backend %d)", ms ? frames * 1000.0 / ms : 0.0, frames, ms, backend ? backend->current.enabled : -1);
-				fpsUntil = 0;
-			}
+			if (fpsUntil)
+				FpsFrame();
 		}, Scheduler::Pipeline::MAIN);
 		Scheduler::OnGameShutdown([]
 		{
@@ -704,9 +740,13 @@ namespace Components
 			char qa[8];
 			if (!GetEnvironmentVariableA("COD4COOP_QA", qa, sizeof(qa)) || params->size() < 2)
 				return;
-			fpsSince = GetTickCount64();
-			fpsBeat = mainBeat.load();
-			fpsUntil = fpsSince + std::clamp(std::atoi(params->get(1)), 100, 60000);
+			MeasureFps(std::clamp(std::atoi(params->get(1)), 100, 60000), true);
+		});
+		Command::Add("coop_fps", [](Command::Params* params)
+		{
+			const int seconds = params->size() > 1 ? std::clamp(std::atoi(params->get(1)), 1, 60) : 10;
+			Coop::Log("fps: measuring for %d s, play on (close the console)", seconds);
+			MeasureFps(seconds * 1000, false);
 		});
 
 		// Discord's overlay hook in a test copy (Discord injects it only into the owner's registered game): the newest

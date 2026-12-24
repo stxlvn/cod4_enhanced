@@ -4826,7 +4826,13 @@ namespace Components
 		DrawNameTags(player, placement);
 		DrawDowned(player, textPlacement ? textPlacement : placement);
 		DrawAmmoHint(player, textPlacement ? textPlacement : placement);
+		CoopPing::DrawView(player, placement);
 		CoopLooksRoom::Draw(player, textPlacement ? textPlacement : placement);
+	}
+
+	void CoopNet::RunClientCommand(int player, const std::string& text)
+	{
+		ClientCommandFor(player, text);
 	}
 
 	std::string CoopNet::NickForDraw(int player)

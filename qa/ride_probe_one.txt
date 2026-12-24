@@ -1,0 +1,27 @@
+# Game Over's truck (_coop_jeepride.gsc), one copy: where the things, the riders and both players are on it ("ride:" lines in the
+# log, the truck's own axes) and frames of it from above, from behind and from the right with player 2 on his seat.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+set coop_players 2
+set coop_bot stand
+wait 3000
+devmap jeepride
+waitlevel 12000
+god
+set coop_qa_jeep where 0
+wait 500
+set coop_qa_jeep cam 0 -30 0 230 89 0
+wait 500
+screenshotJPEG
+set coop_qa_jeep cam 0 -190 0 110 12 0
+wait 500
+screenshotJPEG
+set coop_qa_jeep cam 0 -30 -170 110 15 90
+wait 500
+screenshotJPEG
+set coop_qa_jeep cam 0 -30 170 110 15 -90
+wait 500
+screenshotJPEG
+quit

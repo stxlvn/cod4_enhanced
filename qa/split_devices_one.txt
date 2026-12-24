@@ -1,0 +1,40 @@
+# The split screen lobby's pictures of each player's device (CoopLogo.cpp, as MW2 Enhanced's cards): none before a device is
+# chosen, a keyboard and mouse, a gamepad; the same after vid_restart (the textures are made again); then the page of player 2's
+# gamepad with its seven rows (sticks swapped, tactical layout). With the console's boxes on
+# (coop_split_boxes) the cards say "Top left" and "Bottom right". Five frames.
+set coop_qa_skipmenu 1
+wait 6000
+openmenu main_text
+wait 300
+coop_split open
+wait 1000
+screenshotJPEG
+coop_split press kb
+wait 400
+coop_split press 1
+wait 600
+screenshotJPEG
+coop_split leave
+wait 800
+vid_restart
+wait 6000
+openmenu main_text
+wait 600
+coop_split open
+wait 600
+coop_split press 0
+wait 400
+coop_split press kb
+wait 800
+screenshotJPEG
+set coop_split_boxes 1
+wait 500
+screenshotJPEG
+set coop_split_boxes 0
+coop_split leave
+wait 800
+openmenu coop_pad2_options
+wait 1200
+screenshotJPEG
+wait 300
+quit

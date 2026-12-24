@@ -22,6 +22,11 @@ namespace Components
 		static bool Player2Kbm();
 		// this mouse moves player 2's view, not player 1's (RawMouse leaves its movement out)
 		static bool Player2Mouse(HANDLE device);
+		// A mouse that gives places instead of movement (MOUSE_MOVE_ABSOLUTE: Remote Desktop, a virtual machine, a drawing tablet):
+		// how far it went in pixels since its last event
+		static void AbsoluteMove(HANDLE device, USHORT flags, LONG x, LONG y, int& dx, int& dy);
+		// false while such a mouse moves and the cursor (in the window) is not near the window's edge: it stays where it is then
+		static bool MayRecenter(int x, int y);
 		// every mouse is player 2's (player 1's mouse movement must not take his pad's place: Gamepad)
 		static bool Player2HasAllMice();
 

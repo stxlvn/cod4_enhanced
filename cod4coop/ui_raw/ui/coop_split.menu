@@ -24,13 +24,17 @@
 #define COLOR_DIM			0.69 0.69 0.69 1
 
 // a player: "Player N" and his half of the screen, his device (green once chosen; else what to press), how to give it back
-#define SPLIT_PANEL( py, nameStr, halfStr, devDvar, setDvar, hintDvar ) \
+// and its picture (CoopLogo.cpp gives the two items theirs)
+#define SPLIT_PICTURE( py, pictureName, kindDvar, kind ) \
+	itemDef { name pictureName style WINDOW_STYLE_SHADER rect (PLAYER_X+PLAYER_W-80) (py+27) 72 36 PLAYER_ALIGN background "white" \
+		forecolor 1 1 1 1 visible when( dvarInt( kindDvar ) == kind && dvarBool( ui_coop_devices ) ); decoration }
+#define SPLIT_PANEL( py, nameStr, halfDvar, devDvar, setDvar, hintDvar ) \
 	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W PLAYER_H PLAYER_ALIGN, 0 0, "white", 0.9 0.9 1 0.07, 0, 0, 0 0 0 0 ) \
 	PREPROC_SHADER_DRAW_ALIGNED( PLAYER_X py PLAYER_W 24 PLAYER_ALIGN, 0 0, "gradient_fadein", 0.9 0.95 1 0.3, 0, 0, 0 0 0 0 ) \
 	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_DEFAULT \
 		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor 1 1 1 1 exp text( locString( nameStr ) ); visible 1 decoration } \
 	itemDef { rect PLAYER_X py PLAYER_W 24 PLAYER_ALIGN origin -10 0 textalign ITEM_ALIGN_MIDDLE_RIGHT textscale TEXTSIZE_SMALL \
-		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( locString( halfStr ) ); visible 1 decoration } \
+		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_DIM exp text( dvarString( halfDvar ) ); visible 1 decoration } \
 	itemDef { rect PLAYER_X (py+28) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
 		textstyle ITEM_TEXTSTYLE_SHADOWED forecolor COLOR_READY exp text( dvarString( devDvar ) ); visible when( dvarInt( setDvar ) == 1 ); decoration } \
 	itemDef { rect PLAYER_X (py+28) PLAYER_W 16 PLAYER_ALIGN origin 10 0 textalign ITEM_ALIGN_MIDDLE_LEFT textscale TEXTSIZE_SMALL \
@@ -95,8 +99,12 @@
 
 		// ---- the players ----
 		PREPROC_TEXT_DRAW_ALIGNED_EXP( PLAYER_X 40 PLAYER_W 20 PLAYER_ALIGN, 0 0, "@COOP_MENU_PLAYERS", TEXTSIZE_SMALL, 10, 0, ITEM_ALIGN_MIDDLE_LEFT, COLOR_TITLE )
-		SPLIT_PANEL( PLAYER1_Y, "@COOP_SPLIT_PLAYER1", "@COOP_SPLIT_TOP", ui_coop_split_p1_dev, ui_coop_split_p1_set, ui_coop_split_p1_hint )
-		SPLIT_PANEL( PLAYER2_Y, "@COOP_SPLIT_PLAYER2", "@COOP_SPLIT_BOTTOM", ui_coop_split_p2_dev, ui_coop_split_p2_set, ui_coop_split_p2_hint )
+		SPLIT_PANEL( PLAYER1_Y, "@COOP_SPLIT_PLAYER1", ui_coop_split_p1_half, ui_coop_split_p1_dev, ui_coop_split_p1_set, ui_coop_split_p1_hint )
+		SPLIT_PANEL( PLAYER2_Y, "@COOP_SPLIT_PLAYER2", ui_coop_split_p2_half, ui_coop_split_p2_dev, ui_coop_split_p2_set, ui_coop_split_p2_hint )
+		SPLIT_PICTURE( PLAYER1_Y, coop_device_kbm, ui_coop_split_p1_kind, 1 )
+		SPLIT_PICTURE( PLAYER1_Y, coop_device_pad, ui_coop_split_p1_kind, 2 )
+		SPLIT_PICTURE( PLAYER2_Y, coop_device_kbm, ui_coop_split_p2_kind, 1 )
+		SPLIT_PICTURE( PLAYER2_Y, coop_device_pad, ui_coop_split_p2_kind, 2 )
 
 		// ---- the last event (MW2's hint corner) ----
 		itemDef { rect -330 -78 310 44 HORIZONTAL_ALIGN_RIGHT VERTICAL_ALIGN_BOTTOM textalign ITEM_ALIGN_RIGHT textaligny 14

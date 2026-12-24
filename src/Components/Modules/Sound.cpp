@@ -1,4 +1,5 @@
 #include "STDInc.hpp"
+#include "Coop/CoopSplit.hpp"
 
 namespace Components
 {
@@ -118,6 +119,8 @@ namespace Components
 
 	void Sound::SND_Update_stub()
 	{
+		if (CoopSplit::SoundFrameWaits()) // co-op fork: one sound frame for both halves of the split screen
+			return;
 		Utils::Hook::Call<void()>(0x5CECE0)();
 		SND_SetChannelVolumesShellshocked();
 	}

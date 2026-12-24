@@ -40,50 +40,27 @@ namespace Components
 
 	void Language::LanguageSetupInit()
 	{
-		if (Config::Get<bool>("language_first_setting").value() == false)
+		// co-op fork: at the mod's first start (no settings.json yet) the language is the game's own (localization.txt, read into this
+		// buffer). IW3SP-MOD looked its number up from the settings' default before it wrote the game's language there: a game in
+		// another language came up in English that one time, and its first mission ended with "Could not load default asset ...
+		// vidsubtitles.csv" (that table's name was already the right language's, its zone not loaded).
+		if (Config::Get<bool>("language_first_setting").value())
 		{
-			int langIndexDef = 0;
-			Game::SEH_GetLanguageIndexFromName(Config::Get<std::string>("language").value().c_str(), &langIndexDef);
-
-			const char* language = Game::SEH_GetLanguageName(langIndexDef);
-			Game::localization->language = language;
-
-			Dvars::Functions::Dvar_FindVar("loc_language")->current.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("loc_language")->latched.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("ui_language")->current.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("ui_language")->latched.integer = langIndexDef;
-		}
-		else if (Config::Get<bool>("language_first_setting").value() == true)
-		{
-			const char* language_buffer = reinterpret_cast<const char*>(0x13E0708);
-			int langIndexDef = 0;
-			Game::SEH_GetLanguageIndexFromName(Config::Get<std::string>("language").value().c_str(), &langIndexDef);
-
-			Config::Set<std::string>("language", language_buffer);
-
-			Dvars::Functions::Dvar_FindVar("loc_language")->current.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("loc_language")->latched.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("ui_language")->current.integer = Dvars::Functions::Dvar_FindVar("loc_language")->current.integer;
-			Dvars::Functions::Dvar_FindVar("ui_language")->latched.integer = Dvars::Functions::Dvar_FindVar("loc_language")->latched.integer;
-
+			int own = 0;
+			Game::SEH_GetLanguageIndexFromName(reinterpret_cast<const char*>(0x13E0708), &own);
+			Config::Set<std::string>("language", Game::SEH_GetLanguageName(own));
 			Config::Set<bool>("language_first_setting", false);
 		}
-		else
+
+		int langIndexDef = 0;
+		Game::SEH_GetLanguageIndexFromName(Config::Get<std::string>("language").value().c_str(), &langIndexDef);
+		Game::localization->language = Game::SEH_GetLanguageName(langIndexDef);
+
+		for (const char* name : { "loc_language", "ui_language" })
 		{
-			Config::Set<bool>("language_first_setting", true);
-
-			const char* language_buffer = reinterpret_cast<const char*>(0x13E0708);
-			int langIndexDef = 0;
-			Game::SEH_GetLanguageIndexFromName(Config::Get<std::string>("language").value().c_str(), &langIndexDef);
-
-			Config::Set<std::string>("language", language_buffer);
-
-			Dvars::Functions::Dvar_FindVar("loc_language")->current.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("loc_language")->latched.integer = langIndexDef;
-			Dvars::Functions::Dvar_FindVar("ui_language")->current.integer = Dvars::Functions::Dvar_FindVar("loc_language")->current.integer;
-			Dvars::Functions::Dvar_FindVar("ui_language")->latched.integer = Dvars::Functions::Dvar_FindVar("loc_language")->latched.integer;
-
-			Config::Set<bool>("language_first_setting", false);
+			auto* dvar = Dvars::Functions::Dvar_FindVar(name);
+			dvar->current.integer = langIndexDef;
+			dvar->latched.integer = langIndexDef;
 		}
 	}
 

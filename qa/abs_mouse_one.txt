@@ -1,0 +1,47 @@
+# A mouse that gives places instead of movement (Remote Desktop, a virtual machine, a drawing tablet), one copy: made-up events go
+# through the same code as real ones (coop_qa_raw mouse 1 abs <x> <y>, 0 to 65535 over the primary screen); nothing moves the
+# real cursor.
+# Checks (coop.log): "input: a mouse that gives places" once; the first place gives movement 0 0; the small steps give the same
+# number of pixels each and turn the view (the "looking" values of the "qa: player 1" lines); the leap across the screen gives
+# 0 0 and the view stays; the step after it turns the view again; what an ordinary mouse moves while the game does not read it
+# (another window in front: "away") does not turn the view afterwards, the movement after that does; no crash, exit 0.
+# Before "only" the game's own way of reading the mouse: the first step of 1000 turns the view if the log says "in front" both times.
+# "only": the real mouse and the window in front do not matter from there on.
+wait 6000
+set coop_looks_mode 0
+spdevmap killhouse
+waitlevel 9000
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 10000 10000
+wait 300
+coop_qa_raw mouse 1 abs 11000 10000
+wait 300
+coop_qa_raw where
+coop_qa_raw only
+wait 300
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 30000 30000
+wait 300
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 31000 30000
+wait 300
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 32000 31000
+wait 300
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 60000 5000
+wait 300
+coop_qa_raw where
+coop_qa_raw mouse 1 abs 59000 5000
+wait 300
+coop_qa_raw where
+coop_qa_raw away 800
+coop_qa_raw mouse 2 move 3000 500
+wait 1200
+coop_qa_raw where
+coop_qa_raw mouse 2 move 200 0
+wait 300
+coop_qa_raw where
+coop_fps 8
+wait 9000
+quit

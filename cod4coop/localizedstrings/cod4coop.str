@@ -988,7 +988,7 @@ LANG_RUSSIAN        "Нажмите кнопку: клавиатура или г
 
 REFERENCE           T_SPLIT_PRESS_PAD
 LANG_ENGLISH        "Press a button: another keyboard or a gamepad"
-LANG_RUSSIAN        "Нажмите кнопку: другая клавиатура или геймпад"
+LANG_RUSSIAN        "Нажмите: другая клавиатура или геймпад"
 
 REFERENCE           T_SPLIT_KEYBOARD
 LANG_ENGLISH        "Keyboard and mouse"
@@ -1013,6 +1013,14 @@ LANG_RUSSIAN        "Верхняя половина"
 REFERENCE           COOP_SPLIT_BOTTOM
 LANG_ENGLISH        "Bottom half"
 LANG_RUSSIAN        "Нижняя половина"
+
+REFERENCE           COOP_SPLIT_TOPLEFT
+LANG_ENGLISH        "Top left"
+LANG_RUSSIAN        "Слева вверху"
+
+REFERENCE           COOP_SPLIT_BOTTOMRIGHT
+LANG_ENGLISH        "Bottom right"
+LANG_RUSSIAN        "Справа внизу"
 
 REFERENCE           T_SPLIT_EV_KB
 LANG_ENGLISH        "Player 1 plays on the keyboard and mouse"
@@ -1134,6 +1142,36 @@ REFERENCE           COOP_RESTART_ASK
 LANG_ENGLISH        "Restart the game now?"
 LANG_RUSSIAN        "Перезапустить игру сейчас?"
 
+// the last start of the game failed (the popup coop_start_note, CoopStartGuard.cpp)
+REFERENCE           COOP_START_TITLE
+LANG_ENGLISH        "The last start failed"
+LANG_RUSSIAN        "Прошлый запуск не удался"
+
+REFERENCE           COOP_START_TEXT
+LANG_ENGLISH        "To let the game start, this was turned off or down:"
+LANG_RUSSIAN        "Чтобы игра запустилась, выключено или снижено:"
+
+REFERENCE           COOP_START_HINT
+LANG_ENGLISH        "It can be turned on again in Options, one at a time."
+LANG_RUSSIAN        "Включить обратно можно в настройках, по одному."
+
+// two video cards and the game on the slower one (the popup coop_gpu, CoopGpu.cpp)
+REFERENCE           COOP_GPU_TITLE
+LANG_ENGLISH        "Video card"
+LANG_RUSSIAN        "Видеокарта"
+
+REFERENCE           COOP_GPU_ASK
+LANG_ENGLISH        "Use the faster one? The game restarts."
+LANG_RUSSIAN        "Перейти на быструю? Игра перезапустится."
+
+REFERENCE           T_GPU_NOW
+LANG_ENGLISH        "The game runs on %s."
+LANG_RUSSIAN        "Игра работает на %s."
+
+REFERENCE           T_GPU_BEST
+LANG_ENGLISH        "This PC also has %s."
+LANG_RUSSIAN        "В этом ПК есть и %s."
+
 REFERENCE           COOP_ENH_PARTNER
 LANG_ENGLISH        "Partner marker"
 LANG_RUSSIAN        "Метка напарника"
@@ -1145,6 +1183,10 @@ LANG_RUSSIAN        "Вибрация геймпада"
 REFERENCE           COOP_ENH_PAD2
 LANG_ENGLISH        "Split screen: player 2's gamepad"
 LANG_RUSSIAN        "Разделённый экран: геймпад игрока 2"
+
+REFERENCE           COOP_ENH_BOXVIEW
+LANG_ENGLISH        "Split screen: players in opposite corners"
+LANG_RUSSIAN        "Разделённый экран: игроки по разным углам"
 
 REFERENCE           COOP_PAD2_TITLE
 LANG_ENGLISH        "Player 2's gamepad (split screen)"
@@ -1165,6 +1207,14 @@ LANG_RUSSIAN        "Помощь в прицеливании"
 REFERENCE           COOP_PAD2_RUMBLE
 LANG_ENGLISH        "Vibration"
 LANG_RUSSIAN        "Вибрация"
+
+REFERENCE           COOP_PAD2_SOUTHPAW
+LANG_ENGLISH        "Swap sticks (southpaw)"
+LANG_RUSSIAN        "Стики местами (левша)"
+
+REFERENCE           COOP_PAD2_TACTICAL
+LANG_ENGLISH        "Tactical layout"
+LANG_RUSSIAN        "Тактическая раскладка"
 
 // a picture or sound restart asked for in a network session waits for the main menu (CoopVideo.cpp, the chat area)
 

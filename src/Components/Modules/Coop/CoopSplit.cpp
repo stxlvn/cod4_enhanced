@@ -20,6 +20,7 @@
 #include "CoopFlash.hpp"
 #include "CoopNet.hpp"
 #include "CoopPads.hpp"
+#include "CoopPing.hpp"
 #include <d3d9.h>
 #include <string_view>
 
@@ -100,6 +101,29 @@ namespace Components
 			}
 		}
 
+		// Where each player's view lies in a picture of w x h pixels (x, y, width, height). The top and the bottom half, or, with
+		// coop_split_boxes, the console's two boxes (MW2 Enhanced's viewlayout, exp11_pixels: the Xbox 360's cg_coopSplitscreenView1X
+		// 0.2, ViewWidth 0.8, ViewHeight 0.49): one top left, one bottom right, black between and around them.
+		Game::dvar_s* coop_split_boxes = nullptr;
+		volatile bool boxes = false; // this frame's, taken over by CGameRendering
+
+		void ViewRect(int view, int w, int h, int (&r)[4])
+		{
+			if (!boxes)
+			{
+				r[0] = 0;
+				r[1] = view ? h / 2 : 0;
+				r[2] = w;
+				r[3] = view ? h - h / 2 : h / 2;
+				return;
+			}
+			const auto part = [](float f, int size) { return static_cast<int>(f * static_cast<float>(size) + 0.5f); };
+			r[0] = view ? part(0.2f, w) : 0;
+			r[1] = view ? part(0.51f, h) : 0;
+			r[2] = (std::min)(part(0.8f, w), w - r[0]);
+			r[3] = (std::min)(part(0.49f, h), h - r[1]);
+		}
+
 		// The 3D pass clears its target after R_SetRenderTarget (R_ClearScreen: Clear(0, NULL, ...)), and D3D9's SetRenderTarget
 		// resets the viewport to the whole target, so the second view's clear erased the first view's half (MW2's exp11clip).
 		// While RB_Draw3D (0x62A9E0) draws a split hand-off (drawType 1 = the top view, 2 = the bottom view), a clear without
@@ -133,8 +157,9 @@ namespace Components
 						clearsWhole++;
 						return origClear(device, count, rects, flags, color, z, stencil);
 					}
-					const LONG half = static_cast<LONG>(desc.Height / 2);
-					const D3DRECT r = { 0, type == 1 ? 0 : half, static_cast<LONG>(desc.Width), type == 1 ? half : static_cast<LONG>(desc.Height) };
+					int view[4];
+					ViewRect(type - 1, static_cast<int>(desc.Width), static_cast<int>(desc.Height), view);
+					const D3DRECT r = { view[0], view[1], view[0] + view[2], view[1] + view[3] };
 					// D3D9 clips a clear's rectangles to the current viewport, and the engine's R_SetRenderTarget skips SetRenderTarget
 					// (which would reset the viewport) when the target is already bound: the bottom view's clear then ran inside the
 					// top view's viewport and cleared nothing, so the half kept the last frame's colour and depth, the 3D failed the
@@ -142,10 +167,19 @@ namespace Components
 					// turned black and white in bog_b and the killhouse). The clear gets the half's viewport, then the old one back.
 					D3DVIEWPORT9 old{};
 					const bool haveOld = SUCCEEDED(device->GetViewport(&old));
+					if (type == 1 && boxes) // the first view's: what lies outside the boxes black (the glow's blur reads it)
+					{
+						const D3DVIEWPORT9 whole = { 0, 0, desc.Width, desc.Height, 0.0f, 1.0f };
+						device->SetViewport(&whole);
+						origClear(device, 0, nullptr, flags, 0, z, stencil);
+						if (haveOld)
+							device->SetViewport(&old);
+					}
 					if (haveOld && (static_cast<LONG>(old.X) <= r.x1 && static_cast<LONG>(old.Y) <= r.y1
 						&& static_cast<LONG>(old.X + old.Width) >= r.x2 && static_cast<LONG>(old.Y + old.Height) >= r.y2))
 						return origClear(device, 1, &r, flags, color, z, stencil);
-					const D3DVIEWPORT9 vp = { 0, static_cast<DWORD>(r.y1), static_cast<DWORD>(r.x2), static_cast<DWORD>(r.y2 - r.y1), 0.0f, 1.0f };
+					const D3DVIEWPORT9 vp = { static_cast<DWORD>(r.x1), static_cast<DWORD>(r.y1), static_cast<DWORD>(r.x2 - r.x1),
+						static_cast<DWORD>(r.y2 - r.y1), 0.0f, 1.0f };
 					device->SetViewport(&vp);
 					const HRESULT hr = origClear(device, 1, &r, flags, color, z, stencil);
 					if (haveOld)
@@ -991,6 +1025,9 @@ namespace Components
 		Game::dvar_s* coop_p2_aimassist = nullptr;
 		Game::dvar_s* coop_p2_sensitivity = nullptr;
 		Game::dvar_s* coop_p2_invert = nullptr;
+		Game::dvar_s* coop_p2_southpaw = nullptr;
+		Game::dvar_s* coop_p2_tactical = nullptr;
+		Game::dvar_s* coop_split_soundonce = nullptr;
 		int aimLogs = 0, aimLastLock = -1, aimLastAuto = -1;
 
 		struct Pad
@@ -1027,8 +1064,20 @@ namespace Components
 				p2Commands2.push_back(command);
 		}
 
+		std::vector<std::string> p2ClientCommands; // his client commands ("mr -1 ...", the markers), run in his think as well
+
 		void DeliverPlayer2KeyCommands()
 		{
+			if (!p2ClientCommands.empty())
+			{
+				std::vector<std::string> texts;
+				texts.swap(p2ClientCommands);
+				for (const std::string& text : texts)
+				{
+					Coop::Log("split: player 2's command: %s", text.c_str());
+					CoopNet::RunClientCommand(1, text);
+				}
+			}
 			if (p2Commands2.empty())
 				return;
 			std::vector<const char*> list;
@@ -1110,6 +1159,34 @@ namespace Components
 			return port;
 		}
 
+		// His layout, as MW2 Enhanced's options for player 2 (padopts.c, pad_frame_player): "southpaw" swaps the sticks, "tactical"
+		// swaps B and the right stick's click (crouch on the stick, the knife on B). Player2PadKey names the same buttons.
+		void ApplyLayout(Pad& pad)
+		{
+			if (coop_p2_southpaw && coop_p2_southpaw->current.enabled)
+			{
+				std::swap(pad.lx, pad.rx);
+				std::swap(pad.ly, pad.ry);
+			}
+			constexpr unsigned B = XINPUT_GAMEPAD_B, STICK = XINPUT_GAMEPAD_RIGHT_THUMB;
+			if (coop_p2_tactical && coop_p2_tactical->current.enabled && ((pad.buttons & B) != 0) != ((pad.buttons & STICK) != 0))
+				pad.buttons ^= B | STICK;
+		}
+
+		// A script froze him (freezeControls: pm_flags 0x800): the server takes his moves and buttons away and still turns his view
+		// (PM_UpdateViewAngles), and player 1 is held on his own PC (CL_MouseMove, CL_GamepadMove). Shell shock limits how fast a
+		// view turns (CL_CapTurnRate), for the mouse and the pad alike.
+		bool Frozen(const Game::playerState_s* ps)
+		{
+			return (ps->pm_flags & Game::PMF_FROZEN) != 0;
+		}
+
+		float CapTurn(float degrees, float maxSpeed, float dt)
+		{
+			const float most = maxSpeed * dt;
+			return maxSpeed > 0.0f ? std::max(-most, std::min(most, degrees)) : degrees;
+		}
+
 		short AngleToShort(float a)
 		{
 			return static_cast<short>(static_cast<int>(a * 65536.0f / 360.0f) & 0xFFFF);
@@ -1184,8 +1261,13 @@ namespace Components
 		// his usercmd from the pad (the CoD4 console layout): left stick moves, right stick looks, RT fire, LT aim, A jump,
 		// B crouch (hold: prone), X use/reload, Y next weapon, LS sprint, RS melee, RB frag, LB special grenade, the d-pad the
 		// action slots (up night vision, left the grenade launcher, right / down the level's C4, claymores, air support)
-		void PadCommand(std::uint8_t* cmd, const Pad& pad)
+		void PadCommand(std::uint8_t* cmd, Pad pad)
 		{
+			ApplyLayout(pad);
+			// Back: the markers, as in MW2 Enhanced; while the wheel is open the look stick picks in it and his view stays
+			CoopPing::PadButton(1, (pad.buttons & XINPUT_GAMEPAD_BACK) != 0);
+			if (CoopPing::PadStick(1, pad.rx, pad.ry))
+				pad.rx = pad.ry = 0.0f;
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
 			auto& p = padPlayer;
 			const DWORD now = GetTickCount();
@@ -1207,13 +1289,17 @@ namespace Components
 			}
 			const float ry = coop_p2_invert && coop_p2_invert->current.enabled ? -pad.ry : pad.ry;
 			// (a scope turns by its zoom, cgameFOVSensitivityScale, as player 1's)
-			const float aim = (pad.lt > 0.3f ? std::min(0.45f, *reinterpret_cast<const float*>(0x868718)) : 1.0f) * (coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
+			const float zoom = Game::clients->cgameFOVSensitivityScale > 0.0f ? Game::clients->cgameFOVSensitivityScale : 1.0f;
+			// (on a turret, eFlags 0x300, no trigger is held for the sights: the rifle on its stand in One Shot, One Kill)
+			const float hip = (ps->eFlags & 0x300) ? std::min(1.0f, zoom) : 1.0f;
+			const float aim = (pad.lt > 0.3f ? std::min(0.45f, zoom) : hip) * (coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
+			const bool frozen = Frozen(ps);
 			// the aim assist (MW2 Enhanced's split screen has it for player 2): the game's, as player 1's pad gets it, on his
 			// view's targets (aaGlobArray[0] is swapped with his client state, so this runs while it is his)
 			Game::AimInput in{};
 			Game::AimOutput assist{};
 			float slowPitch = 1.0f, slowYaw = 1.0f;
-			const bool assisting = coop_p2_aimassist && coop_p2_aimassist->current.enabled && context == 1 && dt > 0.0f;
+			const bool assisting = coop_p2_aimassist && coop_p2_aimassist->current.enabled && context == 1 && dt > 0.0f && !frozen;
 			if (assisting)
 			{
 				in.deltaTime = dt;
@@ -1228,8 +1314,11 @@ namespace Components
 				in.ps = ps;
 				Gamepad::AimAssistOther(&in, &assist, &slowPitch, &slowYaw);
 			}
-			p.yaw -= pad.rx * std::fabs(pad.rx) * 200.0f * aim * slowYaw * dt;
-			p.pitch -= ry * std::fabs(ry) * 140.0f * aim * slowPitch * dt;
+			if (!frozen)
+			{
+				p.yaw -= CapTurn(pad.rx * std::fabs(pad.rx) * 200.0f * aim * slowYaw * dt, Game::clients->cgameMaxYawSpeed, dt);
+				p.pitch -= CapTurn(ry * std::fabs(ry) * 140.0f * aim * slowPitch * dt, Game::clients->cgameMaxPitchSpeed, dt);
+			}
 			if (assisting)
 			{
 				p.pitch += assist.pitch - in.pitch;
@@ -1387,6 +1476,7 @@ namespace Components
 			auto* ps = reinterpret_cast<Game::playerState_s*>(Coop::GameClient(1));
 			auto& p = padPlayer;
 			const DWORD now = GetTickCount();
+			const float dt = p.last ? static_cast<float>(std::min(splitMicros - p.last, 200000LL)) * 0.000001f : 0.0f;
 			p.last = splitMicros;
 			bool deltaMoved = false;
 			for (int k = 0; k < 3; ++k)
@@ -1408,6 +1498,8 @@ namespace Components
 				in.pressedCount = in.releasedCount = 0;
 				in.dx = in.dy = 0;
 			}
+			if (CoopPing::WheelMouse(in.dx, in.dy, 1)) // (the open markers' wheel takes his mouse)
+				in.dx = in.dy = 0;
 
 			// the mouse
 			const auto* sensitivity = Dvars::Functions::Dvar_FindVar("sensitivity");
@@ -1417,8 +1509,12 @@ namespace Components
 			const float sens = (sensitivity ? sensitivity->current.value : 5.0f) * zoom *
 				(coop_p2_sensitivity ? coop_p2_sensitivity->current.value : 1.0f);
 			const float invert = coop_p2_invert && coop_p2_invert->current.enabled ? -1.0f : 1.0f;
-			p.yaw -= static_cast<float>(in.dx) * sens * (mYaw ? mYaw->current.value : 0.022f);
-			p.pitch += static_cast<float>(in.dy) * sens * (mPitch ? mPitch->current.value : 0.022f) * invert;
+			if (!Frozen(ps))
+			{
+				p.yaw -= CapTurn(static_cast<float>(in.dx) * sens * (mYaw ? mYaw->current.value : 0.022f), Game::clients->cgameMaxYawSpeed, dt);
+				p.pitch += CapTurn(static_cast<float>(in.dy) * sens * (mPitch ? mPitch->current.value : 0.022f) * invert,
+					Game::clients->cgameMaxPitchSpeed, dt);
+			}
 			p.pitch = std::max(-85.0f, std::min(85.0f, p.pitch));
 			p.yaw = std::fmod(p.yaw, 360.0f);
 
@@ -1479,7 +1575,9 @@ namespace Components
 						++kbm.logs;
 						Coop::Log("split: player 2's keyboard: %s (key %d)", name, k);
 					}
-					if (Is(c, "+toggleads_throw") || Is(c, "toggleads"))
+					if (Is(c, "+coop_ping"))
+						CoopPing::Key(1, true);
+					else if (Is(c, "+toggleads_throw") || Is(c, "toggleads"))
 						kbm.ads = !kbm.ads;
 					else if (Is(c, "leaveads"))
 						kbm.ads = false;
@@ -1536,6 +1634,8 @@ namespace Components
 				{
 					if (Is(c, "+smoke"))
 						Player2KeyCommand("-smoke");
+					else if (Is(c, "+coop_ping"))
+						CoopPing::Key(1, false);
 				});
 			if (aim != kbm.ads) // (as CL_KeyMove: KEY_SPEED held flips the toggle's state)
 				buttons |= 0x800;
@@ -2717,12 +2817,57 @@ namespace Components
 				clonesSpared, staleModelsFreed);
 		}
 
+		int drawView = 0; // the view being drawn in the split screen: 0 top, 1 bottom
+
 		// Overlay per view (the other player's nickname over his head, the downed and revive texts): CoopNet draws them once over the
 		// whole screen (Branding's version text hook), from player 1's side and with the whole screen's placement (the nickname
 		// fell below player 2's head in the top half, none over player 1's in the bottom half). In a split frame each view's cgame
 		// draw adds them to its own 2D list for its own player, with its half's placement: CL_CGameRendering's call of
 		// R_AddCmdEndOfList (0x447715 -> 0x5DB090) closes that list.
 		bool twoViewsDrawn = false; // this frame drew player 2's own view (the whole-screen overlay leaves those texts out)
+
+		// RC_SET_VIEWPORT into the view's 2D list (R_AddCmdSetViewportValues, which this exe has inlined; the list as
+		// R_AddCmdEndOfList 0x5DB090 writes it: commands, used, used by the critical ones, the last one)
+		bool AddViewportCommand(int x, int y, int w, int h)
+		{
+			constexpr int SIZE = 20;
+			auto* list = *reinterpret_cast<int**>(0x1621DFC);
+			if (!list || *reinterpret_cast<const int*>(0x1621DF4) - list[1] < SIZE)
+				return false;
+			auto* cmd = reinterpret_cast<int*>(list[0] + list[1]);
+			list[1] += SIZE;
+			list[2] += SIZE;
+			list[3] = reinterpret_cast<int>(cmd);
+			cmd[0] = 5 | (SIZE << 16);
+			cmd[1] = x;
+			cmd[2] = y;
+			cmd[3] = w;
+			cmd[4] = h;
+			return true;
+		}
+
+		// the picture outside the two boxes black, after both views (the last thing in the second one's 2D list)
+		void BlackAroundBoxes()
+		{
+			const int w = *reinterpret_cast<const int*>(0x85BCA4), h = *reinterpret_cast<const int*>(0x85BCA8); // cls.vidConfig display size
+			auto* const white = Game::cgMedia->whiteMaterial;
+			int top[4], bottom[4];
+			ViewRect(0, w, h, top);
+			ViewRect(1, w, h, bottom);
+			if (!white || !AddViewportCommand(0, 0, w, h))
+				return;
+			float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			const auto fill = [&](int x0, int y0, int x1, int y1)
+			{
+				if (x1 > x0 && y1 > y0)
+					Game::R_AddCmdDrawStretchPic(white, static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x1 - x0),
+						static_cast<float>(y1 - y0), 0.0f, 0.0f, 1.0f, 1.0f, black);
+			};
+			fill(top[0] + top[2], 0, w, top[1] + top[3]);       // right of the top box
+			fill(0, top[1] + top[3], w, bottom[1]);             // between them
+			fill(0, bottom[1], bottom[0], h);                   // left of the bottom box
+			fill(bottom[0], bottom[1] + bottom[3], w, h);       // (a row the rounding left)
+		}
 
 		void __cdecl ViewOverlay()
 		{
@@ -2748,6 +2893,8 @@ namespace Components
 				CoopNet::DrawViewOverlay(context, reinterpret_cast<Game::ScreenPlacement*>(SCR_PLACE_VIEW),
 					placementScaled ? reinterpret_cast<Game::ScreenPlacement*>(&plain) : nullptr);
 			}
+			if (splitDrawing && boxes && drawView == 1)
+				BlackAroundBoxes();
 		}
 
 		void __declspec(naked) EndOfList_Stub()
@@ -2934,15 +3081,14 @@ namespace Components
 			cgMenusOnce = false;
 		}
 
-		int drawView = 0; // the view being drawn in the split screen: 0 top, 1 bottom
-
 		// The intro's title lines once over the whole picture (MW2 Enhanced's exp11titles, the owner there: one copy at single
 		// player's size and place). The co-op patch of maps/_introscreen.gsc gives the title elements (the corner lines, the
 		// centred lines, the date line) the sort 1.0078125 instead of 1 as a marker. Each half's 2D is placed relative to its own
 		// half and clipped to it, so DrawSingleHudElem2d (0x41C980: EDI the element, the local client on the stack; its one call
 		// in CG_Draw2dHudElems 0x41CC2D) draws a marked element in both halves with the whole screen's placement (no HUD scale),
 		// player 2's copy 240 virtual units up (half the screen at the whole screen's height / 480): each half shows its part of
-		// the one layout. Before, each half had the whole title at half size.
+		// the one layout. Before, each half had the whole title at half size. (The console's boxes would cut the one layout: there
+		// each has the whole title, at its own size.)
 		constexpr float TITLE_SORT = 1.0078125f;
 
 		void DrawHudElem(int localClient, const Game::hudelem_s* elem)
@@ -2950,7 +3096,7 @@ namespace Components
 			const Game::hudelem_s* draw = elem;
 			Game::hudelem_s copy;
 			std::uint8_t saved[sizeof(Placement)];
-			const bool title = splitDrawing && elem && elem->sort == TITLE_SORT;
+			const bool title = splitDrawing && !boxes && elem && elem->sort == TITLE_SORT;
 			const bool plain = splitDrawing && !title && placementScaled;
 			if (plain)
 				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), &plainPlacement, sizeof(Placement));
@@ -2977,6 +3123,7 @@ namespace Components
 				call eax
 				add esp, 4
 				pop edi
+				ASM_CALL_LOSES_SSE // (the saved placement was held in xmm0-xmm3)
 			}
 			if (title)
 				std::memcpy(reinterpret_cast<void*>(SCR_PLACE_VIEW), saved, sizeof(saved));
@@ -3048,6 +3195,43 @@ namespace Components
 			}
 		}
 
+		// The sound frame: the renderer runs one at the end of each scene of local client 0 (R_GenerateSortedDrawSurfs: CL_UpdateSound,
+		// here inlined at 0x5D43B4), and both halves are his. A loop that only one player's view keeps up (his shell shock; a vehicle
+		// only his snapshot has) was taken for ended in the other view's sound frame and began again in the next, every frame, and
+		// the sounds of effects started off the main thread played twice (SND_PlayFXSounds leaves its list to SCR_UpdateFrame). MW2
+		// Enhanced: one sound frame for one engine frame (snd_frame_hook). So the first view's is left out.
+		int loopsEnded = 0; // QA: looping sounds a sound frame took for ended
+
+		void __cdecl SceneFxSounds()
+		{
+			if (!CoopSplit::SoundFrameWaits())
+				Utils::Hook::Call<void()>(0x5CC9A0)();
+		}
+
+		void __cdecl SceneLoopingSounds()
+		{
+			if (CoopSplit::SoundFrameWaits())
+				return;
+			if (splitDrawing && !*reinterpret_cast<const bool*>(0x14C30E2)) // (not paused)
+			{
+				const int looptime = *reinterpret_cast<const int*>(0x14C81B4);
+				const auto ended = [&](int first, int count)
+				{
+					for (int i = first; i < first + count; ++i)
+					{
+						const auto alias = *reinterpret_cast<const std::uintptr_t*>(0x14C962C + i * 0x8C);
+						if (alias && (*reinterpret_cast<const std::uint8_t*>(alias + 0x30) & 1) &&
+							*reinterpret_cast<const int*>(0x14C962C + i * 0x8C - 0x38) != looptime)
+							++loopsEnded;
+					}
+				};
+				ended(0, *reinterpret_cast<const int*>(0x14CB2D0));  // 2D
+				ended(8, *reinterpret_cast<const int*>(0x14CB2D4));  // 3D
+				ended(40, *reinterpret_cast<const int*>(0x14CB2D8)); // streamed
+			}
+			Utils::Hook::Call<void()>(0x5CD810)();
+		}
+
 		// Shell shock: each player's draw without one ends the shock's sound (EndShellShockSound 0x42A740: the channel volumes
 		// and the reverb are one for both), so the other player's was cut off every frame.
 		constexpr std::uintptr_t SHOCK_START = 0x728DF0, SHOCK_DURATION = 0x728DF4, SHOCK_LOOP_END = 0x728DF8; // cg_s::shellshock
@@ -3082,7 +3266,9 @@ namespace Components
 		// has it, at its size; a long quote crosses the middle of the screen. Player 2's half (his cgame gets opendeadscreen /
 		// closedeadscreen too) draws the same quote 240 virtual units up: each half shows its part of the one quote (MW2 Enhanced:
 		// one quote for both, laid out for the whole screen, as the intro titles).
+		// In the console's boxes each draws the whole quote with its own placement (BeginPlainView).
 		Game::rectDef_s deadQuoteRect;
+		std::uintptr_t deadQuoteReturn = 0, deadQuoteTarget = 0x424650;
 
 		void __declspec(naked) DeadQuote_Stub()
 		{
@@ -3090,6 +3276,19 @@ namespace Components
 			{
 				cmp byte ptr [splitDrawing], 0
 				je go
+				cmp byte ptr [boxes], 0
+				je halves
+				pushad
+				call BeginPlainView
+				popad
+				pop deadQuoteReturn // (it sees its stack arguments as from the call)
+				call dword ptr [deadQuoteTarget]
+				pushad
+				call EndPlainView
+				popad
+				push deadQuoteReturn
+				retn
+			halves:
 				cmp dword ptr [drawView], 1
 				jne go
 				push esi
@@ -3133,20 +3332,26 @@ namespace Components
 			if (!cmd)
 				return;
 			const auto type = *reinterpret_cast<std::uint16_t*>(cmd);
-			auto half = [](float* t0, float* dt)
+			const auto part = [](float* st0, float* dst) // s0, t0 and ds, dt: of the whole picture -> of this view's place in it
 			{
-				*t0 = (drawView ? 0.5f : 0.0f) + *t0 * 0.5f;
-				*dt *= 0.5f;
+				int r[4];
+				ViewRect(drawView, 10000, 10000, r);
+				for (int k = 0; k < 2; ++k)
+				{
+					const float size = static_cast<float>(r[2 + k]) / 10000.0f;
+					st0[k] = static_cast<float>(r[k]) / 10000.0f + st0[k] * size;
+					dst[k] *= size;
+				}
 			};
 			if (type == 2) // RC_SAVE_SCREEN: screenTimerId
 				*reinterpret_cast<int*>(cmd + 4) = drawView;
 			else if (type == 0xF) // RC_BLEND_SAVED_SCREEN_BLURRED: fadeMsec, s0, t0, ds, dt, screenTimerId
 			{
-				half(reinterpret_cast<float*>(cmd + 0xC), reinterpret_cast<float*>(cmd + 0x14));
+				part(reinterpret_cast<float*>(cmd + 0x8), reinterpret_cast<float*>(cmd + 0x10));
 				*reinterpret_cast<int*>(cmd + 0x18) = drawView;
 			}
 			else if (type == 0x10) // RC_BLEND_SAVED_SCREEN_FLASHED: whiteout, screengrab, s0, t0, ds, dt
-				half(reinterpret_cast<float*>(cmd + 0x10), reinterpret_cast<float*>(cmd + 0x18));
+				part(reinterpret_cast<float*>(cmd + 0xC), reinterpret_cast<float*>(cmd + 0x14));
 			else
 				return;
 			if (shockCommands++ < 6)
@@ -3216,7 +3421,7 @@ namespace Components
 		struct DrawState
 		{
 			bool active = false;
-			int fullHeight = 0;
+			int fullWidth = 0, fullHeight = 0;
 			float fullAspect = 0.0f;
 			float screenWidth = 0.0f, screenHeight = 0.0f;
 			bool gpadSet = false, gpadWas = false;
@@ -3240,17 +3445,30 @@ namespace Components
 
 			auto* cgs = reinterpret_cast<int*>(CGS);
 			auto* aspect = reinterpret_cast<float*>(CGS + 0x10);
-			const int fullHeight = cgs[3];
+			const int fullX = cgs[0], fullWidth = cgs[2], fullHeight = cgs[3];
 			const float fullAspect = *aspect;
-			const int half = fullHeight / 2;
-			cgs[3] = half;
-			*aspect = fullAspect * 2.0f;
+			boxes = coop_split_boxes && coop_split_boxes->current.enabled;
+			int rect[2][4], shown[2][4]; // each view's place in the cgame's pixels, in the screen's
+			ViewRect(0, fullWidth, fullHeight, rect[0]);
+			ViewRect(1, fullWidth, fullHeight, rect[1]);
+			const int half = rect[0][3];
+			const auto place = [&](int view)
+			{
+				for (int k = 0; k < 4; ++k)
+					cgs[k] = rect[view][k];
+				cgs[0] += fullX;
+				*aspect = !boxes ? fullAspect * 2.0f : fullAspect * (static_cast<float>(rect[view][2]) / static_cast<float>(fullWidth)) /
+					(static_cast<float>(rect[view][3]) / static_cast<float>(fullHeight));
+			};
+			place(0);
 			if (auto* device = Game::GetDevice())
 				PatchClear(device);
 			const float screenWidth = static_cast<float>(*reinterpret_cast<int*>(0x85BCA4)); // cls.vidConfig.displayWidth
 			const float screenHeight = static_cast<float>(*reinterpret_cast<int*>(0x85BCA8));
-			drawState = { true, fullHeight, fullAspect, screenWidth, screenHeight, false, false, GetCurrentThreadId() };
-			SetViewPlacement(screenWidth, static_cast<float>(half), HudScale());
+			drawState = { true, fullWidth, fullHeight, fullAspect, screenWidth, screenHeight, false, false, GetCurrentThreadId() };
+			for (int view = 0; view < 2; ++view)
+				ViewRect(view, static_cast<int>(screenWidth), static_cast<int>(screenHeight), shown[view]);
+			SetViewPlacement(static_cast<float>(boxes ? shown[0][2] : static_cast<int>(screenWidth)), static_cast<float>(half), HudScale());
 			drawView = 0;
 			const int drew = Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
 			if (drew)
@@ -3276,7 +3494,6 @@ namespace Components
 					twoViewsDrawn = true;
 					if (!context1Valid)
 						InitContext1();
-					const int viewX = cgs[0], viewWidth = cgs[2];
 					const int serverTime = *reinterpret_cast<int*>(0x867090); // clients[0].serverTime (CL_SetCGameTime 0x4384D0)
 					skelStampP1 = *reinterpret_cast<int*>(SKEL_TIME_STAMP);
 					SwapContext();
@@ -3285,12 +3502,9 @@ namespace Components
 					// his clients[0].serverTime is set by nobody else: CL_CGameRendering hands it to CG_DrawActiveFrame as cg.time
 					// (else his cgame time stays where his context was taken and his view stands still; MW2's p2time)
 					*reinterpret_cast<int*>(0x867090) = serverTime;
-					cgs[0] = viewX;
-					cgs[1] = half;
-					cgs[2] = viewWidth;
-					cgs[3] = fullHeight - half;
-					*aspect = fullAspect * 2.0f;
-					SetViewPlacement(screenWidth, static_cast<float>(fullHeight - half), HudScale());
+					place(1);
+					SetViewPlacement(static_cast<float>(boxes ? shown[1][2] : static_cast<int>(screenWidth)), static_cast<float>(rect[1][3]),
+						HudScale());
 					// his HUD as a pad player's (hud.menu's DPad_Console: the action slots round the d-pad picture, not the
 					// keyboard's column of [5] [6] [7] [N]): gpad_in_use, player 1's device, reads true while his view draws
 					const bool gpadWas = Dvars::gpad_in_use && Dvars::gpad_in_use->current.enabled;
@@ -3343,23 +3557,21 @@ namespace Components
 				else
 				{
 					*reinterpret_cast<bool*>(SND_LISTENER1_ACTIVE) = false;
-					cgs[1] = half;
-					cgs[3] = fullHeight - half;
+					place(1);
 					Utils::Hook::Call<int()>(CL_CGAMERENDERING)();
-					cgs[1] = 0;
 				}
 				splitFrame = true;
 				if (splitFrames++ % 600 == 0)
 				{
 					const auto* l = reinterpret_cast<const float*>(0x14C8140);
-					Coop::LogQuiet("split: QA frame %d: clears that needed the half's viewport %d, cgame menus left out under a menu %d", splitFrames,
-						clearViewportFixed, cgMenusLeftOut);
+					Coop::LogQuiet("split: QA frame %d: clears that needed the half's viewport %d, cgame menus left out under a menu %d, looping "
+						"sounds taken for ended %d", splitFrames, clearViewportFixed, cgMenusLeftOut, loopsEnded);
 					Coop::LogQuiet("split: QA frame %d: two views (top %d px, bottom %d px), second view patches %d, FOV x%.2f, "
 						"listeners %d (%.0f %.0f %.0f) %d (%.0f %.0f %.0f), sounds started: player 1's cgame %d (player 2's entity events %d), "
 						"player 2's %d (his playerstate events %d), loops %d and %d, muted %d (his entity's events, pulse clicks); entity effects left to player 1's "
 						"cgame %d; effects started %d and %d (left to player 1's %d), clock kept %d; code mesh most %u/%u indices %u/%u bytes; effects most %d "
 						"elements, %d trail elements, %d effects; smoke trails started %d; skeleton stamps: player 1's draw %d, player 2's %d (his own "
-						"counter was at %d); player 2's server commands taken %d, delivered %d, dropped %d", splitFrames, half, fullHeight - half, secondViewPatches, fovScale,
+						"counter was at %d); player 2's server commands taken %d, delivered %d, dropped %d", splitFrames, half, rect[1][3], secondViewPatches, fovScale,
 						*reinterpret_cast<const bool*>(0x14C8140 + 0x34), l[0], l[1], l[2], *reinterpret_cast<const bool*>(SND_LISTENER1_ACTIVE),
 						l[14], l[15], l[16], soundStarts[0], soundsFromP2Entity, soundStarts[1], soundsFromP2Playerstate, soundLoops[0], soundLoops[1], soundsMuted, fxSkipped, fxStarts[0], fxStarts[1], fxMuted, fxClockKept, meshMax[0][0], meshMax[1][0],
 						meshMax[0][1], meshMax[1][1], fxMax[0], fxMax[1], fxMax[2], geotrails, skelStampP1, skelStampP2, skelStampP2Own,
@@ -3371,6 +3583,9 @@ namespace Components
 			splitDrawing = false;
 			drawView = 0;
 			SetViewPlacement(screenWidth, screenHeight);
+			cgs[0] = fullX;
+			cgs[1] = 0;
+			cgs[2] = fullWidth;
 			cgs[3] = fullHeight;
 			*aspect = fullAspect;
 			drawState.active = false;
@@ -3396,6 +3611,11 @@ namespace Components
 	void CoopSplit::OnLevelStart()
 	{
 		context1Valid = false;
+	}
+
+	bool CoopSplit::SoundFrameWaits()
+	{
+		return splitDrawing && drawView == 0 && coop_split_soundonce && coop_split_soundonce->current.enabled;
 	}
 
 	bool CoopSplit::RunPlayer2()
@@ -3469,7 +3689,8 @@ namespace Components
 			Dvars::gpad_in_use->current.enabled = drawState.gpadWas;
 		drawState.gpadSet = false;
 		auto* cgs = reinterpret_cast<int*>(CGS);
-		cgs[1] = 0;
+		cgs[0] = cgs[1] = 0;
+		cgs[2] = drawState.fullWidth;
 		cgs[3] = drawState.fullHeight;
 		*reinterpret_cast<float*>(CGS + 0x10) = drawState.fullAspect;
 		splitDrawing = false;
@@ -3487,6 +3708,12 @@ namespace Components
 	void* CoopSplit::Player2Address(std::uintptr_t addr)
 	{
 		return context1Valid ? Context1Ptr(addr) : nullptr;
+	}
+
+	void CoopSplit::Player2Command(const char* text)
+	{
+		if (p2ClientCommands.size() < 16)
+			p2ClientCommands.push_back(text);
 	}
 
 	bool CoopSplit::TwoViews()
@@ -3554,9 +3781,11 @@ namespace Components
 			{ "+actionslot 1", Game::K_DPAD_UP }, { "+actionslot 2", Game::K_DPAD_DOWN }, { "+actionslot 3", Game::K_DPAD_LEFT },
 			{ "+actionslot 4", Game::K_DPAD_RIGHT }, { "+nightvision", Game::K_DPAD_UP },
 		};
+		const bool tactical = coop_p2_tactical && coop_p2_tactical->current.enabled; // (ApplyLayout)
 		for (const auto& l : layout)
 			if (!_stricmp(command, l.command))
-				return l.key;
+				return !tactical ? l.key : l.key == Game::K_BUTTON_B ? Game::K_BUTTON_RSTICK : l.key == Game::K_BUTTON_RSTICK ?
+					Game::K_BUTTON_B : l.key;
 		// (hud element directives such as the intro titles' FAKE_INTRO_SECONDS:05 come here first: not commands)
 		static int unmapped = 0;
 		if (!std::strchr(command, ':') && !std::isupper(static_cast<unsigned char>(command[0])) && unmapped++ < 8)
@@ -3694,6 +3923,8 @@ namespace Components
 				"of both players (MW2 Enhanced: 0.75)", 0.75f, 0.2f, 2.0f, Game::saved);
 			coop_split_hudscale = Dvars::Register::Dvar_RegisterFloat("coop_split_hudscale", "Split screen: size of each half's HUD "
 				"(1: half of single player's; MW2 Enhanced and the Xbox 360: 1.5)", 1.5f, 1.0f, 2.0f, Game::saved);
+			coop_split_boxes = Dvars::Register::Dvar_RegisterBool("coop_split_boxes", "Split screen: the players' views as two boxes in "
+				"opposite corners, as on the consoles, instead of the top and the bottom half", false, Game::saved);
 			coop_split_pad = Dvars::Register::Dvar_RegisterInt("coop_split_pad", "Split screen: player 2's XInput pad port (-1: the "
 				"first pad player 1 does not use)", -1, -1, 3, Game::saved);
 			coop_qa_pad2 = Dvars::Register::Dvar_RegisterString("coop_qa_pad2", "QA: player 2's pad state on a split screen (\"lx ly "
@@ -3704,6 +3935,12 @@ namespace Components
 				"sensitivity", 1.0f, 0.25f, 3.0f, Game::saved);
 			coop_p2_invert = Dvars::Register::Dvar_RegisterBool("coop_p2_invert", "Split screen: player 2's look up and down "
 				"inverted", false, Game::saved);
+			coop_p2_southpaw = Dvars::Register::Dvar_RegisterBool("coop_p2_southpaw", "Split screen: player 2's sticks swapped (the "
+				"left one looks, the right one moves)", false, Game::saved);
+			coop_p2_tactical = Dvars::Register::Dvar_RegisterBool("coop_p2_tactical", "Split screen: player 2's tactical layout "
+				"(crouch on the right stick's click, the knife on B)", false, Game::saved);
+			coop_split_soundonce = Dvars::Register::Dvar_RegisterBool("coop_split_soundonce", "Split screen: one sound frame for both "
+				"players' views (0: one after each, as before)", true, Game::none);
 		}, Scheduler::Pipeline::MAIN);
 		Utils::Hook(0x5DAF36, DrawType_Stub, HOOK_JUMP).install()->quick();
 		Utils::Hook(0x41CC2D, DrawHudElem_Stub, HOOK_CALL).install()->quick();  // CG_Draw2dHudElems: DrawSingleHudElem2d
@@ -3807,6 +4044,8 @@ namespace Components
 		Utils::Hook(0x4110DD, Crosshair_Stub, HOOK_CALL).install()->quick();          // CG_Draw2D: CG_DrawCrosshair
 		Utils::Hook(0x4110D3, FriendlyIcon_Stub, HOOK_CALL).install()->quick();       // CG_Draw2D: the friendly fire icon
 		Utils::Hook(0x42AC7E, EndShockSound, HOOK_CALL).install()->quick();           // CG_UpdateShellShock
+		Utils::Hook(0x5D43B9, SceneFxSounds, HOOK_CALL).install()->quick();           // a scene's sound frame: SND_PlayFXSounds
+		Utils::Hook(0x5D43BE, SceneLoopingSounds, HOOK_CALL).install()->quick();      // SND_UpdateLoopingSounds (SND_Update: Sound.cpp)
 		// UpdateShellShockSound's tail JMP to EndShellShockSound (after its epilogue): a CALL there ran the rest of the function on
 		// the caller's frame and broke its EBP (Aftermath, which starts in a shell shock, crashed in CG_DrawActiveFrame)
 		Utils::Hook(0x42A7EC, EndShockSound, HOOK_JUMP).install()->quick();

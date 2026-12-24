@@ -1,0 +1,24 @@
+# The logo's ENHANCED line after a mission (cod4coop/logo-enhanced.tga, CoopLogo.cpp), one copy: the main menu, F.N.G., the
+# main menu again, Crew Expendable, the main menu once more. A level start frees the memory of the menus' own files; the word's
+# material must not point into it.
+# Checks: the three frames of the main menu show the word under MODERN WARFARE alike; no crash, exit 0.
+wait 8000
+openmenu main_text
+wait 800
+screenshotJPEG
+set coop_looks_mode 0
+spdevmap killhouse
+waitlevel 3000
+disconnect
+wait 6000
+openmenu main_text
+wait 800
+screenshotJPEG
+spdevmap cargoship
+waitlevel 3000
+disconnect
+wait 6000
+openmenu main_text
+wait 800
+screenshotJPEG
+quit

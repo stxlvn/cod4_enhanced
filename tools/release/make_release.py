@@ -6,7 +6,7 @@ Needs build/bin/Release/game.dll (see the README) and the official IW3SP-MOD v4.
 (https://gitea.com/JerryALT/iw3sp_mod/releases/download/v4.1.5/iw3sp_mod_v4.1.5.zip, checked by SHA-256 here).
 Writes, each with a <name>.sha256 file next to it:
 - <out>/cod4_enhanced-<version>.zip: game.dll, cod4coop/{scripts,patches,fonts,ui_raw,localizedstrings}, cod4coop/looks/catalog.txt, cod4coop/splash.bmp, cod4coop/logo-enhanced.tga, cod4coop/cod4coop-firewall.ps1 (the
-  host's Windows Firewall check runs it), cod4coop/dxwrapper/{dxwrapper.dll,
+  host's Windows Firewall check runs it), cod4coop/cod4coop-linux.sh, cod4coop/dxwrapper/{dxwrapper.dll,
   License.txt} (sh tools/dxwrapper.sh puts them in build/dxwrapper first), cod4coop/{SDL3.dll,SDL3-LICENSE.txt} (sh
   tools/sdl3.sh), cod4coop/steam_api.dll (sh tools/steam_api.sh), cod4coop/release.txt (the manifest the in-game updater reads), README.txt, LICENSE;
 - <out>/cod4_enhanced-<version>-full.zip: the IW3SP-MOD zip's files byte for byte, its game.dll as
@@ -72,6 +72,8 @@ def mod_files():
         sys.exit("no " + full + ": run sh tools/steam_api.sh first")
     out.append(("cod4coop/steam_api.dll", full))
     out.append(("cod4coop/cod4coop-firewall.ps1", os.path.join(REPO, "cod4coop", "cod4coop-firewall.ps1")))
+    # installs, updates and removes the mod in Steam's copy of the game on Linux and the Steam Deck
+    out.append(("cod4coop/cod4coop-linux.sh", os.path.join(REPO, "tools", "release", "cod4coop-linux.sh")))
     # the picture shown while the game starts (drawn by tools/splash/make_splash.py)
     out.append(("cod4coop/splash.bmp", os.path.join(REPO, "cod4coop", "splash.bmp")))
     # ENHANCED as the third line of the main menu's logo (drawn by tools/logo/make_logo_word.py; CoopLogo.cpp)

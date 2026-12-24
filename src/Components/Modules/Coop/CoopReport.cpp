@@ -4,6 +4,7 @@
 #include "CoopLobby.hpp"
 #include "CoopChat.hpp"
 #include "CoopReport.hpp"
+#include "CoopWine.hpp"
 
 #include <set>
 
@@ -36,7 +37,7 @@ namespace Components
 
 		// ---- private paths out of a text
 
-		std::string userDir, gameDirNoSlash, userName, pcName;
+		std::string userDir, gameDirNoSlash, userName, pcName, linuxHome[2], linuxName[2];
 
 		// one pass into a new string: replacing in place moved the rest of a megabyte of log once per match, seconds for a name
 		// that the log holds thousands of times
@@ -73,6 +74,11 @@ namespace Components
 		{
 			ReplaceAll(s, gameDirNoSlash, "<game dir>"); // (first: the game's folder may be inside the user's)
 			ReplaceAll(s, userDir, "%USERPROFILE%");
+			for (int i = 0; i < 2; i++) // (under Wine; empty ones do nothing)
+			{
+				ReplaceAll(s, linuxHome[i], "<home>");
+				ReplaceAll(s, linuxName[i], i ? "/<user>/" : "\\<user>\\");
+			}
 			ReplaceAll(s, userName, "<user>");
 			ReplaceAll(s, pcName, "<pc>");
 		}
@@ -89,6 +95,17 @@ namespace Components
 			char buf[MAX_PATH] = {};
 			if (GetEnvironmentVariableA("USERPROFILE", buf, MAX_PATH))
 				userDir = buf;
+			// the Linux home folder and name, with back slashes and with slashes (Wine and Proton write both)
+			std::string name;
+			CoopWine::Home(linuxHome[0], name);
+			if (!name.empty())
+			{
+				linuxName[0] = "\\" + name + "\\";
+				linuxHome[1] = linuxHome[0];
+				linuxName[1] = linuxName[0];
+				std::replace(linuxHome[1].begin(), linuxHome[1].end(), '\\', '/');
+				std::replace(linuxName[1].begin(), linuxName[1].end(), '\\', '/');
+			}
 			DWORD n = sizeof(buf);
 			if (GetUserNameA(buf, &n))
 				userName = buf;
@@ -456,6 +473,9 @@ namespace Components
 
 		std::string OsVersion()
 		{
+			const std::string wine = CoopWine::Describe();
+			if (!wine.empty())
+				return wine;
 			typedef LONG(WINAPI * Rtl)(OSVERSIONINFOW*);
 			OSVERSIONINFOW v{};
 			v.dwOSVersionInfoSize = sizeof(v);

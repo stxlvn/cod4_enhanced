@@ -1,0 +1,72 @@
+# The markers for the partner on a split screen, one copy (MW2 Enhanced's src/ping.c: each player his own key, wheel and view).
+# Player 1 on the keyboard's command, player 2 on his pad's Back (0x20 of coop_qa_pad2). Pass: "split: player 2's command: mr -1
+# coop_ping_tap" and "... coop_ping_w_danger" (the look stick to the lower right), his view does not turn while his wheel is open
+# ("QA p2look" before and after: turned 0), coop_ping_last names player 1 (1) for his presses. Frames: a marker of each player's in
+# both halves at the same place of the world; each player's wheel in his own half only; "need ammo" over player 1 in player 2's half
+# only; the same with the two boxes; the partner's marker at the edge of both halves once they are apart.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set coop_split_boxes 0
+wait 3000
+devmap bog_a
+set coop_qa_split 1
+waitlevel 6000
+god
+notarget
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
++coop_ping
+wait 80
+-coop_ping
+wait 600
+logdvar coop_ping_last
+set coop_qa_pad2 "0 0 0.6 0 0 0 0"
+wait 250
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 20"
+wait 80
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 700
+logdvar coop_ping_last
+screenshotJPEG
+set coop_qa_cmd "p2look before"
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 20"
+wait 500
+set coop_qa_pad2 "0 0 0.7 -0.9 0 0 20"
+wait 300
++coop_ping
+wait 500
+coop_ping_qa_cursor 8
+wait 200
+screenshotJPEG
+-coop_ping
+set coop_qa_pad2 "0 0 0 0 0 0 20"
+wait 200
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 800
+set coop_qa_cmd "p2look after"
+logdvar coop_ping_last
+wait 200
+screenshotJPEG
+set coop_split_boxes 1
+wait 300
+set coop_qa_pad2 "0 0 0 0 0 0 20"
+wait 600
+screenshotJPEG
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 500
+set coop_split_boxes 0
+set coop_qa_pad2 "0 1 0 0 0 0 0"
+wait 5000
+set coop_qa_pad2 "0 0 0 0 0 0 0"
+wait 1500
+screenshotJPEG
+set coop_qa_split 0
+wait 500
+quit

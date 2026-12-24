@@ -1,0 +1,9 @@
+# The start guard (CoopStartGuard.cpp), run by tools/qa/startguard.sh: the main menu after a start that failed.
+wait 9000
+screenshotJPEG
+logdvar coop_dxw_flip
+logdvar coop_dxw_aniso
+logdvar coop_dxwrapper
+logdvar coop_sdl_pads
+wait 500
+quit

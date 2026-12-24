@@ -196,6 +196,7 @@ namespace Game
 
 			call	R_AddCmdDrawText_func;
 			add		esp, 24h;
+			ASM_CALL_LOSES_SSE;
 		}
 	}
 
@@ -437,6 +438,7 @@ namespace Game
 			call    R_TextWidth_func;
 			add		esp, 0x8;
 			mov		result, eax;
+			ASM_CALL_LOSES_SSE;
 		}
 		return result;
 	}
@@ -652,6 +654,7 @@ namespace Game
 			mov		esi, [v];
 			call	Vec2Normalize_func;
 			fstp	[result];
+			ASM_CALL_LOSES_SSE;
 		}
 
 		return result;

@@ -22,8 +22,12 @@ namespace Components
 		static void OnLevelStart();
 		// the field of view scale while the split screen draws (coop_split_fovscale), else 1
 		static float FovScale();
+		// the first of the two views is being drawn: the scene's sound frame is left to the second's
+		static bool SoundFrameWaits();
 		// this frame drew player 2's own view in the split screen (each view drew its own overlay texts)
 		static bool TwoViews();
+		// a client command of player 2's ("mr -1 ...": the markers), run on the server in his next think
+		static void Player2Command(const char* text);
 		// a server command as the server sends it (player: the one a targeted command is for, -1 the level's): player 2's
 		// cgame in the split screen takes copies of those his own view needs
 		static void ServerCommand(int player, const char* text);

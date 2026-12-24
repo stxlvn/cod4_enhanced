@@ -45,6 +45,7 @@ namespace Components
 				mov edx, 0x4FCF00
 				call edx
 				pop esi
+				ASM_CALL_LOSES_SSE
 			}
 		}
 

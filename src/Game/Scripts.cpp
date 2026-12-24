@@ -46,6 +46,7 @@ namespace Game
 		{
 			mov     eax, index;
 			call	Scr_GetConstString_func;
+			ASM_CALL_LOSES_SSE;
 		}
 	}
 
@@ -58,6 +59,7 @@ namespace Game
 			mov		eax, index;
 			call	Scr_GetInt_func;
 			mov		result, eax;
+			ASM_CALL_LOSES_SSE;
 		}
 		return result;
 	}
@@ -71,6 +73,7 @@ namespace Game
 			mov		eax, index;
 			call	Scr_GetFloat_func;
 			fstp    dword ptr[result]; //FIXED!!!
+			ASM_CALL_LOSES_SSE;
 		}
 		return result;
 	}

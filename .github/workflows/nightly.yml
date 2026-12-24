@@ -5,6 +5,10 @@ name: Nightly build
 # is replaced). A run that finds main still at the commit of the published build (a manual run without "force") builds
 # nothing. Needs no game files: game.dll is built from this repo, the full archive takes IW3SP-MOD 4.1.5's official release
 # zip (pinned by URL and SHA-256) and the same tools/release/make_release.py that makes the real releases.
+# Each archive and its game.dll get a build attestation (GitHub signs which commit and which workflow run made the file), so a
+# player can check a download: gh attestation verify <file> --repo stxlvn/cod4_enhanced
+# With "version" (a manual run, for a real release): the archives of the tag v<version>, attested and kept as an artifact of the
+# run for the tests; nothing is published. The release then takes exactly these files.
 # NOT done here: the bot tests in qa/ (they need two copies of the game), so a nightly is tested only by compiling it.
 on:
   push:
@@ -21,6 +25,10 @@ on:
         description: "Build even if main is still at the commit of the published build"
         type: boolean
         default: false
+      version:
+        description: "A real release's archives, from the tag v<version> (for example 0.1.6-beta): nothing is published"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -40,7 +48,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 45
     permissions:
-      contents: write   # the release and its tag
+      contents: write      # the release and its tag
+      id-token: write      # the attestation: who signs it (this workflow run)
+      attestations: write  # and where it is kept
     defaults:
       run:
         shell: bash
@@ -54,20 +64,21 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-          ref: main
+          ref: ${{ inputs.version && format('refs/tags/v{0}', inputs.version) || 'main' }}
           submodules: true
 
       - name: Has main moved since the published build?
         id: moved
         env:
           FORCE: ${{ inputs.force }}
+          RELEASE: ${{ inputs.version }}
         run: |
           head=$(git rev-parse HEAD)
           last=$(git rev-parse -q --verify 'refs/tags/nightly^{commit}' || true)
           echo "head=$head" >> "$GITHUB_OUTPUT"
           echo "short=${head:0:7}" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
-          if [ "$head" = "$last" ] && [ "$FORCE" != "true" ]; then
+          if [ "$head" = "$last" ] && [ "$FORCE" != "true" ] && [ -z "$RELEASE" ]; then
             echo "main is still at the published build ($head): nothing to build"
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
@@ -111,14 +122,26 @@ jobs:
 
       - name: Build the two archives
         if: steps.moved.outputs.build == 'true'
+        env:
+          RELEASE: ${{ inputs.version }}
         run: |
-          version="nightly-$(date -u +%Y%m%d)-${{ steps.moved.outputs.short }}"
+          version="${RELEASE:-nightly-$(date -u +%Y%m%d)-${{ steps.moved.outputs.short }}}"
+          if ! [[ "$version" =~ ^[0-9A-Za-z.-]+$ ]]; then echo "not a version: $version"; exit 1; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           python -I tools/release/make_release.py "$version" "${{ steps.moved.outputs.short }}" --iw3sp "$RUNNER_TEMP/iw3sp_mod_v4.1.5.zip" --out dist
           ls -l dist
 
-      - name: Release notes
+      # actions/attest: https://github.com/actions/attest (without a predicate of our own: SLSA build provenance)
+      - name: Attest the archives and the DLL
         if: steps.moved.outputs.build == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.zip
+            build/bin/Release/game.dll
+
+      - name: Release notes
+        if: steps.moved.outputs.build == 'true' && !inputs.version
         env:
           LAST: ${{ steps.moved.outputs.last }}
         run: |
@@ -130,7 +153,7 @@ jobs:
             echo "- \`cod4_enhanced-${VERSION}.zip\`: the mod only, for a game folder that already has IW3SP-MOD 4.1.5"
             echo "- \`cod4_enhanced-${VERSION}-full.zip\`: the mod with IW3SP-MOD 4.1.5 (the files of its official release unchanged, https://gitea.com/JerryALT/iw3sp_mod)"
             echo
-            echo "SHA-256 of each archive is in the \`.sha256\` file next to it."
+            echo "SHA-256 of each archive is in the \`.sha256\` file next to it. \`gh attestation verify <file> --repo ${{ github.repository }}\` (GitHub's command line tool) tells whether an archive was built here, and from which commit."
             echo
             echo "### Changes since the previous nightly"
             echo
@@ -153,7 +176,7 @@ jobs:
           retention-days: 14
 
       - name: Replace the rolling "nightly" pre-release
-        if: steps.moved.outputs.build == 'true'
+        if: steps.moved.outputs.build == 'true' && !inputs.version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

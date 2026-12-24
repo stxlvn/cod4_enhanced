@@ -4,6 +4,7 @@
 #include "Coop/CoopInput.hpp"
 #include "Coop/CoopPads.hpp"
 #include "Coop/CoopOptions.hpp"
+#include "Coop/CoopPing.hpp"
 
 namespace Components
 {
@@ -905,6 +906,9 @@ namespace Components
 			pitch *= -1;
 
 		auto yaw = -CL_GamepadAxisValue(Game::GPAD_VIRTAXIS_YAW);
+		// co-op fork: the open markers' wheel takes the look stick, the view stays
+		if (CoopPing::PadStick(0, CL_GamepadAxisValue(Game::GPAD_VIRTAXIS_YAW), CL_GamepadAxisValue(Game::GPAD_VIRTAXIS_PITCH)))
+			pitch = yaw = 0.0f;
 		auto forward = CL_GamepadAxisValue(Game::GPAD_VIRTAXIS_FORWARD);
 		auto side = CL_GamepadAxisValue(Game::GPAD_VIRTAXIS_SIDE);
 
@@ -1419,6 +1423,12 @@ namespace Components
 		keyState.locSelInputState = Game::LOC_SEL_INPUT_NONE;
 
 		const auto* keyBinding = keyState.keys[key].binding;
+
+		// co-op fork: in co-op Back is the markers' button (a tap marks, held it opens the wheel), as in MW2 Enhanced; the
+		// objectives are in the pause menu. Alone, or bound to something else than the layouts' togglescores, it stays what it is.
+		if (key == Game::K_BUTTON_BACK && (!keyBinding || !std::strcmp(keyBinding, "togglescores")) &&
+			!(pressedOrUpdated && Game::Key_IsCatcherActive(Game::KEYCATCH_UI)) && CoopPing::PadButton(0, pressedOrUpdated))
+			return;
 
 		char cmd[1024];
 		if (pressedOrUpdated)

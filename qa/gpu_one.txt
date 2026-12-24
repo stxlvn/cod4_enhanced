@@ -1,0 +1,10 @@
+# The question about the video card (CoopGpu.cpp), one copy, run with COD4COOP_QA_SLOWCARD=1 (the game takes its card for another
+# one) and COD4COOP_QA_NEXT=<qa\gpu_next.txt>. Yes writes this exe's line into Windows' graphics settings: remove it after the run.
+# Checks (coop.log): "gpu: the game runs on QA Slow Card(TM); the high-performance card is ...", "gpu: asked in the main menu", the
+# frame shows the popup; after Yes "gpu: Windows' graphics settings now give this game the high-performance card" and "gpu:
+# restarting the game"; the second game runs on that card and does not ask.
+wait 12000
+screenshotJPEG
+coop_gpu_yes
+wait 3000
+quit

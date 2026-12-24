@@ -1070,11 +1070,27 @@ body_follow( index )
 		// behind his place in jeepride's truck, outside Blackout's helicopter. Put where he will be)
 		if ( self cooplinked() && length( step ) < 200 )
 			pos = pos + step;
-		body.origin = pos;
 		turn = 0; // (moving back at an angle: body_update)
 		if ( isdefined( body.coop_turn ) )
 			turn = body.coop_turn;
-		body.angles = ( 0, view[ 1 ] + turn, 0 );
+		// (a level's vehicle carries him on a seat, self.coop_ride_seat, an entity, and its tag self.coop_ride_tag: his body is
+		// linked to it, so it leans with the vehicle and is where it is in every frame)
+		if ( isdefined( self.coop_ride_seat ) )
+		{
+			seat = self.coop_ride_seat gettagangles( self.coop_ride_tag );
+			body linkto( self.coop_ride_seat, self.coop_ride_tag, ( 0, 0, 0 ), ( 0, view[ 1 ] + turn - seat[ 1 ], 0 ) );
+			body.coop_on_ride = true;
+		}
+		else
+		{
+			if ( isdefined( body.coop_on_ride ) )
+			{
+				body unlink();
+				body.coop_on_ride = undefined;
+			}
+			body.origin = pos;
+			body.angles = ( 0, view[ 1 ] + turn, 0 );
+		}
 		// is his head in sight of the other player (the nickname shows only then, as IW's CG_CanSeeFriendlyHead)?
 		vis = 0;
 		other = level.players[ 1 - index ];
@@ -1537,10 +1553,16 @@ body_move_dir( vel, yaw, had )
 }
 
 // The player's move: his velocity as the game has it (at once when he starts and stops; the origin's steps lag and are noisy). A
-// player carried by a script (linked, a cinematic) moves with no velocity of his own: then the origin's steps, over about three
-// frames, once they have gone on for three.
+// player carried by a script (a cinematic) moves with no velocity of his own: then the origin's steps, over about three
+// frames, once they have gone on for three. Linked to something (a vehicle, a mover) he stands still on it, whatever its speed
+// (24 December: in Game Over's truck the bodies ran on the spot).
 body_velocity( body, step )
 {
+	if ( self cooplinked() )
+	{
+		body.coop_carried = 0;
+		return ( 0, 0, 0 );
+	}
 	own = self getvelocity();
 	if ( !isdefined( body.coop_vel ) )
 	{
@@ -2048,6 +2070,7 @@ qa_keep_health()
 //   "give <n> <weapon>"           give player n a weapon and switch to it
 //   "switch <n> <weapon>"         switch player n to a weapon he has
 //   "notify <n> <message>"        notify player n (e.g. "switch weapons", as his key would)
+//   "p2look <word>"               player 2's turn since the last one in the log; freeze / thaw / shock do that to him
 //   "scripterror <times>"         a runtime error of a script, that often in one place
 //   "ffhit <n>"                   player n hits an allied soldier: the mission fails for friendly fire
 //   "notifyall <message>"         the same notify on every player in one frame
@@ -2243,6 +2266,32 @@ qa_script_error_in( i )
 	i = i + nothing;
 }
 
+// "p2look <word>": how far player 2 turned since the last one, his stance and his melee, under that word in the log; "freeze" and
+// "thaw" his controls as a script does it, "shock" 6 s of shell shock (qa/split_layout_one.txt)
+qa_p2look( word )
+{
+	p = level.players[ 1 ];
+	if ( !isdefined( p ) )
+		return;
+	if ( word == "freeze" )
+		p freezecontrols( true );
+	else if ( word == "thaw" )
+		p freezecontrols( false );
+	else if ( word == "shock" )
+		p shellshock( "default", 6 );
+	angles = p getplayerangles();
+	yaw = angles[ 1 ];
+	if ( !isdefined( level.coop_qa_p2yaw ) )
+		level.coop_qa_p2yaw = yaw;
+	turned = yaw - level.coop_qa_p2yaw;
+	while ( turned > 180 )
+		turned -= 360;
+	while ( turned < -180 )
+		turned += 360;
+	level.coop_qa_p2yaw = yaw;
+	cooplog( "QA p2look " + word + ": turned " + turned + ", origin " + p.origin + ", stance " + p getstance() );
+}
+
 qa_commands()
 {
 	setdvar( "coop_qa_cmd", "" );
@@ -2294,6 +2343,11 @@ qa_commands()
 		if ( w[ 0 ] == "vehgroup" )
 		{
 			level thread maps\_vehicle::scripted_spawn( int( w[ 1 ] ) ); // the vehicles of the level's spawn group w[ 1 ]
+			continue;
+		}
+		if ( w[ 0 ] == "p2look" )
+		{
+			qa_p2look( w[ 1 ] );
 			continue;
 		}
 		if ( w[ 0 ] == "scripterror" )
@@ -2618,7 +2672,8 @@ qa_commands()
 		else if ( w[ 0 ] == "putweapon" && w.size >= 3 )
 		{
 			// putweapon <n> <weapon>: that weapon on the ground 40 units in front of player n, who looks down at it
-			yaw = p getplayerangles()[ 1 ];
+			angles = p getplayerangles();
+	yaw = angles[ 1 ];
 			spawn( "weapon_" + w[ 2 ], p.origin + maps\_utility::vector_multiply( anglestoforward( ( 0, yaw, 0 ) ), 40 ) + ( 0, 0, 16 ) );
 			p setplayerangles( ( 50, yaw, 0 ) );
 		}

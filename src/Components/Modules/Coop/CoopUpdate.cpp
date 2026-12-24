@@ -596,7 +596,8 @@ namespace Components
 			}
 			else
 				Coop::Log("%s: the game could not be started again (error %lu): it quits, start it by hand", who, GetLastError());
-			Command::Execute("quit", false);
+			// (a moment later: the config file is written at a frame's end, and a setting changed with this command would be lost)
+			Scheduler::Once([] { Command::Execute("quit", false); }, Scheduler::Pipeline::MAIN, 300ms);
 		}
 
 		void Restart()

@@ -8,6 +8,8 @@ namespace Components
 {
 	int RawMouse::MouseRawX = 0;
 	int RawMouse::MouseRawY = 0;
+	ULONGLONG RawMouse::QaAwayUntil = 0;
+	bool RawMouse::QaOnly = false;
 
 	void RawMouse::IN_ShowSystemCursor(bool show)
 	{
@@ -113,6 +115,8 @@ namespace Components
 	{
 		auto dwSize = sizeof(RAWINPUT);
 		static BYTE lpb[sizeof(RAWINPUT)];
+		if (QaOnly)
+			return TRUE;
 
 		GetRawInputData((HRAWINPUT)lParam, RID_INPUT, lpb, &dwSize, sizeof(RAWINPUTHEADER));
 
@@ -120,11 +124,13 @@ namespace Components
 		// co-op fork: the split screen's player 2 has his own mouse: its movement turns him, not player 1 (CoopInput)
 		if (raw->header.dwType == RIM_TYPEMOUSE && !CoopInput::Player2Mouse(raw->header.hDevice))
 		{
-			// Is there's really absolute mouse on earth?
+			// co-op fork: Remote Desktop, a virtual machine and a drawing tablet give places, not movement
 			if (raw->data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)
 			{
-				MouseRawX = raw->data.mouse.lLastX;
-				MouseRawY = raw->data.mouse.lLastY;
+				int dx = 0, dy = 0;
+				CoopInput::AbsoluteMove(raw->header.hDevice, raw->data.mouse.usFlags, raw->data.mouse.lLastX, raw->data.mouse.lLastY, dx, dy);
+				MouseRawX += dx;
+				MouseRawY += dy;
 			}
 			else
 			{
@@ -136,20 +142,31 @@ namespace Components
 		return TRUE;
 	}
 
+	// co-op fork: the raw movement since the last read. The raw mouse is heard in the background too (RIDEV_INPUTSINK) and read only
+	// while the game's window is in front: the movement of a whole Alt+Tab, or of a load, came at once and spun the view (as MW2
+	// Enhanced's rawinput.c). A read after more than 250 ms without one, longer than any hitch of the game, starts from nothing
+	void RawMouse::TakeMovement(int& dx, int& dy)
+	{
+		static int oldX = 0, oldY = 0;
+		static ULONGLONG lastRead = 0;
+		const auto now = GetTickCount64();
+		const bool late = now - lastRead > 250;
+		lastRead = now;
+		dx = late ? 0 : MouseRawX - oldX;
+		dy = late ? 0 : MouseRawY - oldY;
+		oldX = MouseRawX;
+		oldY = MouseRawY;
+	}
+
 	void RawMouse::IN_RawMouseMove()
 	{
-		if (GetForegroundWindow() == Window::GetWindow())
+		if (GetForegroundWindow() == Window::GetWindow() && !QaOnly)
 		{
 			if (Dvars::Functions::Dvar_FindVar("r_fullscreen")->current.enabled)
 				IN_ClampMouseMove();
 
-			static auto oldX = 0, oldY = 0;
-
-			auto dx = MouseRawX - oldX;
-			auto dy = MouseRawY - oldY;
-
-			oldX = MouseRawX;
-			oldY = MouseRawY;
+			int dx = 0, dy = 0;
+			TakeMovement(dx, dy);
 
 			// Don't use raw input for menu?
 			// Because it needs to call the ScreenToClient
@@ -161,7 +178,8 @@ namespace Components
 			Gamepad::OnMouseMove(curPos.x, curPos.y, dx, dy);
 			auto recenterMouse = CL_MouseEvent(curPos.x, curPos.y, dx, dy);
 
-			if (recenterMouse)
+			// co-op fork: a cursor put back into the middle every frame would come back as movement from such a mouse
+			if (recenterMouse && CoopInput::MayRecenter(curPos.x, curPos.y))
 				Game::IN_RecenterMouse();
 		}
 	}
@@ -190,6 +208,27 @@ namespace Components
 	{
 		MouseRawX += dx;
 		MouseRawY += dy;
+	}
+
+	void RawMouse::QaAway(int ms)
+	{
+		QaAwayUntil = GetTickCount64() + ms;
+	}
+
+	void RawMouse::QaMadeUpOnly()
+	{
+		if (QaOnly)
+			return;
+		QaOnly = true;
+		Scheduler::Loop([]
+		{
+			if (GetTickCount64() < QaAwayUntil)
+				return;
+			int dx = 0, dy = 0;
+			TakeMovement(dx, dy);
+			if (!Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
+				CL_MouseEvent(0, 0, dx, dy);
+		}, Scheduler::Pipeline::MAIN);
 	}
 
 	void RawMouse::IN_MouseMove()

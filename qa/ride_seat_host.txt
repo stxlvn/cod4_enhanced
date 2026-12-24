@@ -1,0 +1,39 @@
+# Game Over's ride for two (maps/_coop_jeepride.gsc), pair, host side (partner: ride_seat_partner.txt): where both are in the
+# truck's axes ("ride:" lines), each one's own view of the other at two moments, then a camera on player 1's PC for player 2's
+# body and one on player 2's PC for player 1's: both inside the truck, standing still.
+set sv_allowCheats 1
+set coop_testgod 1
+set coop_qa_keephealth 1
+set coop_looks_mode 0
+coop_host jeepride
+waitlevel 3000
+god
+waitlevel 12000
+coopqaset coop_qa_jeep where 0
+wait 500
+coopqaset coop_qa_jeep face 0
+waitlevel 13500
+screenshotJPEG
+coopqaset coop_qa_jeep cam 0 -150 60 130 25 -20
+waitlevel 15000
+screenshotJPEG
+waitlevel 15300
+screenshotJPEG
+coopqaset coop_qa_jeep back 0
+wait 500
+coopqaset coop_qa_jeep cam 1 -150 60 130 25 -20
+waitlevel 17500
+screenshotJPEG
+waitlevel 17800
+coopqaset coop_qa_jeep back 0
+waitlevel 40000
+coopqaset coop_qa_jeep where 0
+wait 500
+coopqaset coop_qa_jeep face 0
+waitlevel 41500
+screenshotJPEG
+logdvar coop_pose0
+logdvar coop_pose1
+coop_status
+wait 2000
+quit

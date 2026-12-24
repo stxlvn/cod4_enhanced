@@ -1,5 +1,6 @@
 #include "STDInc.hpp"
 #include "Coop/CoopDxWrapper.hpp"
+#include "Coop/CoopStartGuard.hpp"
 
 namespace Components
 {
@@ -863,6 +864,7 @@ namespace Components
 		if (reinterpret_cast<std::uintptr_t>(_ReturnAddress()) == 0x594DB7)
 			return Direct3DCreate9(sdk);
 
+		CoopStartGuard::Begin(); // (the last start failed: some options are turned off before they are read)
 		if (Dvars::r_d3d9ex && Dvars::r_d3d9ex->current.enabled)
 		{
 			IDirect3D9Ex* test = nullptr;

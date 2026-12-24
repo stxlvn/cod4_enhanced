@@ -84,7 +84,8 @@ namespace Dvars
 		typedef Game::dvar_s* (__cdecl* Dvar_FindVar_t)(const char* dvarName);
 		extern Dvar_FindVar_t Dvar_FindVar;
 
-		void Dvar_SetStringByName(const char* dvarName, const char* value);
+		void Dvar_SetFromStringByName(const char* dvarName, const char* value); // any type of dvar
+		void Dvar_SetStringByName(const char* dvarName, const char* value);     // a string dvar only
 		void Dvar_SetIntByName(const char* dvarName, int value);
 		void Dvar_Reset(Game::DvarSetSource setSource, Game::dvar_s* dvar);
 

@@ -33,9 +33,12 @@
 #include "CoopVoice.hpp"
 #include "CoopDisplay.hpp"
 #include "CoopDxWrapper.hpp"
+#include "CoopStartGuard.hpp"
+#include "CoopGpu.hpp"
 #include "CoopHud.hpp"
 #include "CoopUpnp.hpp"
 #include "CoopSteam.hpp"
+#include "CoopWine.hpp"
 #include "CoopShaderStats.hpp"
 #include "CoopSplit.hpp"
 
@@ -1150,6 +1153,8 @@ namespace Components
 			fseek(logFile, 0, SEEK_END); // (where an "a" file starts reading is up to the C library)
 			fprintf(logFile, "%s==== %04d-%02d-%02d %02d:%02d:%02d: the game starts (process %lu) ====\n", ftell(logFile) > 0 ? "\n" : "", st.wYear, st.wMonth,
 				st.wDay, st.wHour, st.wMinute, st.wSecond, GetCurrentProcessId());
+			if (const std::string wine = CoopWine::Describe(); !wine.empty())
+				fprintf(logFile, "wine: %s\n", wine.c_str());
 			fflush(logFile);
 			wchar_t real[1024] = {};
 			const DWORD n = GetFinalPathNameByHandleW(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(logFile))), real, 1024, 0);
@@ -1681,8 +1686,29 @@ namespace Components
 		return false;
 	}
 
+	// A drop beside a standing player's spot: in one of eight directions he can walk off it within 48 units and falls more than
+	// 160 (a step, a low roof or a slope is none).
+	static bool AtDrop(const float* spot, const float* mins, const float* maxs, IgnoreEnt* ignore)
+	{
+		for (int i = 0; i < 8; i++)
+		{
+			const float a = static_cast<float>(i) * 3.14159265f / 4.0f;
+			float from[3] = { spot[0], spot[1], spot[2] + 18.0f };
+			float to[3] = { spot[0] + std::cos(a) * 48.0f, spot[1] + std::sin(a) * 48.0f, spot[2] + 18.0f };
+			Trace tr{};
+			SV_Trace(&tr, from, mins, maxs, to, ignore, MASK_PLAYER);
+			if (tr.startsolid || tr.fraction < 1.0f)
+				continue; // (a wall, a railing: he does not get there)
+			float down[3] = { to[0], to[1], to[2] - 178.0f };
+			SV_Trace(&tr, to, mins, maxs, down, ignore, MASK_PLAYER);
+			if (!tr.startsolid && tr.fraction >= 1.0f)
+				return true;
+		}
+		return false;
+	}
+
 	// A free spot for a standing player near center: rings of candidates, hull test, ground below, line of sight from center,
-	// not on an actor spawner's point.
+	// not on an actor spawner's point. One beside a drop only when every free spot is (MW2 Enhanced's rule for its regroup).
 	bool Coop::FindSpotNear(const float* center, float yawDeg, float* out, bool overSpawners)
 	{
 		const float* mins = reinterpret_cast<float*>(PLAYER_MINS);
@@ -1693,6 +1719,8 @@ namespace Components
 		// of 32 units still do not overlap at 34; the survey found both players spawned on one spot there)
 		const float radii[] = { 56.0f, 80.0f, 112.0f, 160.0f, 40.0f, 34.0f };
 		const float dirs[] = { -90, 90, 180, -45, 45, -135, 135, 0 };
+		float drop[3] = {};
+		bool dropFound = false;
 		for (float r : radii)
 		{
 			for (float d : dirs)
@@ -1719,13 +1747,25 @@ namespace Components
 					Log("spot (%.0f %.0f %.0f) skipped: an actor spawner's point", spot[0], spot[1], spot[2]);
 					continue;
 				}
-				out[0] = spot[0];
-				out[1] = spot[1];
-				out[2] = spot[2];
+				if (AtDrop(spot, mins, maxs, &ignore))
+				{
+					if (!dropFound)
+						std::copy(spot, spot + 3, drop);
+					dropFound = true;
+					continue;
+				}
+				if (dropFound)
+					Log("spot (%.0f %.0f %.0f) is beside a drop: (%.0f %.0f %.0f) taken", drop[0], drop[1], drop[2], spot[0], spot[1], spot[2]);
+				std::copy(spot, spot + 3, out);
 				return true;
 			}
 		}
-		return false;
+		if (dropFound)
+		{
+			Log("spot (%.0f %.0f %.0f) is beside a drop, as every free one here", drop[0], drop[1], drop[2]);
+			std::copy(drop, drop + 3, out);
+		}
+		return dropFound;
 	}
 
 	// script method <brush model entity> coopclonebrushmodel( origin, angles [, sameNoteworthy] ): a new script_brushmodel entity on
@@ -1759,6 +1799,7 @@ namespace Components
 			mov eax, 1
 			mov edx, 0x558720
 			call edx
+			ASM_CALL_LOSES_SSE
 		}
 		auto* ent = reinterpret_cast<Game::gentity_s*>(Utils::Hook::Call<void*()>(0x4EFCF0)()); // G_Spawn
 		const unsigned short classname = src->classname;
@@ -1863,6 +1904,7 @@ namespace Components
 			xor eax, eax
 			mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
 			call edx
+			ASM_CALL_LOSES_SSE
 		}
 		const char* model = Game::Scr_GetNumParam() > 1 ? Game::Scr_GetString(1) : nullptr;
 		std::string map;
@@ -1915,6 +1957,7 @@ namespace Components
 			xor eax, eax
 			mov edx, 0x558720 // Scr_GetVector( index in EAX, out in ECX )
 			call edx
+			ASM_CALL_LOSES_SSE
 		}
 		const float yaw = Game::Scr_GetNumParam() > 1 ? Game::Scr_GetFloat(1) : 0.0f;
 		// third argument true: spots on actor spawners' points allowed (after those actors spawned)
@@ -2744,6 +2787,8 @@ namespace Components
 		CoopVoice::Install();
 		CoopDisplay::Install();
 		CoopDxWrapper::Install();
+		CoopStartGuard::Install();
+		CoopGpu::Install();
 		CoopPads::Install();
 		CoopRumble::Install();
 		CoopInput::Install();

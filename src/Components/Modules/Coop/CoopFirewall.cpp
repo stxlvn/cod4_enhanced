@@ -172,6 +172,15 @@ namespace Components
 					return;
 			}
 			const bool hosting = CoopLobby::Hosting();
+			if (Utils::IsWineEnvironment())
+			{
+				// Linux: there is no Windows Firewall, and Wine's powershell.exe is a stand-in that does nothing and says it went well:
+				// asked, it would let the mod write "the game may receive co-op traffic" about a firewall nobody looked at
+				if (hosting && InterlockedCompareExchange(&checkState, 2, 0) == 0)
+					Coop::Log("firewall: under Wine the Windows Firewall is not checked; if this Linux has a firewall of its own (ufw, "
+						"firewalld), it has to let the co-op port in (UDP 28960)");
+				return;
+			}
 			if (hosting && checkState == 0)
 				StartCheck(false);
 			// (over the menus only: never in a level; a popup that is up already is left alone)

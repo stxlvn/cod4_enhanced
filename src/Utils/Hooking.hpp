@@ -3,6 +3,21 @@
 #define HOOK_JUMP true
 #define HOOK_CALL false
 
+// Put this after a "call" in an __asm block of a function the compiler made (not a naked one). Every SSE register belongs to the
+// called function, but MSVC does not count what a call in an __asm block destroys: a float or a copied structure it held in
+// xmm0-xmm7 over the block came back as whatever the game's function had left there (24 December: the split screen's bottom half
+// lost its name tag and markers while an intro's titles were up). Naming the registers in the block tells it.
+// tools/qa/check_asm_calls.py finds such places in the built game.dll.
+#define ASM_CALL_LOSES_SSE \
+	__asm xorps xmm0, xmm0 \
+	__asm xorps xmm1, xmm1 \
+	__asm xorps xmm2, xmm2 \
+	__asm xorps xmm3, xmm3 \
+	__asm xorps xmm4, xmm4 \
+	__asm xorps xmm5, xmm5 \
+	__asm xorps xmm6, xmm6 \
+	__asm xorps xmm7, xmm7
+
 namespace Utils
 {
 	class Hook

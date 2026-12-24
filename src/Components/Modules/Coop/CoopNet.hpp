@@ -61,6 +61,8 @@ namespace Components
 		// the overlay texts of one player's view in the split screen (his partner's nickname, the downed texts), in that view's
 		// own 2D list and placement
 		static void DrawViewOverlay(int player, Game::ScreenPlacement* placement, Game::ScreenPlacement* textPlacement = nullptr);
+		// a client command (ClientCommand 0x4AD860) of player n
+		static void RunClientCommand(int player, const std::string& text);
 		// G_InitGame in a session: a new level life, the lockstep restarts with a new load barrier
 		static void OnLevelStart();
 		// SV_BuildAndSendClientSnapshot for svs.clients[local], that player's own body hidden (CoopSplit, player 2's view)

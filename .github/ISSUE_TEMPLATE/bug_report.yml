@@ -1,0 +1,83 @@
+name: Bug report
+description: Something does not work (English or Russian is fine)
+labels: ["bug"]
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Before you write
+        - Look at the [known issues](https://github.com/stxlvn/cod4_enhanced#known-issues), the [changelog](https://github.com/stxlvn/cod4_enhanced/blob/main/CHANGELOG.md) and the open issues. If your problem is there, **comment on that issue** instead of opening a new one.
+        - Try the [latest release](https://github.com/stxlvn/cod4_enhanced/releases/latest): the bug may be fixed already.
+        - **One problem per issue.** You can write in English or in Russian.
+
+        ## The report file is what finds the cause
+        In the game, right after the problem: **pause menu → Report a Bug** (or `coop_report` in the console). It writes one zip into `cod4coop\reports` in the game folder: the log, a screenshot and the last crash dump, and in a network game the partner's log too. Drag that zip into the last box of this form.
+
+        The game crashed or froze? Start it again and make the report in the main menu's console (`coop_report`), or copy `cod4coop\coop.log` from the game folder of **every PC that played**: it goes on across the game's starts, so the session is still in it.
+
+        ## Remove before you post (everything here is public)
+        - IP addresses you connected by: replace them with `<hidden>` (the report takes out your Windows user name and folders, a log you copied by hand still has them);
+        - never attach game files (scripts, maps, sounds, textures).
+
+        A good report: "Blackout, after the second checkpoint my friend stood still and could not shoot; 2 times out of 3 after a restart from the checkpoint". A poor one: "It's broken".
+
+        Full guide: [docs/reporting-issues.md](https://github.com/stxlvn/cod4_enhanced/blob/main/docs/reporting-issues.md)
+  - type: input
+    id: version
+    attributes:
+      label: Mod version
+      description: For example 0.1.5-beta, or "nightly of 2026-12-23". The Enhanced page of the options and the first lines of coop.log name it.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How do you play?
+      options:
+        - Network over Steam
+        - Network by IP
+        - Split screen on one PC
+        - Single player
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who has the problem?
+      options:
+        - The host
+        - The partner who joined
+        - Both
+        - Split screen (one PC)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Mission and moment
+      description: The mission and the exact moment, for example "War Pig, when the tank turns into the alley" or "right after the first white screen"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, and how often it happens
+      description: What you did from loading the mission, and for example "3 times out of 5"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Report file, screenshots, video
+      description: Drag the zip from `cod4coop\reports` here (or `coop.log` from EACH PC that played), and a screenshot or a short video if you can see the bug. Remove IP addresses first.
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup (optional)
+      description: Windows version (or the Linux system and Proton version), graphics card, windowed or full screen, pad or keyboard, language of the game

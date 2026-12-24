@@ -88,6 +88,12 @@ Run it after `tools/menus/gen_main_text.py` and after any change of a menu file.
 `HOOK_CALL` over a function's tail jump: the stub would return into the bytes after the jump and run them on the caller's
 frame (Aftermath crashed that way on 12 December). Run it after adding a call hook.
 
+`python tools/qa/check_asm_calls.py build/bin/Release/game.dll` reads the built DLL's machine code (Visual Studio's dumpbin). The
+game's functions that take their arguments in registers are called in `__asm` blocks, and the compiler does not know that such a
+call destroys the SSE registers: a float or a copied structure it held there comes back as rubbish (24 December: no name tag and
+no markers in the split screen's bottom half while an intro's titles were up; it came and went with unrelated changes of the
+code). For each place it names, put `ASM_CALL_LOSES_SSE` (Utils/Hooking.hpp) after the call. GitHub runs it on every push.
+
 ## The scripts and the repository without the game
 
 `python -I tools/qa/check_repo.py` reads the co-op scripts and the new text of the patches for what the game's script compiler
@@ -163,6 +169,30 @@ Before a reload each PC names its checkpoint through the session's frames, and b
 | `about_one` | the page "About the mod" with its GitHub and Discord buttons (a QA run opens no browser) |
 | `errpopup_one` | that question waits while the game's error popup is open; then a single-player level: the log has its script functions and no error |
 | `optrestart_one` | Yes in that question, with the environment variable `COD4COOP_QA_NEXT=<qa\optrestart_next.txt>`: the second game's log has "dxwrapper: loaded; ... frame counter 1" and "the sun's shadow map is 2048 x 4096" |
+
+## Split screen: layouts, devices, boxes
+
+| Step file | What it checks |
+|---|---|
+| `split_layout_one` | player 2's pad: the sticks swapped, the tactical layout, his view held while a script has frozen him ("QA p2look" lines), the turn limit of shell shock; one sound frame for both views ("looping sounds taken for ended" with `coop_split_soundonce` 0 and 1) |
+| `split_ping_one` | the markers of both players on a split screen: player 2's taps and wheel by his pad's Back (`split: player 2's command: mr -1 coop_ping_...`), his view still while his wheel is open, `coop_ping_last`; frames: every marker in both halves, each wheel in its own |
+| `leak_one` | memory over ten loads in the split screen; run `tools\qa\leak_watch.ps1 -Out leak.csv` beside it (one line of private bytes, handles, GDI objects every 5 s): after each load about the same height, no staircase |
+| `split_devices_one` | frames: the pictures of each player's device in the split screen lobby, before and after a `vid_restart`, with the halves and with the boxes (`coop_split_boxes`: the cards name the corner); player 2's options page |
+| `split_boxes_one` | frames: the console's two boxes (`coop_split_boxes`): the title, both views, shell shock of each player, the pause menu, the halves again, the failed mission's quote |
+| `logo_back_one` | frames: the word under the menu's logo is still there after a level and after a `vid_restart` |
+| `abs_mouse_one` | a mouse that gives places instead of movement (Remote Desktop, a virtual machine, a tablet), by made-up events (`coop_qa_raw mouse 1 abs <x> <y>`): small steps turn the view, a leap across the screen does not, nor what a mouse moved while the game did not read it (Alt+Tab); then `coop_fps 8` |
+| `first_start_one` | the mod's first start on a game that is not in English: take `iw3sp_data\settings.json` out of the test copy before it. The game's own language from the start, and the first mission loads |
+| `ride_probe_one` | the truck of "Game Over": where its loose things, its riders and both players are in the truck's own axes ("ride:" lines in coop.log), and frames of it from above, from behind and from both sides (`coop_qa_jeep where` / `cam`) |
+| `ride_seat` (pair) | the ride of "Game Over" for two: each player's view of the other at 13 and 41 seconds and a camera behind the truck on each PC: both are inside it and stand still (`coop_pose0`, `coop_pose1` "stand") |
+| `sh tools/qa/startguard.sh` | the guard of a failed start (`CoopStartGuard.cpp`), six starts of copy A, some of which die on purpose (`COD4COOP_QA_STARTFAIL=kill:<dvar>`): the options that go off after one failure and after two, the note in the main menu, no mark left after a good start. Puts the copy's config file back |
+| `gpu_one`, `gpu_next` | the question about the faster video card, with `COD4COOP_QA_SLOWCARD=1` (the game takes its card for another one) and `COD4COOP_QA_NEXT=<qa\gpu_next.txt>`; Yes writes the exe's line into `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`: take it out after the run |
+
+## Without the game
+
+| Test | What it checks |
+|---|---|
+| `python -I tools/qa/updcore_test.py` | the updater's core (`CoopUpdateCore.hpp`) compiled on its own: zip reading against Python's on made-up archives and on release archives given as arguments, a fuzz of damaged ones |
+| `sh tools/qa/test_linux_install.sh` | the Linux install script on made-up Steam libraries: install, update, uninstall, a damaged archive, a manifest that points outside the game, Flatpak; with `COD4COOP_TEST_NET=1` also the newest release from GitHub |
 
 The last line of `coop.log` says how the process ended: "process: the game has ended (quit)", or "ends without a quit" with
 the addresses that asked for it. No such line: the game was killed.
