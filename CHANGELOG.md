@@ -2,7 +2,11 @@
 
 Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version's notes are also on its GitHub release page.
 
-## Unreleased
+## v0.1.6-beta (2026-12-25)
+
+Each player has their own hints, markers and gamepad options, the options marked with \* work, the first mission starts in a game that is not in English, and player 2 rides inside the truck in Game Over.
+
+**Both players need 0.1.6-beta:** it does not play with 0.1.5-beta. Co-op checkpoints made with 0.1.5-beta start their mission from the beginning.
 
 ### New
 
@@ -24,7 +28,7 @@ Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version'
 - **A start that fails does not fail forever:** if the game crashed or hung before its first pictures, the next start turns off the options that can do it (less frame delay, anisotropic filtering, large sun shadows and a few more; after a second failure in a row dxwrapper and the gamepads through SDL too) and the main menu says which.
 - **Two video cards** (most gaming laptops): if Windows gave the game the slower one, the main menu asks once whether to use the faster one. Yes sets it in Windows' graphics settings for this game and starts it again (Windows 10 1803 or newer).
 - **`coop_fps` in the console** measures the frame rate for 10 seconds (`coop_fps 30`: for 30) and writes the average, the slowest 1 % and 0.1 % of the frames and the longest one into the console and `coop.log`.
-- **Every nightly says where it comes from:** GitHub signs which commit an archive was built from, and [one command](README.md#verify) checks it.
+- **Every download says where it comes from:** from this version on GitHub signs which commit an archive was built from, the nightlies too, and [one command](README.md#verify) checks it.
 
 ### Fixed
 

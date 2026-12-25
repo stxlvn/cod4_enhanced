@@ -119,12 +119,12 @@ The mod follows [Modern Warfare 2 Enhanced](https://github.com/stxlvn/mw2_enhanc
 <a id="verify"></a>
 
 <details>
-<summary>🔏 <b>Check that a nightly was built from this code</b></summary>
+<summary>🔏 <b>Check that a download was built from this code</b></summary>
 
-GitHub signs each nightly archive and the `game.dll` in it: which commit it was built from, and by which run. With [GitHub's command line tool](https://cli.github.com) (signed in):
+GitHub signs the archives of each release (from 0.1.6-beta on) and of each nightly, and the `game.dll` in them: which commit it was built from, and by which run. With [GitHub's command line tool](https://cli.github.com) (signed in):
 
 ```
-gh attestation verify cod4_enhanced-nightly-<date>-<commit>.zip --repo stxlvn/cod4_enhanced
+gh attestation verify cod4_enhanced-<version>.zip --repo stxlvn/cod4_enhanced
 ```
 
 An archive without a signature (every release up to 0.1.5-beta and the nightlies before this was added) gives an error there; its SHA-256 is in the `.sha256` file next to it.

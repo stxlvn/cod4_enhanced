@@ -6,7 +6,7 @@ Before you write: look at the [known issues](../README.md#known-issues), the [ch
 
 ## Bug report: what to include
 
-1. **Mod version.** The release name (for example `0.1.5-beta`). A nightly build: say so and give the date.
+1. **Mod version.** The release name (for example `0.1.6-beta`). A nightly build: say so and give the date.
 2. **How you play.** Network (over Steam or by IP: host or partner) or split screen on one PC. For a network game tell who had the problem: the host, the partner, or both.
 3. **Where.** The mission name (as the game shows it, any language is fine) and the moment: "right after the first white screen", "when the helicopter goes down", "at the tank in the alley". If you can, say how long into the mission and whether you had restarted from a checkpoint.
 4. **What happened, what you expected.** Two short sentences are enough. "I walk forward on my own and cannot go back" is a good sentence. "It's broken" is not.
@@ -42,7 +42,7 @@ Say what you want, and why (what annoys you now). One idea per issue. If you kno
 ## A short template
 
 ```
-Version: 0.1.5-beta
+Version: 0.1.6-beta
 Play mode: network over Steam, I am the partner / host
 Mission and moment: Blackout, after the second checkpoint
 What happened: I stood still and could not shoot
