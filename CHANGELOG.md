@@ -2,6 +2,13 @@
 
 Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version's notes are also on its GitHub release page.
 
+## Unreleased
+
+### Fixed
+
+- **Screens wider than 16:9** (21:9, 32:9): films keep their shape, with black at the sides; before, they were stretched over the whole width. The gas mask in Crew Expendable and Mile High Club covers the whole picture instead of ending at 16:9, and so does the Javelin's sight, which let the street show beside it.
+- **Split screen:** each half shows the whole film at the start of a mission (as in Modern Warfare 2 Enhanced); before, both halves had its upper part only. The Javelin's sight fits in its half, with its lamps on their buttons.
+
 ## v0.1.6-beta (2026-12-25)
 
 Each player has their own hints, markers and gamepad options, the options marked with \* work, the first mission starts in a game that is not in English, and player 2 rides inside the truck in Game Over.

@@ -1,0 +1,47 @@
+# Split screen: a mission's first film, the gas mask and the Javelin's sight in the halves, then the film and the sight in the boxes. One copy.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set coop_split_pad -1
+wait 4000
+set coop_qa_split 1
+devmap scoutsniper
+waitlevel 700
+screenshotJPEG
+wait 500
+disconnect
+wait 1500
+devmap airplane
+waitlevel 12000
+screenshotJPEG
+wait 500
+disconnect
+wait 1500
+devmap bog_a
+waitlevel 4000
+god
+notarget
+give javelin
+wait 1500
++speed_throw
+wait 2500
+screenshotJPEG
+wait 500
+set coop_split_boxes 1
+wait 1500
+screenshotJPEG
+wait 300
+-speed_throw
+wait 1000
+disconnect
+wait 1500
+devmap scoutsniper
+waitlevel 700
+screenshotJPEG
+wait 500
+set coop_split_boxes 0
+wait 300
+quit

@@ -7,5 +7,7 @@ namespace Components
 	struct CoopDisplay
 	{
 		static void Install();
+		// how many times wider than 16:9 a picture of this size is on this screen's pixels (1 where it is not wider)
+		static float WiderThan16x9(float width, float height);
 	};
 }

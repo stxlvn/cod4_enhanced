@@ -13,6 +13,8 @@ namespace Components
 		static void OnComError();
 		// both halves are being drawn, each from its own player's client state
 		static bool Drawing();
+		// the size in pixels of the half (or box) being drawn; false outside the halves' draw
+		static bool HalfSize(float& width, float& height);
 		// where a variable of player 2's client state is kept while player 1's is live; null when player 2 has none
 		static void* Player2Address(std::uintptr_t addr);
 		// the server's think for player 2 (G_RunFrame, after player 1's usercmds): runs the usercmds his own client context made

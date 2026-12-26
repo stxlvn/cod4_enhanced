@@ -178,6 +178,9 @@ Before a reload each PC names its checkpoint through the session's frames, and b
 | `split_ping_one` | the markers of both players on a split screen: player 2's taps and wheel by his pad's Back (`split: player 2's command: mr -1 coop_ping_...`), his view still while his wheel is open, `coop_ping_last`; frames: every marker in both halves, each wheel in its own |
 | `leak_one` | memory over ten loads in the split screen; run `tools\qa\leak_watch.ps1 -Out leak.csv` beside it (one line of private bytes, handles, GDI objects every 5 s): after each load about the same height, no staircase |
 | `split_devices_one` | frames: the pictures of each player's device in the split screen lobby, before and after a `vid_restart`, with the halves and with the boxes (`coop_split_boxes`: the cards name the corner); player 2's options page |
+| `shapes_one` | frames, in a window of any shape (`r_customMode`): the main menu, films with black at the sides on a screen wider than 16:9, the gas mask over the whole picture, the Javelin's sight without the world beside it |
+| `split_film_one` | frames: a whole film in each half and box, the gas mask, the Javelin's sight in a half with its lamps on their buttons |
+| `split_javlock_one` | frames: the Javelin's sight in player 1's half while it locks on a target, its boxes inside the sight's window |
 | `split_boxes_one` | frames: the console's two boxes (`coop_split_boxes`): the title, both views, shell shock of each player, the pause menu, the halves again, the failed mission's quote |
 | `logo_back_one` | frames: the word under the menu's logo is still there after a level and after a `vid_restart` |
 | `abs_mouse_one` | a mouse that gives places instead of movement (Remote Desktop, a virtual machine, a tablet), by made-up events (`coop_qa_raw mouse 1 abs <x> <y>`): small steps turn the view, a leap across the screen does not, nor what a mouse moved while the game did not read it (Alt+Tab); then `coop_fps 8` |

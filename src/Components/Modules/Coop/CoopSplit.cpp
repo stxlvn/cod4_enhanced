@@ -16,6 +16,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopSplit.hpp"
+#include "CoopDisplay.hpp"
 #include "CoopInput.hpp"
 #include "CoopFlash.hpp"
 #include "CoopNet.hpp"
@@ -2941,7 +2942,12 @@ namespace Components
 		// only the middle of the half (tour shot 0572). While the halves draw, an item wider than the 640-unit screen and as high
 		// as it gets the whole half (0 0 640 x 480, FULLSCREEN both ways, which the HUD scale leaves alone; with only the
 		// horizontal one the mask hung above its half, its lower edge at three quarters of it: Blaze's report); for the whole
-		// screen it has its own rectangle back.
+		// screen it has its own rectangle back. On a screen wider than 16:9 the mask ended at 16:9 as well, a hard edge with the clear
+		// world beside it: there it gets the whole screen the same way.
+		// The Javelin's sight (WeaponJavelinHud) has its picture as wide (WeaponJavelinBG), but with a window in it and lamps on its
+		// buttons, items of their own: stretched, the lamps stood beside the buttons (a half had it so). It keeps its shape, and the
+		// picture's outermost strip goes on to the edges of the screen or the half (BeginMenu); in a half it is drawn with the half's
+		// own scale, not the HUD's, which was too high for the half.
 		struct WideItem
 		{
 			Game::itemDef_s* item;
@@ -2949,17 +2955,19 @@ namespace Components
 			Game::rectDef_s rectClient; // its place in the menu file
 		};
 		std::vector<WideItem> wideItems;
+		Game::itemDef_s* sightPicture = nullptr; // WeaponJavelinBG
+		const Game::menuDef_t* sightMenu = nullptr;
 		int wideMenuCount = -1;
 		void* wideMenu0 = nullptr;
 		bool wideFitted = false;
 
-		void FitWideItems(bool split)
+		void FitWideItems(bool fit)
 		{
 			auto& dc = *reinterpret_cast<Game::UiContext*>(0x6F65E0); // cgDC
 			// A level's HUD menus load at the same place as the last level's (the same count, the same first menu): then the items
 			// kept here no longer have the rectangles this left them with, and they are found again (a level that began while they
 			// were fitted kept them as they were, and the next "give back" wrote old rectangles into whatever item was there)
-			bool stale = false;
+			bool stale = sightPicture && !(sightPicture->window.rect.w > 640.5f); // (the sight's picture is never changed)
 			for (const WideItem& w : wideItems)
 			{
 				const Game::rectDef_s& r = w.item->window.rect;
@@ -2974,6 +2982,7 @@ namespace Components
 			{
 				// the HUD menus were loaded again: the old items are gone, nothing to give back
 				wideItems.clear();
+				sightPicture = nullptr;
 				wideFitted = false;
 				wideMenuCount = dc.menuCount;
 				wideMenu0 = dc.Menus[0];
@@ -2990,20 +2999,26 @@ namespace Components
 						const Game::rectDef_s& r = item->window.rect;
 						if (r.w > 640.5f && r.h >= 479.5f && r.horzAlign != 4)
 						{
+							if (menu->window.name && !_stricmp(menu->window.name, "WeaponJavelinHud"))
+							{
+								sightPicture = item;
+								sightMenu = menu;
+								continue;
+							}
 							wideItems.push_back({ item, r, item->window.rectClient });
-							Coop::Log("split: wide overlay %s item %d (%g %g %g x %g, align %d %d) gets the whole half", menu->window.name ? menu->window.name : "?",
+							Coop::Log("split: wide overlay %s item %d (%g %g %g x %g, align %d %d) gets the whole half or wide screen", menu->window.name ? menu->window.name : "?",
 								i, r.x, r.y, r.w, r.h, r.horzAlign, r.vertAlign);
 						}
 					}
 				}
 			}
-			if (split == wideFitted)
+			if (fit == wideFitted)
 				return;
 			for (WideItem& w : wideItems)
 			{
 				Game::rectDef_s& r = w.item->window.rect;
 				Game::rectDef_s& c = w.item->window.rectClient;
-				if (split)
+				if (fit)
 				{
 					c.x = w.rectClient.x - w.rect.x; // the screen's left edge once the menu's place is added
 					c.w = 640.0f;
@@ -3022,12 +3037,82 @@ namespace Components
 					r = w.rect;
 				}
 			}
-			wideFitted = split;
+			wideFitted = fit;
+		}
+
+		// the size of the picture the cgame's menus are painted on: the half, or the screen
+		void PaintSize(float& width, float& height)
+		{
+			width = splitDrawing ? viewSize[0] : static_cast<float>(*reinterpret_cast<const int*>(0x85BCA4)); // cls.vidConfig display size
+			height = splitDrawing ? viewSize[1] : static_cast<float>(*reinterpret_cast<const int*>(0x85BCA8));
+		}
+
+		void FitForPicture()
+		{
+			float width, height;
+			PaintSize(width, height);
+			FitWideItems(splitDrawing || CoopDisplay::WiderThan16x9(width, height) > 1.0f);
+		}
+
+		// The Javelin's sight, right before and after Menu_PaintAll paints its menu (every other menu keeps the placement it has)
+		void __cdecl BeginPlainView();
+		void __cdecl EndPlainView();
+		bool sightPlain = false;
+
+		void __cdecl BeginMenu(const Game::menuDef_t* menu)
+		{
+			sightPlain = false;
+			if (!sightPicture || menu != sightMenu || !Utils::Hook::Call<bool()>(0x430980)()) // CG_JavelinADS
+				return;
+			float width, height;
+			PaintSize(width, height);
+			const float shaped = width / CoopDisplay::WiderThan16x9(width, height), side = std::ceil((width - shaped) * 0.5f);
+			if (side >= 1.0f && sightPicture->window.background)
+			{
+				// the first button begins at 0.15 of the picture's width: the strip outside it, mirrored so that no seam shows
+				const float strip = (std::min)(side / shaped, 0.13f);
+				float white[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+				Game::R_AddCmdDrawStretchPic(sightPicture->window.background, 0.0f, 0.0f, side, height, strip, 0.0f, 0.0f, 1.0f, white);
+				Game::R_AddCmdDrawStretchPic(sightPicture->window.background, width - side, 0.0f, side, height, 1.0f, 0.0f, 1.0f - strip, 1.0f, white);
+			}
+			if (splitDrawing)
+			{
+				BeginPlainView();
+				sightPlain = true;
+			}
+		}
+
+		void __cdecl EndMenu()
+		{
+			if (sightPlain)
+				EndPlainView();
+			sightPlain = false;
+		}
+
+		// replaces the call at 0x571773: Menu_Paint 0x571370 (the menu in EDI, the context on the stack; AL: it was painted)
+		void __declspec(naked) MenuPaint_Stub()
+		{
+			__asm
+			{
+				pushad
+				push edi
+				call BeginMenu
+				add esp, 4
+				popad
+				push dword ptr [esp + 4]
+				mov eax, 0x571370
+				call eax
+				add esp, 4
+				pushad
+				call EndMenu
+				popad
+				retn
+			}
 		}
 
 		bool __cdecl CgMenusLeaveOut()
 		{
-			FitWideItems(splitDrawing);
+			FitForPicture();
 			if (!splitDrawing || !Game::Key_IsCatcherActive(Game::KEYCATCH_UI))
 				return false;
 			cgMenusLeftOut++;
@@ -3056,7 +3141,7 @@ namespace Components
 			if (cgMenusOnce)
 			{
 				cgMenusOnce = false;
-				FitWideItems(false);
+				FitForPicture();
 				__asm
 				{
 					pushad
@@ -3705,6 +3790,15 @@ namespace Components
 		return splitDrawing && context1Valid;
 	}
 
+	bool CoopSplit::HalfSize(float& width, float& height)
+	{
+		if (!splitDrawing)
+			return false;
+		width = viewSize[0];
+		height = viewSize[1];
+		return true;
+	}
+
 	void* CoopSplit::Player2Address(std::uintptr_t addr)
 	{
 		return context1Valid ? Context1Ptr(addr) : nullptr;
@@ -3952,6 +4046,7 @@ namespace Components
 			Coop::Log("split: the renderer pipeline runs (the screen field's hook hands over to the Scheduler)");
 		}, Scheduler::Pipeline::RENDERER);
 		Utils::Hook(0x411107, CgMenus_Stub, HOOK_CALL).install()->quick();  // CG_Draw2D: the cgame's Menu_PaintAll
+		Utils::Hook(0x571773, MenuPaint_Stub, HOOK_CALL).install()->quick();  // Menu_PaintAll: a menu that is not on the stack
 		Utils::Hook(0x5C4BE3, ClRestart, HOOK_CALL).install()->quick();
 		Utils::Hook(0x424B7B, DeadQuote_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x4477E1, ScreenUiRefresh, HOOK_CALL).install()->quick(); // the screen field's UI_Refresh calls

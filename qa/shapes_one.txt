@@ -1,0 +1,47 @@
+# Screen shapes: the main menu, a film, a level's first film (and its fade), the gas mask, the Javelin's sight. One copy, frames.
+# The shape is the window's: tools/qa/run_test.ps1 -QA qa/shapes_one.txt -GameArgs "+set r_fullscreen 0 +set r_customMode 1680x720
+# +set r_aspectRatio auto" (21:9), 1760x496 (32:9), 960x720 (4:3). Set r_customMode back to "" in the copy's profile config after it.
+set coop_looks_mode 0
+set sv_allowCheats 1
+wait 6000
+coop_qa_key enter
+wait 1500
+screenshotJPEG
+wait 300
+cinematic atvi
+wait 4000
+screenshotJPEG
+wait 300
+disconnect
+wait 1500
+devmap scoutsniper
+waitlevel 700
+screenshotJPEG
+wait 1800
+screenshotJPEG
+waitlevel 8000
+screenshotJPEG
+wait 300
+disconnect
+wait 1500
+devmap airplane
+waitlevel 12000
+screenshotJPEG
+wait 300
+disconnect
+wait 1500
+devmap bog_a
+waitlevel 4000
+god
+notarget
+give javelin
+wait 1500
++speed_throw
+wait 2500
+screenshotJPEG
+wait 500
+-speed_throw
+wait 1500
+screenshotJPEG
+wait 300
+quit

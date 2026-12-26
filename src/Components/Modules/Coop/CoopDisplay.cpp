@@ -1,6 +1,7 @@
 #include "STDInc.hpp"
 #include "Coop.hpp"
 #include "CoopDisplay.hpp"
+#include "CoopSplit.hpp"
 
 // The game's window (from MW2 Enhanced: src/d3dcap.c's borderless device and window_fit).
 //
@@ -20,6 +21,12 @@
 // the window does not fit in the work area of its monitor, the client area is made the largest of the same shape that does (even
 // sizes) and the window is moved inside the work area (R_SetWndParms 0x5D97D0, whose sizes the device and its resets take).
 // A size that fits is left alone, and a window without a frame (r_noborder) too.
+//
+// Films in their own shape (MW2 Enhanced's bink_fit_movie_viewport). The game's films are 16:9. Its one function for a film over the
+// whole screen (R_Cinematic_DrawLetterbox_OptionalCinematic 0x5D7A70: the start films, a level's loading film and first film, the
+// films a script plays, a menu's film) makes the film as wide as the screen and leaves bars above and below on a narrower one; on a
+// wider one it stretched the film sideways (1.31 times at 21:9, twice at 32:9). FilmQuad is that function with bars at the sides too.
+// In a split screen's half it drew the film for the whole screen, so each half had its upper part only: there it takes the half's size.
 
 namespace Components
 {
@@ -212,6 +219,80 @@ namespace Components
 				retn
 			}
 		}
+
+		constexpr float SHAPE = 16.0f / 9.0f;
+
+		// how many times as wide as high the screen's pixels are (vidConfig.aspectRatioDisplayPixel; 1 before it is set)
+		float PixelRatio()
+		{
+			const float pixel = *reinterpret_cast<const float*>(0x1621DCC);
+			return pixel > 0.1f && pixel < 10.0f ? pixel : 1.0f;
+		}
+
+		// The place of a 16:9 film on a screen of width x height
+		struct Rect
+		{
+			float x, y, w, h;
+		};
+
+		Rect FilmRect(float width, float height, float pixel)
+		{
+			Rect r{ 0.0f, 0.0f, width, height };
+			const float filmHeight = width * pixel / SHAPE, filmWidth = height * SHAPE / pixel;
+			if (filmHeight < height)
+				r.h = filmHeight;
+			else if (filmWidth < width - 1.0f) // (1366x768 is 16:9 but for half a pixel)
+				r.w = std::floor(filmWidth + 0.5f);
+			r.x = std::floor((width - r.w) * 0.5f);
+			r.y = (height - r.h) * 0.5f;
+			return r;
+		}
+
+		// replaces 0x5D7A70 (cdecl). drawFilm false: only the bars, fading out after the film (CG_DrawActiveFrame's 0x410C20)
+		void __cdecl FilmQuad(bool drawFilm, float barAlpha)
+		{
+			auto width = static_cast<float>(*reinterpret_cast<const int*>(0x1621DB4)); // vidConfig.displayWidth, displayHeight
+			auto height = static_cast<float>(*reinterpret_cast<const int*>(0x1621DB8));
+			CoopSplit::HalfSize(width, height); // (a half's 2D is drawn from the half's own corner)
+			auto* const white = *reinterpret_cast<Game::Material**>(0x1623E34); // rgp.whiteMaterial
+			auto* const film = *reinterpret_cast<Game::Material**>(0x1623EB0);  // rgp.cinematicMaterial
+			Rect r = FilmRect(width, height, PixelRatio());
+			// A menu's film item (UI_CINEMATIC, the main menu's background) is painted with no film too: then it stays as the game has
+			// it, over the whole width, or the moving fog at the sides of the main menu would go
+			if (drawFilm && r.w < width && !Game::cinematicGlob->currentCinematicName[0] && !Game::cinematicGlob->targetCinematicName[0])
+			{
+				r.x = 0.0f;
+				r.w = width;
+			}
+			float bar[4] = { 0.0f, 0.0f, 0.0f, barAlpha };
+			float full[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+			const auto fill = [&](float x, float y, float w, float h)
+			{
+				if (w > 0.0f && h > 0.0f)
+					Game::R_AddCmdDrawStretchPic(white, x, y, w, h, 0.0f, 0.0f, 1.0f, 1.0f, bar);
+			};
+			fill(0.0f, 0.0f, width, r.y);
+			fill(0.0f, r.y + r.h, width, height - r.y - r.h);
+			fill(0.0f, r.y, r.x, r.h);
+			fill(r.x + r.w, r.y, width - r.x - r.w, r.h);
+			if (drawFilm)
+				Game::R_AddCmdDrawStretchPic(film, r.x, r.y, r.w, r.h, 0.0f, 0.0f, 1.0f, 1.0f, full);
+			static float told = 0.0f;
+			if (drawFilm && r.w < width && told != r.w)
+			{
+				told = r.w;
+				Coop::Log("display: films are drawn %.0f x %.0f at %.0f,%.0f of %.0f x %.0f (16:9, black at the sides)", r.w, r.h, r.x, r.y,
+					width, height);
+			}
+		}
+	}
+
+	float CoopDisplay::WiderThan16x9(float width, float height)
+	{
+		if (width < 1.0f || height < 1.0f)
+			return 1.0f;
+		const float f = width * PixelRatio() / height / SHAPE;
+		return f > 1.01f ? f : 1.0f; // (1366x768)
 	}
 
 	void CoopDisplay::Install()
@@ -230,6 +311,7 @@ namespace Components
 		});
 
 		Utils::Hook(0x535142, IntroCheck_Stub, HOOK_JUMP).install()->quick();
+		Utils::Hook(0x5D7A70, FilmQuad, HOOK_JUMP).install()->quick(); // (its four callers push the two arguments and take them back)
 
 		Utils::Hook(0x5D99A6, SetWndParms_Stub, HOOK_CALL).install()->quick();
 		Utils::Hook(0x5D9463, SetPresentParams_Stub, HOOK_CALL).install()->quick();

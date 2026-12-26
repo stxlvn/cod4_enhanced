@@ -1,0 +1,37 @@
+# Split screen: the Javelin's sight in player 1's half while it locks on the first BMP of The Bog's bridge (its boxes and cross
+# where the target is). One copy, a frame before the lock and one with it.
+set sv_allowCheats 1
+set coop_players 2
+set coop_bot stand
+set coop_botgod 1
+set coop_botkit 1
+set coop_looks_mode 0
+set coop_split_pad -1
+wait 4000
+set coop_qa_split 1
+set start alley
+devmap bog_a
+waitlevel 4000
+god
+notarget
+set coop_qa_cmd "killaxis 0"
+wait 300
+set coop_qa_bog "javscene 0"
+waitdvar coop_qa_bogstep scene 10000
+wait 1500
+give javelin
+wait 1500
+set coop_qa_cmd "killaxis 0"
+wait 300
+set coop_qa_bog "aimbmp 0"
+wait 1500
++speed_throw
+wait 700
+screenshotJPEG
+waitdvar coop_qa_javlock0 locked 15000
+wait 300
+screenshotJPEG
+-speed_throw
+wait 1000
+set start default
+quit
