@@ -998,7 +998,8 @@ body_follow( index )
 	look = guy.model;
 	if ( maps\_coop_looks::body( index ) != "" )
 		look = maps\_coop_looks::body( index );
-	bind = body_bind_wrists( look );
+	bind_model = look;
+	bind = body_bind_wrists( bind_model );
 	body = spawn( "script_model", self.origin );
 	body setmodel( look );
 	// the anim tree before any attach (as the game's drones: setmodel, UseAnimTree, attach): attach rebuilds the model with the tree;
@@ -1140,6 +1141,8 @@ body_follow( index )
 			if ( gun != "" )
 				body detach( gun, "tag_weapon_right" );
 			gun = "";
+			if ( want_gun != "" && !maps\_coop_looks::has_bone( body, "tag_weapon_right" ) )
+				want_gun = "";
 			if ( want_gun != "" && !maps\_coop_looks::bones_fit( body, want_gun ) )
 			{
 				gun_big = want_gun;
@@ -1204,6 +1207,11 @@ body_follow( index )
 			smooth = self body_velocity( body, vel );
 			self body_update( body, length( ( smooth[ 0 ], smooth[ 1 ], 0 ) ), smooth, view );
 		}
+		if ( body.model != bind_model )
+		{
+			bind_model = body.model;
+			bind = body_bind_wrists( bind_model );
+		}
 		// the bind pose (the arms straight out, "T-pose"; 12 December, two PCs: "the second player sometimes stood in a T-pose"):
 		// a line in coop.log with what drives the body then, once each time it starts, and a count for QA (coop_qa_tpose<n>)
 		if ( !isdefined( body.coop_hidden ) && body body_in_bind_pose( bind ) )
@@ -1228,11 +1236,25 @@ body_follow( index )
 // without an animation tree
 body_bind_wrists( model )
 {
+	w = [];
+	tags = [];
+	tags[ 0 ] = "j_wrist_le";
+	tags[ 1 ] = "j_wrist_ri";
+	have = false;
+	for ( i = 0; i < 2; i++ )
+	{
+		if ( cooplookshasbone( model, tags[ i ] ) )
+			have = true;
+	}
+	if ( !have )
+		return w;
 	m = spawn( "script_model", ( 0, 0, 0 ) );
 	m setmodel( model );
-	w = [];
-	w[ 0 ] = m gettagorigin( "j_wrist_le" ) - m.origin;
-	w[ 1 ] = m gettagorigin( "j_wrist_ri" ) - m.origin;
+	for ( i = 0; i < 2; i++ )
+	{
+		if ( cooplookshasbone( model, tags[ i ] ) )
+			w[ i ] = m gettagorigin( tags[ i ] ) - m.origin;
+	}
 	m delete();
 	return w;
 }
@@ -1240,6 +1262,8 @@ body_bind_wrists( model )
 // are the body's wrists where the bind pose has them (within 2 units; no animation of the body comes that close to it)?
 body_in_bind_pose( bind )
 {
+	if ( !isdefined( bind[ 0 ] ) && !isdefined( bind[ 1 ] ) )
+		return false;
 	f = anglestoforward( self.angles );
 	r = anglestoright( self.angles );
 	tags = [];
@@ -1247,6 +1271,10 @@ body_in_bind_pose( bind )
 	tags[ 1 ] = "j_wrist_ri";
 	for ( i = 0; i < 2; i++ )
 	{
+		if ( !isdefined( bind[ i ] ) )
+			continue;
+		if ( !cooplookshasbone( self.model, tags[ i ] ) )
+			return false;
 		d = self gettagorigin( tags[ i ] ) - self.origin;
 		l = ( vectordot( d, f ), 0 - vectordot( d, r ), d[ 2 ] );
 		if ( distance( l, bind[ i ] ) > 2 )
@@ -1259,11 +1287,17 @@ body_in_bind_pose( bind )
 tpose_watch( index, what )
 {
 	self endon( "death" );
-	bind = body_bind_wrists( self.model );
+	bind_model = self.model;
+	bind = body_bind_wrists( bind_model );
 	was = false;
 	for ( ;; )
 	{
 		wait 0.05;
+		if ( self.model != bind_model )
+		{
+			bind_model = self.model;
+			bind = body_bind_wrists( bind_model );
+		}
 		now = self body_in_bind_pose( bind );
 		if ( now && !was )
 		{
@@ -1295,6 +1329,8 @@ body_tpose_log( body, index, speed )
 
 body_feet_log( player, body, index, speed )
 {
+	if ( !cooplookshasbone( body.model, "j_ball_le" ) || !cooplookshasbone( body.model, "j_ball_ri" ) )
+		return;
 	l = body gettagorigin( "j_ball_le" );
 	r = body gettagorigin( "j_ball_ri" );
 	o = body.origin;

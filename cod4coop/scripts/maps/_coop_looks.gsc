@@ -815,6 +815,8 @@ mannequin_gun( weapon )
 	gun_model = getweaponmodel( weapon );
 	if ( isdefined( gun_model ) && gun_model != "" )
 	{
+		if ( !has_bone( self, "tag_weapon_right" ) )
+			return;
 		if ( !bones_fit( self, gun_model ) )
 		{
 			cooplog( "looks: the room's character does not hold " + weapon + ": " + ( bones_of( self ) + cooplooksbones( gun_model ) ) + " bones with it, the game takes 128" );

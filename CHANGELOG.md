@@ -2,12 +2,17 @@
 
 Call of Duty 4: Modern Warfare Enhanced. The newest version first; each version's notes are also on its GitHub release page.
 
-## Unreleased
+## v0.1.7-beta (2026-12-27)
+
+Videos, the gas mask and the Javelin's sight on screens wider than 16:9 and in split screen, and a fix for character models without a left wrist.
+
+**Both players need 0.1.7-beta:** it does not play with 0.1.6-beta. Co-op checkpoints made with 0.1.6-beta start their mission from the beginning.
 
 ### Fixed
 
 - **Screens wider than 16:9** (21:9, 32:9): films keep their shape, with black at the sides; before, they were stretched over the whole width. The gas mask in Crew Expendable and Mile High Club covers the whole picture instead of ending at 16:9, and so does the Javelin's sight, which let the street show beside it.
 - **Split screen:** each half shows the whole film at the start of a mission (as in Modern Warfare 2 Enhanced); before, both halves had its upper part only. The Javelin's sight fits in its half, with its lamps on their buttons.
+- **Choose your character:** wearing a character without a left wrist (`Zakhaev (artificial arm)`) no longer raises a script error at a mission's start or after leaving the fitting room.
 
 ## v0.1.6-beta (2026-12-25)
 
